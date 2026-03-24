@@ -19,7 +19,7 @@ type Config struct {
 func Load() *Config {
 	return &Config{
 		GatewayURL:      getEnv("TEST_GATEWAY_URL", "http://localhost:8080"),
-		KafkaBrokers:    getEnv("TEST_KAFKA_BROKERS", "localhost:9092"),
+		KafkaBrokers:    getEnv("TEST_KAFKA_BROKERS", "localhost:9094"),
 		BaseEmail:       getEnv("TEST_BASE_EMAIL", "REMOVED_STUDENT_EMAIL@raf.rs"),
 		Password:        "REMOVED_ADMIN_PASSWORD",
 		BootstrapSecret: getEnv("BOOTSTRAP_SECRET", "REMOVED_OLD_BOOTSTRAP_SECRET"),
