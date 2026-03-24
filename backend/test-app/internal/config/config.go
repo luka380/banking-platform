@@ -18,8 +18,8 @@ func Load() *Config {
 	return &Config{
 		GatewayURL:   getEnv("TEST_GATEWAY_URL", "http://localhost:8080"),
 		KafkaBrokers: getEnv("TEST_KAFKA_BROKERS", "localhost:9092"),
-		testEmail:    getEnv("TEST_EMAIL", "REMOVED_EMAIL"),
-		Password:     getEnv("TEST_PASSWORD", "REMOVED_OLD_TEST_PASSWORD"),
+		testEmail:    "REMOVED_STUDENT_EMAIL@raf.rs",
+		Password:     "REMOVED_OLD_ADMIN_PASSWORD",
 	}
 }
 
