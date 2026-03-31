@@ -23,7 +23,7 @@ func Load() *Config {
 		KafkaBrokers:  getEnv("TEST_KAFKA_BROKERS", "localhost:9094"),
 		AdminEmail:    getEnv("ADMIN_EMAIL", "admin@admin.com"),
 		AdminPassword: getEnv("ADMIN_PASSWORD", "REMOVED_ADMIN_PASSWORD"),
-		BaseEmail:     getEnv("TEST_BASE_EMAIL", "REMOVED_STUDENT_EMAIL@raf.rs"),
+		BaseEmail:     getEnv("TEST_BASE_EMAIL", "REMOVED_STUDENT_EMAIL+test@raf.rs"),
 		Password:      "REMOVED_ADMIN_PASSWORD",
 	}
 }
