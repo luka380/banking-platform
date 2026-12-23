@@ -15,11 +15,12 @@ type Config struct {
 	AccountGRPCAddr      string
 	ExchangeGRPCAddr     string
 	VerificationGRPCAddr string
+	InterbankGRPCAddr    string
+	OwnBankCode          string
 	MetricsPort          string
-	// NOTE: all cross-bank SI-TX config (StockGRPCAddr, the Inter-bank 2PC
-	// tuning block, InterbankReceiveSyncDeadline, OwnBankCode, and the
-	// per-peer endpoint/HMAC fields) was removed in the 2026-06-07 cutover —
-	// the SI-TX engine + peer_banks registry now live in interbank-service.
+	// NOTE: the SI-TX engine, its tuning and the peer_banks registry live in
+	// interbank-service. This service stores a payment to another bank and asks
+	// interbank-service to send it.
 }
 
 func Load() *Config {
@@ -34,6 +35,8 @@ func Load() *Config {
 		AccountGRPCAddr:      getEnv("ACCOUNT_GRPC_ADDR", "localhost:50055"),
 		ExchangeGRPCAddr:     getEnv("EXCHANGE_GRPC_ADDR", "localhost:50059"),
 		VerificationGRPCAddr: getEnv("VERIFICATION_GRPC_ADDR", "localhost:50061"),
+		InterbankGRPCAddr:    getEnv("INTERBANK_GRPC_ADDR", "localhost:50062"),
+		OwnBankCode:          getEnv("OWN_BANK_CODE", "111"),
 		MetricsPort:          getEnv("METRICS_PORT", "9107"),
 	}
 }

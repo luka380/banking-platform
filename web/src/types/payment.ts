@@ -13,14 +13,9 @@ export interface Payment {
   reference_number?: string
   payment_purpose?: string
   status: PaymentStatus
+  /** Why it failed or was cancelled. */
+  failure_reason?: string
   timestamp: string
-}
-
-/** A payment to another bank. It starts at once and has no payment record. */
-export interface PeerPayment {
-  transaction_id: string
-  status: string
-  last_error?: string
 }
 
 export interface PaymentListResponse {

@@ -19,6 +19,7 @@ import {
   submitPayment,
 } from '@/store/slices/paymentSlice'
 import { createChallenge, submitVerificationCode } from '@/lib/api/verification'
+import { parseApiError } from '@/lib/errors'
 import { VerificationStep } from '@/views/auth/verification/VerificationStep'
 import { NewPaymentForm } from '@/views/payments/components/NewPaymentForm'
 import { PaymentConfirmation } from '@/views/payments/components/PaymentConfirmation'
@@ -80,6 +81,7 @@ export function NewPaymentView() {
   const { data: recipients } = usePaymentRecipients()
   const executePayment = useExecutePayment()
   const [verifying, setVerifying] = useState(false)
+  const [awaitingBank, setAwaitingBank] = useState(false)
 
   useEffect(() => {
     return () => {
@@ -110,13 +112,14 @@ export function NewPaymentView() {
     executePayment.mutate(
       { id: transactionId, challengeId },
       {
-        onSuccess: () => {
+        onSuccess: (payment) => {
           setVerifying(false)
+          setAwaitingBank(payment.status === 'processing')
           dispatch(setPaymentStep('success'))
         },
-        onError: () => {
+        onError: (err) => {
           setVerifying(false)
-          dispatch(setVerificationError('Payment execution failed. Please try again.'))
+          dispatch(setVerificationError(`Payment execution failed. ${parseApiError(err).message}`))
         },
       }
     )
@@ -124,17 +127,16 @@ export function NewPaymentView() {
 
   if (step === 'success' && result) {
     const paymentFormData = formData as CreatePaymentRequest | null
-    const pending = result.peerStatus !== undefined && result.peerStatus !== 'committed'
     const recipientExists = recipients?.some(
       (r) => r.account_number === paymentFormData?.to_account_number
     )
 
     return (
-      <ViewShell title={pending ? 'Payment sent' : 'Payment successful!'}>
+      <ViewShell title={awaitingBank ? 'Payment sent' : 'Payment successful!'}>
         <Card>
           <CardContent className="pt-6 space-y-4 text-center">
             <p>Transaction ID: {result.id}</p>
-            {pending && (
+            {awaitingBank && (
               <p>The other bank has not confirmed the payment yet. Do not send it again.</p>
             )}
 

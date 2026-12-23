@@ -7,6 +7,7 @@ import (
 	"log"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
 
@@ -28,6 +29,8 @@ type PaymentRepo interface {
 	Transition(id uint64, from, to, reason string) (bool, error)
 	UpdateStatus(id uint64, status string) error
 	UpdateStatusWithReason(id uint64, status, reason string) error
+	// ListProcessingPeer returns payments to other banks without a final status.
+	ListProcessingPeer(limit int) ([]model.Payment, error)
 	ListByAccount(accountNumber, dateFrom, dateTo, statusFilter string, amountMin, amountMax float64, page, pageSize int) ([]model.Payment, int64, error)
 	ListByAccountNumbers(accountNumbers []string, filter model.PaymentFilter, page, pageSize int) ([]model.Payment, int64, error)
 }
@@ -49,6 +52,11 @@ type PaymentService struct {
 	bankAccounts   accountpb.BankAccountServiceClient
 	sagaRepo       *repository.SagaLogRepository // nil-safe: saga logging skipped when nil
 	retryConfig    shared.RetryConfig
+
+	// Payments to other banks; see WithOtherBanks.
+	ownBankCode  string
+	peerPayments peerPayments
+	peerBanks    peerBanks
 }
 
 func NewPaymentService(paymentRepo PaymentRepo, accountClient accountpb.AccountServiceClient, feeSvc *FeeService, producer *kafka.Producer, bankRSDAccount string, sagaRepo *repository.SagaLogRepository) *PaymentService {
@@ -143,7 +151,12 @@ func (s *PaymentService) CreatePayment(ctx context.Context, payment *model.Payme
 	if currency == "" {
 		currency = "RSD"
 	}
-	commission, err := s.feeSvc.CalculateFee(payment.InitialAmount, "payment", currency)
+	peerBank := s.otherBank(payment.ToAccountNumber)
+	commission := decimal.Zero // payments to other banks have no commission
+	var err error
+	if peerBank == "" {
+		commission, err = s.feeSvc.CalculateFee(payment.InitialAmount, "payment", currency)
+	}
 	if err != nil {
 		log.Printf("CreatePayment fee lookup failed: amount=%s currency=%s from=%s err=%v",
 			payment.InitialAmount.StringFixed(4), currency, payment.FromAccountNumber, err)
@@ -155,8 +168,13 @@ func (s *PaymentService) CreatePayment(ctx context.Context, payment *model.Payme
 
 	totalDebit := payment.FinalAmount
 
-	// 3. Client ownership validation: payments must be between accounts of different clients
-	if s.accountClient != nil {
+	// 3. The recipient: a registered bank, or the account of another client of this bank
+	if peerBank != "" {
+		if err := s.requireActivePeer(ctx, peerBank); err != nil {
+			return err
+		}
+		payment.PeerTransactionID = uuid.NewString()
+	} else if s.accountClient != nil {
 		var toAccount *accountpb.AccountResponse
 		if err := shared.Retry(ctx, s.retryConfig, func() error {
 			var e error
@@ -175,7 +193,9 @@ func (s *PaymentService) CreatePayment(ctx context.Context, payment *model.Payme
 			return fmt.Errorf("payment from %s (%s) to %s (%s): %w", payment.FromAccountNumber, fromAccount.GetCurrencyCode(),
 				payment.ToAccountNumber, toAccount.GetCurrencyCode(), ErrPaymentCurrencyMismatch)
 		}
+	}
 
+	if s.accountClient != nil {
 		// E0 — Fund RSD account outflow restriction.
 		// Money in a fund's RSD account may only leave via fund operations
 		// (buy-on-behalf-of-fund, dividend payout, investor redemption).
@@ -246,6 +266,10 @@ func (s *PaymentService) ExecutePayment(ctx context.Context, paymentID uint64) e
 		return s.awaitExecution(ctx, payment.ID)
 	}
 	payment.Status = "processing"
+
+	if payment.PeerTransactionID != "" {
+		return s.executePeer(ctx, payment)
+	}
 
 	currency := payment.CurrencyCode
 	if currency == "" {

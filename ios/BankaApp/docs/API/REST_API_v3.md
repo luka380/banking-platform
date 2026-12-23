@@ -1604,7 +1604,7 @@ Payments send money from one account to **another person** — a different clien
 
 ### POST /api/v3/me/payments
 
-Initiate a new payment from a client account. The destination may be at this bank (intra-bank) or at a registered peer bank (cross-bank, dispatched via SI-TX — see the inter-bank note below).
+Initiate a new payment from a client account. The destination may be at this bank (intra-bank) or at a registered peer bank (cross-bank — see the inter-bank note below).
 
 **Authentication:** Any JWT (AnyAuthMiddleware)
 
@@ -1615,13 +1615,13 @@ Initiate a new payment from a client account. The destination may be at this ban
 | `from_account_number` | string | Yes | Source account number |
 | `to_account_number` | string | Yes | Destination account number |
 | `amount` | float64 | Yes | Payment amount (in source currency) |
-| `currency` | string | No | Cross-bank only: the SI-TX posting currency. Optional — defaults to the **sender's** account currency (resolved from account-service). |
+| `currency` | string | No | Cross-bank only. A payment is made in the currency of the **sender's** account; any other value gives `409`. |
 | `recipient_name` | string | No | Recipient display name |
 | `payment_code` | string | No | Payment code (e.g., `"289"`) |
 | `reference_number` | string | No | Reference/model number |
 | `payment_purpose` | string | No | Description or purpose of payment |
 
-> **Inter-bank dispatch (SI-TX):** When `to_account_number`'s 3-digit prefix differs from this bank's `OWN_BANK_CODE`, the request is dispatched to `PeerTxService.InitiateOutboundTx` and returns `202 Accepted` with `{transaction_id, poll_url, status}`; poll the returned URL for SI-TX completion. **If the destination bank code is not a registered, active peer bank, the request is rejected with `404 not_found` ("peer bank XXX not registered") before any funds move.** Intra-bank receivers (own prefix) keep the `201 Created` shape below.
+> **Payment to another bank:** When `to_account_number`'s 3-digit prefix differs from this bank's `OWN_BANK_CODE`, the payment is stored exactly like any other one (`201`, `pending_verification`, commission `0`), and nothing is sent to the other bank yet. The SI-TX protocol starts from `execute`, after the client has approved the payment with a code. **If the destination bank code is not a registered, active peer bank, the request is rejected with `404 not_found` ("peer bank XXX not registered").** `amount` may also be a string here. `peer_transaction_id` in the response is the id of the SI-TX transaction.
 
 **Example Request:**
 ```json
@@ -1793,7 +1793,7 @@ Preview what a payment would cost **before** creating it, so the frontend can sh
 
 Lightweight status of a payment — mirrors `GET /api/v3/me/transfers/:id/status` so the frontend can poll payments and transfers separately. The `:id` may be either:
 - a **numeric** payment id → intra-bank payment status (`404` if not owned by the caller); or
-- a **UUID** SI-TX transaction id (the `transaction_id` / `poll_url` returned by a cross-bank payment's `202`) → the outbound SI-TX status.
+- a **UUID** SI-TX transaction id (the `peer_transaction_id` of a payment to another bank) → the outbound SI-TX status.
 
 `GET /api/v3/me/payments/:id` accepts the same two id forms. (The cross-bank UUID is unguessable and is only ever handed to the initiator, so knowing it authorizes reading its status.)
 
@@ -1860,8 +1860,19 @@ Execute a pending payment after verification. The payment must have been created
 | 200 | Payment executed |
 | 400 | Invalid input or invalid payment ID |
 | 401 | Unauthorized |
-| 409 | Verification not completed |
+| 404 | Payment not found, or not the caller's |
+| 409 | Verification missing, not completed, or for another transaction; the payment is cancelled or failed; not enough money; the other bank refused the payment (the reason is in the message) |
 | 500 | Internal server error |
+
+**Payment to another bank:** `execute` holds the money and asks the other bank. Its answer is copied to the payment:
+
+| `status` | Meaning |
+|---|---|
+| `completed` | The other bank accepted; the money has left the account |
+| `failed` | It was refused or could not be delivered; the held money is available again and `failure_reason` says why |
+| `processing` | No answer yet (`200`). The money is held. The bank keeps trying and updates the payment by itself: poll `GET /api/v3/me/payments/:id`, do not pay again |
+
+Repeating `execute` never pays twice.
 
 ---
 

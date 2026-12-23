@@ -3,7 +3,6 @@ import type {
   Payment,
   PaymentListResponse,
   PaymentFilters,
-  PeerPayment,
   CreatePaymentRequest,
   PaymentRecipient,
   CreatePaymentRecipientRequest,
@@ -21,21 +20,35 @@ function normalizePayment(raw: Payment): Payment {
   return { ...raw, status: known ? known[0] : raw.status }
 }
 
-export async function createPayment(payload: CreatePaymentRequest): Promise<Payment | PeerPayment> {
-  const response = await apiClient.post<Payment | PeerPayment>('/me/payments', payload)
+export async function createPayment(payload: CreatePaymentRequest): Promise<Payment> {
+  const response = await apiClient.post<Payment>('/me/payments', payload)
   return response.data
 }
 
-export async function getPeerPaymentStatus(transactionId: string): Promise<PeerPayment> {
-  const response = await apiClient.get<PeerPayment>(`/me/payments/${transactionId}/status`)
-  return response.data
-}
+const RESULT_POLL_MS = 1000
+const RESULT_POLLS = 20
 
+/**
+ * Executes an approved payment. Another bank may need a while to answer: after 20 seconds
+ * the payment is returned with the status 'processing'.
+ */
 export async function executePayment(id: number, challengeId: number): Promise<Payment> {
-  const response = await apiClient.post<Payment>(`/me/payments/${id}/execute`, {
+  const { data } = await apiClient.post<Payment>(`/me/payments/${id}/execute`, {
     challenge_id: challengeId,
   })
-  return response.data
+  let payment = data
+  for (let i = 0; i < RESULT_POLLS && payment.status === 'processing'; i++) {
+    await new Promise((resolve) => setTimeout(resolve, RESULT_POLL_MS))
+    // The money may already be on its way, so a failed status check is not a failed payment.
+    payment = await apiClient
+      .get<Payment>(`/me/payments/${id}`)
+      .then((response) => response.data)
+      .catch(() => payment)
+  }
+  if (payment.status === 'failed') {
+    throw new Error(payment.failure_reason ?? 'The payment failed.')
+  }
+  return payment
 }
 
 export async function getPayments(filters?: PaymentFilters): Promise<PaymentListResponse> {

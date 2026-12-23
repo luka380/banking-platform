@@ -505,11 +505,9 @@ services:
       EXCHANGE_GRPC_ADDR: "exchange-service:50059"
       VERIFICATION_GRPC_ADDR: "verification-service:50061"
       METRICS_PORT: "9107"
-      # Cross-bank SI-TX env (STOCK_GRPC_ADDR, OWN_BANK_CODE,
-      # SITX_RECEIVE_SYNC_DEADLINE) + the peer-egress extra_hosts removed in the
-      # 2026-06-07 cutover: the SI-TX engine moved to interbank-service.
-      # transaction-service is pure local payments/transfers/fees and makes no
-      # outbound HTTP to peers.
+      # Payments to other banks: stored here, sent by interbank-service.
+      INTERBANK_GRPC_ADDR: "interbank-service:50062"
+      OWN_BANK_CODE: "${OWN_BANK_CODE:-111}"
     ports:
       - "127.0.0.1:50057:50057"
       - "127.0.0.1:9107:9107"

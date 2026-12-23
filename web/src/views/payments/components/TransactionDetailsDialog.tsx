@@ -60,6 +60,12 @@ export function TransactionDetailsDialog({
             <span>
               <Badge>{STATUS_LABELS[payment.status] ?? payment.status}</Badge>
             </span>
+            {payment.failure_reason && (
+              <>
+                <span className="text-muted-foreground">Reason</span>
+                <span>{payment.failure_reason}</span>
+              </>
+            )}
             <span className="text-muted-foreground">Date</span>
             <span>{formatDate(payment.timestamp)}</span>
           </div>

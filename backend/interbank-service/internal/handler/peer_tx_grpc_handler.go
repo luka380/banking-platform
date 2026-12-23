@@ -561,13 +561,26 @@ func (h *PeerTxGRPCHandler) InitiateOutboundTx(ctx context.Context, req *transac
 	if len(req.GetToAccountNumber()) < 3 {
 		return nil, status.Error(codes.InvalidArgument, "to_account_number too short")
 	}
+	idem := req.GetTransactionId()
+	if idem == "" {
+		idem = uuid.NewString()
+	} else if row, err := h.outRepo.GetByIdempotenceKey(idem); err == nil {
+		// The caller repeats itself, for example after a restart. The payment is
+		// already under way; OutboundReplayCron finishes it if needed.
+		return initiated(idem, row.Status), nil
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, status.Errorf(codes.Internal, "outbound lookup: %v", err)
+	}
+	outKey := "peer-out:" + idem
+
 	peerCode := req.GetToAccountNumber()[:3]
 	target, err := h.peerLookup(ctx, peerCode)
 	if err != nil || target == nil {
+		// An earlier attempt may have placed the hold and stopped there.
+		h.releaseOutgoing(ctx, idem)
 		return nil, status.Errorf(codes.NotFound, "peer bank %s not registered", peerCode)
 	}
 
-	idem := uuid.NewString()
 	amt, err := decimal.NewFromString(req.GetAmount())
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "amount: %v", err)
@@ -580,6 +593,7 @@ func (h *PeerTxGRPCHandler) InitiateOutboundTx(ctx context.Context, req *transac
 		{RoutingNumber: target.RoutingNumber, AccountType: "ACCOUNT", AccountID: req.GetToAccountNumber(), AssetType: "MONAS", AssetID: req.GetCurrency(), Amount: amt.Abs().String(), Direction: contractsitx.DirectionCredit},
 	}
 	postingsJSON, _ := json.Marshal(internalPostings)
+	now := time.Now().UTC()
 	row := &model.OutboundPeerTx{
 		IdempotenceKey: idem,
 		PeerBankCode:   peerCode,
@@ -589,18 +603,19 @@ func (h *PeerTxGRPCHandler) InitiateOutboundTx(ctx context.Context, req *transac
 		TxKind:       "payment",
 		PostingsJSON: string(postingsJSON),
 		Status:       "pending",
+		// This request is the first attempt: the recovery jobs must not take over
+		// the row while it is running.
+		LastAttemptAt: &now,
 	}
-	if err := h.outRepo.Create(row); err != nil {
-		return nil, status.Errorf(codes.Internal, "outbound row: %v", err)
-	}
-
 	// Reserve-then-settle: HOLD the sender's money now (AvailableBalance -=
 	// amount, Balance untouched), settle it at COMMIT and release it on a NO
 	// vote / rollback / timeout. The hold can't be spent elsewhere while the
 	// peer decides, but the money hasn't left yet — money-safe and time-safe
 	// (account-service's timeout cron releases the hold if the peer never
 	// answers). Reservation key "peer-out:<idem>"; idempotent on the key.
-	outKey := "peer-out:" + idem
+	//
+	// The hold comes before the row: OutboundReplayCron sends every row it finds,
+	// so a row must never exist without the money behind it.
 	if _, err := h.client.ReserveOutgoing(ctx, &accountpb.ReserveOutgoingRequest{
 		AccountNumber:  req.GetFromAccountNumber(),
 		Amount:         req.GetAmount(),
@@ -608,15 +623,24 @@ func (h *PeerTxGRPCHandler) InitiateOutboundTx(ctx context.Context, req *transac
 		ReservationKey: outKey,
 		IdempotencyKey: "peer-out-reserve-" + idem,
 	}); err != nil {
-		// The hold never landed, so this TX can never settle. Terminate the row
-		// (rolled_back) before returning so OutboundReplayCron doesn't resume it
-		// and commit a transfer whose money was never held. No reversal needed —
-		// nothing was applied.
-		_ = h.outRepo.MarkRolledBack(idem, "reserve failed: "+err.Error())
-		if status.Code(err) == codes.FailedPrecondition {
-			return nil, status.Errorf(codes.FailedPrecondition, "reserve: %v", err)
+		// Nothing was applied and nothing was stored.
+		switch code := status.Code(err); code {
+		case codes.FailedPrecondition, codes.NotFound, codes.InvalidArgument:
+			return nil, status.Errorf(code, "reserve: %s", status.Convert(err).Message())
+		default:
+			return nil, status.Errorf(codes.Internal, "reserve: %v", err)
 		}
-		return nil, status.Errorf(codes.Internal, "reserve: %v", err)
+	}
+	if err := h.outRepo.Create(row); err != nil {
+		// Two calls with the same id at the same moment: the other one goes on.
+		if existing, getErr := h.outRepo.GetByIdempotenceKey(idem); getErr == nil {
+			return initiated(idem, existing.Status), nil
+		}
+		// A caller with its own id tries again and finds the hold in place.
+		if req.GetTransactionId() == "" {
+			h.releaseOutgoing(ctx, idem)
+		}
+		return nil, status.Errorf(codes.Internal, "outbound row: %v", err)
 	}
 
 	// Build the SPEC wire postings (signed amounts) from the internal form.
@@ -657,7 +681,7 @@ func (h *PeerTxGRPCHandler) InitiateOutboundTx(ctx context.Context, req *transac
 		// recipient could be max-attempts-compensated (hold released → sender
 		// keeps the money) while the recipient is credited — i.e. money created.
 		if cerr := h.outRepo.MarkCommitting(idem); cerr != nil {
-			return &transactionpb.SiTxInitiateResponse{TransactionId: idem, PollUrl: "/api/v3/me/payments/" + idem, Status: "pending"}, nil
+			return initiated(idem, "pending"), nil
 		}
 		// COMMIT carries its OWN unique idempotence key (M), correlating to the
 		// NEW_TX (L) via Message.TransactionID.
@@ -704,11 +728,22 @@ func (h *PeerTxGRPCHandler) InitiateOutboundTx(ctx context.Context, req *transac
 		}
 	}
 
-	return &transactionpb.SiTxInitiateResponse{
-		TransactionId: idem,
-		PollUrl:       "/api/v3/me/payments/" + idem,
-		Status:        "pending",
-	}, nil
+	return initiated(idem, "pending"), nil
+}
+
+func initiated(idem, state string) *transactionpb.SiTxInitiateResponse {
+	return &transactionpb.SiTxInitiateResponse{TransactionId: idem, PollUrl: "/api/v3/me/payments/" + idem, Status: state}
+}
+
+// releaseOutgoing gives back the hold of a payment that will not be sent. Without a
+// hold it does nothing. If it fails, account-service releases the hold later.
+func (h *PeerTxGRPCHandler) releaseOutgoing(ctx context.Context, idem string) {
+	if _, err := h.client.ReleaseOutgoing(ctx, &accountpb.ReleaseOutgoingRequest{
+		ReservationKey: "peer-out:" + idem,
+		IdempotencyKey: "peer-out-release-" + idem,
+	}); err != nil && status.Code(err) != codes.NotFound {
+		log.Printf("payment %s: could not release the hold: %v", idem, err)
+	}
 }
 
 // InitiateOutboundTxWithPostings is the OTC-friendly variant of
@@ -742,12 +777,14 @@ func (h *PeerTxGRPCHandler) InitiateOutboundTxWithPostings(ctx context.Context, 
 	if txKind == "" {
 		txKind = "transfer"
 	}
+	now := time.Now().UTC()
 	row := &model.OutboundPeerTx{
 		IdempotenceKey: idem,
 		PeerBankCode:   req.GetPeerBankCode(),
 		TxKind:         txKind,
 		PostingsJSON:   string(postingsJSON),
 		Status:         "pending",
+		LastAttemptAt:  &now, // as in InitiateOutboundTx; the local legs are not reserved yet
 	}
 	if err := h.outRepo.Create(row); err != nil {
 		return nil, status.Errorf(codes.Internal, "outbound row: %v", err)

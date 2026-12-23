@@ -125,6 +125,16 @@ func main() {
 	defer verificationConn.Close()
 	verificationClient := verificationpb.NewVerificationGRPCServiceClient(verificationConn)
 
+	// Connect to interbank-service: payments to other banks
+	interbankConn, err := grpc.NewClient(cfg.InterbankGRPCAddr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
+	)
+	if err != nil {
+		log.Fatalf("failed to connect to interbank service: %v", err)
+	}
+	defer interbankConn.Close()
+
 	paymentRepo := repository.NewPaymentRepository(db)
 	transferRepo := repository.NewTransferRepository(db)
 	recipientRepo := repository.NewPaymentRecipientRepository(db)
@@ -171,7 +181,14 @@ func main() {
 	defer cancel()
 
 	paymentSvc := service.NewPaymentService(paymentRepo, accountClient, feeSvc, producer, bankRSDAccountNumber, sagaLogRepo).
-		WithBankAccounts(bankClient)
+		WithBankAccounts(bankClient).
+		WithOtherBanks(cfg.OwnBankCode, pb.NewPeerTxServiceClient(interbankConn), pb.NewPeerBankAdminServiceClient(interbankConn))
+	shared.RunScheduled(ctx, shared.ScheduledJob{
+		Name:       "peer-payment-sync",
+		Interval:   10 * time.Second,
+		OnTick:     paymentSvc.SyncPeerPayments,
+		RunOnStart: true,
+	})
 	transferSvc := service.NewTransferService(transferRepo, exchangeClient, accountClient, bankClient, feeSvc, producer, sagaLogRepo).
 		WithCronRegistry(cronRegistry)
 	transferSvc.StartCompensationRecovery(ctx)
@@ -191,11 +208,10 @@ func main() {
 
 	feeHandler := handler.NewFeeGRPCHandler(feeSvc)
 
-	// Cross-bank SI-TX engine REMOVED (2026-06-07 cutover). The whole
-	// cross-bank surface — the 2PC engine (PeerTxService), the peer_banks
-	// registry (PeerBankAdminService), the outbound-replay + reconciler
-	// crons, and the outbound HTTP egress — now lives in interbank-service.
-	// transaction-service is pure local payments / transfers / fees.
+	// The SI-TX engine (PeerTxService), the peer_banks registry
+	// (PeerBankAdminService), its recovery crons and the outbound HTTP egress live
+	// in interbank-service. transaction-service only stores payments to other
+	// banks and asks interbank-service to send them.
 
 	markReady, addReadinessCheck, metricsShutdown := metrics.StartMetricsServer(cfg.MetricsPort)
 	defer func() { _ = metricsShutdown(context.Background()) }()

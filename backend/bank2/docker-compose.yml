@@ -454,6 +454,8 @@ services:
       EXCHANGE_GRPC_ADDR: exchange-service:50059
       VERIFICATION_GRPC_ADDR: verification-service:50061
       METRICS_PORT: '9107'
+      INTERBANK_GRPC_ADDR: interbank-service:50062
+      OWN_BANK_CODE: ${OWN_BANK_CODE:-111}
     depends_on:
       transaction-db:
         condition: service_healthy

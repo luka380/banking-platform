@@ -10,16 +10,15 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	accountpb "github.com/exbanka/contract/accountpb"
 	transactionpb "github.com/exbanka/contract/transactionpb"
 )
 
-// PeerTxDispatcherHandler serves /api/v3/me/payments. For intra-bank receivers
-// (own 3-digit prefix) it delegates to the existing TransactionHandler payment
-// flow. For foreign-prefix receivers it dispatches to
-// PeerTxService.InitiateOutboundTx via gRPC, returning 202 Accepted with a poll
-// URL. (Cross-bank money sends are payments — to another person at another
-// bank; transfers are intra-bank/same-client only.)
+// PeerTxDispatcherHandler serves /api/v3/me/payments. Payments to this bank and to
+// other banks are created, approved and executed the same way by
+// transaction-service, which sends the latter through interbank-service. This
+// handler accepts the looser body of the inter-bank form and resolves inter-bank
+// transaction ids. (Money for another bank is always a payment; transfers are
+// between a client's own accounts.)
 type PeerTxDispatcherHandler struct {
 	tx          *TransactionHandler
 	peerTx      transactionpb.PeerTxServiceClient
@@ -32,27 +31,23 @@ func NewPeerTxDispatcherHandler(tx *TransactionHandler, peerTx transactionpb.Pee
 	return &PeerTxDispatcherHandler{tx: tx, peerTx: peerTx, ownBankCode: ownBankCode}
 }
 
-// CreatePayment routes to the intra-bank payment handler when the receiver
-// account number's 3-digit prefix matches ownBankCode. Foreign-prefix receivers
-// dispatch to PeerTxService.InitiateOutboundTx, which rejects an unregistered
-// peer bank with 404 "peer bank XXX not registered" before any funds move.
-//
-// Currency: the SI-TX posting uses a single currency for both legs. The
-// sender's account is always local, so the currency is resolved from it
-// (account-service) unless the caller supplies an explicit "currency" override.
+// CreatePayment stores a payment that waits for the client's code. For a receiver
+// at another bank the amount may also be a string, "receiverAccount" is accepted
+// for "to_account_number", and an explicit "currency" must match the sender's
+// account.
 //
 // CreatePayment godoc
-// @Summary      Create a payment (dispatches intra-bank or inter-bank SI-TX)
-// @Description  Intra-bank receivers (own 3-digit prefix) run the standard payment flow and return 201. Foreign-prefix receivers dispatch to PeerTxService.InitiateOutboundTx and return 202 Accepted with {transaction_id, poll_url, status}. An unregistered destination bank code returns 404 before any debit. Currency is resolved from the sender's account unless an explicit "currency" is supplied.
+// @Summary      Create a payment (inside the bank or to another bank)
+// @Description  Stores the payment as pending_verification; no money moves before POST /me/payments/{id}/execute with a verified challenge. The first three digits of the receiver's account are the code of its bank. A bank that is not registered returns 404.
 // @Tags         payments
 // @Security     BearerAuth
 // @Accept       json
 // @Produce      json
-// @Param        body body interface{} true "Payment request — see TransactionHandler.CreatePayment; optional 'currency' override for cross-bank"
+// @Param        body body interface{} true "Payment request — see TransactionHandler.CreatePayment"
 // @Success      201 {object} map[string]interface{}
-// @Success      202 {object} map[string]interface{}
 // @Failure      400 {object} map[string]interface{}
 // @Failure      404 {object} map[string]interface{}
+// @Failure      409 {object} map[string]interface{}
 // @Failure      500 {object} map[string]interface{}
 // @Router       /api/v3/me/payments [post]
 func (h *PeerTxDispatcherHandler) CreatePayment(c *gin.Context) {
@@ -63,15 +58,16 @@ func (h *PeerTxDispatcherHandler) CreatePayment(c *gin.Context) {
 	}
 	c.Request.Body = io.NopCloser(bytes.NewBuffer(body))
 
-	// Tolerant unmarshal: amount may arrive as a JSON number (intra-bank shape)
-	// or as a string (SI-TX shape). RawMessage lets us forward the right form
-	// per branch. "currency" is an optional cross-bank override.
 	var req struct {
 		FromAccountNumber string          `json:"from_account_number"`
 		ToAccountNumber   string          `json:"to_account_number"`
-		ReceiverAccount   string          `json:"receiverAccount,omitempty"`
-		Amount            json.RawMessage `json:"amount"`
-		Currency          string          `json:"currency,omitempty"`
+		ReceiverAccount   string          `json:"receiverAccount"`
+		Amount            json.RawMessage `json:"amount"` // number or string
+		Currency          string          `json:"currency"`
+		RecipientName     string          `json:"recipient_name"`
+		PaymentCode       string          `json:"payment_code"`
+		ReferenceNumber   string          `json:"reference_number"`
+		PaymentPurpose    string          `json:"payment_purpose"`
 	}
 	if err := json.Unmarshal(body, &req); err != nil {
 		apiError(c, http.StatusBadRequest, ErrValidation, "invalid body")
@@ -81,57 +77,34 @@ func (h *PeerTxDispatcherHandler) CreatePayment(c *gin.Context) {
 	if receiver == "" {
 		receiver = req.ReceiverAccount
 	}
-
-	if len(receiver) >= 3 && receiver[:3] != h.ownBankCode {
-		// Cross-bank payment dispatched via SI-TX.
-		amount := strings.Trim(string(req.Amount), `"`)
-		// Validate the amount up front (positive decimal) so a bad value returns
-		// 400, not a 500 surfaced from the downstream reserve.
-		if amtF, perr := strconv.ParseFloat(amount, 64); perr != nil || amtF <= 0 {
-			apiError(c, http.StatusBadRequest, ErrValidation, "amount must be a positive number")
-			return
-		}
-		if req.FromAccountNumber == "" {
-			apiError(c, http.StatusBadRequest, ErrValidation, "from_account_number is required")
-			return
-		}
-		// The caller must be allowed to spend from the sender account. Its
-		// currency stamps the posting, so the account is resolved only once.
-		fromAcc, aerr := h.tx.accountClient.GetAccountByNumber(c.Request.Context(), &accountpb.GetAccountByNumberRequest{AccountNumber: req.FromAccountNumber})
-		if aerr != nil {
-			handleGRPCError(c, aerr)
-			return
-		}
-		if ownErr := checkSourceAccount(c, fromAcc); ownErr != nil {
-			return // checkSourceAccount already wrote the response
-		}
-		currency := req.Currency
-		if currency == "" {
-			currency = fromAcc.GetCurrencyCode()
-		}
-		resp, err := h.peerTx.InitiateOutboundTx(c.Request.Context(), &transactionpb.SiTxInitiateRequest{
-			FromAccountNumber: req.FromAccountNumber,
-			ToAccountNumber:   receiver,
-			Amount:            amount,
-			Currency:          currency,
-		})
-		if err != nil {
-			handleGRPCError(c, err)
-			return
-		}
-		c.JSON(http.StatusAccepted, gin.H{
-			"transaction_id": resp.GetTransactionId(),
-			"poll_url":       resp.GetPollUrl(),
-			"status":         resp.GetStatus(),
-		})
+	if len(receiver) < 3 || receiver[:3] == h.ownBankCode {
+		h.tx.CreatePayment(c)
 		return
 	}
-	// Intra-bank payment.
-	h.tx.CreatePayment(c)
+
+	amount, err := strconv.ParseFloat(strings.Trim(string(req.Amount), `"`), 64)
+	if err != nil || amount <= 0 {
+		apiError(c, http.StatusBadRequest, ErrValidation, "amount must be a positive number")
+		return
+	}
+	if req.FromAccountNumber == "" {
+		apiError(c, http.StatusBadRequest, ErrValidation, "from_account_number is required")
+		return
+	}
+	h.tx.createPayment(c, createPaymentRequest{
+		FromAccountNumber: req.FromAccountNumber,
+		ToAccountNumber:   receiver,
+		Amount:            amount,
+		RecipientName:     req.RecipientName,
+		PaymentCode:       req.PaymentCode,
+		ReferenceNumber:   req.ReferenceNumber,
+		PaymentPurpose:    req.PaymentPurpose,
+		Currency:          req.Currency,
+	})
 }
 
-// crossBankStatus resolves a cross-bank SI-TX transaction id (the UUID returned
-// by a cross-bank payment's 202 `poll_url`). A numeric id is a normal intra-bank
+// crossBankStatus resolves a cross-bank SI-TX transaction id (the
+// peer_transaction_id of a payment to another bank). A numeric id is a normal intra-bank
 // payment — it returns false so the caller delegates to the intra-bank handler.
 // A non-numeric id is treated as a SI-TX transaction id and resolved via
 // PeerTxService.GetTxStatus; the UUID is unguessable and is only ever handed to
@@ -161,7 +134,7 @@ func (h *PeerTxDispatcherHandler) crossBankStatus(c *gin.Context, id string) boo
 //
 // GetPaymentByID godoc
 // @Summary      Get a payment by ID (or cross-bank SI-TX status by UUID)
-// @Description  Numeric id → intra-bank payment. UUID id (from a cross-bank payment's poll_url) → SI-TX status {transaction_id, status, role, last_action_at, last_error}.
+// @Description  Numeric id → intra-bank payment. UUID id (peer_transaction_id of a payment to another bank) → SI-TX status {transaction_id, status, role, last_action_at, last_error}.
 // @Tags         payments
 // @Security     BearerAuth
 // @Produce      json

@@ -78,7 +78,8 @@ unimplemented requirement variants are marked `NO-ENDPOINT`.
 2. **Cross-bank money send is a PAYMENT, not a transfer.** `POST /api/v3/me/transfers`
    is intra-bank/same-client only and rejects a foreign `to_account_number`.
    Cross-bank dispatch lives in `POST /api/v3/me/payments` (foreign 3-digit prefix
-   → `202 Accepted {transaction_id, poll_url, status}`). Tested via `/me/payments`.
+   → `201 Created`, `pending_verification`); the protocol starts from
+   `POST /api/v3/me/payments/:id/execute`. Tested via `/me/payments`.
 3. **No receiver-side FX; cross-bank is single-currency.** SI-TX postings must
    balance per `asset_id` across banks, so the buyer's/sender's bank cannot
    convert at execution time (Spec §27 "Cross-bank FX limitation", Fix #2). A
@@ -246,15 +247,15 @@ bank. TCs note which harness applies.
 - **Request:** `POST /api/v3/me/payments`
   - Auth: `Bearer <client>`
   - Body: `{"from_account_number":"111…","to_account_number":"222999999999999999","amount":10000.00,"currency":"RSD","recipient_name":"Nikola Petrović"}`
-- **Verification:** full-flow if client self-serves (→ cross-cutting-verification.md) unless `verification.skip`.
-- **Expected:** `202 Accepted` · `{transaction_id:<uuid>, poll_url:"/api/v3/me/payments/<uuid>", status}` · side-effects: **sender debited** 10000 (+ sender-side fee) once COMMIT settles; **receiver credited** 10000 on bank2; outbound row `committed`; `GET /api/v3/me/payments/<uuid>/status` polls to `status:"committed"`; receiver's `222…` balance += 10000 (E2E "račun primaoca treba da se poveća za 10.000 RSD"). Wire: NEW_TX has a balanced negative leg (sender, asset leaves) + positive leg (receiver, asset arrives) — see TC-C5-PROTO-001.
+- **Verification:** full-flow (→ cross-cutting-verification.md): challenge, code, then `POST /api/v3/me/payments/:id/execute`. Without the client's own code nothing is sent (`TestPeerPayment_NeedsTheClientsOwnCode`).
+- **Expected:** `201 Created`, `pending_verification`, `peer_transaction_id:<uuid>`; after `execute` `status:"completed"` · side-effects: **sender debited** 10000 (no fee) once COMMIT settles; **receiver credited** 10000 on bank2; outbound row `committed`; `GET /api/v3/me/payments/<uuid>/status` polls to `status:"committed"`; receiver's `222…` balance += 10000 (E2E "račun primaoca treba da se poveća za 10.000 RSD"). Wire: NEW_TX has a balanced negative leg (sender, asset leaves) + positive leg (receiver, asset arrives) — see TC-C5-PROTO-001.
 - **Negative siblings:** unknown/inactive destination bank code → `404 not_found` (TC-C5-PAY-010); `amount ≤ 0` → `400 validation_error`; `from_account_number` not owned by caller → `403 forbidden` (TC-C5-ADV-001).
 
 #### TC-C5-PAY-002 · Bank B identified by first 3 digits of account number (POSITIVE)
 - **Feature:** Identifikacija banke primaoca po prve 3 cifre · **Spec:** Celina 5 §Plaćanja 1.2; Spec §25 sender side step 1 · **Existing test:** test-app/workflows/sitx_conformance_test.go::TestSITXConformance_OutboundNewTxIsSpecShaped (foreign-prefix `222…` dispatches cross-bank)
 - **Actor:** client on bank1
 - **Request:** `POST /api/v3/me/payments` with `to_account_number` prefix `222…` (peer) vs `111…` (own).
-- **Expected:** prefix `222…` (peer, registered) → `202` cross-bank dispatch; prefix `111…` (own) → `201 Created` intra-bank payment (no SI-TX traffic). The 3-digit prefix is the sole router; no separate "destination bank" field is required.
+- **Expected:** prefix `222…` (peer, registered) → `201`, cross-bank dispatch from `execute`; prefix `111…` (own) → `201 Created` intra-bank payment (no SI-TX traffic). The 3-digit prefix is the sole router; no separate "destination bank" field is required.
 - **Negative siblings:** prefix `333…` (not registered/active) → `404 not_found` before any funds move.
 
 #### TC-C5-PAY-010 · Not-Ready: recipient inactive/nonexistent at Bank B → release reservation + notify (NEGATIVE)
@@ -262,14 +263,14 @@ bank. TCs note which harness applies.
 - **Actor:** client on bank1; Bank B's receiver account is **inactive** (or does not exist).
 - **Preconditions:** peer 222 registered + active; `222…` receiver account inactive on bank2.
 - **Request:** `POST /api/v3/me/payments` to the inactive `222…` account.
-- **Expected:** SI-TX `NEW_TX` → Bank B votes `{"vote":"NO","reasons":[{"reason":"UNACCEPTABLE_ASSET"|"NO_SUCH_ACCOUNT","posting":{…}}]}` · side-effects: Bank A **releases the sender's reservation** (held funds restored to `available_balance`, no debit), outbound row → `rolled_back`, a `ROLLBACK_TX` is sent to Bank B, sender notified of failure (E2E: "uplata otkazana, sredstva refundirana pošiljaocu"; Primer: *"Transakcija nije uspela! Račun primaoca je neaktivan"*). Poll status → `rolled_back`/`failed`.
+- **Expected:** SI-TX `NEW_TX` → Bank B votes `{"vote":"NO","reasons":[{"reason":"UNACCEPTABLE_ASSET"|"NO_SUCH_ACCOUNT","posting":{…}}]}` · side-effects: Bank A **releases the sender's reservation** (held funds restored to `available_balance`, no debit), outbound row → `rolled_back`, a `ROLLBACK_TX` is sent to Bank B, sender notified of failure (E2E: "uplata otkazana, sredstva refundirana pošiljaocu"; Primer: *"Transakcija nije uspela! Račun primaoca je neaktivan"*). `execute` → `409` with the reason; the payment is `failed` (`TestPeerPayment_RefusedPaymentReturnsTheMoney`).
 - **Negative siblings:** nonexistent receiver → NO `NO_SUCH_ACCOUNT`; currency the receiver can't hold → NO `NO_SUCH_ASSET`/`UNACCEPTABLE_ASSET`.
 
 #### TC-C5-PAY-020 · Sender insufficient funds → reject "Nedovoljno sredstava" (NEGATIVE)
 - **Feature:** Odbijanje prenosa kada pošiljalac nema dovoljno sredstava · **Spec:** Celina 5 §Plaćanja 2 (availableBalance check); E2E "Odbijanje prenosa kada pošiljalac nema dovoljno sredstava" · **Existing test:** —
 - **Actor:** client on bank1 with `available_balance = 100 RSD`.
 - **Request:** `POST /api/v3/me/payments` `{from:"111…",to:"222…",amount:200,currency:"RSD"}`
-- **Expected:** `409 business_rule_violation` (insufficient funds; functional-equivalent of *"Nedovoljno sredstava"*) · side-effects: **no reservation placed / no NEW_TX dispatched** (the sender-side `ReserveOutgoing` fails fast, so no money moves and no peer traffic is generated); balance unchanged.
+- **Expected:** `execute` → `409 business_rule_violation` (insufficient funds; functional-equivalent of *"Nedovoljno sredstava"*) · side-effects: **no reservation placed / no NEW_TX dispatched** (the sender-side `ReserveOutgoing` fails fast, so no money moves and no peer traffic is generated); balance unchanged.
 - **Negative siblings:** amount exactly equal to available (boundary) → succeeds (no fee) / `409` if a sender-side fee pushes total over available.
 
 #### TC-C5-PAY-021 · Bank B no response → cancel + refund sender (timeout/abandon) (NEGATIVE)
@@ -277,7 +278,7 @@ bank. TCs note which harness applies.
 - **Actor:** client on bank1; Bank B's `/interbank` returns 5xx / never answers.
 - **Preconditions:** peer 222 registered but its endpoint unreachable.
 - **Request:** `POST /api/v3/me/payments` to `222…`.
-- **Expected:** `202 Accepted` immediately (funds held). On no-YES within the retry budget, the `OutboundReplayCron` (4-attempt cap, 30 s tick) marks the row `failed` and `ReverseOutboundLocal` **releases the hold (refund)**; the `OutgoingReservationTimeoutCron` (TTL `OUTGOING_RESERVATION_TTL`, default 10m) is the final backstop. Poll `…/status` → `failed`/`rolled_back`; sender funds restored, **no debit ever applied**.
+- **Expected:** `execute` → `200`, `status:"processing"` (funds held). On no-YES within the retry budget, the `OutboundReplayCron` (4-attempt cap, 30 s tick) marks the row `failed` and `ReverseOutboundLocal` **releases the hold (refund)**; the `OutgoingReservationTimeoutCron` (TTL `OUTGOING_RESERVATION_TTL`, default 10m) is the final backstop. Poll `…/status` → `failed`/`rolled_back`; sender funds restored, **no debit ever applied**.
 - **Negative siblings:** a late YES racing the timeout — `SettleOutgoing` refuses a non-pending row, so a committed-then-timed-out double-debit cannot occur.
 
 #### TC-C5-PAY-022 · Any-step failure → full rollback + reservation release (NEGATIVE)

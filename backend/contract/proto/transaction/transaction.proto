@@ -84,6 +84,8 @@ message PaymentResponse {
   int64 verification_code_expires_at = 13;
   uint64 client_id = 14; // owner of the payment, used for /api/me ownership checks
   string currency_code = 15;
+  string failure_reason = 16;       // why it failed or was cancelled
+  string peer_transaction_id = 17;  // id in the inter-bank protocol; empty inside the bank
 }
 
 message CreateTransferRequest {
@@ -410,6 +412,9 @@ message SiTxInitiateRequest {
   string to_account_number = 2;
   string amount = 3;
   string currency = 4;
+  // The id the caller has stored for this payment. Repeating a call with the same
+  // id never sends the money twice. Empty: a new id is made.
+  string transaction_id = 5;
 }
 
 message SiTxInitiateResponse {

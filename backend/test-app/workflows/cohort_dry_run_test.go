@@ -3,24 +3,24 @@
 package workflows
 
 import (
-	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
+
+	"github.com/exbanka/test-app/internal/helpers"
 )
 
 // TestCohortDryRun is the SI-TX end-to-end smoke test (Phase 6 of the
 // Celina 5 SI-TX refactor). Exercises the full sender-side flow:
 // admin registers a mock peer bank → activated client posts a
-// foreign-prefix transfer → gateway returns 202 with poll URL →
-// outbound dispatch reaches the mock peer.
+// foreign-prefix payment → approves and executes it → outbound dispatch
+// reaches the mock peer → the payment is completed.
 //
 // Skipped by default; runs only when COHORT_DRY_RUN_PEER env var is
 // set (any non-empty value). Also skips if the gateway isn't running
@@ -40,7 +40,7 @@ func TestCohortDryRun(t *testing.T) {
 	}
 
 	// 1. Boot mock peer bank.
-	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mock, mockURL := newPeerServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/interbank":
 			body, err := io.ReadAll(r.Body)
@@ -74,7 +74,7 @@ func TestCohortDryRun(t *testing.T) {
 		}
 	}))
 	defer mock.Close()
-	t.Logf("mock peer URL: %s", mock.URL)
+	t.Logf("mock peer URL: %s", mockURL)
 
 	// 2. Login as admin.
 	adminC := loginAsAdmin(t)
@@ -83,7 +83,7 @@ func TestCohortDryRun(t *testing.T) {
 	createResp, err := adminC.POST("/api/v3/peer-banks", map[string]interface{}{
 		"bank_code":      "222",
 		"routing_number": 222,
-		"base_url":       mock.URL, // mock listens on /interbank, etc.
+		"base_url":       mockURL, // mock listens on /interbank, etc.
 		"api_token":      "cohort-dry-run-token",
 		"active":         true,
 	})
@@ -120,7 +120,7 @@ func TestCohortDryRun(t *testing.T) {
 	// 5. Initiate a foreign-prefix PAYMENT (cross-bank money sends are payments;
 	// transfers are intra-bank/same-client only). The receiver account number's
 	// 3-digit prefix must be "222" (matching the mock peer's bank_code) so the
-	// gateway dispatches inter-bank via SI-TX.
+	// payment goes to that bank via SI-TX.
 	foreignReceiver := "222999999999999999"
 	transferResp, err := clientC.POST("/api/v3/me/payments", map[string]interface{}{
 		"from_account_number": accountNumber,
@@ -131,26 +131,10 @@ func TestCohortDryRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create cross-bank payment: %v", err)
 	}
-	if transferResp.StatusCode != http.StatusAccepted {
-		t.Fatalf("expected 202 Accepted for foreign-prefix payment, got %d body=%s", transferResp.StatusCode, string(transferResp.RawBody))
-	}
+	helpers.RequireStatus(t, transferResp, http.StatusCreated)
 
-	// 6. Verify response contains a transaction_id and poll URL.
-	txID, ok := transferResp.Body["transaction_id"].(string)
-	if !ok || txID == "" {
-		t.Fatalf("missing transaction_id in response: %+v", transferResp.Body)
-	}
-	pollURL, _ := transferResp.Body["poll_url"].(string)
-	if pollURL == "" || !strings.HasPrefix(pollURL, "/api/v3/me/payments/") {
-		t.Errorf("unexpected poll_url: %q", pollURL)
-	}
-	t.Logf("dispatched tx %s (poll: %s)", txID, pollURL)
-
-	// 7. Allow a brief moment for the gateway's best-effort outbound dispatch
-	// to reach the mock peer. The mock logs each /interbank hit via t.Logf.
-	// (The OutboundReplayCron's 30s tick is a fallback; the synchronous
-	// dispatch path inside InitiateOutboundTx should already have fired.)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	<-ctx.Done()
+	// 6. Approve and execute it; the mock's YES vote completes the payment.
+	paymentID := int(helpers.GetNumberField(t, transferResp, "id"))
+	executePaymentWithCode(t, clientC, paymentID)
+	waitForStatus(t, clientC, fmt.Sprintf("/api/v3/me/payments/%d", paymentID), "completed")
 }

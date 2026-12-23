@@ -450,6 +450,8 @@ type PaymentResponse struct {
 	VerificationCodeExpiresAt int64                  `protobuf:"varint,13,opt,name=verification_code_expires_at,json=verificationCodeExpiresAt,proto3" json:"verification_code_expires_at,omitempty"`
 	ClientId                  uint64                 `protobuf:"varint,14,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"` // owner of the payment, used for /api/me ownership checks
 	CurrencyCode              string                 `protobuf:"bytes,15,opt,name=currency_code,json=currencyCode,proto3" json:"currency_code,omitempty"`
+	FailureReason             string                 `protobuf:"bytes,16,opt,name=failure_reason,json=failureReason,proto3" json:"failure_reason,omitempty"`               // why it failed or was cancelled
+	PeerTransactionId         string                 `protobuf:"bytes,17,opt,name=peer_transaction_id,json=peerTransactionId,proto3" json:"peer_transaction_id,omitempty"` // id in the inter-bank protocol; empty inside the bank
 	unknownFields             protoimpl.UnknownFields
 	sizeCache                 protoimpl.SizeCache
 }
@@ -585,6 +587,20 @@ func (x *PaymentResponse) GetClientId() uint64 {
 func (x *PaymentResponse) GetCurrencyCode() string {
 	if x != nil {
 		return x.CurrencyCode
+	}
+	return ""
+}
+
+func (x *PaymentResponse) GetFailureReason() string {
+	if x != nil {
+		return x.FailureReason
+	}
+	return ""
+}
+
+func (x *PaymentResponse) GetPeerTransactionId() string {
+	if x != nil {
+		return x.PeerTransactionId
 	}
 	return ""
 }
@@ -3333,8 +3349,11 @@ type SiTxInitiateRequest struct {
 	ToAccountNumber   string                 `protobuf:"bytes,2,opt,name=to_account_number,json=toAccountNumber,proto3" json:"to_account_number,omitempty"`
 	Amount            string                 `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
 	Currency          string                 `protobuf:"bytes,4,opt,name=currency,proto3" json:"currency,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// The id the caller has stored for this payment. Repeating a call with the same
+	// id never sends the money twice. Empty: a new id is made.
+	TransactionId string `protobuf:"bytes,5,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SiTxInitiateRequest) Reset() {
@@ -3391,6 +3410,13 @@ func (x *SiTxInitiateRequest) GetAmount() string {
 func (x *SiTxInitiateRequest) GetCurrency() string {
 	if x != nil {
 		return x.Currency
+	}
+	return ""
+}
+
+func (x *SiTxInitiateRequest) GetTransactionId() string {
+	if x != nil {
+		return x.TransactionId
 	}
 	return ""
 }
@@ -4805,7 +4831,7 @@ const file_transaction_transaction_proto_rawDesc = "" +
 	"\n" +
 	"amount_min\x18\b \x01(\tR\tamountMin\x12\x1d\n" +
 	"\n" +
-	"amount_max\x18\t \x01(\tR\tamountMax\"\xbe\x04\n" +
+	"amount_max\x18\t \x01(\tR\tamountMax\"\x95\x05\n" +
 	"\x0fPaymentResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12.\n" +
 	"\x13from_account_number\x18\x02 \x01(\tR\x11fromAccountNumber\x12*\n" +
@@ -4824,7 +4850,9 @@ const file_transaction_transaction_proto_rawDesc = "" +
 	"\ttimestamp\x18\f \x01(\tR\ttimestamp\x12?\n" +
 	"\x1cverification_code_expires_at\x18\r \x01(\x03R\x19verificationCodeExpiresAt\x12\x1b\n" +
 	"\tclient_id\x18\x0e \x01(\x04R\bclientId\x12#\n" +
-	"\rcurrency_code\x18\x0f \x01(\tR\fcurrencyCode\"\x91\x02\n" +
+	"\rcurrency_code\x18\x0f \x01(\tR\fcurrencyCode\x12%\n" +
+	"\x0efailure_reason\x18\x10 \x01(\tR\rfailureReason\x12.\n" +
+	"\x13peer_transaction_id\x18\x11 \x01(\tR\x11peerTransactionId\"\x91\x02\n" +
 	"\x15CreateTransferRequest\x12.\n" +
 	"\x13from_account_number\x18\x01 \x01(\tR\x11fromAccountNumber\x12*\n" +
 	"\x11to_account_number\x18\x02 \x01(\tR\x0ftoAccountNumber\x12\x16\n" +
@@ -5039,12 +5067,13 @@ const file_transaction_transaction_proto_rawDesc = "" +
 	"\x0fidempotence_key\x18\x01 \x01(\v2\x1f.transaction.SiTxIdempotenceKeyR\x0eidempotenceKey\x12$\n" +
 	"\x0epeer_bank_code\x18\x02 \x01(\tR\fpeerBankCode\x12E\n" +
 	"\x0etransaction_id\x18\x03 \x01(\v2\x1e.transaction.SiTxForeignBankIdR\rtransactionId\"\x11\n" +
-	"\x0fSiTxAckResponse\"\xa5\x01\n" +
+	"\x0fSiTxAckResponse\"\xcc\x01\n" +
 	"\x13SiTxInitiateRequest\x12.\n" +
 	"\x13from_account_number\x18\x01 \x01(\tR\x11fromAccountNumber\x12*\n" +
 	"\x11to_account_number\x18\x02 \x01(\tR\x0ftoAccountNumber\x12\x16\n" +
 	"\x06amount\x18\x03 \x01(\tR\x06amount\x12\x1a\n" +
-	"\bcurrency\x18\x04 \x01(\tR\bcurrency\"p\n" +
+	"\bcurrency\x18\x04 \x01(\tR\bcurrency\x12%\n" +
+	"\x0etransaction_id\x18\x05 \x01(\tR\rtransactionId\"p\n" +
 	"\x14SiTxInitiateResponse\x12%\n" +
 	"\x0etransaction_id\x18\x01 \x01(\tR\rtransactionId\x12\x19\n" +
 	"\bpoll_url\x18\x02 \x01(\tR\apollUrl\x12\x16\n" +

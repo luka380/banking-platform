@@ -35,4 +35,7 @@ type Payment struct {
 	Timestamp         time.Time       `gorm:"not null;index:idx_payment_timestamp"`
 	StartedAt         *time.Time      // when the execution started
 	CompletedAt       *time.Time
+	// PeerTransactionID identifies a payment to another bank in the inter-bank
+	// protocol. Empty for payments inside the bank.
+	PeerTransactionID string `gorm:"size:64;not null;default:'';index"`
 }

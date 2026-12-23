@@ -160,6 +160,7 @@ microservices:
       KAFKA_BROKERS: kafka:9092
       EXCHANGE_GRPC_ADDR: "exchange-service:50059"
       VERIFICATION_GRPC_ADDR: "verification-service:50061"
+      INTERBANK_GRPC_ADDR: "interbank-service:50062"
       STOCK_GRPC_ADDR: "stock-service:50060"
       OWN_BANK_CODE: "111"
       INTERBANK_PREPARE_TIMEOUT: "15s"

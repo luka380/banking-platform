@@ -64,6 +64,7 @@ type createPaymentRequest struct {
 	PaymentCode       string  `json:"payment_code"`
 	ReferenceNumber   string  `json:"reference_number"`
 	PaymentPurpose    string  `json:"payment_purpose"`
+	Currency          string  `json:"-"` // set by PeerTxDispatcherHandler; must be the sender's currency
 }
 
 // @Summary      Create payment
@@ -84,7 +85,10 @@ func (h *TransactionHandler) CreatePayment(c *gin.Context) {
 		apiError(c, 400, ErrValidation, err.Error())
 		return
 	}
+	h.createPayment(c, req)
+}
 
+func (h *TransactionHandler) createPayment(c *gin.Context, req createPaymentRequest) {
 	if err := positive("amount", req.Amount); err != nil {
 		apiError(c, 400, ErrValidation, err.Error())
 		return
@@ -106,6 +110,10 @@ func (h *TransactionHandler) CreatePayment(c *gin.Context) {
 		return
 	}
 	if err := checkSourceAccount(c, fromAcc); err != nil {
+		return
+	}
+	if req.Currency != "" && req.Currency != fromAcc.GetCurrencyCode() {
+		apiError(c, http.StatusConflict, ErrBusinessRule, "a payment is made in the currency of the sender's account")
 		return
 	}
 	userID, _ := c.Get("principal_id")
@@ -1045,6 +1053,12 @@ func paymentToJSON(p *transactionpb.PaymentResponse) gin.H {
 		"currency_code":       p.CurrencyCode,
 		"status":              p.Status,
 		"timestamp":           p.Timestamp,
+	}
+	if p.FailureReason != "" {
+		h["failure_reason"] = p.FailureReason
+	}
+	if p.PeerTransactionId != "" {
+		h["peer_transaction_id"] = p.PeerTransactionId
 	}
 	if p.VerificationCodeExpiresAt > 0 {
 		h["verification_code_expires_at"] = p.VerificationCodeExpiresAt

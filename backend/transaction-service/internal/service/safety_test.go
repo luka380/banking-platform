@@ -64,6 +64,16 @@ func (m *mockPaymentRepo) Transition(id uint64, from, to, reason string) (bool, 
 	return false, nil
 }
 
+func (m *mockPaymentRepo) ListProcessingPeer(int) ([]model.Payment, error) {
+	var out []model.Payment
+	for _, p := range m.payments {
+		if p.Status == "processing" && p.PeerTransactionID != "" {
+			out = append(out, *p)
+		}
+	}
+	return out, nil
+}
+
 func (m *mockPaymentRepo) UpdateStatus(id uint64, status string) error {
 	for _, p := range m.payments {
 		if p.ID == id {

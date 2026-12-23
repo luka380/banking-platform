@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/exbanka/api-gateway/internal/handler"
 	accountpb "github.com/exbanka/contract/accountpb"
@@ -58,22 +59,19 @@ func decodeAPIError(t *testing.T, body []byte) (code, message string) {
 }
 
 // TestPeerTxDispatcher_CreatePayment_ForeignFromNotOwned is the regression test
-// for the cross-bank ownership bypass: a client must NOT be able to dispatch a
+// for the cross-bank ownership bypass: a client must NOT be able to create a
 // cross-bank payment debiting an account they don't own. The sender account's
-// owner_id (999) differs from the caller principal (7) → 404, and the SI-TX
-// dispatch must NOT be reached (no money moves).
+// owner_id (999) differs from the caller principal (7) → 404, and nothing is stored.
 func TestPeerTxDispatcher_CreatePayment_ForeignFromNotOwned(t *testing.T) {
-	dispatched := false
-	stubPeerTx := &stubPeerTxClient{
-		initiateFn: func(_ context.Context, _ *transactionpb.SiTxInitiateRequest, _ ...grpc.CallOption) (*transactionpb.SiTxInitiateResponse, error) {
-			dispatched = true
-			return &transactionpb.SiTxInitiateResponse{TransactionId: "tx-should-not-happen"}, nil
-		},
-	}
+	stored := false
+	tx := &stubTransactionClient{createPaymentFn: func(*transactionpb.CreatePaymentRequest) (*transactionpb.PaymentResponse, error) {
+		stored = true
+		return &transactionpb.PaymentResponse{Id: 1}, nil
+	}}
 	acct := &accountFullStub{getByNumFn: func(in *accountpb.GetAccountByNumberRequest) (*accountpb.AccountResponse, error) {
 		return &accountpb.AccountResponse{AccountNumber: in.AccountNumber, CurrencyCode: "RSD", OwnerId: 999}, nil // not the caller (7)
 	}}
-	r := peerTxDispatcherRouter(t, &stubTransactionClient{}, stubPeerTx, "111", acct)
+	r := peerTxDispatcherRouter(t, tx, &stubPeerTxClient{}, "111", acct)
 	req := httptest.NewRequest("POST", "/api/v3/me/payments",
 		strings.NewReader(`{"from_account_number":"111000000000000999","to_account_number":"222999999999999999","amount":"100","currency":"RSD"}`))
 	req.Header.Set("Content-Type", "application/json")
@@ -81,128 +79,63 @@ func TestPeerTxDispatcher_CreatePayment_ForeignFromNotOwned(t *testing.T) {
 	r.ServeHTTP(rec, req)
 
 	require.Equal(t, http.StatusNotFound, rec.Code, "expected 404 for cross-bank payment from a non-owned account; body=%s", rec.Body.String())
-	require.False(t, dispatched, "SI-TX must NOT be dispatched for a non-owned sender account (money-theft vector)")
+	require.False(t, stored, "a payment from a non-owned account must not be stored (money-theft vector)")
 }
 
+// Payments to another bank are stored like any other payment. The inter-bank
+// protocol must not start before the client has approved the payment.
 func TestPeerTxDispatcher_CreatePayment(t *testing.T) {
-	// Standard inter-bank stub: returns a deterministic SiTxInitiateResponse so
-	// tests can assert on transaction_id + poll_url. Tests that delegate to
-	// the intra-bank handler don't reach this stub.
-	stubPeerTx := &stubPeerTxClient{
-		initiateFn: func(_ context.Context, _ *transactionpb.SiTxInitiateRequest, _ ...grpc.CallOption) (*transactionpb.SiTxInitiateResponse, error) {
-			return &transactionpb.SiTxInitiateResponse{
-				TransactionId: "tx-test-1",
-				PollUrl:       "/api/v3/me/payments/tx-test-1",
-				Status:        "pending",
-			}, nil
-		},
+	const from, to = "111000000000000001", "222999999999999999"
+	stored := func(to, code string) *transactionpb.CreatePaymentRequest {
+		return &transactionpb.CreatePaymentRequest{
+			FromAccountNumber: from, ToAccountNumber: to, Amount: "100.0000", PaymentCode: code, ClientId: 7, ClientEmail: "x@y.com",
+		}
 	}
-
 	tests := []struct {
-		name            string
-		body            string
-		expectStatus    int
-		expectDelegated bool
-		expectErrorCode string
-		expectAccepted  bool
+		name       string
+		body       string
+		wantStatus int
+		want       *transactionpb.CreatePaymentRequest // nil: nothing may be stored
 	}{
-		{
-			name:            "intra-bank to_account_number delegates",
-			body:            `{"from_account_number":"111000000000000001","to_account_number":"111000000000000002","amount":100}`,
-			expectStatus:    http.StatusCreated,
-			expectDelegated: true,
-		},
-		{
-			name:            "foreign 3-digit prefix dispatches to PeerTxService and returns 202",
-			body:            `{"from_account_number":"111000000000000001","to_account_number":"222999999999999999","amount":"100","currency":"RSD"}`,
-			expectStatus:    http.StatusAccepted,
-			expectDelegated: false,
-			expectAccepted:  true,
-		},
-		{
-			name:            "foreign without currency dispatches (currency auto-resolved from sender account)",
-			body:            `{"from_account_number":"111000000000000001","to_account_number":"222999999999999999","amount":"100"}`,
-			expectStatus:    http.StatusAccepted,
-			expectDelegated: false,
-			expectAccepted:  true,
-		},
-		{
-			name:            "foreign receiverAccount field dispatches to PeerTxService",
-			body:            `{"from_account_number":"111000000000000001","receiverAccount":"333111111111111111","amount":"100","currency":"RSD"}`,
-			expectStatus:    http.StatusAccepted,
-			expectDelegated: false,
-			expectAccepted:  true,
-		},
-		{
-			name:            "malformed JSON returns 400 validation_error",
-			body:            `{not valid`,
-			expectStatus:    http.StatusBadRequest,
-			expectDelegated: false,
-			expectErrorCode: "validation_error",
-		},
-		{
-			name:            "body missing both fields falls through",
-			body:            `{"amount":100}`,
-			expectStatus:    http.StatusBadRequest,
-			expectDelegated: true,
-		},
-		{
-			name:            "account number shorter than 3 chars falls through, not dispatched",
-			body:            `{"from_account_number":"12","to_account_number":"34","amount":100}`,
-			expectStatus:    http.StatusCreated,
-			expectDelegated: true,
-		},
+		{"inside the bank", `{"from_account_number":"` + from + `","to_account_number":"111000000000000002","amount":100}`, 201, stored("111000000000000002", "289")},
+		{"another bank", `{"from_account_number":"` + from + `","to_account_number":"` + to + `","amount":100,"payment_code":"221"}`, 201, stored(to, "221")},
+		{"another bank, amount as string, currency of the sender", `{"from_account_number":"` + from + `","to_account_number":"` + to + `","amount":"100","currency":"RSD"}`, 201, stored(to, "289")},
+		{"another bank, receiverAccount", `{"from_account_number":"` + from + `","receiverAccount":"` + to + `","amount":"100"}`, 201, stored(to, "289")},
+		{"another bank, another currency", `{"from_account_number":"` + from + `","to_account_number":"` + to + `","amount":"100","currency":"EUR"}`, 409, nil},
+		{"another bank, no sender", `{"to_account_number":"` + to + `","amount":"100"}`, 400, nil},
+		{"another bank, amount zero", `{"from_account_number":"` + from + `","to_account_number":"` + to + `","amount":0}`, 400, nil},
+		{"another bank, bad payment code", `{"from_account_number":"` + from + `","to_account_number":"` + to + `","amount":1,"payment_code":"999"}`, 400, nil},
+		{"malformed JSON", `{not valid`, 400, nil},
+		{"no accounts", `{"amount":100}`, 400, nil},
 	}
-
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			delegated := false
-			tx := &stubTransactionClient{
-				createPaymentFn: func(*transactionpb.CreatePaymentRequest) (*transactionpb.PaymentResponse, error) {
-					delegated = true
-					return &transactionpb.PaymentResponse{Id: 1}, nil
-				},
-			}
-			// Account stub returns a currency so the auto-resolve (no-currency)
-			// foreign case can stamp the SI-TX posting currency. OwnerId matches
-			// the router's caller principal (7) so the ownership gate passes.
+			var got *transactionpb.CreatePaymentRequest
+			tx := &stubTransactionClient{createPaymentFn: func(in *transactionpb.CreatePaymentRequest) (*transactionpb.PaymentResponse, error) {
+				got = in
+				return &transactionpb.PaymentResponse{Id: 1, Status: "pending_verification"}, nil
+			}}
+			peerTx := &stubPeerTxClient{initiateFn: func(context.Context, *transactionpb.SiTxInitiateRequest, ...grpc.CallOption) (*transactionpb.SiTxInitiateResponse, error) {
+				t.Error("the inter-bank protocol was started without a verification code")
+				return nil, nil
+			}}
 			acct := &accountFullStub{getByNumFn: func(in *accountpb.GetAccountByNumberRequest) (*accountpb.AccountResponse, error) {
 				return &accountpb.AccountResponse{AccountNumber: in.AccountNumber, CurrencyCode: "RSD", OwnerId: 7}, nil
 			}}
 
-			r := peerTxDispatcherRouter(t, tx, stubPeerTx, "111", acct)
+			r := peerTxDispatcherRouter(t, tx, peerTx, "111", acct)
 			req := httptest.NewRequest("POST", "/api/v3/me/payments", strings.NewReader(tc.body))
 			req.Header.Set("Content-Type", "application/json")
 			rec := httptest.NewRecorder()
 			r.ServeHTTP(rec, req)
 
-			require.Equal(t, tc.expectStatus, rec.Code, "body=%s response=%s", tc.body, rec.Body.String())
-
-			if tc.expectErrorCode != "" {
-				code, _ := decodeAPIError(t, rec.Body.Bytes())
-				require.Equal(t, tc.expectErrorCode, code)
+			require.Equal(t, tc.wantStatus, rec.Code, rec.Body.String())
+			if tc.want == nil {
+				require.Nil(t, got)
+				return
 			}
-
-			if tc.expectAccepted {
-				var resp struct {
-					TransactionID string `json:"transaction_id"`
-					PollURL       string `json:"poll_url"`
-					Status        string `json:"status"`
-				}
-				require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
-				require.Equal(t, "tx-test-1", resp.TransactionID)
-				require.Equal(t, "/api/v3/me/payments/tx-test-1", resp.PollURL)
-				require.Equal(t, "pending", resp.Status)
-			}
-
-			if tc.expectDelegated {
-				if !delegated {
-					require.NotEqual(t, http.StatusAccepted, rec.Code,
-						"expected fall-through to tx.CreatePayment, got 202")
-				}
-			} else {
-				require.False(t, delegated, "expected NOT to delegate to tx.CreatePayment")
-			}
+			require.True(t, proto.Equal(tc.want, got), "stored %v, want %v", got, tc.want)
+			require.Contains(t, rec.Body.String(), "pending_verification")
 		})
 	}
 }

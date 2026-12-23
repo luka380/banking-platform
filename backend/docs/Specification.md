@@ -2944,10 +2944,13 @@ On success the middleware sets `peer_bank_code` and `peer_routing_number` on the
 **Receiver side** (`HandleCommitTx` / `HandleRollbackTx`): look up idem record. CREDIT side → `account-service.CommitIncoming` / `ReleaseIncoming` on the reservation key. DEBIT (money) side → `account-service.SettleOutgoing` (COMMIT, money leaves) / `ReleaseOutgoing` (ROLLBACK, hold lifted) on each `DebitsJSON` per-posting key. Return 204.
 
 **Sender side** (`InitiateOutboundTx`):
+0. Called by transaction-service from `ExecutePayment`, after the client's code was checked. The payment's `peer_transaction_id` is the idempotence key, so a repeated call returns the existing transaction and never pays twice.
 1. Detect peer routing from receiver-account 3-digit prefix. `peerLookup` reads `peer_banks` table.
-2. Generate UUID idempotence key. Persist `outbound_peer_txs` row in `pending`.
-3. **Reserve-then-settle**: `account-service.ReserveOutgoing(reservation_key="peer-out:<idem>")` to HOLD the sender's funds (AvailableBalance dips, Balance untouched). A failed reserve marks the row `rolled_back` (so the replay cron can't later commit an unfunded transfer).
+2. **Reserve-then-settle**: `account-service.ReserveOutgoing(reservation_key="peer-out:<idem>")` HOLDS the sender's funds (AvailableBalance dips, Balance untouched). A refused hold ends here; nothing is stored or sent.
+3. Persist the `outbound_peer_txs` row in `pending`. The hold comes first, so the replay cron never finds a row without money behind it.
 4. Best-effort dispatch via `sitx.PeerHTTPClient` to peer's `/interbank` (`Message<NEW_TX>`); on YES, follow up with `Message<COMMIT_TX>` then `SettleOutgoing` (money leaves); on NO, `ReleaseOutgoing` (hold lifted). On any error, leave row `pending` and `OutboundReplayCron` resumes (its `LocalCommitFunc`/`LocalReversalFunc` settle/release with the same idempotent keys).
+
+**Copying the result back** (transaction-service, `peer_payment.go`): `ExecutePayment` sets the payment to `processing`, calls `InitiateOutboundTx`, then maps the outbound state to `completed` or `failed` (with `failure_reason`). While the state is open the payment stays `processing`; the job `peer-payment-sync` (every 10 s) reads the state again. A payment whose outbound row was never written (a restart between the two services) is started again with the same key for five minutes, then failed.
 
 **Time-safety backstop**: `OutgoingReservationTimeoutCron` (account-service, TTL `OUTGOING_RESERVATION_TTL`, default 10m) releases any pending `OutgoingReservation` whose peer never sent COMMIT/ROLLBACK. `SettleOutgoing` refuses a non-pending row, so a late COMMIT racing the timeout cannot re-debit.
 

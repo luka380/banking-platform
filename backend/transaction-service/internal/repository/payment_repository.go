@@ -72,6 +72,15 @@ func (r *PaymentRepository) Transition(id uint64, from, to, reason string) (bool
 	return transition(r.db, &model.Payment{}, id, from, to, reason)
 }
 
+// ListProcessingPeer returns payments to other banks that have no final status yet,
+// oldest first.
+func (r *PaymentRepository) ListProcessingPeer(limit int) ([]model.Payment, error) {
+	var payments []model.Payment
+	err := r.db.Where("status = ? AND peer_transaction_id <> ''", "processing").
+		Order("id").Limit(limit).Find(&payments).Error
+	return payments, err
+}
+
 func (r *PaymentRepository) UpdateStatus(id uint64, status string) error {
 	var payment model.Payment
 	if err := r.db.First(&payment, id).Error; err != nil {

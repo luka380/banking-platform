@@ -252,10 +252,10 @@ The following events create an in-app item but send **no email** (the requiremen
 - **Was:** `111111` was accepted for every `code_pull` challenge, on every installation.
 - **Fix:** the fixed code is off. It works only when `VERIFICATION_DEV_CODE` sets it, and verification-service then logs a warning at start. `scripts/init-env.sh` sets it for local use and the integration tests; compose defaults to empty and the Helm charts do not set it. Tests: `verification-service ... TestSubmitCode_DevCodeIsOffByDefault`, `TestSubmitCode_DevCode_Verifies`.
 
-### 7.8 A payment to another bank needs no verification code — **MISSING** · P1 (security)
+### 7.8 A payment to another bank needs no verification code — ✅ **FIXED (2026-12-23)** · was P1 (security)
 - **Wants:** Every payment is confirmed with a code. (Celina 2 "Verifikacioni kod".)
-- **Current:** `POST /me/payments` to another bank starts the inter-bank protocol at once and answers `202`, as the API document describes. Ownership, balance and spending limits are checked, but no code is asked for. Such a payment also has no row in the payment history; it shows up only in the account's activity.
-- **Build:** store the payment first with `pending_verification`, start the protocol from `execute`, and copy the final status back.
+- **Was:** `POST /me/payments` to another bank moved the money at once, without a code, and the payment was missing from the history.
+- **Fix:** the payment is stored as `pending_verification`; `execute` starts the inter-bank protocol after the client's own code, and the result is copied back. A job in transaction-service finishes payments that were interrupted. The messages between the banks did not change. Tests: `transaction-service ... peer_payment_test.go`, `interbank-service ... initiate_repeated_test.go`, `TestPeerPayment_*`.
 
 ---
 
@@ -277,13 +277,13 @@ The following events create an in-app item but send **no email** (the requiremen
 
 ## Summary
 
-Fixed since this list was written: 2.1, 3.4, 4.2, 4.4, 7.1, 7.2, 7.3, 7.7.
+Fixed since this list was written: 2.1, 3.4, 4.2, 4.4, 7.1, 7.2, 7.3, 7.7, 7.8.
 
 Size is the estimated work: **S** up to a day, **M** a few days, **L** more than a week.
 
 | Priority | S | M | L |
 |---|---|---|---|
-| **P1** (defense / money / security) | 1.1, 4.1 | 3.1, 4.3, 7.8 | 6.1 |
+| **P1** (defense / money / security) | 1.1, 4.1 | 3.1, 4.3 | 6.1 |
 | **P2** | 1.2, 1.3, 2.2, 3.2, 4.8, 5.2, 5.3 | 1.4, 1.5, 1.6, 4.5, 4.7, 4.9, 5.1, 6.2, 7.5 | 3.3, 7.4 |
 | **P3** | 2.3, 2.4, 2.5, 4.6, 5.4, 6.3, 6.4 | 7.6, 8.1, 8.2 | |
 

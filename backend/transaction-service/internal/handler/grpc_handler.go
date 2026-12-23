@@ -543,6 +543,8 @@ func paymentToProto(p *model.Payment) *pb.PaymentResponse {
 		PaymentPurpose:    p.PaymentPurpose,
 		CurrencyCode:      p.CurrencyCode,
 		Status:            p.Status,
+		FailureReason:     p.FailureReason,
+		PeerTransactionId: p.PeerTransactionID,
 		Timestamp:         p.Timestamp.Format(time.RFC3339),
 	}
 }

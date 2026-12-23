@@ -12423,7 +12423,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Intra-bank receivers (own 3-digit prefix) run the standard payment flow and return 201. Foreign-prefix receivers dispatch to PeerTxService.InitiateOutboundTx and return 202 Accepted with {transaction_id, poll_url, status}. An unregistered destination bank code returns 404 before any debit. Currency is resolved from the sender's account unless an explicit \"currency\" is supplied.",
+                "description": "Stores the payment as pending_verification; no money moves before POST /me/payments/{id}/execute with a verified challenge. The first three digits of the receiver's account are the code of its bank. A bank that is not registered returns 404.",
                 "consumes": [
                     "application/json"
                 ],
@@ -12433,10 +12433,10 @@ const docTemplate = `{
                 "tags": [
                     "payments"
                 ],
-                "summary": "Create a payment (dispatches intra-bank or inter-bank SI-TX)",
+                "summary": "Create a payment (inside the bank or to another bank)",
                 "parameters": [
                     {
-                        "description": "Payment request — see TransactionHandler.CreatePayment; optional 'currency' override for cross-bank",
+                        "description": "Payment request — see TransactionHandler.CreatePayment",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -12451,13 +12451,6 @@ const docTemplate = `{
                             "additionalProperties": true
                         }
                     },
-                    "202": {
-                        "description": "Accepted",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
@@ -12467,6 +12460,13 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -12547,7 +12547,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Numeric id → intra-bank payment. UUID id (from a cross-bank payment's poll_url) → SI-TX status {transaction_id, status, role, last_action_at, last_error}.",
+                "description": "Numeric id → intra-bank payment. UUID id (peer_transaction_id of a payment to another bank) → SI-TX status {transaction_id, status, role, last_action_at, last_error}.",
                 "produces": [
                     "application/json"
                 ],

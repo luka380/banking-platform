@@ -15,6 +15,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/exbanka/test-app/internal/helpers"
 )
 
 // capturedMsg is a single raw SI-TX envelope the gateway POSTed to the mock
@@ -28,7 +30,7 @@ type capturedMsg struct {
 // integration test (Task 18). It reuses the cohort-dry-run harness shape:
 // register a mock peer bank, stand up an httptest server acting as the foreign
 // bank's /interbank endpoint to CAPTURE the gateway's outbound request, fund an
-// activated client, and post a foreign-prefix payment so the gateway dispatches
+// activated client, and execute a foreign-prefix payment so the bank sends
 // a cross-bank NEW_TX (and, after a YES vote, a COMMIT_TX) to the mock peer.
 //
 // Unlike cohort_dry_run (which only smoke-tests that *a* request arrives), this
@@ -44,8 +46,8 @@ type capturedMsg struct {
 //     NEW_TX transactionId.id, and whose envelope idempotenceKey.locallyGeneratedKey
 //     DIFFERS from the NEW_TX one (per-message unique idempotence key).
 //
-// The gateway dispatches NEW_TX→COMMIT_TX synchronously inside InitiateOutboundTx
-// (transaction-service/internal/handler/peer_tx_grpc_handler.go) when the peer
+// interbank-service sends NEW_TX→COMMIT_TX synchronously inside InitiateOutboundTx
+// (interbank-service/internal/handler/peer_tx_grpc_handler.go) when the peer
 // votes YES, so both messages land on the mock within the same request flow —
 // no replay-cron wait is needed.
 //
@@ -140,7 +142,7 @@ func TestSITXConformance_OutboundNewTxIsSpecShaped(t *testing.T) {
 
 	// 4. Initiate a foreign-prefix PAYMENT (cross-bank money sends are payments).
 	//    The receiver account's 3-digit prefix "222" matches the mock peer's
-	//    bank_code, so the gateway dispatches inter-bank via SI-TX.
+	//    bank_code, so executing it starts the SI-TX protocol.
 	foreignReceiver := "222999999999999999"
 	transferResp, err := clientC.POST("/api/v3/me/payments", map[string]interface{}{
 		"from_account_number": accountNumber,
@@ -151,18 +153,17 @@ func TestSITXConformance_OutboundNewTxIsSpecShaped(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create cross-bank payment: %v", err)
 	}
-	if transferResp.StatusCode != http.StatusAccepted {
-		t.Fatalf("expected 202 Accepted for foreign-prefix payment, got %d body=%s", transferResp.StatusCode, string(transferResp.RawBody))
+	helpers.RequireStatus(t, transferResp, http.StatusCreated)
+	paymentID := int(helpers.GetNumberField(t, transferResp, "id"))
+	mu.Lock()
+	early := len(captured)
+	mu.Unlock()
+	if early != 0 {
+		t.Fatalf("the peer got %d messages before the client approved the payment", early)
 	}
-	txID, _ := transferResp.Body["transaction_id"].(string)
-	if txID == "" {
-		t.Fatalf("missing transaction_id in response: %+v", transferResp.Body)
-	}
-	t.Logf("dispatched tx %s", txID)
+	executePaymentWithCode(t, clientC, paymentID)
 
-	// 5. Wait for the mock peer to have received both NEW_TX and COMMIT_TX. The
-	//    synchronous dispatch fires both within the InitiateOutboundTx call, but
-	//    the gateway returns 202 before/around that, so poll briefly.
+	// 5. Wait for the mock peer to have received both NEW_TX and COMMIT_TX.
 	newTxRaw := waitForCaptured(t, &mu, &captured, "NEW_TX", 10*time.Second)
 	commitRaw := waitForCaptured(t, &mu, &captured, "COMMIT_TX", 10*time.Second)
 
