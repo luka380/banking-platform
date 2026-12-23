@@ -26,7 +26,7 @@ func parseAmount(t *testing.T, s string) float64 {
 func TestPayment_BetweenCurrencies(t *testing.T) {
 	adminC := loginAsAdmin(t)
 	_, from, sender, _ := setupActivatedClient(t, adminC)
-	_, _, to, recipient, _ := setupActivatedClientWithForeignAccount(t, adminC, "EUR")
+	_, _, to, _, _ := setupActivatedClientWithForeignAccount(t, adminC, "EUR")
 	req := map[string]interface{}{"from_account_number": from, "to_account_number": to, "amount": 11700}
 
 	preview, err := sender.POST("/api/v3/me/payments/preview", req)
@@ -73,7 +73,7 @@ func TestPayment_BetweenCurrencies(t *testing.T) {
 	if got := fromBefore - getAccountBalance(t, adminC, from); math.Abs(got-debit) > 0.001 {
 		t.Errorf("the sender paid %v, want %v", got, debit)
 	}
-	if got := getAccountBalance(t, recipient, to) - toBefore; math.Abs(got-received) > 0.001 {
+	if got := getAccountBalance(t, adminC, to) - toBefore; math.Abs(got-received) > 0.001 {
 		t.Errorf("the recipient got %v, want %v", got, received)
 	}
 }
