@@ -69,8 +69,7 @@ describe('Celina3 - Takse', () => {
     cy.loginAsEmployee('/admin/tax')
     cy.wait('@getTaxRecords')
 
-    // fixture includes one client and one actuary — scope to table to avoid the
-    // RoleSwitcher tabs in AppLayout's header
+    // fixture includes one client and one actuary
     cy.get('table').contains('Client').should('be.visible')
     cy.get('table').contains('Actuary').should('be.visible')
   })

@@ -1,2 +1,50 @@
-# EXBanka-1-Frontend
->>>>>>> origin/main
+# Banking Platform Web
+
+Web client for a bank: accounts, cards, payments, loans, currency exchange, securities and OTC
+trading, for both clients and employees. Built as a university team project on top of
+the banking platform backend.
+
+**Stack:** React 19, TypeScript, Vite, Redux Toolkit, TanStack Query, Tailwind CSS, Jest, Cypress.
+
+## Run it
+
+You need Node 22 or newer and a running backend.
+
+```bash
+npm ci
+```
+
+```bash
+npm run dev
+```
+
+The app opens at `http://localhost:5173`. Log in with the admin email and password from the
+backend's `.env`.
+
+## Configuration
+
+No secrets are needed. Everything prefixed `VITE_` ends up in the public JavaScript bundle, so never
+put a password or key there.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `VITE_API_HOST` | `http://localhost:8080` | Backend used until the user picks another one |
+| `VITE_API_VERSION` | `v3` | REST API version |
+
+Set them in `.env.local`, which git ignores, or as environment variables at build time. See
+`.env.example`.
+
+## Checks
+
+| Command | What it does |
+|---|---|
+| `npm test` | Unit and component tests |
+| `npm run lint` | ESLint |
+| `npm run build` | Type check and production build |
+| `npm run cy:run` | Cypress end-to-end tests |
+
+## Team
+
+Built by a student team at RAF, Belgrade. The original repository is
+[RAF-SI-2025/EXBanka-1-Frontend](https://github.com/RAF-SI-2025/EXBanka-1-Frontend). I worked mainly
+on the API layer, OTC options, cards, accounts, authentication and notifications.
