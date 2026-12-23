@@ -54,6 +54,12 @@ func (f *fakeFundAccountClient) addAccount(id uint64, accountNumber string, bala
 	}
 }
 
+// setOwner makes the account usable by a client in the given currency.
+func (f *fakeFundAccountClient) setOwner(id, clientID uint64, currency string) {
+	f.accounts[id].OwnerId = clientID
+	f.accounts[id].CurrencyCode = currency
+}
+
 func (f *fakeFundAccountClient) GetAccount(_ context.Context, in *accountpb.GetAccountRequest) (*accountpb.AccountResponse, error) {
 	f.getAccountCalls++
 	if f.failGetAccount != nil {
@@ -175,6 +181,7 @@ func newInvestSagaFixture(t *testing.T) *investSagaFixture {
 	}
 	accounts.addAccount(4001, "FUND", "10000")
 	accounts.addAccount(5001, "USER", "5000")
+	accounts.setOwner(5001, 99, "RSD")
 
 	return &investSagaFixture{
 		svc: svc, repo: repo, contribs: contribs, pos: positions, holdings: holdings,
@@ -234,6 +241,7 @@ func TestInvestSaga_BelowMinimum_RejectedWithoutSideEffects(t *testing.T) {
 
 func TestInvestSaga_CrossCurrency_PopulatesFxRate(t *testing.T) {
 	fx := newInvestSagaFixture(t)
+	fx.accounts.setOwner(5001, 99, "EUR")
 	fx.exch.rate = "117"
 	fx.exch.convert = "5850"
 	out, err := fx.svc.Invest(context.Background(), InvestInput{
@@ -305,5 +313,35 @@ func TestInvestSaga_CreditFundFails_RefundsSource(t *testing.T) {
 	rows, _, _ := fx.contribs.ListByFund(fx.fund.ID, 1, 10)
 	if len(rows) != 1 || rows[0].Status != model.FundContributionStatusFailed {
 		t.Errorf("contribution: %+v", rows)
+	}
+}
+
+// The source account must belong to the investor and be in the declared
+// currency; otherwise 50 RSD could be declared as 50 EUR.
+func TestInvest_SourceAccountMustMatchInvestorAndCurrency(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		owner    uint64
+		currency string
+		want     error
+	}{
+		{"account of another client", 98, "EUR", ErrFundAccountNotFound},
+		{"account in another currency", 99, "RSD", ErrFundCurrencyMismatch},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newInvestSagaFixture(t)
+			fx.exch.rate, fx.exch.convert = "117", "5850"
+			fx.accounts.setOwner(5001, tc.owner, tc.currency)
+			_, err := fx.svc.Invest(context.Background(), InvestInput{
+				FundID: fx.fund.ID, ActorUserID: 99, ActorSystemType: "client",
+				SourceAccountID: 5001, Amount: decimal.NewFromInt(50), Currency: "EUR",
+			})
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("got %v, want %v", err, tc.want)
+			}
+			if len(fx.accounts.debitCalls)+len(fx.accounts.creditCalls) != 0 {
+				t.Error("no money may move")
+			}
+		})
 	}
 }

@@ -204,6 +204,14 @@ var (
 	// ErrFundExceedsPosition — redemption exceeds the contributor's position.
 	ErrFundExceedsPosition = svcerr.New(codes.InvalidArgument, "redemption exceeds position")
 
+	// ErrFundAccountNotFound — the account does not belong to the investor. Same
+	// answer as for a missing account, so existence does not leak.
+	ErrFundAccountNotFound = svcerr.New(codes.NotFound, "account not found")
+
+	// ErrFundCurrencyMismatch — the account is not in the currency the money is
+	// counted in; debiting or crediting it would change the value.
+	ErrFundCurrencyMismatch = svcerr.New(codes.InvalidArgument, "the account is in a different currency")
+
 	// ErrFundInvalidInput — fund payload validation failed (name length,
 	// negative minimum, etc.).
 	ErrFundInvalidInput = svcerr.New(codes.InvalidArgument, "invalid fund input")

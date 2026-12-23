@@ -80,6 +80,7 @@ func newRedeemFixture(t *testing.T, settings FundSettings, withBankFn bool) *red
 	}
 	accounts.addAccount(4001, "FUND", "10000")
 	accounts.addAccount(5001, "USER", "0")
+	accounts.setOwner(5001, 99, "RSD")
 	accounts.addAccount(9001, "BANK-RSD", "0")
 
 	return &redeemFixture{svc: svc, repo: repo, pos: positions, accounts: accounts, fund: fund}
@@ -217,5 +218,34 @@ func TestRedeem_InsufficientCash_NoLiquidationWired(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatalf("expected error on insufficient cash without liquidation wired")
+	}
+}
+
+// A redemption is paid in RSD without conversion, and only to the investor.
+func TestRedeem_TargetAccountMustBeInvestorsRSDAccount(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		owner    uint64
+		currency string
+		want     error
+	}{
+		{"account of another client", 98, "RSD", ErrFundAccountNotFound},
+		{"account in another currency", 99, "USD", ErrFundCurrencyMismatch},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newRedeemFixture(t, nil, false)
+			seedPosition(t, fx.pos, fx.fund.ID, 99, decimal.NewFromInt(1000))
+			fx.accounts.setOwner(5001, tc.owner, tc.currency)
+			_, err := fx.svc.Redeem(context.Background(), RedeemInput{
+				FundID: fx.fund.ID, ActorUserID: 99, ActorSystemType: "client",
+				AmountRSD: decimal.NewFromInt(400), TargetAccountID: 5001,
+			})
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("got %v, want %v", err, tc.want)
+			}
+			if len(fx.accounts.debitCalls)+len(fx.accounts.creditCalls) != 0 {
+				t.Error("no money may move")
+			}
+		})
 	}
 }

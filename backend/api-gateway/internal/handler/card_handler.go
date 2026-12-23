@@ -552,6 +552,15 @@ func (h *CardHandler) CreateCardRequest(c *gin.Context) {
 		return
 	}
 
+	acct, err := h.accountClient.GetAccountByNumber(c.Request.Context(), &accountpb.GetAccountByNumberRequest{AccountNumber: body.AccountNumber})
+	if err != nil {
+		handleGRPCError(c, err)
+		return
+	}
+	if err := enforceOwnership(c, acct.GetOwnerId()); err != nil {
+		return
+	}
+
 	resp, err := h.cardRequestClient.CreateCardRequest(c.Request.Context(), &cardpb.CreateCardRequestRequest{
 		ClientId:      uint64(userID),
 		AccountNumber: body.AccountNumber,

@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/exbanka/api-gateway/internal/middleware"
+	accountpb "github.com/exbanka/contract/accountpb"
 	stockpb "github.com/exbanka/contract/stockpb"
 )
 
@@ -15,6 +16,7 @@ type OptionsV2Handler struct {
 	secClient  stockpb.SecurityGRPCServiceClient
 	ordClient  stockpb.OrderGRPCServiceClient
 	portClient stockpb.PortfolioGRPCServiceClient
+	accounts   accountpb.AccountServiceClient
 }
 
 // NewOptionsV2Handler constructs an OptionsV2Handler.
@@ -24,6 +26,13 @@ func NewOptionsV2Handler(
 	port stockpb.PortfolioGRPCServiceClient,
 ) *OptionsV2Handler {
 	return &OptionsV2Handler{secClient: sec, ordClient: ord, portClient: port}
+}
+
+// WithAccounts wires account-service, used to check that the account of an
+// option order may be used by the caller.
+func (h *OptionsV2Handler) WithAccounts(accounts accountpb.AccountServiceClient) *OptionsV2Handler {
+	h.accounts = accounts
+	return h
 }
 
 type createOptionOrderRequest struct {
@@ -102,6 +111,11 @@ func (h *OptionsV2Handler) CreateOrder(c *gin.Context) {
 	}
 
 	identity := c.MustGet("identity").(*middleware.ResolvedIdentity)
+	if h.accounts != nil {
+		if err := ResolveAndCheckAccount(c, h.accounts, identity, req.AccountID, 0); err != nil {
+			return
+		}
+	}
 
 	createReq := &stockpb.CreateOrderRequest{
 		UserId:     ownerToLegacyUserID(identity.OwnerID),

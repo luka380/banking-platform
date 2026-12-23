@@ -350,6 +350,21 @@ func TestCard_CreateCardRequest_Success(t *testing.T) {
 	require.Equal(t, http.StatusCreated, rec.Code)
 }
 
+func TestCard_CreateCardRequest_ForeignAccount_NotFound(t *testing.T) {
+	h := handler.NewCardHandler(&stubCardClient{}, &stubVirtualCardClient{}, &stubCardRequestClient{}, accountsOwnedBy(999))
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.POST("/cards/requests", func(c *gin.Context) {
+		c.Set("principal_id", int64(7))
+		c.Set("principal_type", "client")
+	}, h.CreateCardRequest)
+	req := httptest.NewRequest("POST", "/cards/requests", strings.NewReader(`{"account_number":"265-1-00","card_brand":"visa"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusNotFound, rec.Code)
+}
+
 func TestCard_CreateCardRequest_BadBrand(t *testing.T) {
 	h := handler.NewCardHandler(&stubCardClient{}, &stubVirtualCardClient{}, &stubCardRequestClient{}, &accountFullStub{})
 	r := cardRouter(h)

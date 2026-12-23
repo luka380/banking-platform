@@ -24,10 +24,11 @@ import (
 
 type mockAccountClientForRequest struct {
 	currency string // currency returned by GetAccountByNumber
+	ownerID  uint64
 }
 
 func (m *mockAccountClientForRequest) GetAccountByNumber(_ context.Context, req *accountpb.GetAccountByNumberRequest, _ ...grpc.CallOption) (*accountpb.AccountResponse, error) {
-	return &accountpb.AccountResponse{AccountNumber: req.AccountNumber, CurrencyCode: m.currency}, nil
+	return &accountpb.AccountResponse{AccountNumber: req.AccountNumber, OwnerId: m.ownerID, CurrencyCode: m.currency}, nil
 }
 func (m *mockAccountClientForRequest) UpdateBalance(_ context.Context, _ *accountpb.UpdateBalanceRequest, _ ...grpc.CallOption) (*accountpb.AccountResponse, error) {
 	return &accountpb.AccountResponse{}, nil
@@ -221,7 +222,7 @@ func TestCreateLoanRequest_InvalidRepaymentPeriod_Cash(t *testing.T) {
 
 func TestCreateLoanRequest_AccountCurrencyMismatch(t *testing.T) {
 	// Account returns EUR but loan requests RSD
-	accountClient := &mockAccountClientForRequest{currency: "EUR"}
+	accountClient := &mockAccountClientForRequest{currency: "EUR", ownerID: 1}
 	svc, _ := buildLoanRequestSvc(t, accountClient)
 	req := &model.LoanRequest{
 		ClientID: 1, LoanType: "cash", InterestType: "fixed",
@@ -231,6 +232,16 @@ func TestCreateLoanRequest_AccountCurrencyMismatch(t *testing.T) {
 	err := svc.CreateLoanRequest(req)
 	require.Error(t, err)
 	assert.True(t, errors.Is(err, ErrCurrencyMismatch))
+}
+
+func TestCreateLoanRequest_ForeignAccount(t *testing.T) {
+	svc, _ := buildLoanRequestSvc(t, &mockAccountClientForRequest{currency: "RSD", ownerID: 2})
+	err := svc.CreateLoanRequest(&model.LoanRequest{
+		ClientID: 1, LoanType: "cash", InterestType: "fixed",
+		Amount: decimal.NewFromInt(100000), CurrencyCode: "RSD",
+		RepaymentPeriod: 12, AccountNumber: "ACC-009", Status: "pending",
+	})
+	require.ErrorIs(t, err, ErrAccountNotOwned)
 }
 
 func TestCreateLoanRequest_InvalidLoanType(t *testing.T) {

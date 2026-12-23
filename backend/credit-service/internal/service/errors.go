@@ -45,6 +45,10 @@ var (
 	// given loan type.
 	ErrInvalidRepaymentPeriod = svcerr.New(codes.InvalidArgument, "invalid repayment period for loan type")
 
+	// ErrAccountNotOwned — the account belongs to another client. Same answer as
+	// for a missing account, so existence does not leak.
+	ErrAccountNotOwned = svcerr.New(codes.NotFound, "account not found")
+
 	// ErrCurrencyMismatch — loan currency does not match account currency.
 	ErrCurrencyMismatch = svcerr.New(codes.InvalidArgument, "loan currency does not match account currency")
 

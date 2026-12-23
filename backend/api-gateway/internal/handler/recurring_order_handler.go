@@ -9,15 +9,24 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/exbanka/api-gateway/internal/middleware"
+	accountpb "github.com/exbanka/contract/accountpb"
 	stockpb "github.com/exbanka/contract/stockpb"
 )
 
 type RecurringOrderHandler struct {
-	client stockpb.RecurringOrderServiceClient
+	client   stockpb.RecurringOrderServiceClient
+	accounts accountpb.AccountServiceClient
 }
 
 func NewRecurringOrderHandler(client stockpb.RecurringOrderServiceClient) *RecurringOrderHandler {
 	return &RecurringOrderHandler{client: client}
+}
+
+// WithAccounts wires account-service, used to check that the account in a new
+// template may be used by the caller.
+func (h *RecurringOrderHandler) WithAccounts(accounts accountpb.AccountServiceClient) *RecurringOrderHandler {
+	h.accounts = accounts
+	return h
 }
 
 type createRecurringOrderRequest struct {
@@ -72,6 +81,11 @@ func (h *RecurringOrderHandler) Create(c *gin.Context) {
 		}
 	}
 	identity := c.MustGet("identity").(*middleware.ResolvedIdentity)
+	if h.accounts != nil {
+		if err := ResolveAndCheckAccount(c, h.accounts, identity, req.AccountID, 0); err != nil {
+			return
+		}
+	}
 	resp, err := h.client.CreateOrder(c.Request.Context(), &stockpb.CreateRecurringOrderRequest{
 		OwnerType:     identity.OwnerType,
 		OwnerId:       derefU64(identity.OwnerID),

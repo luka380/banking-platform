@@ -169,6 +169,10 @@ func (s *LoanRequestService) CreateLoanRequest(req *model.LoanRequest) error {
 			return fmt.Errorf("CreateLoanRequest(account=%s) verify: %v: %w",
 				req.AccountNumber, err, ErrAccountVerificationFailed)
 		}
+		// The loan is paid to this account and its installments are taken from it.
+		if account.OwnerId != req.ClientID {
+			return fmt.Errorf("CreateLoanRequest(account=%s, client=%d): %w", req.AccountNumber, req.ClientID, ErrAccountNotOwned)
+		}
 		if account.CurrencyCode != req.CurrencyCode {
 			return fmt.Errorf("CreateLoanRequest(loan_currency=%s, account_currency=%s): %w",
 				req.CurrencyCode, account.CurrencyCode, ErrCurrencyMismatch)

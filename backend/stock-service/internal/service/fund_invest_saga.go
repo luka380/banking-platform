@@ -104,6 +104,9 @@ func (s *FundService) Invest(ctx context.Context, in InvestInput) (*model.FundCo
 	if err != nil {
 		return nil, fmt.Errorf("get source account: %w", err)
 	}
+	if err := checkInvestorAccount(srcAcct, posOwnerType, posOwnerID, in.Currency); err != nil {
+		return nil, err
+	}
 	fundAcct, err := s.accounts.GetAccount(ctx, &accountpb.GetAccountRequest{Id: fund.RSDAccountID})
 	if err != nil {
 		return nil, fmt.Errorf("get fund account: %w", err)

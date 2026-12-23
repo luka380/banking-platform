@@ -52,6 +52,7 @@ func newRecoveryFix(t *testing.T) *recoveryFix {
 	}
 	accounts.addAccount(4001, "FUND", "10000")
 	accounts.addAccount(5001, "USER", "5000")
+	accounts.setOwner(5001, 99, "RSD")
 
 	return &recoveryFix{svc: svc, contribs: contribs, pos: positions, holdings: holdings, saga: saga, accounts: accounts, fund: fund}
 }

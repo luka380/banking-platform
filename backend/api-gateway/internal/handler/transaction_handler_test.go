@@ -62,6 +62,59 @@ func newTxHandler(tx *stubTransactionClient, fee *stubFeeClient, acct *accountFu
 	return handler.NewTransactionHandler(tx, fee, acct, ex)
 }
 
+// accountsOwnedBy returns an account client in which every account is an RSD
+// account of the given client.
+func accountsOwnedBy(clientID uint64) *accountFullStub {
+	return &accountFullStub{
+		getFn: func(in *accountpb.GetAccountRequest) (*accountpb.AccountResponse, error) {
+			return &accountpb.AccountResponse{Id: in.Id, OwnerId: clientID, CurrencyCode: "RSD"}, nil
+		},
+		getByNumFn: func(in *accountpb.GetAccountByNumberRequest) (*accountpb.AccountResponse, error) {
+			return &accountpb.AccountResponse{AccountNumber: in.AccountNumber, OwnerId: clientID, CurrencyCode: "RSD"}, nil
+		},
+	}
+}
+
+// Nobody may move money out of an account that is not theirs: a client gets 404
+// for another client's account, an employee may only use the bank's own accounts.
+func TestTx_MoneyOut_OnlyFromOwnAccount(t *testing.T) {
+	const bank = 1_000_000_000
+	for _, tc := range []struct {
+		name      string
+		principal string
+		owner     uint64
+		want      int
+	}{
+		{"client, own account", "client", 7, http.StatusCreated},
+		{"client, foreign account", "client", 8, http.StatusNotFound},
+		{"employee with the client's id, client account", "employee", 7, http.StatusForbidden},
+		{"employee, bank account", "employee", bank, http.StatusCreated},
+	} {
+		for _, path := range []string{"/api/v2/me/payments", "/api/v2/me/transfers"} {
+			t.Run(tc.name+" "+path, func(t *testing.T) {
+				sent := false
+				tx := &stubTransactionClient{
+					createPaymentFn: func(*transactionpb.CreatePaymentRequest) (*transactionpb.PaymentResponse, error) {
+						sent = true
+						return &transactionpb.PaymentResponse{Id: 1}, nil
+					},
+					createTransferFn: func(*transactionpb.CreateTransferRequest) (*transactionpb.TransferResponse, error) {
+						sent = true
+						return &transactionpb.TransferResponse{Id: 1}, nil
+					},
+				}
+				r := transactionRouter(newTxHandler(tx, &stubFeeClient{}, accountsOwnedBy(tc.owner), &stubExchangeClient{}), tc.principal, 7)
+				req := httptest.NewRequest("POST", path, strings.NewReader(`{"from_account_number":"1","to_account_number":"2","amount":100}`))
+				req.Header.Set("Content-Type", "application/json")
+				rec := httptest.NewRecorder()
+				r.ServeHTTP(rec, req)
+				require.Equal(t, tc.want, rec.Code, rec.Body.String())
+				require.Equal(t, tc.want == http.StatusCreated, sent)
+			})
+		}
+	}
+}
+
 func TestTx_CreatePayment_Success(t *testing.T) {
 	tx := &stubTransactionClient{
 		createPaymentFn: func(req *transactionpb.CreatePaymentRequest) (*transactionpb.PaymentResponse, error) {
@@ -71,7 +124,7 @@ func TestTx_CreatePayment_Success(t *testing.T) {
 			return &transactionpb.PaymentResponse{Id: 99}, nil
 		},
 	}
-	h := newTxHandler(tx, &stubFeeClient{}, &accountFullStub{}, &stubExchangeClient{})
+	h := newTxHandler(tx, &stubFeeClient{}, accountsOwnedBy(7), &stubExchangeClient{})
 	r := transactionRouter(h, "client", 7)
 	body := `{"from_account_number":"1234","to_account_number":"5678","amount":100}`
 	req := httptest.NewRequest("POST", "/api/v2/me/payments", strings.NewReader(body))
@@ -246,7 +299,7 @@ func TestTx_ExecutePayment_BadID(t *testing.T) {
 func TestTx_CreateTransfer_Success(t *testing.T) {
 	acct := &accountFullStub{
 		getByNumFn: func(req *accountpb.GetAccountByNumberRequest) (*accountpb.AccountResponse, error) {
-			return &accountpb.AccountResponse{AccountNumber: req.AccountNumber, CurrencyCode: "RSD"}, nil
+			return &accountpb.AccountResponse{AccountNumber: req.AccountNumber, OwnerId: 7, CurrencyCode: "RSD"}, nil
 		},
 	}
 	tx := &stubTransactionClient{

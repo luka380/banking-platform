@@ -7,15 +7,24 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/exbanka/api-gateway/internal/middleware"
+	accountpb "github.com/exbanka/contract/accountpb"
 	stockpb "github.com/exbanka/contract/stockpb"
 )
 
 type RecurringFundHandler struct {
-	client stockpb.RecurringFundServiceClient
+	client   stockpb.RecurringFundServiceClient
+	accounts accountpb.AccountServiceClient
 }
 
 func NewRecurringFundHandler(client stockpb.RecurringFundServiceClient) *RecurringFundHandler {
 	return &RecurringFundHandler{client: client}
+}
+
+// WithAccounts wires account-service, used to check that the account in a new
+// template may be used by the caller.
+func (h *RecurringFundHandler) WithAccounts(accounts accountpb.AccountServiceClient) *RecurringFundHandler {
+	h.accounts = accounts
+	return h
 }
 
 type createRecurringFundRequest struct {
@@ -52,6 +61,16 @@ func (h *RecurringFundHandler) Create(c *gin.Context) {
 	if clientID == 0 {
 		apiError(c, http.StatusForbidden, ErrForbidden, "only clients can create recurring fund investments")
 		return
+	}
+	if h.accounts != nil {
+		acct, err := h.accounts.GetAccount(c.Request.Context(), &accountpb.GetAccountRequest{Id: req.SourceAccountID})
+		if err != nil {
+			handleGRPCError(c, err)
+			return
+		}
+		if err := enforceOwnership(c, acct.GetOwnerId()); err != nil {
+			return
+		}
 	}
 	resp, err := h.client.Create(c.Request.Context(), &stockpb.CreateRecurringFundRequest{
 		ClientId:        clientID,

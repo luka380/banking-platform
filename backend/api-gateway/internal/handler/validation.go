@@ -176,6 +176,21 @@ func enforceOwnership(c *gin.Context, ownerID uint64) error {
 	return nil
 }
 
+// checkSourceAccount verifies that the caller may move money out of acct: a
+// client only out of its own account (404 otherwise, see enforceOwnership), an
+// employee only out of a bank account.
+func checkSourceAccount(c *gin.Context, acct *accountpb.AccountResponse) error {
+	if err := enforceOwnership(c, acct.GetOwnerId()); err != nil {
+		return err
+	}
+	isBank := acct.GetAccountKind() == "bank" || acct.GetOwnerId() == bankSentinelOwnerID
+	if c.GetString("principal_type") == "employee" && !isBank {
+		apiError(c, http.StatusForbidden, ErrForbidden, "employees may only use bank accounts")
+		return fmt.Errorf("account %d is not a bank account", acct.GetId())
+	}
+	return nil
+}
+
 // bankSentinelOwnerID is the owner_id account-service stamps on bank-owned
 // accounts (mirrors account-service's is_bank_account sentinel).
 const bankSentinelOwnerID uint64 = 1_000_000_000

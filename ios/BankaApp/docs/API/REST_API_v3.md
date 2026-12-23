@@ -6025,9 +6025,9 @@ Invest money into a fund. Runs the invest saga: `debit_source` → `credit_fund_
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `source_account_id` | uint64 | Yes | Account to debit |
+| `source_account_id` | uint64 | Yes | Account to debit; must belong to the investor |
 | `amount` | string (decimal) | Yes | Amount in `currency` |
-| `currency` | string | Yes | ISO code of `amount` (e.g. `RSD`, `EUR`) |
+| `currency` | string | Yes | ISO code of `amount` (e.g. `RSD`, `EUR`); must be the currency of the source account |
 | `on_behalf_of_type` | string | No | `self` (default — caller's position) or `bank` (employee invests for the bank) |
 
 **Response 201:**
@@ -6067,7 +6067,7 @@ Redeem money out of a fund. Runs the redeem saga: `debit_fund` (amount + fee) �
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `amount_rsd` | string (decimal) | Yes | Amount to redeem in RSD |
-| `target_account_id` | uint64 | Yes | Account that receives the proceeds |
+| `target_account_id` | uint64 | Yes | RSD account of the investor that receives the proceeds |
 | `on_behalf_of_type` | string | No | `self` (default) or `bank` |
 
 **Response 201:**

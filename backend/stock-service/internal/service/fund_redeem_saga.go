@@ -77,6 +77,15 @@ func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundCo
 		return nil, fmt.Errorf("amount_rsd exceeds position contribution (mark-to-market reads not yet wired): %w", ErrFundExceedsPosition)
 	}
 
+	targetAcct, err := s.accounts.GetAccount(ctx, &accountpb.GetAccountRequest{Id: in.TargetAccountID})
+	if err != nil {
+		return nil, fmt.Errorf("get target account: %w", err)
+	}
+	// The fund pays out in RSD without conversion.
+	if err := checkInvestorAccount(targetAcct, posOwnerType, posOwnerID, "RSD"); err != nil {
+		return nil, err
+	}
+
 	feeRSD := decimal.Zero
 	// Only client owners pay redemption fees; the bank as owner exits free.
 	if posOwnerType == model.OwnerClient && s.settings != nil {
@@ -104,11 +113,6 @@ func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundCo
 		if err != nil {
 			return nil, fmt.Errorf("get fund account post-liquidation: %w", err)
 		}
-	}
-
-	targetAcct, err := s.accounts.GetAccount(ctx, &accountpb.GetAccountRequest{Id: in.TargetAccountID})
-	if err != nil {
-		return nil, fmt.Errorf("get target account: %w", err)
 	}
 
 	var bankRSDAcctNo string

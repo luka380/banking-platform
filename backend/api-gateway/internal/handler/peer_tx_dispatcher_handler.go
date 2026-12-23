@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	accountpb "github.com/exbanka/contract/accountpb"
 	transactionpb "github.com/exbanka/contract/transactionpb"
 )
 
@@ -94,24 +95,19 @@ func (h *PeerTxDispatcherHandler) CreatePayment(c *gin.Context) {
 			apiError(c, http.StatusBadRequest, ErrValidation, "from_account_number is required")
 			return
 		}
-		// OWNERSHIP GATE: the caller must own the sender account (or, as an
-		// employee, the middleware permission gates them). Without this, any
-		// authenticated client could dispatch a cross-bank payment debiting
-		// ANOTHER client's account — the intra-bank path enforces this in the
-		// service via ClientId, but the SI-TX dispatch does not. Resolve the
-		// account once: its owner_id gates ownership AND its currency stamps the
-		// posting (saving a second lookup).
-		ownerID, acctCurrency, oerr := h.tx.AccountOwner(c.Request.Context(), req.FromAccountNumber)
-		if oerr != nil {
-			handleGRPCError(c, oerr)
+		// The caller must be allowed to spend from the sender account. Its
+		// currency stamps the posting, so the account is resolved only once.
+		fromAcc, aerr := h.tx.accountClient.GetAccountByNumber(c.Request.Context(), &accountpb.GetAccountByNumberRequest{AccountNumber: req.FromAccountNumber})
+		if aerr != nil {
+			handleGRPCError(c, aerr)
 			return
 		}
-		if ownErr := enforceOwnership(c, ownerID); ownErr != nil {
-			return // enforceOwnership already wrote the 404
+		if ownErr := checkSourceAccount(c, fromAcc); ownErr != nil {
+			return // checkSourceAccount already wrote the response
 		}
 		currency := req.Currency
 		if currency == "" {
-			currency = acctCurrency
+			currency = fromAcc.GetCurrencyCode()
 		}
 		resp, err := h.peerTx.InitiateOutboundTx(c.Request.Context(), &transactionpb.SiTxInitiateRequest{
 			FromAccountNumber: req.FromAccountNumber,

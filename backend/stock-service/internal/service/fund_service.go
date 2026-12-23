@@ -48,6 +48,22 @@ type FundSettings interface {
 
 const bankSentinelUserID uint64 = 1_000_000_000
 
+// checkInvestorAccount verifies that the account an investment is paid from, or
+// a redemption is paid to, belongs to the investor and is in the given currency.
+func checkInvestorAccount(acct *accountpb.AccountResponse, ownerType model.OwnerType, ownerID *uint64, currency string) error {
+	want := bankSentinelUserID
+	if ownerType == model.OwnerClient && ownerID != nil {
+		want = *ownerID
+	}
+	if acct.GetOwnerId() != want {
+		return fmt.Errorf("account %d does not belong to the investor: %w", acct.GetId(), ErrFundAccountNotFound)
+	}
+	if acct.GetCurrencyCode() != currency {
+		return fmt.Errorf("account %d is in %s, not %s: %w", acct.GetId(), acct.GetCurrencyCode(), currency, ErrFundCurrencyMismatch)
+	}
+	return nil
+}
+
 type FundService struct {
 	repo              *repository.FundRepository
 	bankAccountClient BankAccountClient

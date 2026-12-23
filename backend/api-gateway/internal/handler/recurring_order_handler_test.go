@@ -14,6 +14,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/exbanka/api-gateway/internal/handler"
+	"github.com/exbanka/api-gateway/internal/middleware"
 	stockpb "github.com/exbanka/contract/stockpb"
 )
 
@@ -216,4 +217,37 @@ func TestRecurringOrder_ListMy_Success(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Equal(t, uint64(42), captured.OwnerId)
 	require.Contains(t, rec.Body.String(), `"recurring_orders"`)
+}
+
+// A template on another client's account would spend that client's money on
+// every run, so it must be refused when it is created.
+func TestRecurringTemplates_ForeignAccount_Refused(t *testing.T) {
+	clientID := uint64(7)
+	asClient := func(c *gin.Context) {
+		c.Set("principal_id", int64(clientID))
+		c.Set("principal_type", "client")
+		c.Set("identity", &middleware.ResolvedIdentity{PrincipalType: "client", PrincipalID: clientID, OwnerType: "client", OwnerID: &clientID})
+	}
+	for _, tc := range []struct {
+		name  string
+		owner uint64
+		ok    bool
+	}{{"own", clientID, true}, {"foreign", 8, false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			gin.SetMode(gin.TestMode)
+			r := gin.New()
+			r.POST("/orders", asClient, handler.NewRecurringOrderHandler(&stubRecurringOrderClient{}).WithAccounts(accountsOwnedBy(tc.owner)).Create)
+			r.POST("/funds", asClient, handler.NewRecurringFundHandler(&stubRecurringFundClient{}).WithAccounts(accountsOwnedBy(tc.owner)).Create)
+			for path, body := range map[string]string{
+				"/orders": `{"side":"buy","interval":"monthly","quantity":1,"listing_id":1,"account_id":5,"day_of_month":3}`,
+				"/funds":  `{"fund_id":3,"source_account_id":5,"amount_rsd":"1000","day_of_month":3}`,
+			} {
+				req := httptest.NewRequest("POST", path, strings.NewReader(body))
+				req.Header.Set("Content-Type", "application/json")
+				rec := httptest.NewRecorder()
+				r.ServeHTTP(rec, req)
+				require.Equal(t, tc.ok, rec.Code == http.StatusCreated, "%s: %d %s", path, rec.Code, rec.Body.String())
+			}
+		})
+	}
 }
