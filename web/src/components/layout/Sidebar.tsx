@@ -152,12 +152,16 @@ function ClientNav({ canManageFunds }: { canManageFunds: boolean }) {
 function EmployeeNav({
   isAdmin,
   isSupervisorOrAdmin,
+  canReadLoans,
+  canApproveCards,
   canManageFunds,
   canReadActuaryProfit,
   canReadBankFundPositions,
 }: {
   isAdmin: boolean
   isSupervisorOrAdmin: boolean
+  canReadLoans: boolean
+  canApproveCards: boolean
   canManageFunds: boolean
   canReadActuaryProfit: boolean
   canReadBankFundPositions: boolean
@@ -175,15 +179,21 @@ function EmployeeNav({
       <NavItem to="/admin/clients" icon={Users}>
         Clients
       </NavItem>
-      <NavItem to="/admin/loans/requests" icon={FileQuestion}>
-        Loan Requests
-      </NavItem>
-      <NavItem to="/admin/cards/requests" icon={FileQuestion}>
-        Card Requests
-      </NavItem>
-      <NavItem to="/admin/loans" icon={Files}>
-        All Loans
-      </NavItem>
+      {canReadLoans && (
+        <NavItem to="/admin/loans/requests" icon={FileQuestion}>
+          Loan Requests
+        </NavItem>
+      )}
+      {canApproveCards && (
+        <NavItem to="/admin/cards/requests" icon={FileQuestion}>
+          Card Requests
+        </NavItem>
+      )}
+      {canReadLoans && (
+        <NavItem to="/admin/loans" icon={Files}>
+          All Loans
+        </NavItem>
+      )}
       {isSupervisorOrAdmin && (
         <NavItem to="/admin/actuaries" icon={UserCheck}>
           Actuaries
@@ -219,7 +229,7 @@ function EmployeeNav({
           </NavItem>
         )}
       </NavGroup>
-      {isAdmin && (
+      {isSupervisorOrAdmin && (
         <NavItem to="/admin/tax" icon={Receipt}>
           Tax
         </NavItem>
@@ -263,12 +273,14 @@ export function Sidebar() {
   const isClient = userType === 'client'
   const isAdmin = useAppSelector(selectIsAdmin)
   const isSupervisorOrAdmin = useAppSelector(selectIsSupervisorOrAdmin)
+  const canReadLoans = useAppSelector((state) => selectHasPermission(state, 'credits.read'))
+  const canApproveCards = useAppSelector((state) => selectHasPermission(state, 'cards.approve'))
   const canManageFunds = useAppSelector((state) => selectHasPermission(state, 'funds.manage'))
   const canReadActuaryProfit = useAppSelector((state) =>
     selectHasPermission(state, 'actuaries.read.all')
   )
   const canReadBankFundPositions = useAppSelector((state) =>
-    selectHasPermission(state, 'funds.bank-position-read')
+    selectHasPermission(state, 'funds.read.all')
   )
   const { stolen } = useCapybara()
 
@@ -299,6 +311,8 @@ export function Sidebar() {
           <EmployeeNav
             isAdmin={isAdmin}
             isSupervisorOrAdmin={isSupervisorOrAdmin}
+            canReadLoans={canReadLoans}
+            canApproveCards={canApproveCards}
             canManageFunds={canManageFunds}
             canReadActuaryProfit={canReadActuaryProfit}
             canReadBankFundPositions={canReadBankFundPositions}

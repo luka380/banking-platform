@@ -189,7 +189,7 @@ describe('Celina3 - Takse', () => {
   it('Scenario 82 — EmployeeAdmin sees the Testing mode toggle (admin role grants all permissions)', () => {
     // selectHasPermission returns true for any permission when the user's role is
     // EmployeeAdmin (see src/store/selectors/authSelectors.ts), so the toggle is
-    // rendered for the admin fixture even though `exchanges.manage` is absent
+    // rendered for the admin fixture even though `securities.manage.catalog` is absent
     // from the JWT permission list. The not-rendered case is exercised by clients
     // (Scenario 75 — they cannot reach the page at all).
     stubExchangesPage()

@@ -23,7 +23,7 @@ export function StockExchangesView() {
   const [page, setPage] = useState(1)
 
   const canManageExchanges = useAppSelector((state) =>
-    selectHasPermission(state, 'exchanges.manage')
+    selectHasPermission(state, 'securities.manage.catalog')
   )
 
   const apiFilters: StockExchangeFilters = {

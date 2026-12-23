@@ -253,6 +253,8 @@ jobs:
         # The mask is registered before the value is exported, so no later step logs it.
         run: |
           scripts/init-env.sh
+          # The suite logs in hundreds of times, far more than the normal limits allow.
+          sed -i 's/^\(RATE_LIMIT_[A-Z0-9_]*\)=.*/\1=10000000/' .env
           admin_password="$(sed -n 's/^ADMIN_PASSWORD=//p' .env)"
           test -n "$admin_password"
           echo "::add-mask::$admin_password"

@@ -65,6 +65,38 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('link', { name: /order approval/i })).not.toBeInTheDocument()
   })
 
+  it('shows loan, card request, tax and fund position links to a supervisor', () => {
+    renderWithProviders(<Sidebar />, {
+      preloadedState: {
+        auth: createMockAuthState({
+          user: createMockAuthUser({
+            role: 'EmployeeSupervisor',
+            permissions: ['credits.read.all', 'cards.approve.physical', 'funds.read.all'],
+          }),
+        }),
+      },
+    })
+    for (const name of ['Loan Requests', 'Card Requests', 'All Loans', 'Tax', 'Fund Positions']) {
+      expect(screen.getByRole('link', { name })).toBeInTheDocument()
+    }
+  })
+
+  it('hides loan, card request, tax and fund position links from an agent', () => {
+    renderWithProviders(<Sidebar />, {
+      preloadedState: {
+        auth: createMockAuthState({
+          user: createMockAuthUser({
+            role: 'EmployeeAgent',
+            permissions: ['cards.read.own', 'securities.trade.any'],
+          }),
+        }),
+      },
+    })
+    for (const name of ['Loan Requests', 'Card Requests', 'All Loans', 'Tax', 'Fund Positions']) {
+      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
+    }
+  })
+
   it('shows Logs link when role is EmployeeAdmin', () => {
     renderWithProviders(<Sidebar />, {
       preloadedState: {

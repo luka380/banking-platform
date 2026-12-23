@@ -2,7 +2,7 @@
 //
 // FE routes:
 //   /admin/profit/actuaries → ActuaryPerformanceView  (gated by actuaries.read.all)
-//   /admin/profit/funds     → BankFundPositionsView    (gated by funds.bank-position-read)
+//   /admin/profit/funds     → BankFundPositionsView    (gated by funds.read.all)
 
 describe('Celina 4 — Portal Profit Banke', () => {
   // ── Scenario 47: Supervizor vidi spisak aktuara sa profitom ───────────────

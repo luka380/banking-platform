@@ -171,7 +171,7 @@ export default function App() {
         <Route
           path="/admin/loans/requests"
           element={
-            <ProtectedRoute requiredRole="Employee">
+            <ProtectedRoute requiredRole="Employee" requiredPermission="credits.read">
               <AdminLoanRequestsView />
             </ProtectedRoute>
           }
@@ -179,7 +179,7 @@ export default function App() {
         <Route
           path="/admin/cards/requests"
           element={
-            <ProtectedRoute requiredRole="Employee">
+            <ProtectedRoute requiredRole="Employee" requiredPermission="cards.approve">
               <AdminCardRequestsView />
             </ProtectedRoute>
           }
@@ -187,7 +187,7 @@ export default function App() {
         <Route
           path="/admin/loans"
           element={
-            <ProtectedRoute requiredRole="Employee">
+            <ProtectedRoute requiredRole="Employee" requiredPermission="credits.read">
               <AdminLoansView />
             </ProtectedRoute>
           }
@@ -386,7 +386,7 @@ export default function App() {
         <Route
           path="/admin/tax"
           element={
-            <ProtectedRoute requireAdmin>
+            <ProtectedRoute requireSupervisorOrAdmin>
               <TaxView />
             </ProtectedRoute>
           }
@@ -410,7 +410,7 @@ export default function App() {
         <Route
           path="/admin/profit/funds"
           element={
-            <ProtectedRoute requiredPermission="funds.bank-position-read">
+            <ProtectedRoute requiredPermission="funds.read.all">
               <BankFundPositionsView />
             </ProtectedRoute>
           }

@@ -19,7 +19,7 @@ const mockExchanges = [
 ]
 
 const authWithExchangePermission = createMockAuthState({
-  user: createMockAuthUser({ permissions: ['employees.read', 'exchanges.manage'] }),
+  user: createMockAuthUser({ permissions: ['employees.read', 'securities.manage.catalog'] }),
 })
 
 const authWithoutExchangePermission = createMockAuthState({
@@ -72,7 +72,7 @@ describe('StockExchangesView', () => {
     await screen.findByText('No exchanges found.')
   })
 
-  it('shows the testing mode toggle when user has exchanges.manage permission', async () => {
+  it('shows the testing mode toggle when user has securities.manage.catalog permission', async () => {
     renderWithProviders(<StockExchangesView />, {
       preloadedState: { auth: authWithExchangePermission },
     })
@@ -80,7 +80,7 @@ describe('StockExchangesView', () => {
     expect(screen.getByRole('button', { name: /enable testing mode/i })).toBeInTheDocument()
   })
 
-  it('hides the testing mode toggle when user lacks exchanges.manage permission', async () => {
+  it('hides the testing mode toggle when user lacks securities.manage.catalog permission', async () => {
     renderWithProviders(<StockExchangesView />, {
       preloadedState: { auth: authWithoutExchangePermission },
     })
@@ -88,7 +88,7 @@ describe('StockExchangesView', () => {
     expect(screen.queryByRole('button', { name: /testing mode/i })).not.toBeInTheDocument()
   })
 
-  it('shows the toggle for admin even without explicit exchanges.manage permission', async () => {
+  it('shows the toggle for admin even without explicit securities.manage.catalog permission', async () => {
     renderWithProviders(<StockExchangesView />, {
       preloadedState: { auth: authAdminWithoutExchangePermission },
     })
