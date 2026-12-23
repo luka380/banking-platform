@@ -45,11 +45,11 @@ func (r *ClientLimitRepository) Upsert(limit *model.ClientLimit) error {
 	updates := clause.AssignmentColumns([]string{
 		"daily_limit", "monthly_limit", "transfer_limit", "set_by_employee", "updated_at",
 	})
-	// Monotonic version: `version + 1` in ON CONFLICT DO UPDATE refers to the
-	// existing row value (Postgres and SQLite both support this expression).
+	// Monotonic version: add one to the existing row's value. The table name is
+	// required, because Postgres rejects a bare `version` as ambiguous here.
 	updates = append(updates, clause.Assignment{
 		Column: clause.Column{Name: "version"},
-		Value:  gorm.Expr("version + 1"),
+		Value:  gorm.Expr("client_limits.version + 1"),
 	})
 	return r.db.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "client_id"}},

@@ -65,8 +65,8 @@ func (r *EmployeeLimitRepository) ResetDailyUsedLimits() error {
 // On a conflict (update) the existing row's version is incremented atomically so
 // downstream SP-2 EmployeeLimitReplica consumers can apply a strict version-ordering
 // guard: every successful update after the initial insert yields version 2, 3, ...
-// The expression "version + 1" in ON CONFLICT DO UPDATE refers to the existing row's
-// version, which is the standard semantics in both Postgres and SQLite.
+// The table name in "employee_limits.version + 1" is required, because Postgres
+// rejects a bare "version" as ambiguous in ON CONFLICT DO UPDATE.
 func (r *EmployeeLimitRepository) Upsert(limit *model.EmployeeLimit) error {
 	updates := clause.AssignmentColumns([]string{
 		"max_loan_approval_amount", "max_single_transaction",
@@ -76,7 +76,7 @@ func (r *EmployeeLimitRepository) Upsert(limit *model.EmployeeLimit) error {
 	// Monotonic version bump: on conflict the DB increments the existing row's version.
 	updates = append(updates, clause.Assignment{
 		Column: clause.Column{Name: "version"},
-		Value:  gorm.Expr("version + 1"),
+		Value:  gorm.Expr("employee_limits.version + 1"),
 	})
 	return r.db.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "employee_id"}},
