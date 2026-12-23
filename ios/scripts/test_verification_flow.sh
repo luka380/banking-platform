@@ -45,7 +45,7 @@ print(hmac.new(secret, payload, hashlib.sha256).hexdigest())
 # 0. Check backend is reachable
 # ─────────────────────────────────────────────
 info "Checking backend at ${BASE_URL}..."
-HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${BASE_URL}/api/me" 2>/dev/null || echo "000")
+HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${BASE_URL}/api/v3/me" 2>/dev/null || echo "000")
 if [ "$HTTP_CODE" = "000" ]; then
     fail "Backend not reachable at ${BASE_URL}"
 fi
@@ -55,7 +55,7 @@ pass "Backend is running"
 # 1. Request activation code
 # ─────────────────────────────────────────────
 info "Requesting activation code for ${EMAIL}..."
-ACTIVATION_RESP=$(curl -s -X POST "${BASE_URL}/api/mobile/auth/request-activation" \
+ACTIVATION_RESP=$(curl -s -X POST "${BASE_URL}/api/v3/mobile/auth/request-activation" \
     -H "Content-Type: application/json" \
     -d "{\"email\": \"${EMAIL}\"}")
 
@@ -78,7 +78,7 @@ fi
 # 3. Activate mobile device
 # ─────────────────────────────────────────────
 info "Activating device..."
-ACTIVATE_RESP=$(curl -s -X POST "${BASE_URL}/api/mobile/auth/activate" \
+ACTIVATE_RESP=$(curl -s -X POST "${BASE_URL}/api/v3/mobile/auth/activate" \
     -H "Content-Type: application/json" \
     -d "{\"email\": \"${EMAIL}\", \"code\": \"${CODE}\", \"device_name\": \"${DEVICE_NAME}\"}")
 
@@ -93,11 +93,11 @@ pass "Device activated (device_id=${DEVICE_ID})"
 # 4. Poll pending verifications (should be empty)
 # ─────────────────────────────────────────────
 info "Polling pending verifications (expect empty)..."
-SIG_DATA=$(sign_request "GET" "/api/mobile/verifications/pending" "" "$DEVICE_ID" "$DEVICE_SECRET")
+SIG_DATA=$(sign_request "GET" "/api/v3/mobile/verifications/pending" "" "$DEVICE_ID" "$DEVICE_SECRET")
 TS=$(echo "$SIG_DATA" | cut -d'|' -f1)
 SIG=$(echo "$SIG_DATA" | cut -d'|' -f2)
 
-PENDING_RESP=$(curl -s -X GET "${BASE_URL}/api/mobile/verifications/pending" \
+PENDING_RESP=$(curl -s -X GET "${BASE_URL}/api/v3/mobile/verifications/pending" \
     -H "Authorization: Bearer ${MOBILE_TOKEN}" \
     -H "X-Device-ID: ${DEVICE_ID}" \
     -H "X-Device-Timestamp: ${TS}" \
@@ -112,7 +112,7 @@ pass "Pending verifications endpoint works (${ITEM_COUNT} items)"
 # 5. Login as browser client
 # ─────────────────────────────────────────────
 info "Logging in as browser client..."
-LOGIN_RESP=$(curl -s -X POST "${BASE_URL}/api/auth/login" \
+LOGIN_RESP=$(curl -s -X POST "${BASE_URL}/api/v3/auth/login" \
     -H "Content-Type: application/json" \
     -d "{\"email\": \"${EMAIL}\", \"password\": \"${PASSWORD}\"}")
 
@@ -124,14 +124,14 @@ pass "Browser login successful"
 # 6. Get accounts and create internal transfer
 # ─────────────────────────────────────────────
 info "Fetching accounts..."
-ACCOUNTS_RESP=$(curl -s "${BASE_URL}/api/me/accounts" \
+ACCOUNTS_RESP=$(curl -s "${BASE_URL}/api/v3/me/accounts" \
     -H "Authorization: Bearer ${BROWSER_TOKEN}")
 
 ACCT_FROM=$(echo "$ACCOUNTS_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin)['accounts'][0]['account_number'])")
 ACCT_TO=$(echo "$ACCOUNTS_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin)['accounts'][1]['account_number'])")
 info "Transfer: ${ACCT_FROM} -> ${ACCT_TO}"
 
-TRANSFER_RESP=$(curl -s -X POST "${BASE_URL}/api/me/transfers" \
+TRANSFER_RESP=$(curl -s -X POST "${BASE_URL}/api/v3/me/transfers" \
     -H "Authorization: Bearer ${BROWSER_TOKEN}" \
     -H "Content-Type: application/json" \
     -d "{\"from_account_number\": \"${ACCT_FROM}\", \"to_account_number\": \"${ACCT_TO}\", \"amount\": 1.00}")
@@ -147,7 +147,7 @@ pass "Transfer #${TRANSFER_ID} created (status: pending_verification)"
 # 7. Create verification challenge
 # ─────────────────────────────────────────────
 info "Creating verification challenge..."
-CHALLENGE_RESP=$(curl -s -X POST "${BASE_URL}/api/verifications" \
+CHALLENGE_RESP=$(curl -s -X POST "${BASE_URL}/api/v3/verifications" \
     -H "Authorization: Bearer ${BROWSER_TOKEN}" \
     -H "Content-Type: application/json" \
     -d "{\"source_service\": \"transfer\", \"source_id\": ${TRANSFER_ID}, \"method\": \"code_pull\"}")
@@ -160,11 +160,11 @@ pass "Verification challenge #${CHALLENGE_ID} created"
 # 8. Poll from mobile — should now have the challenge
 # ─────────────────────────────────────────────
 info "Polling pending verifications from mobile (expect challenge)..."
-SIG_DATA=$(sign_request "GET" "/api/mobile/verifications/pending" "" "$DEVICE_ID" "$DEVICE_SECRET")
+SIG_DATA=$(sign_request "GET" "/api/v3/mobile/verifications/pending" "" "$DEVICE_ID" "$DEVICE_SECRET")
 TS=$(echo "$SIG_DATA" | cut -d'|' -f1)
 SIG=$(echo "$SIG_DATA" | cut -d'|' -f2)
 
-PENDING_RESP=$(curl -s -X GET "${BASE_URL}/api/mobile/verifications/pending" \
+PENDING_RESP=$(curl -s -X GET "${BASE_URL}/api/v3/mobile/verifications/pending" \
     -H "Authorization: Bearer ${MOBILE_TOKEN}" \
     -H "X-Device-ID: ${DEVICE_ID}" \
     -H "X-Device-Timestamp: ${TS}" \
@@ -202,7 +202,7 @@ pass "Mobile received challenge #${CHALLENGE_ID} with code: ${VERIFICATION_CODE}
 # ─────────────────────────────────────────────
 info "Submitting verification code from mobile..."
 SUBMIT_BODY="{\"response\": \"${VERIFICATION_CODE}\"}"
-SUBMIT_PATH="/api/mobile/verifications/${CHALLENGE_ID}/submit"
+SUBMIT_PATH="/api/v3/mobile/verifications/${CHALLENGE_ID}/submit"
 SIG_DATA=$(sign_request "POST" "$SUBMIT_PATH" "$SUBMIT_BODY" "$DEVICE_ID" "$DEVICE_SECRET")
 TS=$(echo "$SIG_DATA" | cut -d'|' -f1)
 SIG=$(echo "$SIG_DATA" | cut -d'|' -f2)
@@ -229,7 +229,7 @@ pass "Verification submitted successfully"
 # 10. Verify challenge status is now "verified"
 # ─────────────────────────────────────────────
 info "Checking challenge status from browser..."
-STATUS_RESP=$(curl -s "${BASE_URL}/api/verifications/${CHALLENGE_ID}/status" \
+STATUS_RESP=$(curl -s "${BASE_URL}/api/v3/verifications/${CHALLENGE_ID}/status" \
     -H "Authorization: Bearer ${BROWSER_TOKEN}")
 
 CHALLENGE_STATUS=$(echo "$STATUS_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin)['status'])" 2>/dev/null)
@@ -241,11 +241,11 @@ pass "Challenge status: verified"
 # 11. Poll again — challenge should be gone
 # ─────────────────────────────────────────────
 info "Polling pending verifications (expect challenge gone)..."
-SIG_DATA=$(sign_request "GET" "/api/mobile/verifications/pending" "" "$DEVICE_ID" "$DEVICE_SECRET")
+SIG_DATA=$(sign_request "GET" "/api/v3/mobile/verifications/pending" "" "$DEVICE_ID" "$DEVICE_SECRET")
 TS=$(echo "$SIG_DATA" | cut -d'|' -f1)
 SIG=$(echo "$SIG_DATA" | cut -d'|' -f2)
 
-PENDING_RESP=$(curl -s -X GET "${BASE_URL}/api/mobile/verifications/pending" \
+PENDING_RESP=$(curl -s -X GET "${BASE_URL}/api/v3/mobile/verifications/pending" \
     -H "Authorization: Bearer ${MOBILE_TOKEN}" \
     -H "X-Device-ID: ${DEVICE_ID}" \
     -H "X-Device-Timestamp: ${TS}" \

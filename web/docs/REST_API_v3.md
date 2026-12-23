@@ -1654,7 +1654,7 @@ Initiate a new payment from a client account. The destination may be at this ban
 }
 ```
 
-> **Note:** Payment is created in `pending_verification` status. The browser must create a verification challenge via `POST /api/v3/verifications` and then poll `GET /api/v3/verifications/:id/status` until verified. Once verified, call `POST /api/v3/me/payments/:id/execute` with the `challenge_id`. Users with `verification.skip` permission skip verification entirely.
+> **Note:** Payment is created in `pending_verification` status. The browser must create a verification challenge via `POST /api/v3/verifications` and then poll `GET /api/v3/verifications/:id/status` until verified. Once verified, call `POST /api/v3/me/payments/:id/execute` with the `challenge_id`. The challenge must belong to the caller and to this payment (`source_service` and `source_id`); without one, a client gets `409`. Only employees with the `verification.skip.any` permission may leave it out; others get `403`.
 
 > **Fund account restriction (E0, Plan E 2026-05-28):** The source account (`from_account_number`) must NOT belong to an investment fund's RSD account (`account_category = "investment_fund"`). Fund cash may only exit via dedicated fund operations (buy on behalf of fund, dividend payout, investor redemption). Using a fund account as the source returns `403 forbidden` with code `fund_account_outflow_restricted`.
 
@@ -1909,7 +1909,7 @@ Initiate a currency transfer between accounts.
 }
 ```
 
-> **Note:** Transfer is created in `pending_verification` status. The browser must create a verification challenge via `POST /api/v3/verifications` and then poll `GET /api/v3/verifications/:id/status` until verified. Once verified, call `POST /api/v3/me/transfers/:id/execute` with the `challenge_id`. Users with `verification.skip` permission skip verification entirely.
+> **Note:** Transfer is created in `pending_verification` status. The browser must create a verification challenge via `POST /api/v3/verifications` and then poll `GET /api/v3/verifications/:id/status` until verified. Once verified, call `POST /api/v3/me/transfers/:id/execute` with the `challenge_id`. The challenge must belong to the caller and to this payment (`source_service` and `source_id`); without one, a client gets `409`. Only employees with the `verification.skip.any` permission may leave it out; others get `403`.
 
 > **Intra-bank only:** Transfers are between accounts of the **same client** within this bank (e.g. your own RSD → EUR account, with FX). Both `from_account_number` and `to_account_number` must belong to the same client and to this bank. To send money to **another person or another bank**, use **payments** (`POST /api/v3/me/payments`), which is where cross-bank (SI-TX) dispatch lives. A cross-bank `to_account_number` here is rejected (intra-client/intra-bank validation fails).
 
@@ -1965,11 +1965,11 @@ Initiate a currency transfer between accounts.
   ],
   "converted_amount": "42.5532",
   "exchange_rate": "117.4500",
-  "exchange_commission_rate": "0.0050"
+  "exchange_commission_rate": "0.0000"
 }
 ```
 
-For same-currency transfers, `converted_amount` equals `input_amount`, `exchange_rate` is `"1.0000"`, and `exchange_commission_rate` is `"0.0000"`.
+The fee is charged in the source currency, on top of `input_amount`. `converted_amount` is what the target account receives. Same-currency transfers are free: `total_fee` is `"0.0000"`, `converted_amount` equals `input_amount` and `exchange_rate` is `"1.0000"`.
 
 | Status | Code | Description |
 |---|---|---|
@@ -4041,6 +4041,9 @@ List payments for the authenticated principal.
 |---|---|---|
 | `page` | int | Page number (default: 1) |
 | `page_size` | int | Items per page (default: 20) |
+| `date_from`, `date_to` | string | RFC 3339 moment or `YYYY-MM-DD`; `date_to` includes the whole day |
+| `status_filter` | string | One status, or several separated by commas |
+| `amount_min`, `amount_max` | decimal | Range of the payment amount |
 
 **Response 200:**
 ```json
@@ -5956,8 +5959,10 @@ Get one fund detail with enriched statistics (E1, Plan E 2026-05-28).
     "name": "Alpha Growth",
     "description": "...",
     "manager_employee_id": 3,
+    "manager_full_name": "Ana Petrović",
     "minimum_contribution_rsd": "1000.00",
     "rsd_account_id": 12345,
+    "rsd_account_number": "111000121080858611",
     "active": true,
     "created_at": "...",
     "updated_at": "..."
@@ -6028,9 +6033,9 @@ Invest money into a fund. Runs the invest saga: `debit_source` → `credit_fund_
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `source_account_id` | uint64 | Yes | Account to debit |
+| `source_account_id` | uint64 | Yes | Account to debit; must belong to the investor |
 | `amount` | string (decimal) | Yes | Amount in `currency` |
-| `currency` | string | Yes | ISO code of `amount` (e.g. `RSD`, `EUR`) |
+| `currency` | string | Yes | ISO code of `amount` (e.g. `RSD`, `EUR`); must be the currency of the source account |
 | `on_behalf_of_type` | string | No | `self` (default — caller's position) or `bank` (employee invests for the bank) |
 
 **Response 201:**
@@ -6070,7 +6075,7 @@ Redeem money out of a fund. Runs the redeem saga: `debit_fund` (amount + fee) �
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `amount_rsd` | string (decimal) | Yes | Amount to redeem in RSD |
-| `target_account_id` | uint64 | Yes | Account that receives the proceeds |
+| `target_account_id` | uint64 | Yes | RSD account of the investor that receives the proceeds |
 | `on_behalf_of_type` | string | No | `self` (default) or `bank` |
 
 **Response 201:**
@@ -7163,7 +7168,7 @@ Register a new peer bank.
 |---|---|---|---|
 | `bank_code` | string | Yes | 3-digit prefix (e.g. "222") |
 | `routing_number` | int64 | Yes | The peer's routing number. MUST equal the numeric value of `bank_code` (e.g. `bank_code` `"222"` ⇒ `routing_number` `222`); a non-numeric `bank_code` or a mismatch is rejected (see the invariant note below). |
-| `base_url` | string | Yes | Peer's `/api/v3` base URL |
+| `base_url` | string | Yes | Prefix of the peer's protocol routes. For a bank running this code: `http://<host>/api/v3/cross-bank-protocol` |
 | `api_token` | string | Yes | Plaintext API token issued by peer; bcrypt-hashed before persist |
 | `hmac_inbound_key` | string | No | HMAC key to verify inbound HMAC-mode requests from this peer |
 | `hmac_outbound_key` | string | No | HMAC key to sign outbound requests to this peer |
@@ -8533,7 +8538,7 @@ rows that successfully minted a contract), every item now carries:
 |---|---|---|
 | `viewer_role` | string | The caller's side on this chain: `"bidder"` or `"poster"` (omitted/`""` when the caller is neither — e.g. an employee browsing a client's listing read-only). |
 | `last_action_mine` | bool | The caller authored the chain's latest revision (it is currently the counterparty's turn). |
-| `awaiting_viewer` | bool | It is the caller's turn — the chain is live (`open`/`countered`) AND the OTHER side made the last move. |
+| `awaiting_viewer` | bool | It is the caller's turn — the chain is live (`open`/`countered` for local chains, or `ongoing` for remote/cross-bank chains) AND the OTHER side made the last move. |
 | `can_accept` | bool | The caller may accept the current terms. **Turn-based** (`== awaiting_viewer`): only the party who did NOT make the latest offer may accept it, and only the latest offer. You can never accept your own standing offer. |
 | `can_counter` | bool | The caller may post a counter. **NOT turn-based** (`== chain is live`): either party may counter at any time while the chain is `open`/`countered`; a new counter supersedes prior offers (they become non-acceptable). So the side that just bid/countered can still place a new counter while awaiting a reply. |
 | `can_reject` | bool | The caller may reject (decline) the latest offer. **Turn-based** (`== awaiting_viewer`): surfaced to the receiver of the latest offer (either role). The maker instead supersedes with a counter, or — if the bidder — withdraws. |
