@@ -39,6 +39,11 @@ export function formatCurrency(amount: number, currency: string): string {
   )
 }
 
+/** Formats a fraction such as "0.125" as "12.50%". */
+export function formatShare(fraction: string): string {
+  return `${(Number(fraction) * 100).toFixed(2)}%`
+}
+
 export function formatDate(dateString: string | number | null | undefined): string {
   if (!dateString && dateString !== 0) return '-'
   const normalized = typeof dateString === 'string' ? dateString.replace(/ UTC$/, 'Z') : dateString

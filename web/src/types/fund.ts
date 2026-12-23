@@ -46,11 +46,12 @@ export interface FundHolding {
 export interface ClientFundPosition {
   fund_id: number
   fund_name: string
-  total_contributed_rsd: string
+  contribution_rsd: string
   current_value_rsd: string
+  /** Fraction of the fund, 0 to 1. */
   percentage_fund: string
   profit_rsd: string
-  last_change_at: string
+  last_changed_at: string
 }
 
 export interface FundContribution {

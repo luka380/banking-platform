@@ -82,11 +82,11 @@ export function createMockClientFundPosition(
   return {
     fund_id: 101,
     fund_name: 'Alpha Growth Fund',
-    total_contributed_rsd: '25000.00',
+    contribution_rsd: '25000.00',
     current_value_rsd: '27000.00',
     percentage_fund: '0.005',
     profit_rsd: '2000.00',
-    last_change_at: '2026-04-15T10:00:00Z',
+    last_changed_at: '2026-04-15T10:00:00Z',
     ...overrides,
   }
 }

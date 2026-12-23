@@ -6107,11 +6107,11 @@ List the caller's fund positions (Moji fondovi tab). Employees get the bank's po
     {
       "fund_id": 101,
       "fund_name": "Alpha Growth Fund",
-      "total_contributed_rsd": "25000.00",
+      "contribution_rsd": "25000.00",
       "current_value_rsd": "27000.00",
       "percentage_fund": "0.005",
       "profit_rsd": "2000.00",
-      "last_change_at": "2026-04-15T10:00:00Z"
+      "last_changed_at": "2026-04-15T10:00:00Z"
     }
   ]
 }
@@ -6132,10 +6132,9 @@ List the bank's own fund positions (Portal: Profit Banke → Investment Funds Po
     {
       "fund_id": 101,
       "fund_name": "Alpha Growth Fund",
-      "manager_employee_id": 25,
-      "total_contributed_rsd": "500000.00",
+      "contribution_rsd": "500000.00",
       "current_value_rsd": "540000.00",
-      "percentage_fund": "20.0",
+      "percentage_fund": "0.2",
       "profit_rsd": "40000.00"
     }
   ]

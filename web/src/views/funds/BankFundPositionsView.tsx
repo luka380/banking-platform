@@ -16,11 +16,11 @@ function bankPositionToClientPosition(p: BankFundPosition): ClientFundPosition {
   return {
     fund_id: p.fund_id,
     fund_name: p.fund_name,
-    total_contributed_rsd: p.total_contributed_rsd,
+    contribution_rsd: p.contribution_rsd,
     current_value_rsd: p.current_value_rsd,
     percentage_fund: p.percentage_fund,
     profit_rsd: p.profit_rsd,
-    last_change_at: '',
+    last_changed_at: '',
   }
 }
 

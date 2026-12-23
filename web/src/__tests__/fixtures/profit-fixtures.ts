@@ -21,9 +21,9 @@ export function createMockBankFundPosition(
     fund_id: 101,
     fund_name: 'Alpha Growth Fund',
     manager_employee_id: 25,
-    total_contributed_rsd: '500000.00',
+    contribution_rsd: '500000.00',
     current_value_rsd: '540000.00',
-    percentage_fund: '20.0',
+    percentage_fund: '0.2',
     profit_rsd: '40000.00',
     ...overrides,
   }

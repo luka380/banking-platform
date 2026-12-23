@@ -1,4 +1,4 @@
-import { maskCardNumber, formatAccountOption } from './format'
+import { maskCardNumber, formatAccountOption, formatShare } from './format'
 
 describe('formatAccountOption', () => {
   it('shows name, full account number and currency', () => {
@@ -35,5 +35,12 @@ describe('maskCardNumber', () => {
 
   it('returns short numbers as-is', () => {
     expect(maskCardNumber('1234567')).toBe('1234567')
+  })
+})
+
+describe('formatShare', () => {
+  it('shows the fraction the API sends as a percentage', () => {
+    expect(formatShare('1')).toBe('100.00%')
+    expect(formatShare('0.085')).toBe('8.50%')
   })
 })

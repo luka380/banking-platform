@@ -61,8 +61,8 @@ describe('Celina 4 — Portal Profit Banke', () => {
           {
             fund_id: 7,
             fund_name: 'Alpha Growth',
-            percentage_fund: '15.00',
-            total_contributed_rsd: '1000000.00',
+            percentage_fund: '0.15',
+            contribution_rsd: '1000000.00',
             current_value_rsd: '1100000.00',
             profit_rsd: '100000.00',
           },
@@ -95,8 +95,8 @@ describe('Celina 4 — Portal Profit Banke', () => {
           {
             fund_id: 7,
             fund_name: 'Alpha Growth',
-            percentage_fund: '15.00',
-            total_contributed_rsd: '1000000.00',
+            percentage_fund: '0.15',
+            contribution_rsd: '1000000.00',
             current_value_rsd: '1100000.00',
             profit_rsd: '100000.00',
           },
@@ -158,8 +158,8 @@ describe('Celina 4 — Portal Profit Banke', () => {
           {
             fund_id: 7,
             fund_name: 'Alpha Growth',
-            percentage_fund: '15.00',
-            total_contributed_rsd: '1000000.00',
+            percentage_fund: '0.15',
+            contribution_rsd: '1000000.00',
             current_value_rsd: '1100000.00',
             profit_rsd: '100000.00',
           },
