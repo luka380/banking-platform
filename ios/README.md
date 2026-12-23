@@ -29,5 +29,6 @@ The app contains no keys or passwords. The available backend addresses are in
 
 ## Team
 
-A teammate built the first version of the app. I added device activation, request signing,
-transaction approval and most of the feature screens.
+Built by a student team at RAF, Belgrade. The iOS app was built jointly by Luka Savic and marija. The
+original repository is [RAF-SI-2025/EXBanka-1-Mobile](https://github.com/RAF-SI-2025/EXBanka-1-Mobile).
+The [main README](../README.md#team) credits the whole team.
