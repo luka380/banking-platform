@@ -115,3 +115,38 @@ func TestCollect_ForeignLoanGoesToBankAccountInThatCurrency(t *testing.T) {
 	require.Len(t, accounts.calls, 2)
 	assert.Equal(t, "BANK-EUR", accounts.calls[1].account)
 }
+
+func TestCollect_LoanIsDelinquentUntilNothingIsLate(t *testing.T) {
+	for _, interestType := range []string{"fixed", "variable"} {
+		t.Run(interestType, func(t *testing.T) {
+			db, loan, accounts, cron := newDueLoan(t, "RSD")
+			require.NoError(t, db.Model(&model.Loan{}).Where("id = ?", loan.ID).UpdateColumn("interest_type", interestType).Error)
+			require.NoError(t, db.Create(&model.Installment{
+				LoanID: loan.ID, Amount: decimal.NewFromInt(100), InterestRate: decimal.NewFromInt(12),
+				CurrencyCode: "RSD", Status: "unpaid", ExpectedDate: time.Now().Add(-time.Minute),
+			}).Error)
+			status := func() string {
+				var got model.Loan
+				require.NoError(t, db.First(&got, loan.ID).Error)
+				return got.Status
+			}
+			retry := func(where string) {
+				require.NoError(t, db.Model(&model.Installment{}).Where(where).
+					UpdateColumn("next_attempt_at", time.Now().Add(-time.Minute)).Error)
+				cron.collectDueInstallments(context.Background())
+			}
+
+			accounts.err = errors.New("insufficient funds")
+			cron.collectDueInstallments(context.Background())
+			assert.Equal(t, "delinquent", status())
+			retry("status = 'overdue'")
+			assert.Equal(t, "delinquent", status())
+
+			accounts.err = nil
+			retry("id = 1")
+			assert.Equal(t, "delinquent", status(), "one installment is still late")
+			retry("status = 'overdue'")
+			assert.Equal(t, "active", status())
+		})
+	}
+}

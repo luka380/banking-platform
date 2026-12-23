@@ -62,6 +62,7 @@ func TestToContractProto_NoTimestamps(t *testing.T) {
 		ID:              42,
 		OfferID:         &offerID,
 		StockID:         99,
+		Ticker:          "AAPL",
 		Quantity:        decimal.NewFromInt(100),
 		StrikePrice:     decimal.NewFromInt(150),
 		PremiumPaid:     decimal.NewFromInt(500),
@@ -79,7 +80,7 @@ func TestToContractProto_NoTimestamps(t *testing.T) {
 		Version:         3,
 	}
 	r := toContractProto(c)
-	if r.Id != 42 || r.OfferId != 5 || r.StockId != 99 {
+	if r.Id != 42 || r.OfferId != 5 || r.StockId != 99 || r.StockTicker != "AAPL" {
 		t.Errorf("ids: %+v", r)
 	}
 	if r.Quantity != "100" || r.StrikePrice != "150" || r.PremiumPaid != "500" {

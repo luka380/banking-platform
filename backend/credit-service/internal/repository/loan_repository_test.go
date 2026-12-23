@@ -239,6 +239,13 @@ func TestLoanRepo_FindActiveVariableLoansInAmountRange(t *testing.T) {
 	closed.Amount = decimal.NewFromInt(750_000)
 	require.NoError(t, repo.Create(closed))
 
+	// A late loan still gets the new rate: matches
+	late := newSampleLoan("LN-VAR-LATE")
+	late.InterestType = "variable"
+	late.Status = "delinquent"
+	late.Amount = decimal.NewFromInt(750_000)
+	require.NoError(t, repo.Create(late))
+
 	// Out of range (above): skipped
 	above := newSampleLoan("LN-VAR-AB")
 	above.InterestType = "variable"
@@ -249,13 +256,14 @@ func TestLoanRepo_FindActiveVariableLoansInAmountRange(t *testing.T) {
 	got, err := repo.FindActiveVariableLoansInAmountRange(
 		decimal.NewFromInt(500_000), decimal.NewFromInt(1_000_000))
 	require.NoError(t, err)
-	require.Len(t, got, 1)
+	require.Len(t, got, 2)
 	assert.Equal(t, "LN-VAR-IN", got[0].LoanNumber)
+	assert.Equal(t, "LN-VAR-LATE", got[1].LoanNumber)
 
 	// Unbounded upper: amountTo=0 — finds matches >= amountFrom
 	gotUnbounded, err := repo.FindActiveVariableLoansInAmountRange(
 		decimal.NewFromInt(500_000), decimal.Zero)
 	require.NoError(t, err)
-	// Should pick up "LN-VAR-IN" (750k) and "LN-VAR-AB" (2M)
-	assert.Len(t, gotUnbounded, 2)
+	// Also picks up "LN-VAR-AB" (2M)
+	assert.Len(t, gotUnbounded, 3)
 }

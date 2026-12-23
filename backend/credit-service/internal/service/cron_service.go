@@ -270,6 +270,13 @@ func (c *CronService) processInstallment(ctx context.Context, installmentID, loa
 		// already have loan.ClientID directly. Best-effort; errors discarded.
 		c.notifyInstallment(ctx, loan, installmentID, "INSTALLMENT_FAILED", amount, retryDeadline)
 
+		if loan.Status != "delinquent" {
+			loan.Status = "delinquent"
+			if err := c.loanService.loanRepo.Update(loan); err != nil {
+				log.Printf("CronService: could not mark loan %d as delinquent: %v", loanID, err)
+			}
+		}
+
 		// Apply late payment interest penalty for variable-rate loans
 		CreditLatePaymentPenaltiesTotal.Inc()
 		if loan.InterestType == "variable" {
@@ -445,6 +452,9 @@ func (c *CronService) recordInstallmentPaid(loan *model.Loan, installmentID uint
 		default:
 			loan.NextInstallmentAmount = next.Amount
 			loan.NextInstallmentDate = next.ExpectedDate
+			if loan.Status == "delinquent" && next.ExpectedDate.After(time.Now()) {
+				loan.Status = "active" // nothing is late any more
+			}
 		}
 
 		res := tx.Save(loan)

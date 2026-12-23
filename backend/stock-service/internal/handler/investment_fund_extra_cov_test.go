@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/shopspring/decimal"
@@ -80,5 +81,55 @@ func TestInvestmentFundHandler_GetFund_WithHoldingsEnriched(t *testing.T) {
 	}
 	if item.GetCurrentValueRsd() != "300" {
 		t.Fatalf("want current value 300, got %q", item.GetCurrentValueRsd())
+	}
+}
+
+func TestInvestmentFundHandler_ListFunds_SortByName(t *testing.T) {
+	h, _ := newInvestmentFundHandlerFixture(t)
+	ctx := context.Background()
+	for _, name := range []string{"beta", "Alpha", "Gamma"} {
+		_, err := h.CreateFund(ctx, &stockpb.CreateFundRequest{Name: name})
+		testutil.RequireNoGRPCError(t, err)
+	}
+	for order, want := range map[string]string{"asc": "Alpha beta|Gamma", "desc": "Gamma beta|Alpha", "": "Gamma beta|Alpha"} {
+		got := ""
+		for page := int32(1); page <= 2; page++ {
+			resp, err := h.ListFunds(ctx, &stockpb.ListFundsRequest{Page: page, PageSize: 2, SortBy: "name", SortOrder: order})
+			testutil.RequireNoGRPCError(t, err)
+			if resp.GetTotal() != 3 {
+				t.Fatalf("total %d, want 3", resp.GetTotal())
+			}
+			names := make([]string, 0, 2)
+			for _, f := range resp.GetFunds() {
+				names = append(names, f.GetName())
+			}
+			got += strings.Join(names, " ") + "|"
+		}
+		if got != want+"|" {
+			t.Errorf("order %q: got %s, want %s", order, got, want)
+		}
+	}
+}
+
+func TestSortFunds_ByValueAndProfit(t *testing.T) {
+	funds := []*stockpb.FundResponse{
+		{Name: "unknown"},
+		{Name: "small", ValueRsd: "90.00", ProfitRsd: "5.00"},
+		{Name: "big", ValueRsd: "1000.00", ProfitRsd: "-20.00"},
+	}
+	for _, tc := range []struct{ by, order, want string }{
+		{"value", "desc", "big small unknown"},
+		{"value", "asc", "small big unknown"},
+		{"profit", "desc", "small big unknown"},
+		{"profit", "asc", "big small unknown"},
+	} {
+		sortFunds(funds, tc.by, tc.order)
+		names := make([]string, 0, len(funds))
+		for _, f := range funds {
+			names = append(names, f.GetName())
+		}
+		if got := strings.Join(names, " "); got != tc.want {
+			t.Errorf("%s %s: got %s, want %s", tc.by, tc.order, got, tc.want)
+		}
 	}
 }

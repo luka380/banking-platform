@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"log"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -132,19 +134,69 @@ func (h *InvestmentFundHandler) ListFunds(ctx context.Context, in *stockpb.ListF
 		t := true
 		active = &t
 	}
-	rows, total, err := h.fundSvc.List(in.Search, active, int(in.Page), int(in.PageSize))
+	page, pageSize := int(in.Page), int(in.PageSize)
+	if in.SortBy != "" {
+		page, pageSize = 1, maxSortedFunds // the value is not stored, so sorting needs every fund
+	}
+	rows, total, err := h.fundSvc.List(in.Search, active, page, pageSize)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	out := &stockpb.ListFundsResponse{Total: total, Funds: make([]*stockpb.FundResponse, 0, len(rows))}
 	for i := range rows {
-		fr := h.fundWithValue(ctx, &rows[i])
+		out.Funds = append(out.Funds, h.fundWithValue(ctx, &rows[i]))
+	}
+	if in.SortBy != "" {
+		sortFunds(out.Funds, in.SortBy, in.SortOrder)
+		out.Funds = fundPage(out.Funds, int(in.Page), int(in.PageSize))
+	}
+	for _, fr := range out.Funds {
 		// Fill per-fund metrics for display on the returned page.
-		m, ok := h.fundSvc.FundMetricsFor(rows[i].ID)
+		m, ok := h.fundSvc.FundMetricsFor(fr.Id)
 		fillFundMetrics(fr, m, ok)
-		out.Funds = append(out.Funds, fr)
 	}
 	return out, nil
+}
+
+// maxSortedFunds is the same limit as in ListSortedByMetric.
+const maxSortedFunds = 100000
+
+// sortFunds sorts by "name", "value" or "profit", descending unless order is
+// "asc". A fund whose value could not be read comes last.
+func sortFunds(funds []*stockpb.FundResponse, by, order string) {
+	direction := -1
+	if order == "asc" {
+		direction = 1
+	}
+	number := (*stockpb.FundResponse).GetValueRsd
+	if by == "profit" {
+		number = (*stockpb.FundResponse).GetProfitRsd
+	}
+	slices.SortStableFunc(funds, func(a, b *stockpb.FundResponse) int {
+		if by == "name" {
+			return direction * strings.Compare(strings.ToLower(a.GetName()), strings.ToLower(b.GetName()))
+		}
+		x, errX := decimal.NewFromString(number(a))
+		y, errY := decimal.NewFromString(number(b))
+		switch {
+		case errX != nil && errY != nil:
+			return 0
+		case errX != nil:
+			return 1
+		case errY != nil:
+			return -1
+		}
+		return direction * x.Cmp(y)
+	})
+}
+
+// fundPage cuts one page, with the defaults of FundRepository.List.
+func fundPage(funds []*stockpb.FundResponse, page, pageSize int) []*stockpb.FundResponse {
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	start := min((max(page, 1)-1)*pageSize, len(funds))
+	return funds[start:min(start+pageSize, len(funds))]
 }
 
 // employeeNames returns the full names of employees by id. A name that cannot be

@@ -99,11 +99,11 @@ func (r *LoanRepository) Update(loan *model.Loan) error {
 	return nil
 }
 
-// FindActiveVariableLoansInAmountRange returns all active variable-rate loans
+// FindActiveVariableLoansInAmountRange returns all running variable-rate loans
 // whose original amount falls within the specified range [amountFrom, amountTo).
 // If amountTo is zero, there is no upper bound.
 func (r *LoanRepository) FindActiveVariableLoansInAmountRange(amountFrom, amountTo decimal.Decimal) ([]model.Loan, error) {
-	query := r.db.Where("status = ? AND interest_type = ?", "active", "variable")
+	query := r.db.Where("status IN ? AND interest_type = ?", []string{"active", "delinquent"}, "variable")
 	if !amountTo.IsZero() {
 		query = query.Where("amount >= ? AND amount < ?", amountFrom, amountTo)
 	} else {

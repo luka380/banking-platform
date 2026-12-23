@@ -1223,6 +1223,7 @@ func toContractProto(c *model.OptionContract) *stockpb.OptionContractResponse {
 		Id:              c.ID,
 		OfferId:         derefU64(c.OfferID),
 		StockId:         c.StockID,
+		StockTicker:     c.Ticker,
 		Quantity:        c.Quantity.String(),
 		StrikePrice:     c.StrikePrice.String(),
 		PremiumPaid:     c.PremiumPaid.String(),

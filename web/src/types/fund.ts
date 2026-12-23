@@ -69,7 +69,18 @@ export interface FundFilters {
   page_size?: number
   search?: string
   active_only?: boolean
+  sort_by?: FundSort
+  sort_order?: 'asc' | 'desc'
 }
+
+export type FundSort =
+  | 'name'
+  | 'value'
+  | 'profit'
+  | 'annualized_return'
+  | 'reward_to_variability'
+  | 'volatility'
+  | 'max_drawdown'
 
 export interface CreateFundPayload {
   name: string
