@@ -124,11 +124,12 @@ func TestFundHoldingsSnapshot(t *testing.T) {
 	if len(snaps) != 1 {
 		t.Fatalf("want 1 holding snap, got %d", len(snaps))
 	}
-	if !snaps[0].CurrentPriceRSD.Equal(decimal.NewFromInt(2)) {
-		t.Errorf("current price = %s, want 2", snaps[0].CurrentPriceRSD)
+	// The listing is priced in USD, the snapshot is in RSD.
+	if !snaps[0].CurrentPriceRSD.Equal(decimal.NewFromInt(200)) {
+		t.Errorf("current price = %s, want 200", snaps[0].CurrentPriceRSD)
 	}
-	if !snaps[0].CurrentValueRSD.Equal(decimal.NewFromInt(10)) {
-		t.Errorf("current value = %s, want 10 (5×2)", snaps[0].CurrentValueRSD)
+	if !snaps[0].CurrentValueRSD.Equal(decimal.NewFromInt(1000)) {
+		t.Errorf("current value = %s, want 1000 (5×200)", snaps[0].CurrentValueRSD)
 	}
 }
 
@@ -159,9 +160,12 @@ func TestStatistics_WithDividends(t *testing.T) {
 	if !stat.LiquidRSDBal.Equal(decimal.NewFromInt(1000)) {
 		t.Errorf("liquid = %s, want 1000", stat.LiquidRSDBal)
 	}
-	// holdings value: 5 × 2 (listing price, no FX in Statistics) = 10.
-	if !stat.TotalHoldingsValueRSD.Equal(decimal.NewFromInt(10)) {
-		t.Errorf("holdings value = %s, want 10", stat.TotalHoldingsValueRSD)
+	// holdings value: 5 × 200 RSD = 1000, so the total agrees with fundValueRSD.
+	if !stat.TotalHoldingsValueRSD.Equal(decimal.NewFromInt(1000)) {
+		t.Errorf("holdings value = %s, want 1000", stat.TotalHoldingsValueRSD)
+	}
+	if !stat.TotalValueRSD.Equal(decimal.NewFromInt(2000)) {
+		t.Errorf("total value = %s, want 2000", stat.TotalValueRSD)
 	}
 }
 

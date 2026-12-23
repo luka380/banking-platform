@@ -1170,7 +1170,8 @@ func main() {
 			pb.RegisterSecurityGRPCServiceServer(s, handler.NewSecurityHandler(secSvc, listingSvc, candleSvc, listingRepo))
 			pb.RegisterOrderGRPCServiceServer(s, handler.NewOrderHandler(orderSvc, execEngine))
 			unifiedPortfolioSvc := service.NewUnifiedPortfolioService(holdingRepo, fundPositionRepo, fundRepo, fundHoldingRepo, listingRepo, fundAccountAdapter).
-				WithDividendService(dividendSvc)
+				WithDividendService(dividendSvc).
+				WithExchange(fundExchangeAdapter)
 			pb.RegisterPortfolioGRPCServiceServer(s, handler.NewPortfolioHandler(portfolioSvc, taxSvc).WithUnifiedPortfolioService(unifiedPortfolioSvc))
 			pb.RegisterOTCGRPCServiceServer(s, handler.NewOTCHandler().
 				WithOptionCache(optionOfferCache).

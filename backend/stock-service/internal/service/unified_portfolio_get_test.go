@@ -9,6 +9,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
+	exchangepb "github.com/exbanka/contract/exchangepb"
 	"github.com/exbanka/stock-service/internal/model"
 	"github.com/exbanka/stock-service/internal/repository"
 )
@@ -272,4 +273,62 @@ func TestPctCalc(t *testing.T) {
 	if !pctCalc(decimal.NewFromInt(50), decimal.NewFromInt(200)).Equal(decimal.NewFromInt(25)) {
 		t.Errorf("pctCalc(50,200) want 25")
 	}
+}
+
+// rateExchange converts at a fixed rate, unlike fakeFundExchangeClient which
+// returns one fixed amount.
+type rateExchange struct{ rate decimal.Decimal }
+
+func (e rateExchange) Convert(_ context.Context, in *exchangepb.ConvertRequest) (*exchangepb.ConvertResponse, error) {
+	amount, err := decimal.NewFromString(in.Amount)
+	if err != nil {
+		return nil, err
+	}
+	return &exchangepb.ConvertResponse{ConvertedAmount: amount.Mul(e.rate).String(), EffectiveRate: e.rate.String()}, nil
+}
+
+// A stock listed in USD must be reported in RSD, for the client's own shares and
+// for the shares a fund holds.
+func TestUnifiedPortfolio_ForeignListingsAreConvertedToRSD(t *testing.T) {
+	db := openUnifiedTestDB(t)
+	uid := uint64(42)
+	create := func(v any) {
+		t.Helper()
+		if err := db.Create(v).Error; err != nil {
+			t.Fatalf("create %T: %v", v, err)
+		}
+	}
+	create(&model.StockExchange{ID: 1, Acronym: "NYSE", MICCode: "XNYS", Currency: "USD"})
+	create(&model.Listing{ID: 1, SecurityID: 10, SecurityType: "stock", ExchangeID: 1, Price: decimal.NewFromInt(40)})
+	create(&model.Holding{
+		OwnerType: model.OwnerClient, OwnerID: &uid, UserFirstName: "Ada", UserLastName: "L",
+		SecurityType: "stock", SecurityID: 10, ListingID: 1, Ticker: "AAA", Name: "Alpha",
+		Quantity: 10, AveragePrice: decimal.NewFromInt(38),
+	})
+	create(&model.InvestmentFund{ID: 5, Name: "Growth", ManagerEmployeeID: 1, RSDAccountID: 900})
+	create(&model.FundHolding{FundID: 5, SecurityType: "stock", SecurityID: 10, Quantity: 5, AveragePriceRSD: decimal.NewFromInt(3800)})
+	if err := repository.NewClientFundPositionRepository(db).IncrementContribution(5, model.OwnerClient, &uid, decimal.NewFromInt(20000), 1); err != nil {
+		t.Fatalf("contribute: %v", err)
+	}
+	accounts := newFakeFundAccountClient()
+	accounts.addAccount(900, "FUND-RSD", "1000")
+
+	svc := newUnifiedService(db, accounts).WithExchange(rateExchange{rate: decimal.NewFromInt(100)})
+	out, err := svc.Get(context.Background(), "client", &uid)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+
+	want := func(name string, got decimal.Decimal, value int64) {
+		t.Helper()
+		if !got.Equal(decimal.NewFromInt(value)) {
+			t.Errorf("%s = %s, want %d", name, got, value)
+		}
+	}
+	stock := out.Securities.Positions[0]
+	want("average cost", stock.AvgCostRSD, 3800)
+	want("current price", stock.CurrentPriceRSD, 4000)
+	want("current value", stock.CurrentValueRSD, 40000)
+	want("profit", stock.PLRSD, 2000)
+	want("fund value", out.Funds.Positions[0].CurrentValueRSD, 21000) // 5 × 4000 + 1000 cash
 }

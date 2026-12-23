@@ -47,7 +47,7 @@ func (r *ListingRepository) ListBySecurityIDsAndType(securityIDs []uint64, secur
 		return nil, nil
 	}
 	var listings []model.Listing
-	if err := r.db.Where("security_type = ? AND security_id IN ?", securityType, securityIDs).
+	if err := r.db.Preload("Exchange").Where("security_type = ? AND security_id IN ?", securityType, securityIDs).
 		Find(&listings).Error; err != nil {
 		return nil, err
 	}
@@ -183,7 +183,7 @@ func (r *ListingRepository) ListByIDs(ids []uint64) ([]model.Listing, error) {
 		return nil, nil
 	}
 	var listings []model.Listing
-	if err := r.db.Where("id IN ?", ids).Find(&listings).Error; err != nil {
+	if err := r.db.Preload("Exchange").Where("id IN ?", ids).Find(&listings).Error; err != nil {
 		return nil, err
 	}
 	return listings, nil

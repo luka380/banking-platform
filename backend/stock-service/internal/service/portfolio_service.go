@@ -454,12 +454,18 @@ func (s *PortfolioService) upsertHoldingForBuy(ctx context.Context, order *model
 		if s.fundHoldingRepo == nil {
 			return fmt.Errorf("fund holding repository not wired — on-behalf-of-fund fills cannot be persisted: %w", ErrFundHoldingRepoMissing)
 		}
+		// A fund pays from its RSD account, so the amount the fill was converted
+		// to gives the RSD price per share.
+		avgPriceRSD := txn.PricePerUnit
+		if txn.ConvertedAmount != nil && txn.TotalPrice.IsPositive() {
+			avgPriceRSD = txn.PricePerUnit.Mul(*txn.ConvertedAmount).Div(txn.TotalPrice)
+		}
 		fh := &model.FundHolding{
 			FundID:          *order.FundID,
 			SecurityType:    order.SecurityType,
 			SecurityID:      listing.SecurityID,
 			Quantity:        txn.Quantity,
-			AveragePriceRSD: txn.PricePerUnit,
+			AveragePriceRSD: avgPriceRSD,
 		}
 		return s.fundHoldingRepo.UpsertIdempotent(fh, holdingKey)
 	}

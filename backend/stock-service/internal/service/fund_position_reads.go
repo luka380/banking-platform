@@ -25,6 +25,28 @@ type PositionDTO struct {
 	LastChangedAt   time.Time
 }
 
+// toRSD converts an amount in a listing's currency to RSD through
+// exchange-service. If the rate is unavailable the amount is returned
+// unconverted, so a read never fails because of a missing rate.
+func toRSD(ctx context.Context, exchange FundExchangeClient, amount decimal.Decimal, currency string) decimal.Decimal {
+	if currency == "" || currency == "RSD" || exchange == nil || amount.IsZero() {
+		return amount
+	}
+	resp, err := exchange.Convert(ctx, &exchangepb.ConvertRequest{
+		FromCurrency: currency,
+		ToCurrency:   "RSD",
+		Amount:       amount.String(),
+	})
+	if err != nil {
+		return amount
+	}
+	converted, err := decimal.NewFromString(resp.ConvertedAmount)
+	if err != nil {
+		return amount
+	}
+	return converted
+}
+
 // fundValueRSD returns fund cash + Σ holding (qty × current_price_rsd).
 // Holdings priced in non-RSD listings are converted via exchange-service.
 // Falls back to cash-only when the position-reads deps aren't fully wired.
@@ -51,19 +73,7 @@ func (s *FundService) fundValueRSD(ctx context.Context, fund *model.InvestmentFu
 		if err != nil {
 			continue
 		}
-		px := listing.Price
-		if listing.Exchange.Currency != "" && listing.Exchange.Currency != "RSD" && s.exchange != nil {
-			conv, cerr := s.exchange.Convert(ctx, &exchangepb.ConvertRequest{
-				FromCurrency: listing.Exchange.Currency,
-				ToCurrency:   "RSD",
-				Amount:       px.String(),
-			})
-			if cerr == nil {
-				if d, perr := decimal.NewFromString(conv.ConvertedAmount); perr == nil {
-					px = d
-				}
-			}
-		}
+		px := toRSD(ctx, s.exchange, listing.Price, listing.Exchange.Currency)
 		total = total.Add(decimal.NewFromInt(h.Quantity).Mul(px))
 	}
 	return total, nil

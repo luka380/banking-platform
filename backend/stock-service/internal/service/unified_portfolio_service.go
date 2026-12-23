@@ -30,6 +30,8 @@ type UnifiedPortfolioService struct {
 	accounts        FundAccountClient
 	// E3: optional dividend service for dividends_received_rsd.
 	dividendSvc *DividendService
+	// exchange converts listing prices to RSD. Nil leaves them unconverted.
+	exchange FundExchangeClient
 }
 
 // NewUnifiedPortfolioService constructs the service with all required repos.
@@ -118,6 +120,14 @@ type PortfolioPosition struct {
 	DividendsReceivedRSD decimal.Decimal
 }
 
+// WithExchange wires exchange-service so securities listed in another currency
+// are reported in RSD.
+func (s *UnifiedPortfolioService) WithExchange(exchange FundExchangeClient) *UnifiedPortfolioService {
+	cp := *s
+	cp.exchange = exchange
+	return &cp
+}
+
 // Get returns the unified portfolio for the given owner. ownerID may be nil
 // when ownerType == "bank".
 func (s *UnifiedPortfolioService) Get(ctx context.Context, ownerType string, ownerID *uint64) (*UnifiedPortfolio, error) {
@@ -133,7 +143,7 @@ func (s *UnifiedPortfolioService) Get(ctx context.Context, ownerType string, own
 		return nil, fmt.Errorf("list holdings: %w", err)
 	}
 
-	priceCache, err := s.fetchListingPrices(holdings)
+	listings, err := s.fetchListings(holdings)
 	if err != nil {
 		return nil, fmt.Errorf("fetch listing prices: %w", err)
 	}
@@ -141,7 +151,7 @@ func (s *UnifiedPortfolioService) Get(ctx context.Context, ownerType string, own
 	out := &UnifiedPortfolio{OwnerType: ownerType, OwnerID: ownerID}
 
 	for _, h := range holdings {
-		pos := composeHoldingPosition(h, priceCache)
+		pos := s.composeHoldingPosition(ctx, h, listings[h.ListingID])
 		// E3: sum net dividends received by this owner for this holding.
 		if s.dividendSvc != nil {
 			if d, err := s.dividendSvc.SumDividendsReceivedByOwner(string(h.OwnerType), h.OwnerID); err == nil {
@@ -186,9 +196,9 @@ func (s *UnifiedPortfolioService) Get(ctx context.Context, ownerType string, own
 	return out, nil
 }
 
-// fetchListingPrices resolves a map of listingID → current_price for all
-// unique listing IDs appearing in the given holdings.
-func (s *UnifiedPortfolioService) fetchListingPrices(holdings []model.Holding) (map[uint64]decimal.Decimal, error) {
+// fetchListings resolves a map of listingID → listing for all unique listing
+// IDs appearing in the given holdings.
+func (s *UnifiedPortfolioService) fetchListings(holdings []model.Holding) (map[uint64]model.Listing, error) {
 	// Deduplicate
 	seen := make(map[uint64]struct{}, len(holdings))
 	ids := make([]uint64, 0, len(holdings))
@@ -202,17 +212,17 @@ func (s *UnifiedPortfolioService) fetchListingPrices(holdings []model.Holding) (
 	if err != nil {
 		return nil, err
 	}
-	m := make(map[uint64]decimal.Decimal, len(listings))
+	m := make(map[uint64]model.Listing, len(listings))
 	for _, l := range listings {
-		m[l.ID] = l.Price
+		m[l.ID] = l
 	}
 	return m, nil
 }
 
-// fetchFundHoldingPrices resolves a map of (securityType, securityID) → price
+// fetchFundHoldingPrices resolves a map of (securityType, securityID) → price in RSD
 // for the given fund holdings. Falls back to AveragePriceRSD when the listing
 // is not found (e.g. options, forex).
-func (s *UnifiedPortfolioService) fetchFundHoldingPrices(holdings []model.FundHolding) (map[uint64]decimal.Decimal, error) {
+func (s *UnifiedPortfolioService) fetchFundHoldingPrices(ctx context.Context, holdings []model.FundHolding) (map[uint64]decimal.Decimal, error) {
 	// Group by security type to batch the queries.
 	byType := make(map[string][]uint64)
 	for _, h := range holdings {
@@ -226,7 +236,7 @@ func (s *UnifiedPortfolioService) fetchFundHoldingPrices(holdings []model.FundHo
 			return nil, err
 		}
 		for _, l := range listings {
-			priceBySecID[l.SecurityID] = l.Price
+			priceBySecID[l.SecurityID] = toRSD(ctx, s.exchange, l.Price, l.Exchange.Currency)
 		}
 	}
 	return priceBySecID, nil
@@ -245,7 +255,7 @@ func (s *UnifiedPortfolioService) computeFundValue(ctx context.Context, fund *mo
 
 	holdingsValue := decimal.Zero
 	if len(holdings) > 0 {
-		prices, err := s.fetchFundHoldingPrices(holdings)
+		prices, err := s.fetchFundHoldingPrices(ctx, holdings)
 		if err != nil {
 			return decimal.Zero, fmt.Errorf("fetch fund holding prices: %w", err)
 		}
@@ -338,12 +348,17 @@ func (s *UnifiedPortfolioService) composeFundPosition(ctx context.Context, fp mo
 	}, nil
 }
 
-// composeHoldingPosition converts a Holding row + price cache into a position.
-func composeHoldingPosition(h model.Holding, prices map[uint64]decimal.Decimal) PortfolioPosition {
-	currentPrice := prices[h.ListingID] // zero when listing not found
+// composeHoldingPosition converts a Holding row and its listing into a position.
+// Both the market price and the average cost are stored in the listing's
+// currency; both are converted at today's rate. An unknown listing is a zero
+// value, so its price is zero.
+func (s *UnifiedPortfolioService) composeHoldingPosition(ctx context.Context, h model.Holding, listing model.Listing) PortfolioPosition {
+	currency := listing.Exchange.Currency
+	currentPrice := toRSD(ctx, s.exchange, listing.Price, currency)
+	avgCost := toRSD(ctx, s.exchange, h.AveragePrice, currency)
 	qty := decimal.NewFromInt(h.Quantity)
 	currentValue := currentPrice.Mul(qty)
-	totalCost := h.AveragePrice.Mul(qty)
+	totalCost := avgCost.Mul(qty)
 	pl := currentValue.Sub(totalCost)
 
 	return PortfolioPosition{
@@ -353,7 +368,7 @@ func composeHoldingPosition(h model.Holding, prices map[uint64]decimal.Decimal) 
 		Quantity:          h.Quantity,
 		ReservedQuantity:  h.ReservedQuantity,
 		AvailableQuantity: h.Quantity - h.ReservedQuantity,
-		AvgCostRSD:        h.AveragePrice,
+		AvgCostRSD:        avgCost,
 		CurrentPriceRSD:   currentPrice,
 		CurrentValueRSD:   currentValue,
 		PLRSD:             pl,
