@@ -8,6 +8,12 @@ global:
   #   -n project-exbanka
   imagePullSecrets:
     - ghcr-secret
+  # Kubernetes Secret with all passwords and keys, made by scripts/create-secrets.sh.
+  # Every secretEnv entry below maps a variable to a key in it.
+  secretName: bank-secrets
+  # Keys that may be absent; the service then runs without that feature.
+  optionalSecretKeys: [JWT_EC_PRIVATE_KEY, JWT_EC_KID, ADMIN_EMAIL, SMTP_USER, SMTP_PASSWORD, SMTP_FROM,
+    ALPHAVANTAGE_API_KEY, EODHD_API_KEY, ALPACA_API_KEY, ALPACA_API_SECRET, FINNHUB_API_KEY]
 
 serviceDefaults:
   replicas: 1
@@ -24,14 +30,13 @@ serviceDefaults:
 # ---------------------------------------------------------------------------
 microservices:
   user-service:
-    image: ghcr.io/raf-si-2025/exbanka-1-backend/user-service
+    image: ghcr.io/luka380/banking-platform/user-service
     port: 50052
     metricsPort: 9102
     env:
       USER_DB_HOST: user-db
       USER_DB_PORT: "5432"
       USER_DB_USER: postgres
-      USER_DB_PASSWORD: postgres
       USER_DB_NAME: user_db
       USER_GRPC_ADDR: ":50052"
       KAFKA_BROKERS: kafka:9092
@@ -39,33 +44,37 @@ microservices:
       USER_DB_SSLMODE: disable
       METRICS_PORT: "9102"
       CLIENT_GRPC_ADDR: "client-service:50054"
+    secretEnv:
+      USER_DB_PASSWORD: POSTGRES_PASSWORD
 
   auth-service:
-    image: ghcr.io/raf-si-2025/exbanka-1-backend/auth-service
+    image: ghcr.io/luka380/banking-platform/auth-service
     port: 50051
     metricsPort: 9101
     env:
       AUTH_DB_HOST: auth-db
       AUTH_DB_PORT: "5432"
       AUTH_DB_USER: postgres
-      AUTH_DB_PASSWORD: postgres
       AUTH_DB_NAME: auth_db
       AUTH_GRPC_ADDR: ":50051"
       USER_GRPC_ADDR: "user-service:50052"
       KAFKA_BROKERS: kafka:9092
-      JWT_SECRET: REMOVED_OLD_JWT_SECRET
       JWT_ACCESS_EXPIRY: "15m"
       JWT_REFRESH_EXPIRY: "168h"
       REDIS_ADDR: redis:6379
       AUTH_DB_SSLMODE: disable
-      FRONTEND_BASE_URL: "http://localhost:5173"
-      PASSWORD_PEPPER: ""
+      FRONTEND_BASE_URL: "https://bank.example.com"   # used in email links
       MOBILE_REFRESH_EXPIRY: "2160h"
       MOBILE_ACTIVATION_EXPIRY: "15m"
       METRICS_PORT: "9101"
+    secretEnv:
+      AUTH_DB_PASSWORD: POSTGRES_PASSWORD
+      JWT_EC_PRIVATE_KEY: JWT_EC_PRIVATE_KEY
+      JWT_EC_KID: JWT_EC_KID
+      PASSWORD_PEPPER: PASSWORD_PEPPER
 
   notification-service:
-    image: ghcr.io/raf-si-2025/exbanka-1-backend/notification-service
+    image: ghcr.io/luka380/banking-platform/notification-service
     port: 50053
     metricsPort: 9103
     env:
@@ -73,42 +82,43 @@ microservices:
       KAFKA_BROKERS: kafka:9092
       SMTP_HOST: smtp.gmail.com
       SMTP_PORT: "587"
-      SMTP_USER: REMOVED_SMTP_USER
-      SMTP_PASSWORD: "REMOVED_SMTP_PASSWORD"
-      SMTP_FROM: REMOVED_SMTP_USER
       NOTIFICATION_DB_HOST: notification-db
       NOTIFICATION_DB_PORT: "5432"
       NOTIFICATION_DB_USER: postgres
-      NOTIFICATION_DB_PASSWORD: postgres
       NOTIFICATION_DB_NAME: notification_db
       NOTIFICATION_DB_SSLMODE: disable
       METRICS_PORT: "9103"
+    secretEnv:
+      SMTP_USER: SMTP_USER
+      SMTP_PASSWORD: SMTP_PASSWORD
+      SMTP_FROM: SMTP_FROM
+      NOTIFICATION_DB_PASSWORD: POSTGRES_PASSWORD
 
   client-service:
-    image: ghcr.io/raf-si-2025/exbanka-1-backend/client-service
+    image: ghcr.io/luka380/banking-platform/client-service
     port: 50054
     metricsPort: 9104
     env:
       CLIENT_DB_HOST: client-db
       CLIENT_DB_PORT: "5432"
       CLIENT_DB_USER: postgres
-      CLIENT_DB_PASSWORD: postgres
       CLIENT_DB_NAME: clientdb
       CLIENT_GRPC_ADDR: ":50054"
       USER_GRPC_ADDR: "user-service:50052"
       KAFKA_BROKERS: kafka:9092
       REDIS_ADDR: redis:6379
       METRICS_PORT: "9104"
+    secretEnv:
+      CLIENT_DB_PASSWORD: POSTGRES_PASSWORD
 
   account-service:
-    image: ghcr.io/raf-si-2025/exbanka-1-backend/account-service
+    image: ghcr.io/luka380/banking-platform/account-service
     port: 50055
     metricsPort: 9105
     env:
       ACCOUNT_DB_HOST: account-db
       ACCOUNT_DB_PORT: "5432"
       ACCOUNT_DB_USER: postgres
-      ACCOUNT_DB_PASSWORD: postgres
       ACCOUNT_DB_NAME: accountdb
       ACCOUNT_GRPC_ADDR: ":50055"
       CLIENT_GRPC_ADDR: "client-service:50054"
@@ -116,32 +126,34 @@ microservices:
       REDIS_ADDR: redis:6379
       OWN_BANK_CODE: "333"
       METRICS_PORT: "9105"
+    secretEnv:
+      ACCOUNT_DB_PASSWORD: POSTGRES_PASSWORD
 
   card-service:
-    image: ghcr.io/raf-si-2025/exbanka-1-backend/card-service
+    image: ghcr.io/luka380/banking-platform/card-service
     port: 50056
     metricsPort: 9106
     env:
       CARD_DB_HOST: card-db
       CARD_DB_PORT: "5432"
       CARD_DB_USER: postgres
-      CARD_DB_PASSWORD: postgres
       CARD_DB_NAME: carddb
       CARD_GRPC_ADDR: ":50056"
       CLIENT_GRPC_ADDR: "client-service:50054"
       KAFKA_BROKERS: kafka:9092
       REDIS_ADDR: redis:6379
       METRICS_PORT: "9106"
+    secretEnv:
+      CARD_DB_PASSWORD: POSTGRES_PASSWORD
 
   transaction-service:
-    image: ghcr.io/raf-si-2025/exbanka-1-backend/transaction-service
+    image: ghcr.io/luka380/banking-platform/transaction-service
     port: 50057
     metricsPort: 9107
     env:
       TRANSACTION_DB_HOST: transaction-db
       TRANSACTION_DB_PORT: "5432"
       TRANSACTION_DB_USER: postgres
-      TRANSACTION_DB_PASSWORD: postgres
       TRANSACTION_DB_NAME: transactiondb
       TRANSACTION_GRPC_ADDR: ":50057"
       ACCOUNT_GRPC_ADDR: "account-service:50055"
@@ -157,16 +169,17 @@ microservices:
       INTERBANK_RECONCILE_MAX_RETRIES: "10"
       INTERBANK_RECONCILE_STALE_AFTER: "24h"
       METRICS_PORT: "9107"
+    secretEnv:
+      TRANSACTION_DB_PASSWORD: POSTGRES_PASSWORD
 
   credit-service:
-    image: ghcr.io/raf-si-2025/exbanka-1-backend/credit-service
+    image: ghcr.io/luka380/banking-platform/credit-service
     port: 50058
     metricsPort: 9108
     env:
       CREDIT_DB_HOST: credit-db
       CREDIT_DB_PORT: "5432"
       CREDIT_DB_USER: postgres
-      CREDIT_DB_PASSWORD: postgres
       CREDIT_DB_NAME: creditdb
       CREDIT_GRPC_ADDR: ":50058"
       ACCOUNT_GRPC_ADDR: "account-service:50055"
@@ -174,16 +187,17 @@ microservices:
       USER_GRPC_ADDR: "user-service:50052"
       KAFKA_BROKERS: kafka:9092
       METRICS_PORT: "9108"
+    secretEnv:
+      CREDIT_DB_PASSWORD: POSTGRES_PASSWORD
 
   exchange-service:
-    image: ghcr.io/raf-si-2025/exbanka-1-backend/exchange-service
+    image: ghcr.io/luka380/banking-platform/exchange-service
     port: 50059
     metricsPort: 9109
     env:
       EXCHANGE_DB_HOST: exchange-db
       EXCHANGE_DB_PORT: "5432"
       EXCHANGE_DB_USER: postgres
-      EXCHANGE_DB_PASSWORD: postgres
       EXCHANGE_DB_NAME: exchangedb
       EXCHANGE_GRPC_ADDR: ":50059"
       KAFKA_BROKERS: kafka:9092
@@ -192,16 +206,17 @@ microservices:
       EXCHANGE_SPREAD: "0.003"
       EXCHANGE_DB_SSLMODE: disable
       METRICS_PORT: "9109"
+    secretEnv:
+      EXCHANGE_DB_PASSWORD: POSTGRES_PASSWORD
 
   verification-service:
-    image: ghcr.io/raf-si-2025/exbanka-1-backend/verification-service
+    image: ghcr.io/luka380/banking-platform/verification-service
     port: 50061
     metricsPort: 9111
     env:
       VERIFICATION_DB_HOST: verification-db
       VERIFICATION_DB_PORT: "5432"
       VERIFICATION_DB_USER: postgres
-      VERIFICATION_DB_PASSWORD: postgres
       VERIFICATION_DB_NAME: verificationdb
       VERIFICATION_GRPC_ADDR: ":50061"
       KAFKA_BROKERS: kafka:9092
@@ -210,16 +225,17 @@ microservices:
       VERIFICATION_MAX_ATTEMPTS: "3"
       AUTH_GRPC_ADDR: "auth-service:50051"
       METRICS_PORT: "9111"
+    secretEnv:
+      VERIFICATION_DB_PASSWORD: POSTGRES_PASSWORD
 
   stock-service:
-    image: ghcr.io/raf-si-2025/exbanka-1-backend/stock-service
+    image: ghcr.io/luka380/banking-platform/stock-service
     port: 50060
     metricsPort: 9110
     env:
       STOCK_DB_HOST: stock-db
       STOCK_DB_PORT: "5432"
       STOCK_DB_USER: postgres
-      STOCK_DB_PASSWORD: postgres
       STOCK_DB_NAME: stockdb
       STOCK_DB_SSLMODE: disable
       STOCK_GRPC_ADDR: ":50060"
@@ -231,14 +247,8 @@ microservices:
       CLIENT_GRPC_ADDR: "client-service:50054"
       TRANSACTION_GRPC_ADDR: "transaction-service:50057"
       STATE_ACCOUNT_NUMBER: "0000000000000099"
-      ALPHAVANTAGE_API_KEY: "REMOVED_ALPHAVANTAGE_API_KEY"
       SECURITY_SYNC_INTERVAL_MINUTES: "15"
-      EODHD_API_KEY: "REMOVED_EODHD_API_KEY"
-      ALPACA_API_KEY: ""
-      ALPACA_API_SECRET: ""
-      FINNHUB_API_KEY: "REMOVED_FINNHUB_API_KEY"
       INFLUX_URL: "http://influxdb:8086"
-      INFLUX_TOKEN: "REMOVED_OLD_INFLUX_TOKEN"
       INFLUX_ORG: "exbanka"
       INFLUX_BUCKET: "stock_prices"
       OWN_BANK_CODE: "333"
@@ -246,19 +256,27 @@ microservices:
       OTC_EXPIRY_BATCH_SIZE: "500"
       INTERBANK_GRPC_ADDR: "interbank-service:50062"
       METRICS_PORT: "9110"
+    secretEnv:
+      STOCK_DB_PASSWORD: POSTGRES_PASSWORD
+      ALPHAVANTAGE_API_KEY: ALPHAVANTAGE_API_KEY
+      EODHD_API_KEY: EODHD_API_KEY
+      ALPACA_API_KEY: ALPACA_API_KEY
+      ALPACA_API_SECRET: ALPACA_API_SECRET
+      FINNHUB_API_KEY: FINNHUB_API_KEY
+      INFLUX_TOKEN: INFLUX_TOKEN
 
   interbank-service:
-    image: ghcr.io/raf-si-2025/exbanka-1-backend/interbank-service
+    image: ghcr.io/luka380/banking-platform/interbank-service
     port: 50062
     metricsPort: 9112
     env:
       INTERBANK_DB_HOST: interbank-db
       INTERBANK_DB_PORT: "5432"
       INTERBANK_DB_USER: postgres
-      INTERBANK_DB_PASSWORD: postgres
       INTERBANK_DB_NAME: interbankdb
       INTERBANK_GRPC_ADDR: ":50062"
       ACCOUNT_GRPC_ADDR: "account-service:50055"
+      EXCHANGE_GRPC_ADDR: "exchange-service:50059"
       STOCK_GRPC_ADDR: "stock-service:50060"
       CLIENT_GRPC_ADDR: "client-service:50054"
       USER_GRPC_ADDR: "user-service:50052"
@@ -266,12 +284,14 @@ microservices:
       OWN_BANK_DISPLAY_NAME: "EXBanka"
       SITX_RECEIVE_SYNC_DEADLINE: "5s"
       METRICS_PORT: "9112"
+    secretEnv:
+      INTERBANK_DB_PASSWORD: POSTGRES_PASSWORD
 
 # ---------------------------------------------------------------------------
 # API Gateway (HTTP)
 # ---------------------------------------------------------------------------
 apiGateway:
-  image: ghcr.io/raf-si-2025/exbanka-1-backend/api-gateway
+  image: ghcr.io/luka380/banking-platform/api-gateway
   replicas: 1
   port: 8080
   metricsPort: 9100
@@ -305,15 +325,16 @@ apiGateway:
 # Seeder (Helm hook Job — runs after every install/upgrade)
 # ---------------------------------------------------------------------------
 seeder:
-  image: ghcr.io/raf-si-2025/exbanka-1-backend/seeder
+  image: ghcr.io/luka380/banking-platform/seeder
   env:
     USER_GRPC_ADDR: "user-service:50052"
     AUTH_GRPC_ADDR: "auth-service:50051"
     CLIENT_GRPC_ADDR: "client-service:50054"
     KAFKA_BROKERS: "kafka:9092"
-    ADMIN_EMAIL: "admin+testadmin@admin.com"
-    ADMIN_PASSWORD: "REMOVED_ADMIN_PASSWORD"
     SEEDER_COOLDOWN: "10s"
+  secretEnv:
+    ADMIN_EMAIL: ADMIN_EMAIL
+    ADMIN_PASSWORD: ADMIN_PASSWORD
 
 
 # ---------------------------------------------------------------------------

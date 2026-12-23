@@ -49,6 +49,7 @@ spec:
             - name: {{ $key }}
               value: {{ $value | quote }}
             {{- end }}
+            {{- include "exbanka-backend.secretEnv" (dict "root" $ "secretEnv" $svc.secretEnv) | nindent 12 }}
           resources:
             {{- toYaml (default $.Values.serviceDefaults.resources $svc.resources) | nindent 12 }}
           startupProbe:

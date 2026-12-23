@@ -36,4 +36,5 @@ spec:
             - name: {{ $key }}
               value: {{ $value | quote }}
             {{- end }}
+            {{- include "exbanka-backend.secretEnv" (dict "root" . "secretEnv" .Values.seeder.secretEnv) | nindent 12 }}
       restartPolicy: OnFailure

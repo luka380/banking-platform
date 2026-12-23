@@ -1,5 +1,8 @@
 image: postgres:17-alpine
 
+# Kubernetes Secret made by scripts/create-secrets.sh.
+secretName: bank-secrets
+
 # Persistent storage for the shared postgres instance. Standard SSD
 # (managed-csi) is the cheapest managed disk. NOTE: this MUST match (or exceed)
 # the live PVC's actual capacity — Kubernetes forbids shrinking a PVC, so a

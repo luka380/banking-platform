@@ -6,6 +6,6 @@ metadata:
 spec:
   # Poll the repo for new commits every minute (public repo, no auth needed).
   interval: 1m0s
-  url: https://github.com/RAF-SI-2025/EXBanka-1-Infrastructure.git
+  url: https://github.com/luka380/banking-platform.git
   ref:
     branch: main

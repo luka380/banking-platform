@@ -1,0 +1,28 @@
+name: Deploy charts
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - deploy/**
+      - .github/workflows/deploy.yml
+  pull_request:
+    paths: *paths
+
+jobs:
+  charts:
+    name: Lint and validate Helm charts
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Lint charts
+        run: helm lint deploy/project-exbanka/*
+
+      - name: Validate against the Kubernetes schemas
+        run: |
+          for chart in deploy/project-exbanka/*; do
+            helm template "$(basename "$chart")" "$chart" -n test > "$RUNNER_TEMP/$(basename "$chart").yaml"
+          done
+          docker run --rm -v "$RUNNER_TEMP:/charts:ro" ghcr.io/yannh/kubeconform:v0.7.0 \
+            -strict -summary -ignore-missing-schemas /charts

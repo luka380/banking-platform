@@ -8,7 +8,7 @@ spec:
   releaseName: infrastructure
   chart:
     spec:
-      chart: project-exbanka/infrastructure
+      chart: deploy/project-exbanka/infrastructure
       reconcileStrategy: Revision
       sourceRef:
         kind: GitRepository

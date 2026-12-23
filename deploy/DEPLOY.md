@@ -23,6 +23,9 @@ helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx \
   --namespace ingress-nginx --create-namespace
 ```
 
+> The community ingress-nginx controller is no longer maintained since March 2026. The charts still use
+> its path rewrite annotations, so moving to another controller means changing the Ingress templates.
+
 ### Install VPA (optional but recommended)
 
 ```bash
@@ -49,6 +52,27 @@ for ns in frontend project-exbanka-instance1 project-exbanka-instance2 project-e
     -n "$ns"
 done
 ```
+
+## Passwords and keys
+
+The charts contain no passwords. They read them from a Kubernetes Secret named `bank-secrets` in each
+instance's namespace, and pods do not start without it. Create it once per instance, before deploying:
+
+```bash
+./scripts/create-secrets.sh instance1
+```
+
+This generates random values. To add email and market data keys, copy `secrets.env.example` to
+`secrets.env`, fill it in and pass it as the second argument. Read the first admin's password with:
+
+```bash
+kubectl get secret bank-secrets -n project-exbanka-instance1 -o jsonpath='{.data.ADMIN_PASSWORD}' | base64 -d
+```
+
+The monitoring chart needs `./scripts/create-secrets.sh monitoring`.
+
+> A database keeps the password it was first created with. If you deployed an earlier version of these
+> charts, change the password inside PostgreSQL to match the new Secret.
 
 ---
 
@@ -99,7 +123,14 @@ Kafka, Redis, and microservices.
 
 ## Configuration
 
+### Images
+
+The images come from `ghcr.io/luka380/banking-platform`. The workflow
+`.github/workflows/publish.yml` builds them when you push to the `release` branch.
+
 ### Setting a hostname
+
+`FRONTEND_BASE_URL` in `backend-instanceX/values.yaml` is the web address used in email links.
 
 By default the Ingress matches all hosts. To restrict to a specific domain, edit
 `project-exbanka/backend-instanceX/values.yaml` and `project-exbanka/frontend/values.yaml`:
@@ -167,7 +198,8 @@ global:
 project-exbanka/
 ├── frontend/            Frontend deployment + service + ingress
 ├── db/                  PostgreSQL databases (one per microservice)
-├── infrastructure/      Kafka, Redis, InfluxDB, Prometheus/Grafana
+├── infrastructure/      Kafka, Redis, InfluxDB
+├── logging/             Prometheus, Loki, Alloy, Grafana
 ├── backend/             Generic backend chart (base values)
 ├── backend-instance1/   Bank 111 overrides (OWN_BANK_CODE=111, pathPrefix=/instance1)
 ├── backend-instance2/   Bank 222 overrides (OWN_BANK_CODE=222, pathPrefix=/instance2)

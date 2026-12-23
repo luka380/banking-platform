@@ -1,17 +1,4 @@
 apiVersion: v1
-kind: Secret
-metadata:
-  name: grafana-admin
-  namespace: {{ .Release.Namespace }}
-  labels:
-    app: grafana
-    {{- include "exbanka-logging.labels" . | nindent 4 }}
-type: Opaque
-stringData:
-  admin-user: {{ .Values.grafana.adminUser }}
-  admin-password: {{ .Values.grafana.adminPassword }}
----
-apiVersion: v1
 kind: ConfigMap
 metadata:
   name: grafana-datasources
@@ -92,12 +79,12 @@ spec:
             - name: GF_SECURITY_ADMIN_USER
               valueFrom:
                 secretKeyRef:
-                  name: grafana-admin
+                  name: {{ .Values.grafana.secretName }}
                   key: admin-user
             - name: GF_SECURITY_ADMIN_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: grafana-admin
+                  name: {{ .Values.grafana.secretName }}
                   key: admin-password
             - name: GF_AUTH_ANONYMOUS_ENABLED
               value: "false"

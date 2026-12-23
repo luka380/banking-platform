@@ -1,10 +1,10 @@
 ingress:
-  host: exbanka.vlupsic.dev
+  host: bank.example.com
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
   tls:
     - hosts:
-        - exbanka.vlupsic.dev
+        - bank.example.com
       secretName: exbanka-tls
 vpa:
   enabled: false

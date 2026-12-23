@@ -14,7 +14,7 @@ spec:
       namespace: project-exbanka-instance1
   chart:
     spec:
-      chart: project-exbanka/backend-instance1
+      chart: deploy/project-exbanka/backend-instance1
       reconcileStrategy: Revision
       sourceRef:
         kind: GitRepository
@@ -26,15 +26,15 @@ spec:
   upgrade:
     remediation:
       retries: 2
-  # Overrides captured from the live release (host / TLS / VPA).
+  # Set your own host name here.
   values:
     ingress:
       annotations:
         cert-manager.io/cluster-issuer: letsencrypt-prod
-      host: exbanka.vlupsic.dev
+      host: bank.example.com
       tls:
         - hosts:
-            - exbanka.vlupsic.dev
+            - bank.example.com
           secretName: exbanka-tls
     vpa:
       enabled: false

@@ -32,13 +32,19 @@ spec:
             - name: DOCKER_INFLUXDB_INIT_USERNAME
               value: admin
             - name: DOCKER_INFLUXDB_INIT_PASSWORD
-              value: adminpassword
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secretName }}
+                  key: INFLUX_ADMIN_PASSWORD
             - name: DOCKER_INFLUXDB_INIT_ORG
               value: {{ .Values.influxdb.org | quote }}
             - name: DOCKER_INFLUXDB_INIT_BUCKET
               value: {{ .Values.influxdb.bucket | quote }}
             - name: DOCKER_INFLUXDB_INIT_ADMIN_TOKEN
-              value: {{ .Values.influxdb.adminToken | quote }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secretName }}
+                  key: INFLUX_TOKEN
           volumeMounts:
             - name: data
               mountPath: /var/lib/influxdb2

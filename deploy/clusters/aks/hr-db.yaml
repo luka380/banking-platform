@@ -8,7 +8,7 @@ spec:
   releaseName: db
   chart:
     spec:
-      chart: project-exbanka/db
+      chart: deploy/project-exbanka/db
       # Repackage on every new git commit, not only when Chart.yaml version
       # changes — so plain template/values edits are picked up automatically.
       reconcileStrategy: Revision

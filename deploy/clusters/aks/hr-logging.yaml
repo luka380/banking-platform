@@ -8,7 +8,7 @@ spec:
   releaseName: logging
   chart:
     spec:
-      chart: project-exbanka/logging
+      chart: deploy/project-exbanka/logging
       reconcileStrategy: Revision
       sourceRef:
         kind: GitRepository

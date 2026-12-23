@@ -1,11 +1,13 @@
+# Kubernetes Secret made by scripts/create-secrets.sh.
+secretName: bank-secrets
+
 kafka:
-  image: apache/kafka:3.8.1
+  image: apache/kafka:4.4.0
 
 redis:
-  image: redis:7.4-alpine
+  image: redis:8.2-alpine
 
 influxdb:
-  image: influxdb:2.7-alpine
+  image: influxdb:2.10-alpine
   org: exbanka
   bucket: stock_prices
-  adminToken: REMOVED_OLD_INFLUX_TOKEN

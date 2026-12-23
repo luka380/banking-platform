@@ -19,3 +19,18 @@ securityContext:
 rollout/restartedAt: {{ .Values.global.forceRollout | quote }}
 {{- end }}
 {{- end }}
+
+{{- /* Variables read from the Secret. Call with (dict "root" $ "secretEnv" <map>). */ -}}
+{{- define "exbanka-backend.secretEnv" -}}
+{{- $global := .root.Values.global -}}
+{{- range $name, $key := .secretEnv }}
+- name: {{ $name }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ $global.secretName }}
+      key: {{ $key }}
+      {{- if has $key $global.optionalSecretKeys }}
+      optional: true
+      {{- end }}
+{{- end }}
+{{- end }}

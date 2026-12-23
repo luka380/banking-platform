@@ -7,14 +7,14 @@ in sync with the Helm charts in this repo.
 
 - `git-repository.yaml` — a `GitRepository` source that **polls `main` every 1 minute**.
 - `hr-*.yaml` — one `HelmRelease` per release, each rendering a chart from
-  `project-exbanka/` and deploying it to its namespace:
+  `deploy/project-exbanka/` and deploying it to its namespace:
 
   | HelmRelease     | Chart path                          | Namespace                   |
   |-----------------|-------------------------------------|-----------------------------|
-  | `db`            | `project-exbanka/db`                | `project-exbanka-instance1` |
-  | `infrastructure`| `project-exbanka/infrastructure`    | `project-exbanka-instance1` |
-  | `backend`       | `project-exbanka/backend-instance1` | `project-exbanka-instance1` |
-  | `frontend`      | `project-exbanka/frontend`          | `frontend`                  |
+  | `db`            | `deploy/project-exbanka/db` | `project-exbanka-instance1` |
+  | `infrastructure`| `deploy/project-exbanka/infrastructure` | `project-exbanka-instance1` |
+  | `backend`       | `deploy/project-exbanka/backend-instance1` | `project-exbanka-instance1` |
+  | `frontend`      | `deploy/project-exbanka/frontend` | `frontend`                  |
 
 When a chart or its values change on `main`, Flux re-renders and runs `helm upgrade`
 automatically — usually within ~1 minute of the push.
@@ -36,10 +36,15 @@ acts on git changes and does not revert keel's image updates. The two do not con
 # 1. Install the two controllers we use (once per cluster):
 flux install --components=source-controller,helm-controller
 
-# 2. Apply the source + releases:
-kubectl apply -f clusters/aks/
+# 2. Create the Secrets the charts read:
+deploy/scripts/create-secrets.sh instance1
+deploy/scripts/create-secrets.sh monitoring
 
-# 3. Watch:
+# 3. Set your host name in hr-backend.yaml, hr-frontend.yaml and the logging chart values,
+#    then apply the source + releases:
+kubectl apply -f deploy/clusters/aks/
+
+# 4. Watch:
 flux get sources git
 flux get helmreleases -A
 ```

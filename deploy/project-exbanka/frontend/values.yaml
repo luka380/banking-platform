@@ -1,4 +1,4 @@
-image: ghcr.io/raf-si-2025/exbanka-1-frontend
+image: ghcr.io/luka380/banking-platform/web
 imageTag: latest
 replicas: 1
 port: 80
