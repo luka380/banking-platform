@@ -1,89 +1,57 @@
 # Environments & How to Test
 
-This document explains how the frontend selects its API host and how to run / build the app against each backend.
+How the frontend chooses its backend, and how to run, build and test it.
 
-## TL;DR
+## How the backend is chosen
 
-| Goal | Command | API host |
-|---|---|---|
-| Dev against local backend (default) | `npm run dev` | `http://localhost:8080` |
-| Dev against bytenity backend | `npm run dev -- --mode production` | `https://bytenity.com` |
-| One-off override | `VITE_API_HOST=https://bytenity.com npm run dev` | (whatever you set) |
-| Production build | `npm run build` | `https://bytenity.com` |
-| Preview the production build locally | `npm run build && npm run preview` | `https://bytenity.com` |
+1. The user can pick a backend on the login screen or in the sidebar: localhost, one of the hosted
+   instances, or a custom URL. The choice is kept in the browser's `localStorage`, and it always wins.
+2. Until the user picks one, the app uses the build-time default from `VITE_API_HOST`. Without that
+   variable the default is `http://localhost:8080`.
 
-**Do not edit `.env.development` or `.env.production` to switch backends.** Those files are checked in and represent the canonical hosts. Use `--mode` or an inline env var instead.
+The presets are in `src/lib/api/backendHost.ts`. `VITE_API_HOST` must be one of their addresses. Any
+other value is ignored and the app uses localhost, so enter such an address as a custom URL instead,
+or add a preset.
 
-## How Vite picks the env file
+Requests go to `<host>/api/<version>`, where the version comes from `VITE_API_VERSION` (default `v3`).
 
-Vite loads exactly one `.env.<mode>` file based on the `--mode` flag (or the default for the command):
+## Commands
 
-- `vite` / `vite dev` → `mode = "development"` → loads `.env.development`
-- `vite build` / `vite preview` → `mode = "production"` → loads `.env.production`
-- `vite --mode <name>` → loads `.env.<name>`
+| Goal | Command |
+|---|---|
+| Develop | `npm run dev`, opens `http://localhost:5173` |
+| Develop with another default backend | `VITE_API_HOST=<preset address> npm run dev` |
+| Production build | `npm run build` |
+| Preview the production build | `npm run build && npm run preview` |
 
-Only variables prefixed with `VITE_` are exposed to the client bundle. We currently expose one:
+## Change the default
 
-```
-VITE_API_HOST=<scheme>://<host>[:<port>]
-```
-
-The Axios base URL is derived from this in `src/lib/api/` and pinned to `/api/v3`.
-
-## The two checked-in env files
-
-```
-.env.development   # VITE_API_HOST=http://localhost:8080
-.env.production    # VITE_API_HOST=https://bytenity.com
-```
-
-If you want a third target (e.g. a staging server) without touching the existing two, create a new mode file and run with `--mode <name>`:
-
-```
-.env.staging       # VITE_API_HOST=https://staging.example.com
-```
+No env files are committed except `.env.example`. To set your own values, copy it to `.env.local`,
+which git ignores:
 
 ```sh
-npm run dev -- --mode staging
+cp .env.example .env.local
 ```
 
-## Common scenarios
+A variable set on the command line takes precedence over `.env.local`. Vite reads these values when
+it starts or builds, so restart the dev server after a change. They end up in the public JavaScript
+bundle, so never put a password or key there.
 
-### "I want to develop against my locally running backend"
-```sh
-npm run dev
-```
-This is the default. Start your backend on `:8080` first.
+## Tests
 
-### "I want to develop against the bytenity backend"
-```sh
-npm run dev -- --mode production
-```
-HMR / fast refresh still work — only the API host changes.
+`npm test` runs the unit and component tests. They need neither a backend nor the dev server.
 
-### "I'm running Cypress tests against bytenity"
-Cypress intercepts use the host-agnostic glob `**/api/v3/...` so the same suite works against either backend. Just point the dev server at the host you want first:
+Cypress opens the app at `http://localhost:5173`, so the dev server must be running first:
 
 ```sh
-npm run dev -- --mode production   # in one terminal
-npm run cypress                    # in another
+npm run dev      # in one terminal
+npm run cy:run   # in another, or npm run cy:open for the interactive runner
 ```
 
-### "I want to override the host without changing files or modes"
-```sh
-VITE_API_HOST=https://my-branch.bytenity.com npm run dev
-```
-Inline env vars take precedence over `.env.*` files.
+The tests intercept requests with the pattern `**/api/v3/...` and fake the responses. They need no
+backend and work with any host.
 
-## What NOT to do
+## Check which backend is in use
 
-- ❌ **Do not commit changes to `.env.development` / `.env.production`** that swap the host. They are the source of truth and are read by CI as well as by developers.
-- ❌ **Do not introduce a `.env.local`** that points at bytenity. `.env.local` overrides every mode silently and will confuse the next person who clones the repo.
-- ❌ **Do not hardcode `http://localhost:8080` or `https://bytenity.com`** anywhere in the source. Always read from `import.meta.env.VITE_API_HOST` (or, in practice, the Axios instance that already does this).
-
-## Verifying the active host
-
-Before reporting "it works on localhost but not on bytenity," confirm which host the app is actually talking to:
-
-1. DevTools → Network → look at the Request URL of any `/api/v3/...` call.
-2. Or in the console: `import.meta.env.VITE_API_HOST` (only visible from a module loaded by Vite).
+Open DevTools → Network and look at the address of any `/api/v3/...` request. If it is not the one
+you expect, check the backend selector: a saved choice overrides `VITE_API_HOST`.

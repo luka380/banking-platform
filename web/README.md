@@ -28,7 +28,7 @@ put a password or key there.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `VITE_API_HOST` | `http://localhost:8080` | Backend used until the user picks another one |
+| `VITE_API_HOST` | `http://localhost:8080` | Backend used until the user picks another one. Must be a preset from `src/lib/api/backendHost.ts` |
 | `VITE_API_VERSION` | `v3` | REST API version |
 
 Set them in `.env.local`, which git ignores, or as environment variables at build time. See
@@ -42,6 +42,9 @@ Set them in `.env.local`, which git ignores, or as environment variables at buil
 | `npm run lint` | ESLint |
 | `npm run build` | Type check and production build |
 | `npm run cy:run` | Cypress end-to-end tests |
+
+Cypress opens the app at `http://localhost:5173`, so keep `npm run dev` running in another terminal
+while it runs. The tests fake the backend responses, so no backend is needed.
 
 ## Team
 
