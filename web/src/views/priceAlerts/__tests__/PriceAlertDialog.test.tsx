@@ -60,7 +60,7 @@ describe('PriceAlertDialog (create mode)', () => {
     const onSubmit = jest.fn()
     setup({ onSubmit })
     fireEvent.change(screen.getByLabelText(/threshold/i), { target: { value: '50' } })
-    fireEvent.click(screen.getByLabelText(/recurring/i))
+    fireEvent.click(screen.getByRole('checkbox', { name: /recurring/i }))
     fireEvent.click(screen.getByRole('button', { name: /create alert/i }))
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -76,7 +76,7 @@ describe('PriceAlertDialog (create mode)', () => {
     const onSubmit = jest.fn()
     setup({ onSubmit })
     fireEvent.change(screen.getByLabelText(/threshold/i), { target: { value: '50' } })
-    fireEvent.click(screen.getByLabelText(/recurring/i))
+    fireEvent.click(screen.getByRole('checkbox', { name: /recurring/i }))
     fireEvent.change(screen.getByLabelText(/cooldown.*hours/i), { target: { value: '6' } })
     fireEvent.click(screen.getByRole('button', { name: /create alert/i }))
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ cooldown_seconds: 21600 }))

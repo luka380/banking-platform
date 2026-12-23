@@ -1,7 +1,7 @@
 import type { Config } from 'jest'
 
 const config: Config = {
-  testEnvironment: 'jsdom',
+  testEnvironment: '<rootDir>/jest.environment.cjs',
   transform: {
     '^.+\\.tsx?$': [
       'ts-jest',

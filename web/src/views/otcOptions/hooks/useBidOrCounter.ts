@@ -40,7 +40,8 @@ export function useBidOrCounter() {
         )
         if (!ownChain) {
           throw new Error(
-            'Backend reported an existing chain, but we could not find it. Refresh and try again.'
+            'Backend reported an existing chain, but we could not find it. Refresh and try again.',
+            { cause: err }
           )
         }
 

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/__tests__/utils/test-utils'
 import { PlaceBidDialog } from '@/views/otcOptions/components/PlaceBidDialog'
@@ -58,7 +58,13 @@ function renderDialog(offer: OtcOptionRow, onSubmit = jest.fn()) {
   }
 }
 
+// The dialog focuses its first field shortly after it opens. Typing before that loses characters.
+async function waitForInitialFocus() {
+  await waitFor(() => expect(document.getElementById('bid-account')).toHaveFocus())
+}
+
 async function typePremium(value: string) {
+  await waitForInitialFocus()
   const premiumInput = screen.getByLabelText(/premium/i)
   await userEvent.clear(premiumInput)
   await userEvent.type(premiumInput, value)
@@ -176,6 +182,7 @@ describe('PlaceBidDialog — settlement date validation', () => {
   it('Test B: submit is disabled when settlement date is today', async () => {
     renderDialog(makeOffer({ best_bid: undefined, settlement_date: undefined }))
 
+    await waitForInitialFocus()
     const settlementInput = screen.getByLabelText(/settlement date/i)
     await userEvent.clear(settlementInput)
     await userEvent.type(settlementInput, getToday())
@@ -187,6 +194,7 @@ describe('PlaceBidDialog — settlement date validation', () => {
     const onSubmit = jest.fn()
     renderDialog(makeOffer({ best_bid: undefined, settlement_date: undefined }), onSubmit)
 
+    await waitForInitialFocus()
     const settlementInput = screen.getByLabelText(/settlement date/i)
     await userEvent.clear(settlementInput)
     await userEvent.type(settlementInput, getDayAfterTomorrow())
