@@ -128,10 +128,13 @@ export function OtcOptionsView() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2">
           <CardTitle className="text-base">Marketplace</CardTitle>
-          <Tabs value={mode} onValueChange={(v) => {
+          <Tabs
+            value={mode}
+            onValueChange={(v) => {
               setMode(v as OtcOptionsMode)
               setPage(1)
-            }}>
+            }}
+          >
             <TabsList>
               <TabsTrigger value="all">All</TabsTrigger>
               <TabsTrigger value="my">My</TabsTrigger>
