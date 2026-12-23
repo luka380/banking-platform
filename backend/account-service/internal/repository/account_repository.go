@@ -176,9 +176,11 @@ func (r *AccountRepository) ResetMonthlySpending() error {
 		Update("monthly_spending", 0).Error
 }
 
+// ListActiveAccountsWithMaintenanceFee returns the client accounts to charge.
+// The fee is an amount in RSD, so accounts in other currencies are left out.
 func (r *AccountRepository) ListActiveAccountsWithMaintenanceFee() ([]model.Account, error) {
 	var accounts []model.Account
-	err := r.db.Where("status = ? AND maintenance_fee > 0 AND is_bank_account = ?", "active", false).Find(&accounts).Error
+	err := r.db.Where("status = ? AND maintenance_fee > 0 AND is_bank_account = ? AND currency_code = ?", "active", false, "RSD").Find(&accounts).Error
 	return accounts, err
 }
 

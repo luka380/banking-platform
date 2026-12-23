@@ -152,6 +152,12 @@ func TestCreateAccount_DuplicateNameForSameOwner(t *testing.T) {
 	assert.ErrorIs(t, err, ErrAccountNameDuplicate)
 }
 
+func TestCreateAccount_ForeignAccountHasNoMaintenanceFee(t *testing.T) {
+	acct := &model.Account{OwnerID: 42, CurrencyCode: "EUR", AccountKind: "foreign", AccountType: "standard"}
+	require.NoError(t, newAccountService(t).CreateAccount(acct))
+	assert.True(t, acct.MaintenanceFee.IsZero())
+}
+
 func TestCreateAccount_MaintenanceFeeByType(t *testing.T) {
 	tests := []struct {
 		accountType string

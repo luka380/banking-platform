@@ -97,7 +97,10 @@ func (s *AccountService) CreateAccount(account *model.Account) error {
 	account.AccountNumber = GenerateAccountNumber(account.AccountKind)
 	account.ExpiresAt = time.Now().AddDate(5, 0, 0)
 	account.Status = "active"
-	account.MaintenanceFee = maintenanceFeeByType(account.AccountType)
+	// The fee is an amount in RSD and applies to RSD accounts only.
+	if account.CurrencyCode == "RSD" {
+		account.MaintenanceFee = maintenanceFeeByType(account.AccountType)
+	}
 
 	// Denormalise the owner's display name onto the account so reads don't need a
 	// per-account cross-service lookup. Only for real client owners (bank/state

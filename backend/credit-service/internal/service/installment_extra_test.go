@@ -100,4 +100,3 @@ func TestInstallmentService_MarkOverdueInstallments(t *testing.T) {
 	require.NoError(t, db.Where("status = ?", "overdue").Find(&overdue).Error)
 	assert.Len(t, overdue, 1, "only past-due unpaid should be flipped to overdue")
 }
-

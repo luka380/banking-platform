@@ -299,6 +299,12 @@ func TestAccountRepo_ListActiveAccountsWithMaintenanceFee(t *testing.T) {
 	require.NoError(t, db.Session(&gorm.Session{SkipHooks: true}).Model(&model.Account{}).
 		Where("id = ?", b.ID).Update("maintenance_fee", decimal.NewFromInt(220)).Error)
 
+	// the fee is in RSD — a dollar account must not pay 220 USD
+	usd := newAccount("111000100000099161", 3, 0)
+	usd.CurrencyCode = "USD"
+	usd.MaintenanceFee = decimal.NewFromInt(220)
+	require.NoError(t, repo.Create(usd))
+
 	// bank account — should not appear
 	bank := newAccount("111000100000099151", 1_000_000_000, 0)
 	bank.IsBankAccount = true
