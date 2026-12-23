@@ -4,15 +4,15 @@
 # Requires: backend running on localhost:8080, python3, curl, openssl
 #
 # Usage:
-#   ./scripts/test_verification_flow.sh [activation_code]
+#   TEST_PASSWORD=... ./scripts/test_verification_flow.sh [activation_code]
 #
 # If activation_code is omitted, the script will prompt for it.
 
 set -euo pipefail
 
-BASE_URL="http://localhost:8080"
+BASE_URL="${BASE_URL:-http://localhost:8080}"
 EMAIL="admin+testclient@admin.com"
-PASSWORD="REMOVED_ADMIN_PASSWORD"
+PASSWORD="${TEST_PASSWORD:?set TEST_PASSWORD to ADMIN_PASSWORD from the backend .env}"
 DEVICE_NAME="Test Device $(date +%s)"
 
 RED='\033[0;31m'
