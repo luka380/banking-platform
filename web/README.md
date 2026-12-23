@@ -46,7 +46,8 @@ Set them in `.env.local`, which git ignores, or as environment variables at buil
 | `npm run cy:run` | Cypress end-to-end tests |
 
 Cypress opens the app at `http://localhost:5173`, so keep `npm run dev` running in another terminal
-while it runs. The tests fake the backend responses, so no backend is needed.
+while it runs. The tests fake the backend responses, so stop a backend on port 8080 first: it would
+reject the fake logins.
 
 ## Team
 
