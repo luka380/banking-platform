@@ -124,7 +124,7 @@ func TestWF_OTCTradingBetweenUsers(t *testing.T) {
 		t.Fatalf("WF-9: seller accept: %v", err)
 	}
 	helpers.RequireStatus(t, acceptResp, 200)
-	contractID := int(helpers.GetNumberField(t, acceptResp, "contract_id"))
+	contractID := int(helpers.GetNestedNumberField(t, acceptResp, "contract", "id"))
 
 	exerciseResp, err := buyerC.POST(fmt.Sprintf("/api/v3/otc/contracts/%d/exercise", contractID), map[string]interface{}{})
 	if err != nil {
