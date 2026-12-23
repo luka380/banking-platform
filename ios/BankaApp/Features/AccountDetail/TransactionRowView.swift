@@ -65,7 +65,7 @@ struct TransactionRowView: View {
         switch payment.status.uppercased() {
         case "COMPLETED": return .green
         case "PENDING", "PENDING_VERIFICATION": return .orange
-        case "FAILED", "REJECTED": return .appDestructive
+        case "FAILED", "REJECTED", "CANCELLED": return .appDestructive
         default: return .appMutedForeground
         }
     }

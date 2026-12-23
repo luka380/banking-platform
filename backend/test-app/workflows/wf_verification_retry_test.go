@@ -5,9 +5,44 @@ package workflows
 import (
 	"fmt"
 	"testing"
+	"time"
 
+	"github.com/exbanka/test-app/internal/client"
 	"github.com/exbanka/test-app/internal/helpers"
 )
+
+// waitForStatus polls a payment or transfer until it reaches the wanted status.
+func waitForStatus(t *testing.T, c *client.APIClient, path, want string) {
+	t.Helper()
+	got := ""
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(500 * time.Millisecond) {
+		resp, err := c.GET(path)
+		if err != nil {
+			t.Fatalf("GET %s: %v", path, err)
+		}
+		helpers.RequireStatus(t, resp, 200)
+		if got = helpers.GetStringField(t, resp, "status"); got == want {
+			return
+		}
+	}
+	t.Fatalf("%s: status %q, want %q", path, got, want)
+}
+
+// TestWF_TransferCancelledAfterThreeWrongCodes: a transfer behaves like a payment.
+func TestWF_TransferCancelledAfterThreeWrongCodes(t *testing.T) {
+	adminC := loginAsAdmin(t)
+	clientID, acct, clientC, _ := setupActivatedClient(t, adminC)
+	transferID := setupTransferForVerification(t, adminC, clientID, acct, clientC)
+	challengeID, _ := createChallengeOnly(t, clientC, "transfer", transferID)
+	for i := 0; i < 3; i++ {
+		resp, err := clientC.POST(fmt.Sprintf("/api/v3/verifications/%d/code", challengeID), map[string]interface{}{"code": "000000"})
+		if err != nil {
+			t.Fatalf("wrong code %d: %v", i+1, err)
+		}
+		helpers.RequireStatus(t, resp, 200)
+	}
+	waitForStatus(t, clientC, fmt.Sprintf("/api/v3/me/transfers/%d", transferID), "cancelled")
+}
 
 // TestWF_PaymentVerificationFailureAndRetry exercises the verification failure path:
 //
@@ -68,6 +103,16 @@ func TestWF_PaymentVerificationFailureAndRetry(t *testing.T) {
 		}
 	}
 	t.Logf("WF-5: challenge correctly failed/locked (status=%d)", failCheckResp.StatusCode)
+
+	// The bank cancels the payment, so it can never be executed.
+	waitForStatus(t, senderC, fmt.Sprintf("/api/v3/me/payments/%d", paymentID), "cancelled")
+	execResp, err := senderC.POST(fmt.Sprintf("/api/v3/me/payments/%d/execute", paymentID), map[string]interface{}{
+		"verification_code": "111111", "challenge_id": createAndVerifyChallenge(t, senderC, "payment", paymentID),
+	})
+	if err != nil {
+		t.Fatalf("WF-5: execute the cancelled payment: %v", err)
+	}
+	helpers.RequireStatus(t, execResp, 409)
 
 	// Step 6: Record balance before retry
 	balBefore := getAccountBalance(t, adminC, senderAcct)

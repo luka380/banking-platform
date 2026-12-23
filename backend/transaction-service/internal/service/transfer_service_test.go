@@ -49,6 +49,14 @@ func (r *mockTransferRepo) GetByIdempotencyKey(key string) (*model.Transfer, err
 	}
 	return nil, errNotFound
 }
+func (r *mockTransferRepo) Transition(id uint64, from, to, reason string) (bool, error) {
+	t, ok := r.transfers[id]
+	if !ok || t.Status != from {
+		return false, nil
+	}
+	t.Status, t.FailureReason = to, reason
+	return true, nil
+}
 func (r *mockTransferRepo) UpdateStatus(id uint64, status string) error {
 	if t, ok := r.transfers[id]; ok {
 		t.Status = status

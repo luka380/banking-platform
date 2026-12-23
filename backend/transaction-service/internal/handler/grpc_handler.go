@@ -433,7 +433,7 @@ func mapTransferStatusToClient(internal string) string {
 		return "PENDING"
 	case "completed":
 		return "COMPLETED"
-	case "failed":
+	case "failed", "cancelled":
 		return "FAILED"
 	}
 	return "INITIATED"

@@ -33,5 +33,6 @@ type Payment struct {
 	FailureReason     string          `gorm:"size:512"`
 	Version           int64           `gorm:"not null;default:1"`
 	Timestamp         time.Time       `gorm:"not null;index:idx_payment_timestamp"`
+	StartedAt         *time.Time      // when the execution started
 	CompletedAt       *time.Time
 }

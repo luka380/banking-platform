@@ -186,7 +186,7 @@ The TCs below assert what the code actually does.
 - **Actor:** client
 - **Preconditions:** pending code_pull challenge on a `pending_verification` payment.
 - **Request:** submit wrong `{"code":"000000"}` three times.
-- **Expected:** attempt 1 → `{success:false, remaining_attempts:2}`; attempt 2 → `remaining_attempts:1`; attempt 3 → `{success:false, remaining_attempts:0}` and challenge `status` → **`failed`** · side-effects on the 3rd: Kafka **`verification.challenge-failed`** `{challenge_id,user_id,source_service,source_id,reason:"max_attempts_exceeded"}` published. **Gap:** no consumer acts on it, so the payment remains in `pending_verification` (it is NOT auto-cancelled); the user must start a new payment + challenge (the workflow test does exactly this and the retry succeeds, balance decreases).
+- **Expected:** attempt 1 → `{success:false, remaining_attempts:2}`; attempt 2 → `remaining_attempts:1`; attempt 3 → `{success:false, remaining_attempts:0}` and challenge `status` → **`failed`** · side-effects on the 3rd: Kafka **`verification.challenge-failed`** `{challenge_id,user_id,source_service,source_id,reason:"max_attempts_exceeded"}` published. transaction-service consumes it and sets the payment to `cancelled` (within seconds); the client is told, and must start a new payment.
 - **Negative siblings:** a 4th submit (even bypass `111111`) → 409 (TC-VERIF-052); executing the payment with the failed `challenge_id` → 409 (TC-VERIF-050).
 
 #### TC-VERIF-042 · Boundary: 2 wrong then correct → verified before lockout (POSITIVE)
@@ -206,7 +206,7 @@ The TCs below assert what the code actually does.
 - **Actor:** client
 - **Preconditions:** a challenge whose `expires_at` is in the past (set `VERIFICATION_CHALLENGE_EXPIRY` low for the run, or wait >5m).
 - **Request:** `POST /api/v3/verifications/<id>/code` · Body: `{"code":"111111"}`
-- **Expected:** `409` · `error.code = business_rule_violation` ("challenge has expired") · side-effects: status NOT verified. Separately, the background sweep (`ExpireOldChallenges`) flips `pending`→`expired` and increments `VerificationChallengesExpiredTotal`, but **publishes no event** (documented gap) — so the gated payment stays `pending_verification`.
+- **Expected:** `409` · `error.code = business_rule_violation` ("challenge has expired") · side-effects: status NOT verified. Separately, the background sweep (`ExpireOldChallenges`) flips `pending`→`expired` and increments `VerificationChallengesExpiredTotal`, and publishes `verification.challenge-failed` with reason `expired`; the payment becomes `cancelled`, at the latest a minute after the expiry.
 - **Negative siblings:** poll status after sweep → `{status:"expired"}` (TC-VERIF-030 variant); execute payment with expired challenge → 409 not-completed (TC-VERIF-050).
 
 #### TC-VERIF-050 · Execute payment with non-verified challenge → blocked (NEGATIVE)
@@ -401,7 +401,7 @@ The verification challenge is only consulted by **transaction-service** (`Execut
 | Wrong code → success:false, attempt counter++ | TC-VERIF-040 | verification_test.go::TestVerification_SubmitWrongCode; verification_service_test.go::TestCheckResponse_CodePull_WrongCode | covered |
 | 3 wrong → challenge failed + challenge-failed event; txn not executable | TC-VERIF-041 | wf_verification_retry_test.go::TestWF_PaymentVerificationFailureAndRetry | covered |
 | Boundary: 2 wrong then correct → verified | TC-VERIF-042 | verification_service_test.go::TestValidateChallengeState_MaxAttemptsReached (unit) | partial |
-| Submit after 5-min expiry → 409; no expiry event | TC-VERIF-053 | verification_service_test.go::TestValidateChallengeState_Expired; grpc_handler_test.go::TestHandlerSubmitVerification_Expired_FailedPrecondition | covered |
+| Submit after 5-min expiry → 409; payment cancelled | TC-VERIF-053 | verification_service_test.go::TestValidateChallengeState_Expired; grpc_handler_test.go::TestHandlerSubmitVerification_Expired_FailedPrecondition | covered |
 | Execute payment/transfer with non-verified challenge → 409 | TC-VERIF-050 | wf_verification_retry_test.go::TestWF_PaymentVerificationFailureAndRetry | covered |
 | Submit/status on nonexistent challenge → 404 | TC-VERIF-051 | grpc_handler_test.go::TestHandlerSubmitCode_NotFound, ::TestHandlerGetChallengeStatus_NotFound | covered |
 | Submit on already-consumed (verified/failed) → 409 | TC-VERIF-052 | verification_service_test.go::TestValidateChallengeState_AlreadyVerified, ::TestValidateChallengeState_StatusFailed | covered |

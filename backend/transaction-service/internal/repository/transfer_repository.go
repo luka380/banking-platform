@@ -36,6 +36,11 @@ func (r *TransferRepository) GetByIdempotencyKey(key string) (*model.Transfer, e
 	return &transfer, nil
 }
 
+// Transition changes the status only if it still is from. See transition.
+func (r *TransferRepository) Transition(id uint64, from, to, reason string) (bool, error) {
+	return transition(r.db, &model.Transfer{}, id, from, to, reason)
+}
+
 func (r *TransferRepository) UpdateStatus(id uint64, status string) error {
 	var transfer model.Transfer
 	if err := r.db.First(&transfer, id).Error; err != nil {

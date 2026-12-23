@@ -89,13 +89,50 @@ func (r *VerificationChallengeRepository) GetPendingByUser(userID uint64) (*mode
 	return &vc, nil
 }
 
-// ExpireOld transitions all pending challenges past their expiry time to "expired".
+// ExpireOld transitions all pending challenges past their expiry time to "expired"
+// and marks that the event about it still has to be sent.
 // Uses SkipHooks to bypass the optimistic locking BeforeUpdate hook since this is a
 // bulk administrative operation, not a concurrent user action.
 func (r *VerificationChallengeRepository) ExpireOld() (int64, error) {
 	result := r.db.Session(&gorm.Session{SkipHooks: true}).
 		Model(&model.VerificationChallenge{}).
 		Where("status = ? AND expires_at < ?", "pending", time.Now()).
-		Update("status", "expired")
+		Updates(map[string]any{"status": "expired", "event_pending": true})
 	return result.RowsAffected, result.Error
+}
+
+// ListEventPending returns closed challenges whose event is not sent yet.
+func (r *VerificationChallengeRepository) ListEventPending(limit int) ([]model.VerificationChallenge, error) {
+	var out []model.VerificationChallenge
+	err := r.db.Where("event_pending = ?", true).Order("id").Limit(limit).Find(&out).Error
+	return out, err
+}
+
+// ClearEventPending records that the event about a closed challenge was sent.
+func (r *VerificationChallengeRepository) ClearEventPending(id uint64) error {
+	return r.db.Model(&model.VerificationChallenge{}).Where("id = ?", id).
+		UpdateColumn("event_pending", false).Error
+}
+
+// sameTransaction selects the challenges of one user for one transaction.
+func sameTransaction(db *gorm.DB, vc *model.VerificationChallenge) *gorm.DB {
+	return db.Model(&model.VerificationChallenge{}).
+		Where("user_id = ? AND user_type = ? AND source_service = ? AND source_id = ?", vc.UserID, vc.UserType, vc.SourceService, vc.SourceID)
+}
+
+// WrongAttempts counts the wrong codes given for the transaction of vc in its other
+// challenges, so that asking for a new code does not give new attempts.
+func (r *VerificationChallengeRepository) WrongAttempts(tx *gorm.DB, vc *model.VerificationChallenge) (int, error) {
+	var total int
+	err := sameTransaction(tx, vc).Where("id <> ? AND status <> ?", vc.ID, "verified").
+		Select("COALESCE(SUM(attempts), 0)").Scan(&total).Error
+	return total, err
+}
+
+// HasNewer reports whether a newer challenge for the same transaction is still
+// open or already approved.
+func (r *VerificationChallengeRepository) HasNewer(vc *model.VerificationChallenge) (bool, error) {
+	var n int64
+	err := sameTransaction(r.db, vc).Where("id > ? AND status IN ?", vc.ID, []string{"pending", "verified"}).Count(&n).Error
+	return n > 0, err
 }

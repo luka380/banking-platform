@@ -67,6 +67,11 @@ func (r *PaymentRepository) GetByIdempotencyKey(key string) (*model.Payment, err
 	return &payment, nil
 }
 
+// Transition changes the status only if it still is from. See transition.
+func (r *PaymentRepository) Transition(id uint64, from, to, reason string) (bool, error) {
+	return transition(r.db, &model.Payment{}, id, from, to, reason)
+}
+
 func (r *PaymentRepository) UpdateStatus(id uint64, status string) error {
 	var payment model.Payment
 	if err := r.db.First(&payment, id).Error; err != nil {

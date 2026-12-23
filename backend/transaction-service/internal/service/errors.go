@@ -25,6 +25,10 @@ var (
 	// asks for a payment it does not own (OWN-1: 404, no cross-tenant leak).
 	ErrPaymentNotFound = svcerr.New(codes.NotFound, "payment not found")
 
+	// ErrNotPending — the payment or transfer cannot be executed any more: it is
+	// being executed, already failed, or was cancelled.
+	ErrNotPending = svcerr.New(codes.FailedPrecondition, "it does not wait for approval any more")
+
 	// ErrInsufficientBalance — debit / reservation requires more funds than
 	// the account has available.
 	ErrInsufficientBalance = svcerr.New(codes.FailedPrecondition, "insufficient balance")

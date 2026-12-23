@@ -215,10 +215,11 @@ The following events create an in-app item but send **no email** (the requiremen
 
 ## 7. Verification & Quick Approve (security-sensitive)
 
-### 7.1 A failed verification does not cancel the transaction — **PARTIAL** · P2
+### 7.1 A failed verification does not cancel the transaction — ✅ **FIXED (2026-12-23)** · was P2
 - **Wants:** A money action proceeds **only after** the challenge is verified; after 3 wrong attempts the transaction is cancelled. (Celina 2 "Verifikacioni kod".)
-- **Current:** The first half holds since 2026-12-23: a client cannot execute without a verified challenge of their own for that payment or transfer. A failed or expired challenge does not cancel the transaction, though: it stays in `pending_verification` and the client can ask for a new challenge.
-- **TC:** TC-VERIF-041/050. **Build:** consume `verification.challenge-failed` and cancel the action.
+- **Was:** after three wrong codes or an expired one the payment or transfer stayed in `pending_verification`, and a new challenge gave three new attempts.
+- **Fix:** verification-service publishes `verification.challenge-failed` for failed and expired challenges, and sends it again if Kafka was away. transaction-service then sets the payment or transfer to `cancelled` and tells the client. Wrong codes count for the transaction, not for the single challenge. Tests: `transaction-service ... TestCancelUnverified`, `verification-service ... TestExpiredChallenge_*`, `TestWF_PaymentVerificationFailureAndRetry`, `TestWF_TransferCancelledAfterThreeWrongCodes`.
+- **TC:** TC-VERIF-041/050/053.
 
 ### 7.2 `verification.skip` permission is not enforced — ✅ **FIXED (2026-12-23)** · was P1
 - **Wants:** Only holders of `verification.skip` (supervisor/admin) may bypass verification. (Spec roles.)
@@ -276,14 +277,14 @@ The following events create an in-app item but send **no email** (the requiremen
 
 ## Summary
 
-Fixed since this list was written: 2.1, 3.4, 4.2, 4.4, 7.2, 7.3, 7.7.
+Fixed since this list was written: 2.1, 3.4, 4.2, 4.4, 7.1, 7.2, 7.3, 7.7.
 
 Size is the estimated work: **S** up to a day, **M** a few days, **L** more than a week.
 
 | Priority | S | M | L |
 |---|---|---|---|
 | **P1** (defense / money / security) | 1.1, 4.1 | 3.1, 4.3, 7.8 | 6.1 |
-| **P2** | 1.2, 1.3, 2.2, 3.2, 4.8, 5.2, 5.3, 7.1 | 1.4, 1.5, 1.6, 4.5, 4.7, 4.9, 5.1, 6.2, 7.5 | 3.3, 7.4 |
+| **P2** | 1.2, 1.3, 2.2, 3.2, 4.8, 5.2, 5.3 | 1.4, 1.5, 1.6, 4.5, 4.7, 4.9, 5.1, 6.2, 7.5 | 3.3, 7.4 |
 | **P3** | 2.3, 2.4, 2.5, 4.6, 5.4, 6.3, 6.4 | 7.6, 8.1, 8.2 | |
 
 For the exhaustive non-`covered` list (including pure test-coverage gaps not repeated here), see [`docs/test-plan/coverage-matrix.md` → Gap list](./test-plan/coverage-matrix.md).

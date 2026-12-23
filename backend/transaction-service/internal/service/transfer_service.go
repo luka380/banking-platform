@@ -34,6 +34,8 @@ type TransferRepo interface {
 	Create(t *model.Transfer) error
 	GetByID(id uint64) (*model.Transfer, error)
 	GetByIdempotencyKey(key string) (*model.Transfer, error)
+	// Transition changes the status only if it still is from, and reports whether it did.
+	Transition(id uint64, from, to, reason string) (bool, error)
 	UpdateStatus(id uint64, status string) error
 	UpdateStatusWithReason(id uint64, status, reason string) error
 	ListByAccountNumbers(accountNumbers []string, page, pageSize int) ([]model.Transfer, int64, error)
@@ -242,13 +244,20 @@ func (s *TransferService) ExecuteTransfer(ctx context.Context, transferID uint64
 		return nil
 	}
 
+	if transfer.Status == "processing" {
+		return s.awaitExecution(ctx, transfer.ID)
+	}
 	if transfer.Status != "pending_verification" {
-		return fmt.Errorf("transfer %d is in status %q, expected pending_verification", transferID, transfer.Status)
+		return fmt.Errorf("transfer %d is in status %q, expected pending_verification: %w", transferID, transfer.Status, ErrNotPending)
 	}
 
-	// Mark as processing
-	if err := s.transferRepo.UpdateStatus(transfer.ID, "processing"); err != nil {
+	// Of several requests at the same moment only one gets past this point.
+	claimed, err := s.transferRepo.Transition(transfer.ID, "pending_verification", "processing", "")
+	if err != nil {
 		return fmt.Errorf("failed to mark transfer %d as processing: %w", transfer.ID, err)
+	}
+	if !claimed {
+		return s.awaitExecution(ctx, transfer.ID)
 	}
 	transfer.Status = "processing"
 
@@ -548,6 +557,44 @@ func (s *TransferService) publishTransferFailedNotification(ctx context.Context,
 		RefType: "transfer",
 		RefID:   transfer.ID,
 	})
+}
+
+// awaitExecution waits for the request that is executing the transfer.
+func (s *TransferService) awaitExecution(ctx context.Context, id uint64) error {
+	return awaitOtherExecution(ctx, func() (string, error) {
+		transfer, err := s.transferRepo.GetByID(id)
+		if err != nil {
+			return "", fmt.Errorf("transfer %d: %w", id, err)
+		}
+		return transfer.Status, nil
+	})
+}
+
+// CancelUnverified cancels a transfer that still waits for its code. It does nothing
+// when the transfer belongs to somebody else than the owner of the code, or does not
+// wait any more.
+func (s *TransferService) CancelUnverified(ctx context.Context, id, userID uint64, reason string) error {
+	transfer, err := s.transferRepo.GetByID(id)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("cancel transfer %d: %w", id, err)
+	}
+	if transfer.ClientID != userID {
+		return nil
+	}
+	cancelled, err := s.transferRepo.Transition(id, "pending_verification", "cancelled", reason)
+	if err != nil {
+		return fmt.Errorf("cancel transfer %d: %w", id, err)
+	}
+	if !cancelled {
+		return nil
+	}
+	transfer.FailureReason = reason
+	s.publishTransferFailed(ctx, transfer, reason)
+	s.publishTransferFailedNotification(ctx, transfer)
+	return nil
 }
 
 func (s *TransferService) GetTransfer(id uint64) (*model.Transfer, error) {

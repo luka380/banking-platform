@@ -12,7 +12,7 @@ import type {
 // The app shows three states; the API has more, written in lower case.
 const API_STATUSES: Record<string, string> = {
   COMPLETED: 'completed',
-  FAILED: 'failed,rejected',
+  FAILED: 'failed,rejected,cancelled',
   PENDING: 'pending_verification,processing',
 }
 

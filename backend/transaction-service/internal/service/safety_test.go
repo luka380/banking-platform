@@ -54,6 +54,16 @@ func (m *mockPaymentRepo) GetByIdempotencyKey(key string) (*model.Payment, error
 	return nil, errNotFound
 }
 
+func (m *mockPaymentRepo) Transition(id uint64, from, to, reason string) (bool, error) {
+	for _, p := range m.payments {
+		if p.ID == id && p.Status == from {
+			p.Status, p.FailureReason = to, reason
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (m *mockPaymentRepo) UpdateStatus(id uint64, status string) error {
 	for _, p := range m.payments {
 		if p.ID == id {

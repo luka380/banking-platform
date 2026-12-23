@@ -16,6 +16,7 @@ import (
 	adminpb "github.com/exbanka/contract/adminpb"
 	"github.com/exbanka/contract/cronreg"
 	exchangepb "github.com/exbanka/contract/exchangepb"
+	kafkamsg "github.com/exbanka/contract/kafka"
 	"github.com/exbanka/contract/logger"
 	"github.com/exbanka/contract/metrics"
 	shared "github.com/exbanka/contract/shared"
@@ -23,6 +24,7 @@ import (
 	pb "github.com/exbanka/contract/transactionpb"
 	verificationpb "github.com/exbanka/contract/verificationpb"
 	"github.com/exbanka/transaction-service/internal/config"
+	"github.com/exbanka/transaction-service/internal/consumer"
 	"github.com/exbanka/transaction-service/internal/handler"
 	kafkaprod "github.com/exbanka/transaction-service/internal/kafka"
 	"github.com/exbanka/transaction-service/internal/model"
@@ -86,6 +88,7 @@ func main() {
 		"notification.send-email",
 		"notification.general",
 		"admin.cron-action",
+		kafkamsg.TopicVerificationChallengeFailed,
 	)
 
 	// Connect to account-service
@@ -173,6 +176,10 @@ func main() {
 		WithCronRegistry(cronRegistry)
 	transferSvc.StartCompensationRecovery(ctx)
 	recipientSvc := service.NewPaymentRecipientService(recipientRepo)
+
+	verificationFailed := consumer.NewVerificationFailedConsumer(cfg.KafkaBrokers, paymentSvc, transferSvc)
+	defer func() { _ = verificationFailed.Close() }()
+	verificationFailed.Start(ctx)
 
 	grpcHandler := handler.NewTransactionGRPCHandler(
 		paymentSvc,

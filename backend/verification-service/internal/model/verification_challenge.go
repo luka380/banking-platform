@@ -22,7 +22,8 @@ type VerificationChallenge struct {
 	Attempts      int            `gorm:"not null;default:0" json:"attempts"`
 	ExpiresAt     time.Time      `gorm:"not null;index" json:"expires_at"`
 	VerifiedAt    *time.Time     `json:"verified_at,omitempty"`
-	DeviceID      string         `gorm:"size:100" json:"device_id,omitempty"` // filled when mobile app claims the challenge
+	DeviceID      string         `gorm:"size:100" json:"device_id,omitempty"`   // filled when mobile app claims the challenge
+	EventPending  bool           `gorm:"not null;default:false;index" json:"-"` // failed or expired, and the event about it is not sent yet
 	Version       int64          `gorm:"not null;default:1" json:"-"`
 	CreatedAt     time.Time      `json:"created_at"`
 	UpdatedAt     time.Time      `json:"updated_at"`

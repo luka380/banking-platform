@@ -192,6 +192,7 @@ func (s *VerificationService) SubmitVerification(ctx context.Context, challengeI
 	var success bool
 	var remaining int
 	var newChallengeData string
+	var closed *model.VerificationChallenge
 
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		vc, err := s.repo.GetByIDForUpdate(tx, challengeID)
@@ -225,9 +226,8 @@ func (s *VerificationService) SubmitVerification(ctx context.Context, challengeI
 			VerificationAttemptsTotal.WithLabelValues("success").Inc()
 		} else {
 			VerificationAttemptsTotal.WithLabelValues("failure").Inc()
-			remaining = s.maxAttempts - vc.Attempts
-			if remaining <= 0 {
-				vc.Status = "failed"
+			if remaining, err = s.countWrong(tx, vc); err != nil {
+				return err
 			}
 			if vc.Method == "number_match" && remaining > 0 {
 				// Regenerate challenge data on wrong number_match answer
@@ -263,19 +263,14 @@ func (s *VerificationService) SubmitVerification(ctx context.Context, challengeI
 				log.Printf("warn: failed to publish challenge-verified for %d: %v", vc.ID, pubErr)
 			}
 		} else if vc.Status == "failed" {
-			if pubErr := s.producer.PublishChallengeFailed(ctx, kafkamsg.VerificationChallengeFailedMessage{
-				ChallengeID:   vc.ID,
-				UserID:        vc.UserID,
-				SourceService: vc.SourceService,
-				SourceID:      vc.SourceID,
-				Reason:        "max_attempts_exceeded",
-			}); pubErr != nil {
-				log.Printf("warn: failed to publish challenge-failed for %d: %v", vc.ID, pubErr)
-			}
+			closed = vc
 		}
 
 		return nil
 	})
+	if err == nil && closed != nil {
+		s.publishClosed(ctx, closed)
+	}
 
 	return success, remaining, newChallengeData, err
 }
@@ -284,6 +279,7 @@ func (s *VerificationService) SubmitVerification(ctx context.Context, challengeI
 func (s *VerificationService) SubmitCode(ctx context.Context, challengeID uint64, code string) (bool, int, error) {
 	var success bool
 	var remaining int
+	var closed *model.VerificationChallenge
 
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		vc, err := s.repo.GetByIDForUpdate(tx, challengeID)
@@ -313,9 +309,8 @@ func (s *VerificationService) SubmitCode(ctx context.Context, challengeID uint64
 			VerificationAttemptsTotal.WithLabelValues("success").Inc()
 		} else {
 			VerificationAttemptsTotal.WithLabelValues("failure").Inc()
-			remaining = s.maxAttempts - vc.Attempts
-			if remaining <= 0 {
-				vc.Status = "failed"
+			if remaining, err = s.countWrong(tx, vc); err != nil {
+				return err
 			}
 		}
 
@@ -336,19 +331,14 @@ func (s *VerificationService) SubmitCode(ctx context.Context, challengeID uint64
 				log.Printf("warn: failed to publish challenge-verified for %d: %v", vc.ID, pubErr)
 			}
 		} else if vc.Status == "failed" {
-			if pubErr := s.producer.PublishChallengeFailed(ctx, kafkamsg.VerificationChallengeFailedMessage{
-				ChallengeID:   vc.ID,
-				UserID:        vc.UserID,
-				SourceService: vc.SourceService,
-				SourceID:      vc.SourceID,
-				Reason:        "max_attempts_exceeded",
-			}); pubErr != nil {
-				log.Printf("warn: failed to publish challenge-failed for %d: %v", vc.ID, pubErr)
-			}
+			closed = vc
 		}
 
 		return nil
 	})
+	if err == nil && closed != nil {
+		s.publishClosed(ctx, closed)
+	}
 
 	return success, remaining, err
 }
@@ -429,8 +419,65 @@ func (s *VerificationService) VerifyByBiometric(ctx context.Context, challengeID
 	})
 }
 
+// countWrong handles a wrong code: it returns how many attempts are left for the
+// transaction and closes the challenge after the last one.
+func (s *VerificationService) countWrong(tx *gorm.DB, vc *model.VerificationChallenge) (int, error) {
+	others, err := s.repo.WrongAttempts(tx, vc)
+	if err != nil {
+		return 0, err
+	}
+	remaining := s.maxAttempts - vc.Attempts - others
+	if remaining > 0 {
+		return remaining, nil
+	}
+	vc.Status = "failed"
+	vc.EventPending = true
+	return 0, nil
+}
+
+// publishClosed tells the other services that a challenge failed or expired, so the
+// transaction it belongs to is cancelled. The challenge stays marked until Kafka
+// takes the event; ExpireOldChallenges tries again.
+func (s *VerificationService) publishClosed(ctx context.Context, vc *model.VerificationChallenge) {
+	if s.producer == nil {
+		return
+	}
+	reason := "max_attempts_exceeded"
+	if vc.Status == "expired" {
+		reason = "expired"
+		// The client asked for a new code in the meantime: that one counts.
+		newer, err := s.repo.HasNewer(vc)
+		if err != nil {
+			log.Printf("warn: failed to look for a newer challenge than %d: %v", vc.ID, err)
+			return
+		}
+		if newer {
+			s.clearEventPending(vc.ID)
+			return
+		}
+	}
+	if err := s.producer.PublishChallengeFailed(ctx, kafkamsg.VerificationChallengeFailedMessage{
+		ChallengeID:   vc.ID,
+		UserID:        vc.UserID,
+		SourceService: vc.SourceService,
+		SourceID:      vc.SourceID,
+		Reason:        reason,
+	}); err != nil {
+		log.Printf("warn: failed to publish challenge-failed for %d, will try again: %v", vc.ID, err)
+		return
+	}
+	s.clearEventPending(vc.ID)
+}
+
+func (s *VerificationService) clearEventPending(id uint64) {
+	if err := s.repo.ClearEventPending(id); err != nil {
+		log.Printf("warn: failed to record the sent event of challenge %d, it will be sent again: %v", id, err)
+	}
+}
+
 // ExpireOldChallenges marks all pending challenges past their expiry as "expired"
-// and publishes failure events for each. Called by the background goroutine.
+// and publishes the events of all closed challenges that were not sent yet. Called
+// by the background goroutine.
 func (s *VerificationService) ExpireOldChallenges(ctx context.Context) {
 	count, err := s.repo.ExpireOld()
 	if err != nil {
@@ -440,6 +487,14 @@ func (s *VerificationService) ExpireOldChallenges(ctx context.Context) {
 	if count > 0 {
 		VerificationChallengesExpiredTotal.Add(float64(count))
 		log.Printf("verification-service: expired %d old challenges", count)
+	}
+	unsent, err := s.repo.ListEventPending(500)
+	if err != nil {
+		log.Printf("warn: failed to list closed challenges: %v", err)
+		return
+	}
+	for i := range unsent {
+		s.publishClosed(ctx, &unsent[i])
 	}
 }
 

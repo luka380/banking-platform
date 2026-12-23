@@ -24,6 +24,8 @@ type PaymentRepo interface {
 	Create(payment *model.Payment) error
 	GetByID(id uint64) (*model.Payment, error)
 	GetByIdempotencyKey(key string) (*model.Payment, error)
+	// Transition changes the status only if it still is from, and reports whether it did.
+	Transition(id uint64, from, to, reason string) (bool, error)
 	UpdateStatus(id uint64, status string) error
 	UpdateStatusWithReason(id uint64, status, reason string) error
 	ListByAccount(accountNumber, dateFrom, dateTo, statusFilter string, amountMin, amountMax float64, page, pageSize int) ([]model.Payment, int64, error)
@@ -228,13 +230,20 @@ func (s *PaymentService) ExecutePayment(ctx context.Context, paymentID uint64) e
 		return nil
 	}
 
+	if payment.Status == "processing" {
+		return s.awaitExecution(ctx, payment.ID)
+	}
 	if payment.Status != "pending_verification" {
-		return fmt.Errorf("payment %d is in status %q, expected pending_verification", paymentID, payment.Status)
+		return fmt.Errorf("payment %d is in status %q, expected pending_verification: %w", paymentID, payment.Status, ErrNotPending)
 	}
 
-	// Mark as processing
-	if err := s.paymentRepo.UpdateStatus(payment.ID, "processing"); err != nil {
+	// Of several requests at the same moment only one gets past this point.
+	claimed, err := s.paymentRepo.Transition(payment.ID, "pending_verification", "processing", "")
+	if err != nil {
 		return fmt.Errorf("failed to mark payment %d as processing: %w", payment.ID, err)
+	}
+	if !claimed {
+		return s.awaitExecution(ctx, payment.ID)
 	}
 	payment.Status = "processing"
 
@@ -432,6 +441,44 @@ func (s *PaymentService) publishPaymentFailedNotification(ctx context.Context, p
 		RefType: "payment",
 		RefID:   payment.ID,
 	})
+}
+
+// awaitExecution waits for the request that is executing the payment.
+func (s *PaymentService) awaitExecution(ctx context.Context, id uint64) error {
+	return awaitOtherExecution(ctx, func() (string, error) {
+		payment, err := s.paymentRepo.GetByID(id)
+		if err != nil {
+			return "", fmt.Errorf("payment %d: %w", id, err)
+		}
+		return payment.Status, nil
+	})
+}
+
+// CancelUnverified cancels a payment that still waits for its code. It does nothing
+// when the payment belongs to somebody else than the owner of the code, or does not
+// wait any more.
+func (s *PaymentService) CancelUnverified(ctx context.Context, id, userID uint64, reason string) error {
+	payment, err := s.paymentRepo.GetByID(id)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("cancel payment %d: %w", id, err)
+	}
+	if payment.ClientID != userID {
+		return nil
+	}
+	cancelled, err := s.paymentRepo.Transition(id, "pending_verification", "cancelled", reason)
+	if err != nil {
+		return fmt.Errorf("cancel payment %d: %w", id, err)
+	}
+	if !cancelled {
+		return nil
+	}
+	payment.FailureReason = reason
+	s.publishPaymentFailed(ctx, payment, reason)
+	s.publishPaymentFailedNotification(ctx, payment)
+	return nil
 }
 
 func (s *PaymentService) GetPayment(id uint64) (*model.Payment, error) {
