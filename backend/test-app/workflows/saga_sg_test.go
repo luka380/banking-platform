@@ -82,7 +82,7 @@ func sgSetupContract(t *testing.T, adminC *client.APIClient) (contractID int, bu
 
 	bidResp, err := buyerCli.POST(fmt.Sprintf("/api/v3/otc/options/%d/bid", offerID), map[string]interface{}{
 		"bidder_account_id": bAcctID, "quantity": "1", "strike_price": "100",
-		"premium": "5", "settlement_date": "2030-12-31",
+		"premium": "5", "settlement_date": futureSettlementDate(),
 	})
 	if err != nil {
 		t.Fatalf("bid: %v", err)

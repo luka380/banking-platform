@@ -72,7 +72,7 @@ func TestWF_OptionExerciseTaxCycle(t *testing.T) {
 	// Buyer opens a negotiation chain by bidding the same terms.
 	bid, err := buyerC.POST(fmt.Sprintf("/api/v3/otc/options/%d/bid", offerID), map[string]interface{}{
 		"bidder_account_id": buyerAcct, "quantity": "1", "strike_price": "1",
-		"premium": "1", "settlement_date": "2030-12-31",
+		"premium": "1", "settlement_date": futureSettlementDate(),
 	})
 	if err != nil {
 		t.Fatalf("bid: %v", err)

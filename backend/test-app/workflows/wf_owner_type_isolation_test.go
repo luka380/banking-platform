@@ -11,8 +11,7 @@ import (
 )
 
 // TestWF_OrderAccessIsolatedByOwnerType is a regression guard for the
-// cross-owner authorization boundary established by plan
-// docs/superpowers/plans/2026-04-27-owner-type-schema.md (replaces the
+// cross-owner authorization boundary (replaces the
 // pre-Task-4 wf_systemtype_isolation_test).
 //
 // Stock-service rows now carry (owner_type, owner_id). The api-gateway

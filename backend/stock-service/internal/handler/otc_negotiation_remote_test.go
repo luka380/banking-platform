@@ -261,7 +261,7 @@ func openReq(parentID, bidderID uint64, ownerType string) *stockpb.OpenNegotiati
 		Quantity:            "10",
 		StrikePrice:         "150",
 		Premium:             "20",
-		SettlementDate:      "2026-07-01",
+		SettlementDate:      futureSettlementDate(),
 		ActingPrincipalType: "client",
 		ActingPrincipalId:   bidderID,
 	}
@@ -279,7 +279,7 @@ func bankBidReq(parentID, actingEmployeeID uint64) *stockpb.OpenNegotiationReque
 		Quantity:            "10",
 		StrikePrice:         "150",
 		Premium:             "20",
-		SettlementDate:      "2026-07-01",
+		SettlementDate:      futureSettlementDate(),
 		ActingPrincipalType: "employee",
 		ActingPrincipalId:   actingEmployeeID,
 		ActingEmployeeId:    actingEmployeeID,

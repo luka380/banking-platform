@@ -46,7 +46,7 @@ func TestCancelListing_CascadesToRemoteChildren(t *testing.T) {
 		Ticker: "AAPL", Amount: 10,
 		PricePerStock: decimal.RequireFromString("150"), Currency: "USD",
 		Premium: decimal.RequireFromString("20"), PremiumCurrency: "USD",
-		SettlementDate: "2026-07-01",
+		SettlementDate: futureSettlementDate(),
 		LastModifiedBy: contractsitx.ForeignBankId{RoutingNumber: 222, ID: "client-3"},
 	}
 	offerJSON, _ := json.Marshal(offer)

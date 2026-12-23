@@ -16,6 +16,12 @@ import (
 	"github.com/exbanka/test-app/internal/helpers"
 )
 
+// futureSettlementDate returns an option settlement date one year from now. The
+// gateway rejects dates before today, so tests cannot use a fixed one.
+func futureSettlementDate() string {
+	return time.Now().UTC().AddDate(1, 0, 0).Format("2006-01-02")
+}
+
 // createClientAccount creates an account for the given client via the admin
 // API and returns both its numeric ID and its account number.
 func createClientAccount(t *testing.T, adminC *client.APIClient, clientID int, currency string, balance float64) (accountID uint64, accountNumber string) {

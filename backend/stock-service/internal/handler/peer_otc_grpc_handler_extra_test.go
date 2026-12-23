@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/require"
@@ -20,6 +21,12 @@ import (
 	"github.com/exbanka/stock-service/internal/repository"
 	"github.com/exbanka/stock-service/internal/service"
 )
+
+// futureSettlementDate returns a settlement date one year from now. Exercising
+// a contract checks its settlement date against today.
+func futureSettlementDate() string {
+	return time.Now().UTC().AddDate(1, 0, 0).Format("2006-01-02")
+}
 
 // fakeReserver satisfies handler.HoldingReserver. Used by RecordOptionContract
 // + recordOptionExercise tests to assert the seller-side share lock and the
@@ -668,7 +675,7 @@ func TestPeerOTC_InitiateOptionExercise_HappyPath(t *testing.T) {
 		NegotiationID:  contractsitx.ForeignBankId{RoutingNumber: 222, ID: "neg-init"},
 		Stock:          contractsitx.StockDescription{Ticker: "AAPL"},
 		PricePerUnit:   contractsitx.MonetaryValue{Amount: contractsitx.DecimalNumber{Decimal: decimal.NewFromInt(150)}, Currency: "USD"},
-		SettlementDate: "2026-12-31",
+		SettlementDate: futureSettlementDate(),
 		Amount:         10,
 	}
 	optJSON, _ := json.Marshal(optDesc)
@@ -710,7 +717,7 @@ func seedActiveBuyerContract(t *testing.T, h *handler.PeerOTCGRPCHandler, neg st
 		NegotiationID:  contractsitx.ForeignBankId{RoutingNumber: 222, ID: neg},
 		Stock:          contractsitx.StockDescription{Ticker: "AAPL"},
 		PricePerUnit:   contractsitx.MonetaryValue{Amount: contractsitx.DecimalNumber{Decimal: decimal.NewFromInt(150)}, Currency: "USD"},
-		SettlementDate: "2026-12-31",
+		SettlementDate: futureSettlementDate(),
 		Amount:         10,
 	}
 	optJSON, _ := json.Marshal(optDesc)
@@ -817,7 +824,7 @@ func TestPeerOTC_InitiateOptionExercise_WrongDirection(t *testing.T) {
 		NegotiationID:  contractsitx.ForeignBankId{RoutingNumber: 222, ID: "neg-d"},
 		Stock:          contractsitx.StockDescription{Ticker: "AAPL"},
 		PricePerUnit:   contractsitx.MonetaryValue{Amount: contractsitx.DecimalNumber{Decimal: decimal.NewFromInt(150)}, Currency: "USD"},
-		SettlementDate: "2026-12-31",
+		SettlementDate: futureSettlementDate(),
 		Amount:         10,
 	}
 	optJSON, _ := json.Marshal(optDesc)
@@ -978,7 +985,7 @@ func TestInitiateOptionExercise_SpecPseudoAccountForm(t *testing.T) {
 	if err := db.Create(seedRemoteContractRow(
 		222, "seed:spec-1", 0, contractsitx.DirectionCredit, 111, "neg-1",
 		111, "client-1", 222, "seller-1",
-		"WMT", 10, decimal.NewFromInt(50), "RSD", "2028-01-01", "active",
+		"WMT", 10, decimal.NewFromInt(50), "RSD", futureSettlementDate(), "active",
 	)).Error; err != nil {
 		t.Fatalf("seed contract: %v", err)
 	}

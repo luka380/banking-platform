@@ -124,7 +124,7 @@ func TestOTCOptionsHandler_CreateOffer_HappyPath(t *testing.T) {
 func TestOTCOptionsHandler_CreateOffer_BadQuantity(t *testing.T) {
 	fx := newOTCOptionsHandlerFixture(t)
 	_, err := fx.h.CreateOffer(context.Background(), &stockpb.CreateOTCOfferRequest{
-		Quantity: "abc", StrikePrice: "1", Premium: "1", SettlementDate: "2030-01-01",
+		Quantity: "abc", StrikePrice: "1", Premium: "1", SettlementDate: futureSettlementDate(),
 	})
 	if status.Code(err) != codes.InvalidArgument {
 		t.Errorf("expected InvalidArgument, got %v", err)
@@ -134,7 +134,7 @@ func TestOTCOptionsHandler_CreateOffer_BadQuantity(t *testing.T) {
 func TestOTCOptionsHandler_CreateOffer_BadStrike(t *testing.T) {
 	fx := newOTCOptionsHandlerFixture(t)
 	_, err := fx.h.CreateOffer(context.Background(), &stockpb.CreateOTCOfferRequest{
-		Quantity: "1", StrikePrice: "abc", Premium: "1", SettlementDate: "2030-01-01",
+		Quantity: "1", StrikePrice: "abc", Premium: "1", SettlementDate: futureSettlementDate(),
 	})
 	if status.Code(err) != codes.InvalidArgument {
 		t.Errorf("expected InvalidArgument, got %v", err)
@@ -144,7 +144,7 @@ func TestOTCOptionsHandler_CreateOffer_BadStrike(t *testing.T) {
 func TestOTCOptionsHandler_CreateOffer_BadPremium(t *testing.T) {
 	fx := newOTCOptionsHandlerFixture(t)
 	_, err := fx.h.CreateOffer(context.Background(), &stockpb.CreateOTCOfferRequest{
-		Quantity: "1", StrikePrice: "1", Premium: "abc", SettlementDate: "2030-01-01",
+		Quantity: "1", StrikePrice: "1", Premium: "abc", SettlementDate: futureSettlementDate(),
 	})
 	if status.Code(err) != codes.InvalidArgument {
 		t.Errorf("expected InvalidArgument, got %v", err)

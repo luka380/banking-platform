@@ -28,7 +28,7 @@ func TestCounterNegotiation_ValidationErrors(t *testing.T) {
 	base := func() *stockpb.CounterNegotiationRequest {
 		return &stockpb.CounterNegotiationRequest{
 			NegotiationId: 1, CallerOwnerType: "client", CallerOwnerId: 7,
-			Quantity: "10", StrikePrice: "150", Premium: "20", SettlementDate: "2030-01-01",
+			Quantity: "10", StrikePrice: "150", Premium: "20", SettlementDate: futureSettlementDate(),
 		}
 	}
 

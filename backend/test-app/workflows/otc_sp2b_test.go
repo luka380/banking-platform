@@ -108,7 +108,7 @@ func TestSP2b_UnifiedLocalLifecycle_BidCounterAcceptForms(t *testing.T) {
 		"quantity":          "1",
 		"strike_price":      "100",
 		"premium":           "5",
-		"settlement_date":   "2030-12-31",
+		"settlement_date":   futureSettlementDate(),
 	})
 	if err != nil {
 		t.Fatalf("SP-2b lifecycle: bid: %v", err)
@@ -133,7 +133,7 @@ func TestSP2b_UnifiedLocalLifecycle_BidCounterAcceptForms(t *testing.T) {
 			"quantity":        "1",
 			"strike_price":    "100",
 			"premium":         "6",
-			"settlement_date": "2030-12-31",
+			"settlement_date": futureSettlementDate(),
 		})
 	if err != nil {
 		t.Fatalf("SP-2b lifecycle: counter: %v", err)

@@ -150,7 +150,7 @@ func peerRow(id uint64, buyerRouting int64, buyerID string, sellerRouting int64,
 		Amount:         5,
 		PricePerStock:  decimal.NewFromInt(200),
 		Premium:        decimal.NewFromInt(15),
-		SettlementDate: "2030-01-01",
+		SettlementDate: futureSettlementDate(),
 	}
 	js, _ := json.Marshal(offer)
 	jsStr := string(js)

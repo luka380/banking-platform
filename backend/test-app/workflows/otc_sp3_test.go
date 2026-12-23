@@ -227,7 +227,7 @@ func TestSP3_BankCanBidOnLocalOption_OwnerTypeBank(t *testing.T) {
 		"quantity":          "1",
 		"strike_price":      "100",
 		"premium":           "5",
-		"settlement_date":   "2030-12-31",
+		"settlement_date":   futureSettlementDate(),
 	})
 	if err != nil {
 		t.Fatalf("SP-3 bank-bid-local: bank bid: %v", err)

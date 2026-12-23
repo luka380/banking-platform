@@ -38,7 +38,7 @@ func TestAcceptRemoteNegotiation_SelfAccept_Rejected(t *testing.T) {
 		Currency:        "USD",
 		Premium:         decimal.RequireFromString("20"),
 		PremiumCurrency: "USD",
-		SettlementDate:  "2026-07-01",
+		SettlementDate:  futureSettlementDate(),
 		LastModifiedBy:  contractsitx.ForeignBankId{RoutingNumber: 111, ID: "client-9"},
 	}
 	offerJSON, _ := json.Marshal(offer)

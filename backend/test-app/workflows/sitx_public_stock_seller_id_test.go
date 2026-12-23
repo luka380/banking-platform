@@ -184,7 +184,7 @@ func TestSITX_PublicStockSellerIdAndOpaqueBuyerId(t *testing.T) {
 	opaqueBuyer := "550e8400-e29b-41d4-a716-446655440000"
 	offer := map[string]any{
 		"stock":          map[string]any{"ticker": ticker},
-		"settlementDate": "2030-12-31T00:00:00+00:00",
+		"settlementDate": futureSettlementDate() + "T00:00:00+00:00",
 		"pricePerUnit":   map[string]any{"amount": 100, "currency": "RSD"},
 		"premium":        map[string]any{"amount": 5, "currency": "RSD"},
 		"buyerId":        map[string]any{"routingNumber": 222, "id": opaqueBuyer},

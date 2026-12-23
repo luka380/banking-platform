@@ -8,8 +8,7 @@ import (
 )
 
 // TestActuaryLimit_EmployeeMeOrder_OwnerType is a regression scaffold
-// for the Phase-3 actuary-limit bug discovered while implementing plan
-// docs/superpowers/plans/2026-04-27-owner-type-schema.md.
+// for the Phase-3 actuary-limit bug.
 //
 // Bug shape
 //

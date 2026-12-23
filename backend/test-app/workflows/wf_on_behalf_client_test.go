@@ -8,8 +8,7 @@ import (
 )
 
 // TestOnBehalfClient_EmployeePlacesOrderForClient is a regression
-// scaffold for the on-behalf-of-client trading flow under plan
-// docs/superpowers/plans/2026-04-27-owner-type-schema.md.
+// scaffold for the on-behalf-of-client trading flow.
 //
 // Flow
 //

@@ -45,7 +45,7 @@ func seedRemoteNeg(t *testing.T, db *gorm.DB, foreignID, buyerID, sellerID, pare
 		Currency:        "USD",
 		Premium:         decimal.RequireFromString("20"),
 		PremiumCurrency: "USD",
-		SettlementDate:  "2026-07-01",
+		SettlementDate:  futureSettlementDate(),
 		LastModifiedBy:  contractsitx.ForeignBankId{RoutingNumber: 222, ID: sellerID},
 	}
 	offerJSON, _ := json.Marshal(offer)
@@ -89,7 +89,7 @@ func seedBankHostedRemoteNeg(t *testing.T, db *gorm.DB, foreignID string, origin
 		Currency:        "USD",
 		Premium:         decimal.RequireFromString("20"),
 		PremiumCurrency: "USD",
-		SettlementDate:  "2026-07-01",
+		SettlementDate:  futureSettlementDate(),
 		LastModifiedBy:  contractsitx.ForeignBankId{RoutingNumber: 222, ID: sellerID},
 	}
 	offerJSON, _ := json.Marshal(offer)
@@ -130,7 +130,7 @@ func bankCounterReq(nid, performingEmployeeID uint64) *stockpb.CounterNegotiatio
 		Quantity:            "10",
 		StrikePrice:         "155.5",
 		Premium:             "22.5",
-		SettlementDate:      "2026-07-01",
+		SettlementDate:      futureSettlementDate(),
 		ActingPrincipalType: "employee",
 		ActingPrincipalId:   performingEmployeeID,
 		ActingEmployeeId:    performingEmployeeID,
@@ -145,7 +145,7 @@ func counterReq(nid, callerID uint64) *stockpb.CounterNegotiationRequest {
 		Quantity:            "10",
 		StrikePrice:         "155.5",
 		Premium:             "22.5",
-		SettlementDate:      "2026-07-01",
+		SettlementDate:      futureSettlementDate(),
 		ActingPrincipalType: "client",
 		ActingPrincipalId:   callerID,
 	}
