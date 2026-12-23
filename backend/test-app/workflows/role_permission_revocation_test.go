@@ -42,36 +42,33 @@ func TestRoleRevocation_AdminUpdatesRolePerms_AgentMustReauth(t *testing.T) {
 	helpers.RequireStatus(t, rolesResp, 200)
 	roles, _ := rolesResp.Body["roles"].([]interface{})
 	var agentRoleID int
+	var originalPerms []interface{}
 	for _, r := range roles {
 		m, _ := r.(map[string]interface{})
 		if m["name"] == "EmployeeAgent" {
 			agentRoleID = int(m["id"].(float64))
+			originalPerms, _ = m["permissions"].([]interface{})
 			break
 		}
 	}
-	if agentRoleID == 0 {
-		t.Fatal("EmployeeAgent role not found")
-	}
-
-	// The full default EmployeeAgent permission set, captured here so we can
-	// restore it after the test. Keep this list in sync with
-	// user-service/internal/service/role_service.go DefaultRolePermissions.
-	defaultAgentPerms := []string{
-		"clients.create.any", "clients.read.all", "clients.update.profile",
-		"accounts.create.current", "accounts.read.all", "accounts.update.name",
-		"cards.create.physical", "cards.read.all", "cards.block.any", "cards.approve.physical",
-		"accounts.read.all",
-		"credits.read.all", "credits.approve.cash",
-		"securities.trade.any", "securities.read.holdings_all",
-		"orders.place.on_behalf_client",
+	if agentRoleID == 0 || len(originalPerms) == 0 {
+		t.Fatal("EmployeeAgent role or its permissions not found")
 	}
 
 	t.Cleanup(func() {
-		// Restore default perms even if the test fails partway through.
-		_, _ = adminC.PUT("/api/v3/roles/"+strconv.Itoa(agentRoleID)+"/permissions", map[string]interface{}{
-			"permission_codes": defaultAgentPerms,
+		// Put back exactly what the role had, even if the test fails partway through.
+		resp, err := adminC.PUT("/api/v3/roles/"+strconv.Itoa(agentRoleID)+"/permissions", map[string]interface{}{
+			"permission_codes": originalPerms,
 		})
+		if err != nil || resp.StatusCode != 200 {
+			t.Errorf("restore EmployeeAgent permissions: err=%v resp=%v", err, resp)
+		}
 	})
+
+	// Token issue time and revocation time are whole seconds, and only a token from
+	// an earlier second is revoked. Without this pause the login above and the role
+	// change below can fall in the same second.
+	time.Sleep(1100 * time.Millisecond)
 
 	// Strip clients.read by replacing the perm set with one that only keeps a
 	// harmless permission (securities.read). The empty list could be rejected

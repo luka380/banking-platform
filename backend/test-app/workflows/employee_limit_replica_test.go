@@ -29,29 +29,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/exbanka/test-app/internal/client"
 	"github.com/exbanka/test-app/internal/helpers"
 )
 
 func TestSP2_EmployeeLimitReplica_ApprovalGate(t *testing.T) {
-	// Do NOT run in parallel — this test mutates the shared admin's limit
-	// and restores it at the end; parallel execution could interleave with
-	// other tests that approve loans via the same admin account.
-
 	adminC := loginAsAdmin(t)
 
-	// Step 1 — resolve the admin employee ID.
-	// The seeded admin always has ID 1, but we look it up defensively.
-	adminEmpID := resolveAdminEmployeeID(t, adminC)
-	t.Logf("admin employee id: %d", adminEmpID)
+	// Step 1 — create the approver. The admin cannot be used, because nobody is
+	// allowed to change their own limits.
+	approverID, approverC, _ := setupSupervisorEmployee(t, adminC)
 
-	// Step 2 — lower the admin's MaxLoanApprovalAmount below the loan amount we
+	// Step 2 — lower the approver's MaxLoanApprovalAmount below the loan amount we
 	// will request (500 000 RSD). We set 100 000 RSD so the gate definitely fires.
 	const lowLimit = "100000.00"
 	const highValue = "999999999.00"
 	const loanAmount = 500000
 
-	setLimitResp, err := adminC.PUT(fmt.Sprintf("/api/v3/employees/%d/limits", adminEmpID), map[string]interface{}{
+	setLimitResp, err := adminC.PUT(fmt.Sprintf("/api/v3/employees/%d/limits", approverID), map[string]interface{}{
 		"max_loan_approval_amount": lowLimit,
 		"max_single_transaction":   highValue,
 		"max_daily_transaction":    highValue,
@@ -59,30 +53,10 @@ func TestSP2_EmployeeLimitReplica_ApprovalGate(t *testing.T) {
 		"max_client_monthly_limit": highValue,
 	})
 	if err != nil {
-		t.Fatalf("set admin limits: %v", err)
+		t.Fatalf("set approver limits: %v", err)
 	}
 	helpers.RequireStatus(t, setLimitResp, 200)
-	t.Logf("admin MaxLoanApprovalAmount set to %s", lowLimit)
-
-	// Always restore the admin's limit so other tests are not affected.
-	t.Cleanup(func() {
-		restoreResp, rerr := adminC.PUT(fmt.Sprintf("/api/v3/employees/%d/limits", adminEmpID), map[string]interface{}{
-			"max_loan_approval_amount": highValue,
-			"max_single_transaction":   highValue,
-			"max_daily_transaction":    highValue,
-			"max_client_daily_limit":   highValue,
-			"max_client_monthly_limit": highValue,
-		})
-		if rerr != nil {
-			t.Logf("WARN: failed to restore admin limits: %v", rerr)
-			return
-		}
-		if restoreResp.StatusCode != 200 {
-			t.Logf("WARN: restore admin limits returned %d", restoreResp.StatusCode)
-		} else {
-			t.Logf("admin limits restored to %s", highValue)
-		}
-	})
+	t.Logf("approver %d MaxLoanApprovalAmount set to %s", approverID, lowLimit)
 
 	// Step 3 — set up a client + funded RSD account.
 	clientID, accountNumber, clientC, _ := setupActivatedClient(t, adminC)
@@ -96,7 +70,7 @@ func TestSP2_EmployeeLimitReplica_ApprovalGate(t *testing.T) {
 
 	_ = clientID // referenced via setupActivatedClient return
 
-	// Step 4 — client submits a loan request for an amount ABOVE the admin's limit.
+	// Step 4 — client submits a loan request for an amount ABOVE the approver's limit.
 	loanReqResp, err := clientC.POST("/api/v3/me/loan-requests", map[string]interface{}{
 		"client_id":        meClientID,
 		"loan_type":        "cash",
@@ -129,7 +103,7 @@ func TestSP2_EmployeeLimitReplica_ApprovalGate(t *testing.T) {
 
 	var lastStatus int
 	for time.Now().Before(deadline) {
-		approveResp, aerr := adminC.POST(approveURL, nil)
+		approveResp, aerr := approverC.POST(approveURL, nil)
 		if aerr != nil {
 			t.Fatalf("approve loan request: %v", aerr)
 		}
@@ -161,36 +135,4 @@ func TestSP2_EmployeeLimitReplica_ApprovalGate(t *testing.T) {
 		"EmployeeLimitReplica may not have propagated from user.employee-limits-updated "+
 		"(consumer group: credit-service-employee-limit-replica)",
 		lastStatus)
-}
-
-// resolveAdminEmployeeID returns the employee ID for the seeded admin account.
-// It tries the well-known ID=1 first; on a miss it scans the list.
-func resolveAdminEmployeeID(t *testing.T, adminC *client.APIClient) int {
-	t.Helper()
-	resp, err := adminC.GET("/api/v3/employees/1")
-	if err != nil {
-		t.Fatalf("resolveAdminEmployeeID GET /employees/1: %v", err)
-	}
-	if resp.StatusCode == 200 {
-		return int(helpers.GetNumberField(t, resp, "id"))
-	}
-	// Fallback: scan employee list and pick the first entry.
-	listResp, err := adminC.GET("/api/v3/employees")
-	if err != nil {
-		t.Fatalf("resolveAdminEmployeeID GET /employees: %v", err)
-	}
-	helpers.RequireStatus(t, listResp, 200)
-	employees, ok := listResp.Body["employees"].([]interface{})
-	if !ok || len(employees) == 0 {
-		t.Fatal("resolveAdminEmployeeID: empty employee list")
-	}
-	emp, ok := employees[0].(map[string]interface{})
-	if !ok {
-		t.Fatal("resolveAdminEmployeeID: unexpected employee shape")
-	}
-	idF, ok := emp["id"].(float64)
-	if !ok {
-		t.Fatal("resolveAdminEmployeeID: employee id is not a number")
-	}
-	return int(idF)
 }

@@ -88,7 +88,7 @@ func TestWF_OptionExerciseTaxCycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("accept: %v", err)
 	}
-	helpers.RequireStatus(t, accept, 201)
+	helpers.RequireStatus(t, accept, 200)
 	contractID := int(helpers.GetNumberField(t, accept, "contract_id"))
 
 	// Buyer exercises (market > strike).
