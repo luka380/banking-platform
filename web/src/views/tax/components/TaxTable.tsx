@@ -32,7 +32,7 @@ export function TaxTable({ records }: TaxTableProps) {
       </TableHeader>
       <TableBody>
         {records.map((record) => (
-          <TableRow key={record.id} className={`${hoverLift} ${rowEnter}`}>
+          <TableRow key={`${record.user_type}-${record.user_id}`} className={`${hoverLift} ${rowEnter}`}>
             <TableCell className="font-medium">
               {record.first_name} {record.last_name}
             </TableCell>
@@ -41,7 +41,7 @@ export function TaxTable({ records }: TaxTableProps) {
                 {USER_TYPE_LABEL[record.user_type] ?? record.user_type}
               </Badge>
             </TableCell>
-            <TableCell className="text-right font-mono">{record.unpaid_tax}</TableCell>
+            <TableCell className="text-right font-mono">{record.total_debt_rsd}</TableCell>
             <TableCell>
               {record.last_collection ? new Date(record.last_collection).toLocaleDateString() : '—'}
             </TableCell>

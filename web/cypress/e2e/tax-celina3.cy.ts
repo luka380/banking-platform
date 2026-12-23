@@ -85,7 +85,7 @@ describe('Celina3 - Takse', () => {
     cy.intercept('GET', '**/api/v3/tax*', {
       body: {
         tax_records: [
-          { id: 1, first_name: 'Marko', last_name: 'Jovanović', user_type: 'client', unpaid_tax: '138.75', last_collection: null },
+          { user_id: 1, first_name: 'Marko', last_name: 'Jovanović', user_type: 'client', total_debt_rsd: '138.75', last_collection: null },
         ],
         total_count: 1,
       },
@@ -151,7 +151,7 @@ describe('Celina3 - Takse', () => {
     cy.intercept('GET', '**/api/v3/tax*', {
       body: {
         tax_records: [
-          { id: 5, first_name: 'Ana', last_name: 'Petrović', user_type: 'client', unpaid_tax: '0.00', last_collection: null },
+          { user_id: 5, first_name: 'Ana', last_name: 'Petrović', user_type: 'client', total_debt_rsd: '0.00', last_collection: null },
         ],
         total_count: 1,
       },

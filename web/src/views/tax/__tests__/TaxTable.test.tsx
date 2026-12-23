@@ -5,19 +5,19 @@ import { createMockTaxRecord } from '@/views/tax/__tests__/fixtures'
 
 const mockRecords = [
   createMockTaxRecord({
-    id: 1,
+    user_id: 1,
     first_name: 'John',
     last_name: 'Doe',
     user_type: 'client',
-    unpaid_tax: '750.00',
+    total_debt_rsd: '750.00',
     last_collection: null,
   }),
   createMockTaxRecord({
-    id: 2,
+    user_id: 2,
     first_name: 'Jane',
     last_name: 'Smith',
     user_type: 'actuary',
-    unpaid_tax: '1200.00',
+    total_debt_rsd: '1200.00',
     last_collection: '2026-04-01T10:00:00Z',
   }),
 ]

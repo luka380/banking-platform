@@ -5956,8 +5956,10 @@ Get one fund detail with enriched statistics (E1, Plan E 2026-05-28).
     "name": "Alpha Growth",
     "description": "...",
     "manager_employee_id": 3,
+    "manager_full_name": "Ana Petrović",
     "minimum_contribution_rsd": "1000.00",
     "rsd_account_id": 12345,
+    "rsd_account_number": "111000121080858611",
     "active": true,
     "created_at": "...",
     "updated_at": "..."

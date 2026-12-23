@@ -480,11 +480,11 @@ describe('E2E Scenario: Kompletan radni dan na berzi', () => {
       body: {
         tax_records: [
           {
-            id: 10,
+            user_id: 10,
             user_type: 'actuary',
             first_name: 'Marko',
             last_name: 'Markovic',
-            unpaid_tax: '3937.50',
+            total_debt_rsd: '3937.50',
             last_collection: null,
           },
         ],

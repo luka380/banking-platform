@@ -1,7 +1,4 @@
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
-import { useEmployee } from '@/hooks/useEmployee'
-import { useAppSelector } from '@/hooks/useAppSelector'
-import { selectHasPermission } from '@/store/selectors/authSelectors'
 import type { FundDetailResponse } from '@/types/fund'
 import { formatRsd } from '@/views/funds/components/fundFormat'
 
@@ -12,14 +9,7 @@ interface FundDetailsPanelProps {
 export function FundDetailsPanel({ detail }: FundDetailsPanelProps) {
   const { fund, liquid_rsd_balance, total_holdings_value_rsd, total_dividends_paid_rsd } = detail
 
-  const canReadEmployees = useAppSelector((s) => selectHasPermission(s, 'employees.read'))
-  const { data: managerData } = useEmployee(fund.manager_employee_id, {
-    suppressGlobalError: true,
-    enabled: canReadEmployees,
-  })
-  const managerName = managerData
-    ? `${managerData.first_name} ${managerData.last_name}`
-    : `Employee #${fund.manager_employee_id}`
+  const managerName = fund.manager_full_name || `Employee #${fund.manager_employee_id}`
 
   return (
     <Card>
@@ -32,7 +22,7 @@ export function FundDetailsPanel({ detail }: FundDetailsPanelProps) {
         <Metric label="Dividends paid" value={formatRsd(total_dividends_paid_rsd)} />
         <Metric label="Min. contribution" value={formatRsd(fund.minimum_contribution_rsd)} />
         <Metric label="Manager" value={managerName} />
-        <Metric label="Account #" value={String(fund.rsd_account_id)} />
+        <Metric label="Account #" value={fund.rsd_account_number || String(fund.rsd_account_id)} />
       </CardContent>
     </Card>
   )

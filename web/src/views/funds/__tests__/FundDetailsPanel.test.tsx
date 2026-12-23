@@ -4,18 +4,6 @@ import { createMockAuthState, createMockAuthUser } from '@/__tests__/fixtures/au
 import { FundDetailsPanel } from '../components/FundDetailsPanel'
 import { createMockFundDetailResponse, createMockFund } from '@/__tests__/fixtures/fund-fixtures'
 
-const mockUseEmployee = jest.fn(
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  (_id: number, _options?: { suppressGlobalError?: boolean; enabled?: boolean }) => ({
-    data: undefined,
-  })
-)
-
-jest.mock('@/hooks/useEmployee', () => ({
-  useEmployee: (id: number, options?: { suppressGlobalError?: boolean; enabled?: boolean }) =>
-    mockUseEmployee(id, options),
-}))
-
 const adminAuth = createMockAuthState({
   user: createMockAuthUser({ role: 'EmployeeAdmin', permissions: [] }),
 })
@@ -34,10 +22,6 @@ const clientAuth = createMockAuthState({
 })
 
 describe('FundDetailsPanel', () => {
-  beforeEach(() => {
-    mockUseEmployee.mockClear()
-  })
-
   it('renders the secondary fund-detail metrics (headline stats live in the hero cards)', () => {
     const detail = createMockFundDetailResponse({
       fund: createMockFund({ name: 'Nova torbica', minimum_contribution_rsd: '100' }),
@@ -79,43 +63,27 @@ describe('FundDetailsPanel', () => {
     expect(screen.getAllByText(/—\s*RSD/i).length).toBeGreaterThanOrEqual(1)
   })
 
-  it('calls useEmployee with suppressGlobalError: true to silence permission errors for non-admin roles', () => {
-    renderWithProviders(<FundDetailsPanel detail={createMockFundDetailResponse()} />, {
-      preloadedState: { auth: adminAuth },
+  it.each([
+    ['admin', adminAuth],
+    ['employee without employees.read', employeeWithoutPermissionAuth],
+    ['client', clientAuth],
+  ])('shows the manager name and the account number to a %s', (_role, auth) => {
+    const fund = createMockFund({
+      manager_full_name: 'Ana Petrović',
+      rsd_account_number: '111000121080858611',
     })
-    expect(mockUseEmployee).toHaveBeenCalledWith(
-      expect.any(Number),
-      expect.objectContaining({ suppressGlobalError: true })
-    )
+    renderWithProviders(<FundDetailsPanel detail={createMockFundDetailResponse({ fund })} />, {
+      preloadedState: { auth },
+    })
+    expect(screen.getByText('Ana Petrović')).toBeInTheDocument()
+    expect(screen.getByText('111000121080858611')).toBeInTheDocument()
   })
 
-  it('enables useEmployee when user has employees.read permission (admin)', () => {
-    renderWithProviders(<FundDetailsPanel detail={createMockFundDetailResponse()} />, {
-      preloadedState: { auth: adminAuth },
-    })
-    expect(mockUseEmployee).toHaveBeenCalledWith(
-      expect.any(Number),
-      expect.objectContaining({ enabled: true })
-    )
-  })
-
-  it('does not call useEmployee when employee lacks employees.read permission (e.g. supervisor/agent)', () => {
-    renderWithProviders(<FundDetailsPanel detail={createMockFundDetailResponse()} />, {
-      preloadedState: { auth: employeeWithoutPermissionAuth },
-    })
-    expect(mockUseEmployee).toHaveBeenCalledWith(
-      expect.any(Number),
-      expect.objectContaining({ enabled: false })
-    )
-  })
-
-  it('does not call useEmployee when user is a client', () => {
-    renderWithProviders(<FundDetailsPanel detail={createMockFundDetailResponse()} />, {
+  it('shows the employee id when the name is unknown', () => {
+    const fund = createMockFund({ manager_employee_id: 7 })
+    renderWithProviders(<FundDetailsPanel detail={createMockFundDetailResponse({ fund })} />, {
       preloadedState: { auth: clientAuth },
     })
-    expect(mockUseEmployee).toHaveBeenCalledWith(
-      expect.any(Number),
-      expect.objectContaining({ enabled: false })
-    )
+    expect(screen.getByText('Employee #7')).toBeInTheDocument()
   })
 })

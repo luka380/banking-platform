@@ -147,6 +147,20 @@ func (h *InvestmentFundHandler) ListFunds(ctx context.Context, in *stockpb.ListF
 	return out, nil
 }
 
+// employeeNames returns the full names of employees by id. A name that cannot be
+// looked up is missing from the result.
+func (h *InvestmentFundHandler) employeeNames(ctx context.Context, ids ...int64) map[int64]string {
+	if h.userClient == nil || len(ids) == 0 {
+		return nil
+	}
+	resp, err := h.userClient.ListEmployeeFullNames(ctx, &userpb.ListEmployeeFullNamesRequest{EmployeeIds: ids})
+	if err != nil {
+		log.Printf("WARN: employee names are not available: %v", err)
+		return nil
+	}
+	return resp.GetNamesById()
+}
+
 // fundWithValue renders a fund with its current value, cash and profit.
 func (h *InvestmentFundHandler) fundWithValue(ctx context.Context, f *model.InvestmentFund) *stockpb.FundResponse {
 	fr := toFundResponse(f)
@@ -187,6 +201,8 @@ func (h *InvestmentFundHandler) GetFund(ctx context.Context, in *stockpb.GetFund
 
 	// E1: compute fund statistics (investor count, balances, P&L).
 	stat, _ := h.fundSvc.Statistics(ctx, f)
+	resp.Fund.ManagerFullName = h.employeeNames(ctx, f.ManagerEmployeeID)[f.ManagerEmployeeID]
+	resp.Fund.RsdAccountNumber = stat.AccountNumber
 	resp.InvestorCount = stat.InvestorCount
 	resp.TotalContributedRsd = stat.TotalContributedRSD.StringFixed(2)
 	resp.LiquidRsdBalance = stat.LiquidRSDBal.StringFixed(2)
@@ -405,17 +421,11 @@ func (h *InvestmentFundHandler) GetActuaryPerformance(ctx context.Context, _ *st
 		totals[r.EmployeeID] = totals[r.EmployeeID].Add(amt)
 	}
 
-	names := map[int64]string{}
-	if h.userClient != nil && len(totals) > 0 {
-		ids := make([]int64, 0, len(totals))
-		for id := range totals {
-			ids = append(ids, id)
-		}
-		resp, err := h.userClient.ListEmployeeFullNames(ctx, &userpb.ListEmployeeFullNamesRequest{EmployeeIds: ids})
-		if err == nil && resp != nil {
-			names = resp.NamesById
-		}
+	ids := make([]int64, 0, len(totals))
+	for id := range totals {
+		ids = append(ids, id)
 	}
+	names := h.employeeNames(ctx, ids...)
 
 	out := &stockpb.GetActuaryPerformanceResponse{Actuaries: make([]*stockpb.ActuaryPerformance, 0, len(totals))}
 	for id, total := range totals {

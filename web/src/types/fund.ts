@@ -4,7 +4,9 @@ export interface Fund {
   description: string
   minimum_contribution_rsd: string | null
   manager_employee_id: number
+  manager_full_name?: string
   rsd_account_id: number
+  rsd_account_number?: string
   active: boolean
   created_at: string
   updated_at?: string

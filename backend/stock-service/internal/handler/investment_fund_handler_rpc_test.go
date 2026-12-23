@@ -420,3 +420,19 @@ func TestInvestmentFundHandler_GetActuaryPerformance_WithDataAndExchangeConvert(
 		t.Errorf("name=%s", resp.GetActuaries()[0].FullName)
 	}
 }
+
+func TestInvestmentFundHandler_GetFund_NamesManager(t *testing.T) {
+	h, _ := newInvestmentFundHandlerFixture(t)
+	created, err := h.CreateFund(context.Background(), &stockpb.CreateFundRequest{Name: "Managed", ActorEmployeeId: 7})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	uc := &ifhFakeUserClient{resp: &userpb.ListEmployeeFullNamesResponse{NamesById: map[int64]string{7: "Jane Doe"}}}
+	resp, err := h.WithActuaryDeps(nil, uc, nil).GetFund(context.Background(), &stockpb.GetFundRequest{FundId: created.GetId()})
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if got := resp.GetFund().GetManagerFullName(); got != "Jane Doe" {
+		t.Errorf("manager name = %q", got)
+	}
+}

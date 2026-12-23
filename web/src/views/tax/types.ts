@@ -1,9 +1,9 @@
 export interface TaxRecord {
-  id: number
+  user_id: number
   first_name: string
   last_name: string
   user_type: 'client' | 'actuary'
-  unpaid_tax: string
+  total_debt_rsd: string
   last_collection?: string | null
 }
 

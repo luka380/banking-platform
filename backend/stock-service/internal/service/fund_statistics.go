@@ -16,6 +16,7 @@ import (
 
 // FundStatistics carries the enriched fields for GET /investment-funds/:id.
 type FundStatistics struct {
+	AccountNumber         string // the fund's RSD account
 	InvestorCount         int64
 	TotalContributedRSD   decimal.Decimal
 	LiquidRSDBal          decimal.Decimal
@@ -61,6 +62,7 @@ func (s *FundService) Statistics(ctx context.Context, fund *model.InvestmentFund
 	if s.accounts != nil {
 		acct, err := s.accounts.GetAccount(ctx, &accountpb.GetAccountRequest{Id: fund.RSDAccountID})
 		if err == nil {
+			stat.AccountNumber = acct.AccountNumber
 			if d, perr := decimal.NewFromString(acct.Balance); perr == nil {
 				stat.LiquidRSDBal = d
 			}
