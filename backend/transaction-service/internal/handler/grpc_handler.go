@@ -529,7 +529,7 @@ func paymentToProto(p *model.Payment) *pb.PaymentResponse {
 		PaymentPurpose:    p.PaymentPurpose,
 		CurrencyCode:      p.CurrencyCode,
 		Status:            p.Status,
-		Timestamp:         p.Timestamp.String(),
+		Timestamp:         p.Timestamp.Format(time.RFC3339),
 	}
 }
 
@@ -545,7 +545,7 @@ func transferToProto(t *model.Transfer) *pb.TransferResponse {
 		Commission:        t.Commission.StringFixed(4),
 		FromCurrency:      t.FromCurrency,
 		ToCurrency:        t.ToCurrency,
-		Timestamp:         t.Timestamp.String(),
+		Timestamp:         t.Timestamp.Format(time.RFC3339),
 		Status:            t.Status,
 	}
 }
@@ -556,7 +556,7 @@ func recipientToProto(r *model.PaymentRecipient) *pb.PaymentRecipientResponse {
 		ClientId:      r.ClientID,
 		RecipientName: r.RecipientName,
 		AccountNumber: r.AccountNumber,
-		CreatedAt:     r.CreatedAt.String(),
+		CreatedAt:     r.CreatedAt.Format(time.RFC3339),
 	}
 }
 

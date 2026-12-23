@@ -6,6 +6,7 @@ struct Payment: Decodable, Identifiable {
     let toAccountNumber: String
     let initialAmount: String
     let finalAmount: String
+    let currencyCode: String?
     let recipientName: String?
     let paymentPurpose: String?
     let status: String

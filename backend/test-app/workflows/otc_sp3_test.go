@@ -114,6 +114,13 @@ func TestSP3_BankOwnedOptionOffer_CreatedAndListedAsOwner(t *testing.T) {
 	if offerID == 0 {
 		t.Fatalf("SP-3 bank-owned offer: create response carried no offer id; offer=%v", offer)
 	}
+	// The bank can have one open offer per ticker, so leave none behind for the next run.
+	t.Cleanup(func() {
+		resp, err := adminC.DELETE(fmt.Sprintf("/api/v3/me/otc/options/%d", offerID))
+		if err != nil || resp.StatusCode >= 300 {
+			t.Errorf("SP-3 bank-owned offer: cancel the offer: resp=%v err=%v", resp, err)
+		}
+	})
 	// The local read view stamps the bank seller id as "bank" (the cross-bank
 	// wire identity "employee-<N>" is composed only on the SI-TX publish path).
 	if sid, _ := offer["seller_id"].(string); sid != "bank" {

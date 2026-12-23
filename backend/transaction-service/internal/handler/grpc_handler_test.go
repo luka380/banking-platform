@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
@@ -736,4 +737,10 @@ func TestSentinel_Passthrough_TransactionHandler(t *testing.T) {
 			assert.True(t, errors.Is(wrapped, tc.sentinel))
 		})
 	}
+}
+
+func TestPaymentToProto_TimeAndCurrency(t *testing.T) {
+	p := paymentToProto(&model.Payment{CurrencyCode: "USD", Timestamp: time.Date(2026, 5, 10, 18, 0, 0, 123, time.UTC)})
+	assert.Equal(t, "2026-05-10T18:00:00Z", p.Timestamp, "clients read ISO 8601 dates")
+	assert.Equal(t, "USD", p.CurrencyCode)
 }

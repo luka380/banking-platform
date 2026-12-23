@@ -139,8 +139,8 @@ enum RSDFormat {
         return formatter.string(from: value as NSDecimalNumber) ?? raw
     }
 
-    static func money(_ raw: String?) -> String? {
-        amount(raw).map { "\($0) RSD" }
+    static func money(_ raw: String?, currency: String = "RSD") -> String? {
+        amount(raw).map { "\($0) \(currency)" }
     }
 
     static func signedMoney(_ raw: String?) -> String? {

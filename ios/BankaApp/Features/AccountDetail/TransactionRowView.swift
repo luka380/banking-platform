@@ -44,10 +44,10 @@ struct TransactionRowView: View {
             Spacer()
 
             VStack(alignment: .trailing, spacing: 3) {
-                Text(payment.finalAmount)
+                Text(RSDFormat.money(payment.finalAmount, currency: payment.currencyCode ?? "") ?? payment.finalAmount)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundColor(.appForeground)
-                Text(payment.status.capitalized)
+                Text(payment.status.replacingOccurrences(of: "_", with: " ").capitalized)
                     .font(.caption2)
                     .foregroundColor(statusColor)
                     .padding(.horizontal, 6)

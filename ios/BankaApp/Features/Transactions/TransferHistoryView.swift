@@ -78,7 +78,7 @@ struct TransferRowView: View {
             Spacer()
 
             VStack(alignment: .trailing, spacing: 3) {
-                Text(transfer.finalAmount)
+                Text(RSDFormat.money(transfer.finalAmount, currency: transfer.toCurrency ?? "") ?? transfer.finalAmount)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundColor(.appForeground)
                 if let rate = transfer.exchangeRate, rate != "1" && rate != "1.0000" {
