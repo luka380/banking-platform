@@ -2327,7 +2327,7 @@ Published to `notification.general` by various services. notification-service co
 When publishing to `notification.send-email`, use one of these EmailType values:
 
 ```
-ACTIVATION, PASSWORD_RESET, CONFIRMATION, ACCOUNT_CREATED,
+ACTIVATION, PASSWORD_RESET, ACCOUNT_LOCKED, CONFIRMATION, ACCOUNT_CREATED,
 CARD_VERIFICATION, CARD_STATUS_CHANGED, LOAN_APPROVED, LOAN_REJECTED,
 INSTALLMENT_FAILED, TRANSACTION_VERIFICATION, PAYMENT_CONFIRMATION
 ```
@@ -2555,7 +2555,7 @@ Keep these synchronized across API Gateway validation, protobuf definitions, and
 - On saga compensation failure the loan is marked `disbursement_failed` and the `BankOperation` idempotency log prevents double-debits on retry.
 
 **Auth:**
-- 5 failed login attempts → 30-min lockout
+- 5 consecutive failed login attempts within 15 min → 30-min lockout and an `ACCOUNT_LOCKED` email with a password-reset link
 - A successful password reset unlocks a brute-force-locked account and clears the failed-attempt counter (`AccountService.ResetPassword` calls `LoginAttemptRepository.UnlockAccount`).
 - Password: 8-32 chars, 2+ digits, 1 uppercase, 1 lowercase
 - JMBG: exactly 13 digits

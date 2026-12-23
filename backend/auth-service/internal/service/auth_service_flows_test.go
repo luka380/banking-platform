@@ -1142,3 +1142,36 @@ func TestHashToken_DeterministicAndUnique(t *testing.T) {
 	assert.NotEqual(t, a, c)
 	assert.Len(t, a, 64) // sha256 hex
 }
+
+func TestLogin_LockingSendsOneEmailWithAResetLink(t *testing.T) {
+	f := newAuthFlowFixture(t)
+	const email = "locked@test.com"
+	f.seedActiveAccountWithPassword(t, email, "Abcdef12", model.PrincipalTypeClient, 7)
+	login := func(email, password string) error {
+		_, _, err := f.svc.Login(context.Background(), email, password, "ip", "ua")
+		return err
+	}
+
+	for range 4 {
+		require.ErrorIs(t, login(email, "wrong"), ErrInvalidCredentials)
+	}
+	require.Zero(t, f.producer.emailCount())
+	require.ErrorIs(t, login(email, "wrong"), ErrAccountLocked)
+	require.ErrorIs(t, login(email, "wrong"), ErrAccountLocked)
+	require.Equal(t, 1, f.producer.emailCount())
+	msg := f.producer.emails[0]
+	assert.Equal(t, email, msg.To)
+	assert.Equal(t, kafkamsg.EmailTypeAccountLocked, msg.EmailType)
+	assert.Equal(t, "30", msg.Data["minutes"])
+
+	_, token, ok := strings.Cut(msg.Data["link"], "/reset-password?token=")
+	require.True(t, ok)
+	require.NoError(t, f.svc.ResetPassword(context.Background(), token, "Newpass12", "Newpass12"))
+	require.ErrorIs(t, login(email, "wrong"), ErrInvalidCredentials, "the reset starts the count again")
+	require.NoError(t, login(email, "Newpass12"))
+
+	for range 6 {
+		require.Error(t, login("nobody@test.com", "wrong"))
+	}
+	assert.Equal(t, 1, f.producer.emailCount(), "an address without an account gets no email")
+}

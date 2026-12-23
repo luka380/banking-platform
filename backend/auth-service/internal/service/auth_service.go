@@ -207,7 +207,7 @@ func (s *AuthService) Login(ctx context.Context, email, password, ipAddress, use
 	account, err := s.accountRepo.GetByEmail(email)
 	if err != nil {
 		AuthLoginTotal.WithLabelValues("failure", "unknown").Inc()
-		locked, _, _ := s.loginAttemptRepo.RecordFailureAndCheckLock(email, ipAddress, userAgent, deviceType, maxFailedAttempts, lockoutWindow, lockoutDuration)
+		locked, _, _, _ := s.loginAttemptRepo.RecordFailureAndCheckLock(email, ipAddress, userAgent, deviceType, maxFailedAttempts, lockoutWindow, lockoutDuration)
 		if locked {
 			return "", "", fmt.Errorf("Login locked after %d failed attempts: %w", maxFailedAttempts, ErrAccountLocked)
 		}
@@ -218,7 +218,7 @@ func (s *AuthService) Login(ctx context.Context, email, password, ipAddress, use
 	// Check account status
 	if account.Status == model.AccountStatusPending {
 		AuthLoginTotal.WithLabelValues("failure", "unknown").Inc()
-		locked, _, _ := s.loginAttemptRepo.RecordFailureAndCheckLock(email, ipAddress, userAgent, deviceType, maxFailedAttempts, lockoutWindow, lockoutDuration)
+		locked, _, _, _ := s.loginAttemptRepo.RecordFailureAndCheckLock(email, ipAddress, userAgent, deviceType, maxFailedAttempts, lockoutWindow, lockoutDuration)
 		if locked {
 			return "", "", fmt.Errorf("Login locked after %d failed attempts: %w", maxFailedAttempts, ErrAccountLocked)
 		}
@@ -226,7 +226,7 @@ func (s *AuthService) Login(ctx context.Context, email, password, ipAddress, use
 	}
 	if account.Status != model.AccountStatusActive {
 		AuthLoginTotal.WithLabelValues("failure", "unknown").Inc()
-		locked, _, _ := s.loginAttemptRepo.RecordFailureAndCheckLock(email, ipAddress, userAgent, deviceType, maxFailedAttempts, lockoutWindow, lockoutDuration)
+		locked, _, _, _ := s.loginAttemptRepo.RecordFailureAndCheckLock(email, ipAddress, userAgent, deviceType, maxFailedAttempts, lockoutWindow, lockoutDuration)
 		if locked {
 			return "", "", fmt.Errorf("Login locked after %d failed attempts: %w", maxFailedAttempts, ErrAccountLocked)
 		}
@@ -236,7 +236,12 @@ func (s *AuthService) Login(ctx context.Context, email, password, ipAddress, use
 	// Verify password
 	if err := bcrypt.CompareHashAndPassword([]byte(account.PasswordHash), []byte(PepperPassword(s.pepper, password))); err != nil {
 		AuthLoginTotal.WithLabelValues("failure", "unknown").Inc()
-		locked, _, _ := s.loginAttemptRepo.RecordFailureAndCheckLock(email, ipAddress, userAgent, deviceType, maxFailedAttempts, lockoutWindow, lockoutDuration)
+		locked, created, _, _ := s.loginAttemptRepo.RecordFailureAndCheckLock(email, ipAddress, userAgent, deviceType, maxFailedAttempts, lockoutWindow, lockoutDuration)
+		if created {
+			if err := s.sendAccountLocked(ctx, account, lockoutDuration); err != nil {
+				log.Printf("warn: account locked, but the email was not sent: %v", err)
+			}
+		}
 		if locked {
 			return "", "", fmt.Errorf("Login locked after %d failed attempts: %w", maxFailedAttempts, ErrAccountLocked)
 		}

@@ -43,7 +43,7 @@ Rows are reproduced verbatim from each source file's "Coverage rows" block. The
 | Brute-force: 5th attempt locks (boundary high) | TC-C1-LOCK-041 | auth_login_failure_modes_test.go::TestLogin_Locked_Account_Returns_403_Forbidden | covered |
 | Brute-force: locked login blocked (correct pass) | TC-C1-LOCK-042 | auth_login_failure_modes_test.go::TestLogin_Locked_Account_Returns_403_Forbidden | covered |
 | Brute-force: lock auto-expiry (30 min impl) | TC-C1-LOCK-043 | — | partial |
-| Brute-force: lock-notification email | TC-C1-LOCK-050 | — | NO-ENDPOINT |
+| Brute-force: lock-notification email | TC-C1-LOCK-050 | auth_login_failure_modes_test.go::TestLogin_Locked_Account_Returns_403_Forbidden | covered |
 | Brute-force: reset unlocks + resets counter | TC-C1-LOCK-051 | auth_service_flows_test.go::TestResetPassword_UnlocksLockedAccount | covered |
 | Password reset: request (existing email) | TC-C1-PWD-060 | auth_test.go::TestAuth_PasswordResetRequest | covered |
 | Password reset: request (unknown email anti-enum) | TC-C1-PWD-061 | auth_test.go::TestAuth_PasswordResetRequest | covered |
@@ -466,7 +466,7 @@ Rows are reproduced verbatim from each source file's "Coverage rows" block. The
 
 | Feature / sub-feature / option | TC IDs | Existing Go test | Status |
 |---|---|---|---|
-| C1 account-locked email | TC-NOTIF-001 | — | NO-ENDPOINT |
+| C1 account-locked email | TC-NOTIF-001 | auth_login_failure_modes_test.go::TestLogin_Locked_Account_Returns_403_Forbidden | covered |
 | C2 payment-executed notify (email+inapp+push) | TC-NOTIF-002 | — | partial (in-app only) |
 | C2 transfer-executed notify | TC-NOTIF-003 | — | partial (in-app only) |
 | C2 limit-changed notify | TC-NOTIF-004 | wf_notification_coverage_test.go::TestWF_NotificationCoverage_LimitChange | covered (email+in-app) |
@@ -522,7 +522,7 @@ but only partly, or only unit/analogue-level test coverage, or a documented spec
 
 - **TC-C1-LOCK-040** (P) — 4th-attempt-allowed boundary only exercised indirectly via the lock test; no dedicated boundary assertion.
 - **TC-C1-LOCK-043** (P) — 30-min lock auto-expiry recovery has no test (asserts impl 30 min vs Celina-1's 10 min).
-- **TC-C1-LOCK-050** (NE) — account-locked email is required by Celina 1 but no `EmailTypeAccountLocked`/template exists; user never notified on lock.
+- **TC-C1-LOCK-050** — ✅ FIXED 2026-12-23: auth-service sends `ACCOUNT_LOCKED` once per lock. Now **covered**.
 - **TC-C1-LOCK-051** — ✅ FIXED 2026-06-07: `ResetPassword` now calls `UnlockAccount` (test `TestResetPassword_UnlocksLockedAccount`). Now **covered**.
 - **TC-C1-PWD-062** (P) — reset-with-valid-token positive path has no integration test (only invalid-token covered).
 - **TC-C1-PWD-063** (P) — expired/invalid reset-token only covered by an activation-token sibling; reset-link TTL is 1h (E2E says 15 min).
@@ -626,7 +626,7 @@ but only partly, or only unit/analogue-level test coverage, or a documented spec
 
 ### TODO_final — Notifications & Mobile (17 partial, 6 NO-ENDPOINT)
 
-- **TC-NOTIF-001** (NE) — C1 account-locked email never published.
+- **TC-NOTIF-001** — ✅ FIXED 2026-12-23, see TC-C1-LOCK-050. Now **covered**.
 - **TC-NOTIF-002/003** (P×2) — payment/transfer executed notify is in-app only; email gap.
 - **TC-NOTIF-007/008** (P×2) — credit created/approved notify is in-app only (LoanApproved email defined-but-unused).
 - **TC-NOTIF-009..015, 018** (P×8) — every C3 order-lifecycle / price-alert / recurring-skip notify is in-app only; email + push gaps.

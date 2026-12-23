@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 	"time"
 
@@ -170,25 +171,48 @@ func (s *AccountService) RequestPasswordReset(ctx context.Context, email string)
 		return nil // Don't reveal if email exists
 	}
 
-	token, err := generateToken()
+	link, err := s.passwordResetLink(account.ID)
 	if err != nil {
 		return err
 	}
-	if err := s.tokenRepo.CreatePasswordResetToken(&model.PasswordResetToken{
-		AccountID: account.ID,
-		Token:     token,
-		ExpiresAt: time.Now().Add(1 * time.Hour),
-	}); err != nil {
-		return err
-	}
-
 	return s.producer.SendEmail(ctx, kafkamsg.SendEmailMessage{
 		To:        email,
 		EmailType: kafkamsg.EmailTypePasswordReset,
+		Data:      map[string]string{"link": link},
+	})
+}
+
+// sendAccountLocked tells the user that too many failed logins locked the
+// account. The link resets the password, which also unlocks the account.
+func (s *AccountService) sendAccountLocked(ctx context.Context, account *model.Account, lockedFor time.Duration) error {
+	link, err := s.passwordResetLink(account.ID)
+	if err != nil {
+		return err
+	}
+	return s.producer.SendEmail(ctx, kafkamsg.SendEmailMessage{
+		To:        account.Email,
+		EmailType: kafkamsg.EmailTypeAccountLocked,
 		Data: map[string]string{
-			"link": s.frontendBaseURL + "/reset-password?token=" + token,
+			"link":    link,
+			"minutes": strconv.Itoa(int(lockedFor.Minutes())),
 		},
 	})
+}
+
+// passwordResetLink creates a reset token that is valid for one hour.
+func (s *AccountService) passwordResetLink(accountID int64) (string, error) {
+	token, err := generateToken()
+	if err != nil {
+		return "", err
+	}
+	if err := s.tokenRepo.CreatePasswordResetToken(&model.PasswordResetToken{
+		AccountID: accountID,
+		Token:     token,
+		ExpiresAt: time.Now().Add(1 * time.Hour),
+	}); err != nil {
+		return "", err
+	}
+	return s.frontendBaseURL + "/reset-password?token=" + token, nil
 }
 
 func (s *AccountService) ResetPassword(ctx context.Context, tokenStr, newPassword, confirmPassword string) error {

@@ -47,6 +47,9 @@ func TestLogin_Locked_Account_Returns_403_Forbidden(t *testing.T) {
 	// 6th attempt — lockout active regardless of password correctness.
 	resp := postLoginRaw(t, email, "WrongAttempt12!")
 	assertHTTP(t, resp, http.StatusForbidden, "forbidden")
+	if !scanKafkaForEmailType(t, email, "ACCOUNT_LOCKED") {
+		t.Error("the user was not told by email that the account is locked")
+	}
 }
 
 // TestLogin_Pending_Account_Returns_409_BusinessRule — distinct from

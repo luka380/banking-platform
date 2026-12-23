@@ -54,7 +54,7 @@ missing), **NO-ENDPOINT** (event emits nothing the PDF asks for, or the event it
 
 | Event | Trigger action | email? | in-app? | push? | TC id | Status |
 |---|---|---|---|---|---|---|
-| **C1** Account locked (5 failed logins) | 5× `POST /api/v3/auth/login` wrong password | **NO** (gap) | NO (user not logged in) | NO | TC-NOTIF-001 | NO-ENDPOINT |
+| **C1** Account locked (5 failed logins) | 5× `POST /api/v3/auth/login` wrong password | **YES** (`ACCOUNT_LOCKED`) | NO (user not logged in) | NO | TC-NOTIF-001 | covered |
 | **C2** Payment executed | `POST /api/v3/me/payments/:id/execute` | **NO** (gap) | YES `PAYMENT_SENT`+`PAYMENT_RECEIVED` | NO | TC-NOTIF-002 | partial |
 | **C2** Transfer executed | `POST /api/v3/me/transfers/:id/execute` | **NO** (gap) | YES `TRANSFER_SENT`+`TRANSFER_RECEIVED` | NO | TC-NOTIF-003 | partial |
 | **C2** Limit changed | `PUT /api/v3/clients/:id/limits` | YES `LIMIT_CHANGED` | YES `LIMIT_CHANGED` | NO | TC-NOTIF-004 | covered |
@@ -96,8 +96,8 @@ missing), **NO-ENDPOINT** (event emits nothing the PDF asks for, or the event it
 
 ### Celina 1 — account lock
 
-#### TC-NOTIF-001 · Account-lockout email after 5 failed logins (NEGATIVE — documented gap)
-- **Feature:** Bezbednosni mehanizam — email on lock · **Spec:** TODO_final Celina 1 (lock email) · **Existing test:** —
+#### TC-NOTIF-001 · Account-lockout email after 5 failed logins (POSITIVE)
+- **Feature:** Bezbednosni mehanizam — email on lock · **Spec:** TODO_final Celina 1 (lock email) · **Existing test:** auth_login_failure_modes_test.go::TestLogin_Locked_Account_Returns_403_Forbidden
 - **Actor:** unauthenticated (login attempts) + the locked account's owner
 - **Preconditions:** an active account `victim@exbanka.rs` exists; failed-login counter at 0
 - **Request:** `POST /api/v3/auth/login` ×5
@@ -106,13 +106,13 @@ missing), **NO-ENDPOINT** (event emits nothing the PDF asks for, or the event it
 - **Verification:** n/a
 - **Expected:** attempts 1–4 → `401 unauthorized`; attempt 5 → `403 forbidden` (`ErrAccountLocked`) and the
   account is locked for **30 min** (implemented; PDF says 10 min). **Side-effects:** lock row created in
-  `auth_db`. **Gap assertion:** scan `notification.send-email` for ~10s — **no** lock-notification email is
-  emitted (the PDF requires one; `auth-service` never publishes it). No in-app item (owner is not logged in).
+  `auth_db`; one `ACCOUNT_LOCKED` message with a password-reset link in `notification.send-email`. No in-app
+  item (owner is not logged in).
 - **Negative siblings:** 6th attempt during lock window → still `403` and counter does not increment past lock;
   after lock expiry a correct password → `200` and counter resets (no email either way).
 
 > **Coverage note:** the lock *mechanism* (5/30-min) and reset-unlocks behavior are tested in
-> `celina-1-user-management.md`; this TC asserts only the **missing email channel**.
+> `celina-1-user-management.md`; this TC covers the email.
 
 ---
 
@@ -597,7 +597,7 @@ Routes (`api-gateway/internal/router/router_v3.go`, `AnyAuthMiddleware`):
 
 ```
 | feature | TC IDs | existing Go test | status |
-| C1 account-locked email | TC-NOTIF-001 | — | NO-ENDPOINT |
+| C1 account-locked email | TC-NOTIF-001 | auth_login_failure_modes_test.go::TestLogin_Locked_Account_Returns_403_Forbidden | covered |
 | C2 payment-executed notify (email+inapp+push) | TC-NOTIF-002 | — | partial (in-app only) |
 | C2 transfer-executed notify | TC-NOTIF-003 | — | partial (in-app only) |
 | C2 limit-changed notify | TC-NOTIF-004 | wf_notification_coverage_test.go::TestWF_NotificationCoverage_LimitChange | covered (email+in-app) |

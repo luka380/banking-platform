@@ -36,6 +36,22 @@ var emailDefs = []Definition{
 <p>This link expires in 1 hour. If you did not request this, ignore this email.</p>`,
 	},
 	{
+		Type: "ACCOUNT_LOCKED", Channel: "email",
+		Description: "Sent when too many failed logins lock an account.",
+		Variables: []Variable{
+			{"link", "Password reset URL", "https://app.exbanka.rs/reset-password?token=..."},
+			{"minutes", "How long the account stays locked", "30"},
+		},
+		DefaultSubject: "Your EXBanka Account Is Locked",
+		DefaultBody: `<h2>Account Locked</h2>
+<p>There were too many failed logins, so your account is locked for {{minutes}} minutes.</p>
+<p>You can unlock it now by setting a new password:</p>
+<p><a href="{{link}}" style="display:inline-block;padding:12px 24px;background:#1a73e8;color:#fff;text-decoration:none;border-radius:4px;">Reset Password</a></p>
+<p>Or copy this link into your browser:</p>
+<p>{{link}}</p>
+<p>This link expires in 1 hour. If it was not you who tried to log in, set a new password.</p>`,
+	},
+	{
 		Type: "CONFIRMATION", Channel: "email",
 		Description: "Sent after an account is successfully activated.",
 		Variables: []Variable{

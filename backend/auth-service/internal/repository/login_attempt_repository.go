@@ -72,9 +72,11 @@ func (r *LoginAttemptRepository) UnlockAccount(email string) error {
 
 // RecordFailureAndCheckLock atomically records a failed login attempt and, if the
 // failure count reaches maxAttempts within window, creates an account lock.
-// Returns (locked=true, remaining=0) when the lock is newly created or already active.
+// Only consecutive failures count: a successful login or an unlock starts again at zero.
+// Returns (locked=true, remaining=0) when the lock is newly created or already active;
+// created tells the two apart, so that the user is told once.
 // Uses a PostgreSQL advisory lock on the email hash to serialize concurrent attempts.
-func (r *LoginAttemptRepository) RecordFailureAndCheckLock(email, ip, userAgent, deviceType string, maxAttempts int, window, lockDuration time.Duration) (locked bool, remaining int, err error) {
+func (r *LoginAttemptRepository) RecordFailureAndCheckLock(email, ip, userAgent, deviceType string, maxAttempts int, window, lockDuration time.Duration) (locked, created bool, remaining int, err error) {
 	err = r.db.Transaction(func(tx *gorm.DB) error {
 		// Serialize all failed-login processing for this email using a per-email advisory lock.
 		h := fnv.New32a()
@@ -104,10 +106,28 @@ func (r *LoginAttemptRepository) RecordFailureAndCheckLock(email, ip, userAgent,
 			return e
 		}
 
+		since := time.Now().Add(-window)
+		var lastSuccess model.LoginAttempt
+		if e := tx.Where("email = ? AND success = true AND created_at > ?", email, since).
+			Order("created_at DESC").Limit(1).Find(&lastSuccess).Error; e != nil {
+			return e
+		}
+		if lastSuccess.CreatedAt.After(since) {
+			since = lastSuccess.CreatedAt
+		}
+		var lastUnlock model.AccountLock
+		if e := tx.Where("email = ? AND unlocked_at > ?", email, since).
+			Order("unlocked_at DESC").Limit(1).Find(&lastUnlock).Error; e != nil {
+			return e
+		}
+		if lastUnlock.UnlockedAt != nil {
+			since = *lastUnlock.UnlockedAt
+		}
+
 		// Count recent failures (includes the one we just inserted).
 		var count int64
 		if e := tx.Model(&model.LoginAttempt{}).
-			Where("email = ? AND success = false AND created_at > ?", email, time.Now().Add(-window)).
+			Where("email = ? AND success = false AND created_at > ?", email, since).
 			Count(&count).Error; e != nil {
 			return e
 		}
@@ -120,14 +140,14 @@ func (r *LoginAttemptRepository) RecordFailureAndCheckLock(email, ip, userAgent,
 			}).Error; e != nil {
 				return e
 			}
-			locked = true
+			locked, created = true, true
 			remaining = 0
 		} else {
 			remaining = maxAttempts - int(count)
 		}
 		return nil
 	})
-	return locked, remaining, err
+	return locked, created, remaining, err
 }
 
 // ListRecentByEmail returns the most recent login attempts for an email, ordered newest first.

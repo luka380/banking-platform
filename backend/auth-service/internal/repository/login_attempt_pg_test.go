@@ -63,29 +63,66 @@ func TestRecordFailureAndCheckLock_AccumulatesAttempts(t *testing.T) {
 	const window = 15 * time.Minute
 	const lockDur = 30 * time.Minute
 
-	locked, remaining, err := repo.RecordFailureAndCheckLock("u@test.com", "ip", "ua", "browser", maxAttempts, window, lockDur)
+	locked, created, remaining, err := repo.RecordFailureAndCheckLock("u@test.com", "ip", "ua", "browser", maxAttempts, window, lockDur)
 	if err != nil {
 		t.Skipf("pg_advisory_xact_lock UDF not active: %v", err)
 	}
 	assert.False(t, locked)
+	assert.False(t, created)
 	assert.Equal(t, 2, remaining)
 
-	locked, remaining, err = repo.RecordFailureAndCheckLock("u@test.com", "ip", "ua", "browser", maxAttempts, window, lockDur)
+	locked, created, remaining, err = repo.RecordFailureAndCheckLock("u@test.com", "ip", "ua", "browser", maxAttempts, window, lockDur)
 	require.NoError(t, err)
 	assert.False(t, locked)
+	assert.False(t, created)
 	assert.Equal(t, 1, remaining)
 
-	locked, remaining, err = repo.RecordFailureAndCheckLock("u@test.com", "ip", "ua", "browser", maxAttempts, window, lockDur)
+	locked, created, remaining, err = repo.RecordFailureAndCheckLock("u@test.com", "ip", "ua", "browser", maxAttempts, window, lockDur)
 	require.NoError(t, err)
 	assert.True(t, locked)
+	assert.True(t, created)
 	assert.Equal(t, 0, remaining)
 
 	// Already-locked early return.
-	locked, _, err = repo.RecordFailureAndCheckLock("u@test.com", "ip", "ua", "browser", maxAttempts, window, lockDur)
+	locked, created, _, err = repo.RecordFailureAndCheckLock("u@test.com", "ip", "ua", "browser", maxAttempts, window, lockDur)
 	require.NoError(t, err)
 	assert.True(t, locked)
+	assert.False(t, created, "the lock was there already")
 
 	lock, err := repo.GetActiveLock("u@test.com")
 	require.NoError(t, err)
 	require.NotNil(t, lock)
+}
+
+func TestRecordFailureAndCheckLock_CountsConsecutiveFailures(t *testing.T) {
+	const email = "u@test.com"
+	starts := map[string]func(*LoginAttemptRepository) error{
+		"successful login": func(r *LoginAttemptRepository) error { return r.RecordAttempt(email, "ip", "ua", "browser", true) },
+		"unlock":           func(r *LoginAttemptRepository) error { return r.UnlockAccount(email) },
+	}
+	for name, startAgain := range starts {
+		t.Run(name, func(t *testing.T) {
+			db := setupPgCompatTestDB(t, &model.LoginAttempt{}, &model.AccountLock{})
+			repo := NewLoginAttemptRepository(db)
+			fail := func() (bool, int) {
+				locked, _, remaining, err := repo.RecordFailureAndCheckLock(email, "ip", "ua", "browser", 3, 15*time.Minute, 30*time.Minute)
+				require.NoError(t, err)
+				time.Sleep(2 * time.Millisecond)
+				return locked, remaining
+			}
+			fail()
+			_, remaining := fail()
+			require.Equal(t, 1, remaining)
+			if name == "unlock" { // only a locked account can be unlocked
+				locked, _ := fail()
+				require.True(t, locked)
+			}
+			require.NoError(t, startAgain(repo))
+			time.Sleep(2 * time.Millisecond)
+
+			locked, remaining := fail()
+			assert.False(t, locked)
+			assert.Equal(t, 2, remaining)
+		})
+	}
 }

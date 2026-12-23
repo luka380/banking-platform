@@ -29,6 +29,7 @@ type EmailType string
 const (
 	EmailTypeActivation    EmailType = "ACTIVATION"
 	EmailTypePasswordReset EmailType = "PASSWORD_RESET"
+	EmailTypeAccountLocked EmailType = "ACCOUNT_LOCKED"
 	EmailTypeConfirmation  EmailType = "CONFIRMATION"
 )
 

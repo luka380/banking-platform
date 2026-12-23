@@ -23,10 +23,11 @@ Priority is a rough call: **P1** = required for the defense / money-correctness 
 
 `TODO_final.pdf` (and Celina 2/3/4) require that **the user is notified of every significant change to their account, through email *and* in-app, with mobile push where applicable.** Today most events produce an in-app inbox item only; email is wired for a handful of events; mobile push carries verification challenges only — never business events.
 
-### 1.1 Account-locked email — **MISSING** · P1
-- **Wants:** After 5 consecutive failed logins the account locks; the system **emails the user** that the account was locked, including a reset-password link that unlocks it. (Celina 1 "Bezbednosne mere"; `TODO_final` Celina 1.)
-- **Current:** Lock happens, but no `EmailTypeAccountLocked`/template exists; the user is never told.
-- **TC:** TC-C1-LOCK-050 / TC-NOTIF-001. **Build:** add a lock email template + publish on lock.
+### 1.1 Account-locked email — ✅ **FIXED (2026-12-23)** · was P1
+- **Wants:** After 5 consecutive failed logins the account locks; the system **emails the user** that the account was locked, including a reset-password link that unlocks it and clears the counter. (Celina 1 "Bezbednosne mere"; `TODO_final` Celina 1.)
+- **Was:** the user was never told, and after a password reset a single typo locked the account again, because the old failures still counted.
+- **Fix:** auth-service sends one `ACCOUNT_LOCKED` email per lock, with a reset link. Only failures since the last successful login or unlock count. Tests: `auth-service ... TestLogin_LockingSendsOneEmailWithAResetLink`, `TestRecordFailureAndCheckLock_CountsConsecutiveFailures`, `TestLogin_Locked_Account_Returns_403_Forbidden`.
+- **TC:** TC-C1-LOCK-050 / TC-NOTIF-001.
 
 ### 1.2 Dividend-received notification — **MISSING** · P2
 - **Wants:** When a shareholder receives a dividend payout, notify them (amount, account, source currency). (Celina 3 dividends; `TODO_final` Celina 3.)
@@ -277,13 +278,13 @@ The following events create an in-app item but send **no email** (the requiremen
 
 ## Summary
 
-Fixed since this list was written: 2.1, 3.4, 4.2, 4.4, 7.1, 7.2, 7.3, 7.7, 7.8.
+Fixed since this list was written: 1.1, 2.1, 3.4, 4.2, 4.4, 7.1, 7.2, 7.3, 7.7, 7.8.
 
 Size is the estimated work: **S** up to a day, **M** a few days, **L** more than a week.
 
 | Priority | S | M | L |
 |---|---|---|---|
-| **P1** (defense / money / security) | 1.1, 4.1 | 3.1, 4.3 | 6.1 |
+| **P1** (defense / money / security) | 4.1 | 3.1, 4.3 | 6.1 |
 | **P2** | 1.2, 1.3, 2.2, 3.2, 4.8, 5.2, 5.3 | 1.4, 1.5, 1.6, 4.5, 4.7, 4.9, 5.1, 6.2, 7.5 | 3.3, 7.4 |
 | **P3** | 2.3, 2.4, 2.5, 4.6, 5.4, 6.3, 6.4 | 7.6, 8.1, 8.2 | |
 

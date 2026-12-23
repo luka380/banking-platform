@@ -37,8 +37,8 @@ flag each conflict so graders/cohorts can reconcile.
 | Failed attempts before lock | **5** | 3 | **5** | **5** (`maxFailedAttempts=5`, `auth_service.go:190`) | 5 |
 | Lockout duration | 10 min | — | **30 min** | **30 min** (`lockoutDuration`, `auth_service.go:192`) | 30 min |
 | Failure-count window | — | — | — | **15 min** (`lockoutWindow`, `auth_service.go:191`) | 15 min |
-| Lock-notification email | required | — | — | **NOT IMPLEMENTED** (no `EmailTypeAccountLocked`, no template) | gap (TC-C1-LOCK-050) |
-| Reset unlocks lock + resets counter | required | — | — | **PARTIAL** — `ResetPassword` resets password + revokes sessions but **does not call `UnlockAccount`**, so an active `AccountLock` row persists until expiry | gap (TC-C1-LOCK-051) |
+| Lock-notification email | required | — | — | `ACCOUNT_LOCKED`, one per lock, with a reset link | sent |
+| Reset unlocks lock + resets counter | required | — | — | `ResetPassword` calls `UnlockAccount`; failures before the unlock no longer count | unlocks and resets |
 | Reset-link expiry | — | **15 min** | — | **1 hour** (`auth_account.go:170`) | 1 hour |
 | Activation-link expiry | — | 24h | 24h (§ tokens) | **24 hours** (`auth_account.go:92`) | 24 hours |
 
@@ -148,22 +148,20 @@ flag each conflict so graders/cohorts can reconcile.
 - **Expected:** `200` · `{access_token, refresh_token}` · side-effects: `GetActiveLock` finds no live lock; login proceeds. Confirms the implemented duration is **30 min** (NOT the 10 min in the Celina-1 doc).
 - **Negative siblings:** —
 
-#### TC-C1-LOCK-050 · Email sent to user on lock (NEGATIVE — documented but NOT IMPLEMENTED)
-- **Feature:** Brute-force — email obaveštenje o zaključavanju · **Spec:** Celina 1 §Bezbednosni mehanizam ("Sistem šalje email korisniku nakon što nalog bude zaključan") · **Existing test:** — (NO-ENDPOINT)
+#### TC-C1-LOCK-050 · Email sent to user on lock (POSITIVE)
+- **Feature:** Brute-force — email obaveštenje o zaključavanju · **Spec:** Celina 1 §Bezbednosni mehanizam ("Sistem šalje email korisniku nakon što nalog bude zaključan") · **Existing test:** test-app/workflows/auth_login_failure_modes_test.go::TestLogin_Locked_Account_Returns_403_Forbidden; auth-service/internal/service/auth_service_flows_test.go::TestLogin_LockingSendsOneEmailWithAResetLink
 - **Actor:** system
 - **Preconditions:** account just locked (TC-C1-LOCK-041).
-- **Verification:** scan Kafka topic `notification.send-email` for an account-locked message.
-- **Expected (per spec):** a `SendEmailMessage` with a lock-notification email type (containing a reset-password link) is published.
-- **ACTUAL:** **no such message is emitted** — there is no `EmailTypeAccountLocked` in `contract/kafka/messages.go` and no template in `notification-service`. **Mark NO-ENDPOINT / gap.** Lockout works, the user is simply not notified.
-- **Negative siblings:** —
+- **Verification:** scan Kafka topic `notification.send-email` for `email_type=ACCOUNT_LOCKED`.
+- **Expected:** exactly one `SendEmailMessage` per lock, with `link` (password reset) and `minutes`.
+- **Negative siblings:** an email address without an account gets nothing.
 
-#### TC-C1-LOCK-051 · Password reset unlocks account + resets failed counter (PARTIAL — documented, only partially implemented)
-- **Feature:** Brute-force — reset otključava nalog i resetuje brojač · **Spec:** Celina 1 §Bezbednosni mehanizam ("Reset lozinke: otključava nalog i resetuje broj neuspešnih pokušaja") · **Existing test:** test-app/workflows/auth_test.go::TestAuth_PasswordResetRequest (request leg only)
+#### TC-C1-LOCK-051 · Password reset unlocks account + resets failed counter (POSITIVE)
+- **Feature:** Brute-force — reset otključava nalog i resetuje brojač · **Spec:** Celina 1 §Bezbednosni mehanizam ("Reset lozinke: otključava nalog i resetuje broj neuspešnih pokušaja") · **Existing test:** auth-service/internal/service/auth_service_flows_test.go::TestLogin_LockingSendsOneEmailWithAResetLink, TestResetPassword_UnlocksLockedAccount
 - **Actor:** locked user → reset flow
 - **Preconditions:** account locked (TC-C1-LOCK-041); a valid reset token obtained.
 - **Request:** `POST /api/v3/auth/password/reset` with new valid password, then immediately `POST /api/v3/auth/login` with the new password (still inside the 30-min lock window).
-- **Expected (per spec):** reset clears the active `AccountLock` (and failed counter), so the immediate login → `200`.
-- **ACTUAL:** `ResetPassword` (`auth_account.go:184`) updates the password, revokes all sessions, and publishes a `password_changed` notification, but **does not call `LoginAttemptRepository.UnlockAccount`** — the `AccountLock` row persists. Therefore the immediate post-reset login still returns **`403 forbidden`** until the 30-min lock expires. **Mark PARTIAL / gap** (`UnlockAccount` exists in the repo but has no caller). Assert the actual 403 and note the spec-divergence.
+- **Expected:** login → `200`; five new failures are needed to lock the account again.
 - **Negative siblings:** —
 
 ---
@@ -559,8 +557,8 @@ Existing unit coverage: `auth-service/internal/service/auth_service_test.go` (no
 | Brute-force: 5th attempt locks (boundary high) | TC-C1-LOCK-041 | auth_login_failure_modes_test.go::TestLogin_Locked_Account_Returns_403_Forbidden | covered |
 | Brute-force: locked login blocked (correct pass) | TC-C1-LOCK-042 | auth_login_failure_modes_test.go::TestLogin_Locked_Account_Returns_403_Forbidden | covered |
 | Brute-force: lock auto-expiry (30 min impl) | TC-C1-LOCK-043 | — | partial |
-| Brute-force: lock-notification email | TC-C1-LOCK-050 | — | NO-ENDPOINT |
-| Brute-force: reset unlocks + resets counter | TC-C1-LOCK-051 | auth_test.go::TestAuth_PasswordResetRequest | partial |
+| Brute-force: lock-notification email | TC-C1-LOCK-050 | auth_login_failure_modes_test.go::TestLogin_Locked_Account_Returns_403_Forbidden | covered |
+| Brute-force: reset unlocks + resets counter | TC-C1-LOCK-051 | auth_service_flows_test.go::TestLogin_LockingSendsOneEmailWithAResetLink | covered |
 | Password reset: request (existing email) | TC-C1-PWD-060 | auth_test.go::TestAuth_PasswordResetRequest | covered |
 | Password reset: request (unknown email anti-enum) | TC-C1-PWD-061 | auth_test.go::TestAuth_PasswordResetRequest | covered |
 | Password reset: reset with valid token | TC-C1-PWD-062 | — | partial |
@@ -606,8 +604,6 @@ Existing unit coverage: `auth-service/internal/service/auth_service_test.go` (no
 ```
 
 ### Notable gaps (partial / NO-ENDPOINT)
-- **TC-C1-LOCK-050 (NO-ENDPOINT):** Celina-1 requires an account-locked email; no `EmailTypeAccountLocked` / template exists — lockout works but the user is never notified.
-- **TC-C1-LOCK-051 (partial):** `ResetPassword` does not call `UnlockAccount`, so a password reset does NOT clear an active 30-min `AccountLock` (login still 403 until expiry) — diverges from "reset otključava nalog".
 - **TC-C1-EMP-100b (NO-ENDPOINT):** no create-time `active` flag; inactive-at-create is only reachable via the post-create `PUT {active:false}`.
 - **TC-C1-CLI-143 / TC-C1-CLI-144 (partial):** DOB-not-future and phone digits/`+` rules are spec'd but need verification that client-service enforces them; no dedicated workflow test.
 - **TC-C1-EMP-112 note:** update is narrower than the spec phrase — first_name/email/username/DOB are intentionally immutable.
