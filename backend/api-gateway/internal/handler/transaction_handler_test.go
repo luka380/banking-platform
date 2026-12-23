@@ -970,7 +970,45 @@ func TestTx_PreviewPayment_ReturnsFeeAndTotalDebit(t *testing.T) {
 	require.Equal(t, "1000.0000", resp["input_amount"])
 	require.Equal(t, "10.0000", resp["total_fee"])
 	require.Equal(t, "1010.0000", resp["total_debit"])     // amount + fee leaves the sender
-	require.Equal(t, "1000.0000", resp["amount_received"]) // recipient gets the amount (no FX)
+	require.Equal(t, "1000.0000", resp["amount_received"]) // same currency: no conversion
+}
+
+func TestTx_PreviewPayment_Converts(t *testing.T) {
+	acct := &accountFullStub{
+		getByNumFn: func(in *accountpb.GetAccountByNumberRequest) (*accountpb.AccountResponse, error) {
+			currency := "EUR"
+			if in.AccountNumber == "265-RSD-00" {
+				currency = "RSD"
+			}
+			return &accountpb.AccountResponse{AccountNumber: in.AccountNumber, CurrencyCode: currency}, nil
+		},
+	}
+	fee := &stubFeeClient{
+		calculateFn: func(req *transactionpb.CalculateFeeRequest) (*transactionpb.CalculateFeeResponse, error) {
+			require.Equal(t, "transfer", req.TransactionType, "a converted payment costs the same as a transfer")
+			require.Equal(t, "EUR", req.CurrencyCode)
+			return &transactionpb.CalculateFeeResponse{TotalFee: "0.5000"}, nil
+		},
+	}
+	exchange := &stubExchangeClient{convertFn: func(req *exchangepb.ConvertRequest) (*exchangepb.ConvertResponse, error) {
+		require.Equal(t, "EUR", req.FromCurrency)
+		require.Equal(t, "RSD", req.ToCurrency)
+		return &exchangepb.ConvertResponse{ConvertedAmount: "11700.0000", EffectiveRate: "117"}, nil
+	}}
+	r := transactionRouter(newTxHandler(&stubTransactionClient{}, fee, acct, exchange), "client", 7)
+	req := httptest.NewRequest("POST", "/api/v2/payments/preview", strings.NewReader(`{"from_account_number":"265-EUR-00","to_account_number":"265-RSD-00","amount":100}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+
+	var got map[string]any
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))
+	require.Equal(t, "EUR", got["currency"])
+	require.Equal(t, "100.5000", got["total_debit"])
+	require.Equal(t, "RSD", got["recipient_currency"])
+	require.Equal(t, "11700.0000", got["amount_received"])
+	require.Equal(t, "117", got["exchange_rate"])
 }
 
 func TestTx_PreviewPayment_NegativeAmount(t *testing.T) {

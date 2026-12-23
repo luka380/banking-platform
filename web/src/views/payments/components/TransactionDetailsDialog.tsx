@@ -42,6 +42,17 @@ export function TransactionDetailsDialog({
             <span>{payment.recipient_name}</span>
             <span className="text-muted-foreground">Amount</span>
             <span>{formatCurrency(payment.initial_amount, payment.currency_code ?? 'RSD')}</span>
+            {payment.received_amount && payment.recipient_currency !== payment.currency_code && (
+              <>
+                <span className="text-muted-foreground">Recipient gets</span>
+                <span>
+                  {formatCurrency(
+                    Number(payment.received_amount),
+                    payment.recipient_currency ?? 'RSD'
+                  )}
+                </span>
+              </>
+            )}
             <span className="text-muted-foreground">Payment Code</span>
             <span>{payment.payment_code}</span>
             {payment.reference_number && (

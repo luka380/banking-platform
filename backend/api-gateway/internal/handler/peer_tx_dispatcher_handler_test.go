@@ -39,6 +39,7 @@ func peerTxDispatcherRouter(t *testing.T, tx *stubTransactionClient, peerTx tran
 		c.Set("email", "x@y.com")
 	}
 	r.POST("/api/v3/me/payments", withCtx, pd.CreatePayment)
+	r.POST("/api/v3/me/payments/preview", withCtx, pd.PreviewPayment)
 	r.GET("/api/v3/me/payments/:id", withCtx, pd.GetPaymentByID)
 	r.GET("/api/v3/me/payments/:id/status", withCtx, pd.GetPaymentStatusByID)
 	r.GET("/api/v3/me/otc/transactions/:txid/status", withCtx, pd.GetCrossBankTxStatus)
@@ -234,5 +235,22 @@ func TestPeerTxDispatcher_OTCCrossBankStatus(t *testing.T) {
 			require.Equal(t, tc.pathID, resp["transaction_id"])
 			require.Equal(t, "committed", resp["status"])
 		})
+	}
+}
+
+// A payment to another bank has no fee, and its recipient cannot be looked up here.
+func TestPeerTxDispatcher_PreviewPayment_AnotherBank(t *testing.T) {
+	acct := &accountFullStub{getByNumFn: func(in *accountpb.GetAccountByNumberRequest) (*accountpb.AccountResponse, error) {
+		require.Equal(t, "111000000000000001", in.AccountNumber)
+		return &accountpb.AccountResponse{AccountNumber: in.AccountNumber, CurrencyCode: "EUR", OwnerId: 7}, nil
+	}}
+	r := peerTxDispatcherRouter(t, &stubTransactionClient{}, &stubPeerTxClient{}, "111", acct)
+	req := httptest.NewRequest("POST", "/api/v3/me/payments/preview", strings.NewReader(`{"from_account_number":"111000000000000001","to_account_number":"222000000000000001","amount":50}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	require.Equal(t, 200, rec.Code, rec.Body.String())
+	for _, want := range []string{`"total_fee":"0.0000"`, `"total_debit":"50.0000"`, `"amount_received":"50.0000"`, `"recipient_currency":"EUR"`} {
+		require.Contains(t, rec.Body.String(), want)
 	}
 }

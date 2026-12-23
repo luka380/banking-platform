@@ -59,10 +59,6 @@ var (
 	// account format, etc.).
 	ErrInvalidPayment = svcerr.New(codes.InvalidArgument, "invalid payment payload")
 
-	// ErrPaymentCurrencyMismatch — payments have no currency conversion, so both
-	// accounts must be in the same currency.
-	ErrPaymentCurrencyMismatch = svcerr.New(codes.FailedPrecondition, "the sender and recipient accounts must be in the same currency")
-
 	// ErrInvalidTransfer — transfer payload fails validation.
 	ErrInvalidTransfer = svcerr.New(codes.InvalidArgument, "invalid transfer payload")
 

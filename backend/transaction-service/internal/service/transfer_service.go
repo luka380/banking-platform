@@ -320,106 +320,18 @@ func (s *TransferService) ExecuteTransfer(ctx context.Context, transferID uint64
 			return errors.New(reason)
 		}
 
-		var bankAccountsResp *accountpb.ListBankAccountsResponse
-		if err := shared.Retry(ctx, s.retryConfig, func() error {
-			var e error
-			bankAccountsResp, e = s.bankAccountClient.ListBankAccounts(ctx, &accountpb.ListBankAccountsRequest{})
-			return e
-		}); err != nil {
-			reason := fmt.Sprintf("failed to fetch bank accounts: %v", err)
-			_ = s.transferRepo.UpdateStatusWithReason(transfer.ID, "failed", reason)
-			transfer.FailureReason = reason
-			s.publishTransferFailed(ctx, transfer, reason)
-			s.publishTransferFailedNotification(ctx, transfer)
-			return errors.New(reason)
-		}
-
-		bankFromAccount, err := findBankAccountByCurrency(bankAccountsResp.GetAccounts(), transfer.FromCurrency)
+		steps, err := conversionSteps(ctx, s.accountClient, s.bankAccountClient, s.retryConfig, conversion{
+			sagaID: fmt.Sprintf("transfer-xc-%d", transfer.ID), // the same for every attempt at this transfer
+			from:   transfer.FromAccountNumber, fromCurrency: transfer.FromCurrency, debit: totalDebit,
+			to: transfer.ToAccountNumber, toCurrency: transfer.ToCurrency, received: convertedAmount,
+		})
 		if err != nil {
-			reason := fmt.Sprintf("no bank account for from-currency %s: %v", transfer.FromCurrency, err)
+			reason := err.Error()
 			_ = s.transferRepo.UpdateStatusWithReason(transfer.ID, "failed", reason)
 			transfer.FailureReason = reason
 			s.publishTransferFailed(ctx, transfer, reason)
 			s.publishTransferFailedNotification(ctx, transfer)
 			return errors.New(reason)
-		}
-
-		// Cross-currency saga step 3 debits the bank's to-currency account.
-		// findBankAccountByCurrencyWithBalance picks one with sufficient
-		// available balance so we don't pick a 0-balance account (the
-		// gateway POST /bank-accounts path creates accounts with no
-		// initial balance — see findBankAccountByCurrencyWithBalance for
-		// the full rationale).
-		bankToAccount, err := findBankAccountByCurrencyWithBalance(bankAccountsResp.GetAccounts(), transfer.ToCurrency, convertedAmount)
-		if err != nil {
-			reason := fmt.Sprintf("no bank account with sufficient balance for to-currency %s: %v", transfer.ToCurrency, err)
-			_ = s.transferRepo.UpdateStatusWithReason(transfer.ID, "failed", reason)
-			transfer.FailureReason = reason
-			s.publishTransferFailed(ctx, transfer, reason)
-			s.publishTransferFailedNotification(ctx, transfer)
-			return errors.New(reason)
-		}
-
-		// sagaID for cross-currency transfer steps — derived from transfer.ID
-		// so retries within the same transfer share idempotency keys.
-		xcSagaID := fmt.Sprintf("transfer-xc-%d", transfer.ID)
-		steps := []sagaStep{
-			{
-				name:          sharedsaga.StepDebitUserFrom,
-				accountNumber: transfer.FromAccountNumber,
-				amount:        totalDebit.Neg(),
-				execute: func(ctx context.Context) error {
-					return shared.Retry(ctx, s.retryConfig, func() error {
-						_, e := s.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
-							AccountNumber: transfer.FromAccountNumber, Amount: totalDebit.Neg().StringFixed(4), UpdateAvailable: true,
-							IdempotencyKey: sharedsaga.IdempotencyKey(xcSagaID, sharedsaga.StepDebitUserFrom),
-						})
-						return e
-					})
-				},
-			},
-			{
-				name:          sharedsaga.StepCreditBankFrom,
-				accountNumber: bankFromAccount,
-				amount:        totalDebit,
-				execute: func(ctx context.Context) error {
-					return shared.Retry(ctx, s.retryConfig, func() error {
-						_, e := s.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
-							AccountNumber: bankFromAccount, Amount: totalDebit.StringFixed(4), UpdateAvailable: true,
-							IdempotencyKey: sharedsaga.IdempotencyKey(xcSagaID, sharedsaga.StepCreditBankFrom),
-						})
-						return e
-					})
-				},
-			},
-			{
-				name:          sharedsaga.StepDebitBankTo,
-				accountNumber: bankToAccount,
-				amount:        convertedAmount.Neg(),
-				execute: func(ctx context.Context) error {
-					return shared.Retry(ctx, s.retryConfig, func() error {
-						_, e := s.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
-							AccountNumber: bankToAccount, Amount: convertedAmount.Neg().StringFixed(4), UpdateAvailable: true,
-							IdempotencyKey: sharedsaga.IdempotencyKey(xcSagaID, sharedsaga.StepDebitBankTo),
-						})
-						return e
-					})
-				},
-			},
-			{
-				name:          sharedsaga.StepCreditUserTo,
-				accountNumber: transfer.ToAccountNumber,
-				amount:        convertedAmount,
-				execute: func(ctx context.Context) error {
-					return shared.Retry(ctx, s.retryConfig, func() error {
-						_, e := s.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
-							AccountNumber: transfer.ToAccountNumber, Amount: convertedAmount.StringFixed(4), UpdateAvailable: true,
-							IdempotencyKey: sharedsaga.IdempotencyKey(xcSagaID, sharedsaga.StepCreditUserTo),
-						})
-						return e
-					})
-				},
-			},
 		}
 		if err := executeWithSaga(ctx, s.sagaRepo, s.accountClient, s.retryConfig, transfer.ID, "transfer", steps); err != nil {
 			reason := fmt.Sprintf("cross-currency transfer execution failed: %v", err)

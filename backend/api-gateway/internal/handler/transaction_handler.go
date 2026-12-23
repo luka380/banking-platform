@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/shopspring/decimal"
+	"google.golang.org/grpc/metadata"
 
 	"github.com/exbanka/api-gateway/internal/middleware"
 	accountpb "github.com/exbanka/contract/accountpb"
@@ -1054,6 +1055,11 @@ func paymentToJSON(p *transactionpb.PaymentResponse) gin.H {
 		"status":              p.Status,
 		"timestamp":           p.Timestamp,
 	}
+	if p.RecipientCurrency != "" {
+		h["recipient_currency"] = p.RecipientCurrency
+		h["received_amount"] = p.ReceivedAmount
+		h["exchange_rate"] = p.ExchangeRate
+	}
 	if p.FailureReason != "" {
 		h["failure_reason"] = p.FailureReason
 	}
@@ -1378,16 +1384,13 @@ type previewPaymentRequest struct {
 	Amount            float64 `json:"amount" binding:"required"`
 }
 
-// PreviewPayment returns the fee a payment would cost, without creating it, so
-// the frontend can show the total before execution. Payments are single-
-// currency (no FX): the fee is computed in the sender's account currency and
-// debited on top of the amount, so `total_debit = input_amount + total_fee`
-// and the recipient receives `input_amount`. Works for both intra-bank and
-// cross-bank destinations (the fee is sender-side; the recipient account is not
-// looked up).
+// PreviewPayment returns what a payment would cost and what the recipient would
+// get, without creating it. The fee is in the sender's currency and comes on top
+// of the amount, so `total_debit = input_amount + total_fee`. When the accounts
+// are in different currencies the bank converts, for the fee of a transfer.
 //
 // @Summary      Preview payment costs
-// @Description  Returns the commission fee and total debit for a payment without creating it. Payments are single-currency (no exchange).
+// @Description  Returns the fee, the total debit and the amount the recipient gets, converted when the accounts are in different currencies. Nothing is created.
 // @Tags         payments
 // @Accept       json
 // @Produce      json
@@ -1398,6 +1401,12 @@ type previewPaymentRequest struct {
 // @Failure      500   {object}  map[string]string
 // @Router       /api/v3/me/payments/preview [post]
 func (h *TransactionHandler) PreviewPayment(c *gin.Context) {
+	h.previewPayment(c, func(string) bool { return false })
+}
+
+// previewPayment is PreviewPayment for a bank that knows which receivers are at
+// another bank: those payments have no fee and no conversion.
+func (h *TransactionHandler) previewPayment(c *gin.Context, isForeign func(receiver string) bool) {
 	var req previewPaymentRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		apiError(c, 400, ErrValidation, err.Error())
@@ -1411,7 +1420,6 @@ func (h *TransactionHandler) PreviewPayment(c *gin.Context) {
 	amountStr := fmt.Sprintf("%.4f", req.Amount)
 	ctx := c.Request.Context()
 
-	// Sender currency is authoritative for the fee (payments don't convert).
 	currency, err := h.AccountCurrency(ctx, req.FromAccountNumber)
 	if err != nil {
 		handleGRPCError(c, err)
@@ -1421,26 +1429,49 @@ func (h *TransactionHandler) PreviewPayment(c *gin.Context) {
 		currency = "RSD"
 	}
 
-	feeResp, err := h.feeClient.CalculateFee(ctx, &transactionpb.CalculateFeeRequest{
-		Amount:          amountStr,
-		TransactionType: "payment",
-		CurrencyCode:    currency,
-	})
-	if err != nil {
-		handleGRPCError(c, err)
-		return
+	recipientCurrency, received, rate := currency, amountStr, "1"
+	fee := &transactionpb.CalculateFeeResponse{TotalFee: "0.0000", AppliedFees: []*transactionpb.FeeBreakdown{}}
+	if !isForeign(req.ToAccountNumber) {
+		// account-service hides the accounts of other clients, so the gateway asks
+		// for the recipient in its own name. Only the currency goes to the client.
+		asService := metadata.NewOutgoingContext(ctx, metadata.MD{})
+		if to, err := h.AccountCurrency(asService, req.ToAccountNumber); err != nil {
+			handleGRPCError(c, err)
+			return
+		} else if to != "" {
+			recipientCurrency = to
+		}
+		feeType := "payment"
+		if recipientCurrency != currency {
+			feeType = "transfer"
+			converted, err := h.exchangeClient.Convert(ctx, &exchangepb.ConvertRequest{
+				FromCurrency: currency, ToCurrency: recipientCurrency, Amount: amountStr,
+			})
+			if err != nil {
+				handleGRPCError(c, err)
+				return
+			}
+			received, rate = converted.GetConvertedAmount(), converted.GetEffectiveRate()
+		}
+		if fee, err = h.feeClient.CalculateFee(ctx, &transactionpb.CalculateFeeRequest{
+			Amount: amountStr, TransactionType: feeType, CurrencyCode: currency,
+		}); err != nil {
+			handleGRPCError(c, err)
+			return
+		}
 	}
 
-	totalFee, _ := decimal.NewFromString(feeResp.GetTotalFee())
+	totalFee, _ := decimal.NewFromString(fee.GetTotalFee())
 	inputAmt, _ := decimal.NewFromString(amountStr)
-	totalDebit := inputAmt.Add(totalFee)
 
 	c.JSON(http.StatusOK, gin.H{
-		"currency":        currency,
-		"input_amount":    amountStr,
-		"total_fee":       feeResp.GetTotalFee(),
-		"fee_breakdown":   feeResp.GetAppliedFees(),
-		"total_debit":     totalDebit.StringFixed(4), // what leaves the sender
-		"amount_received": amountStr,                 // recipient gets the amount (no FX)
+		"currency":           currency,
+		"input_amount":       amountStr,
+		"total_fee":          fee.GetTotalFee(),
+		"fee_breakdown":      fee.GetAppliedFees(),
+		"total_debit":        inputAmt.Add(totalFee).StringFixed(4), // what leaves the sender
+		"recipient_currency": recipientCurrency,
+		"amount_received":    received,
+		"exchange_rate":      rate,
 	})
 }

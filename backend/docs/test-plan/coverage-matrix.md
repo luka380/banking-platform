@@ -124,7 +124,7 @@ Rows are reproduced verbatim from each source file's "Coverage rows" block. The
 | Payment: history + status filters | TC-C2-PAY-011 | payment_test.go::TestPayment_EmployeeCanReadPayments, TestPayment_PreviewAndStatus | covered |
 | Payment: Kafka notifications | TC-C2-PAY-012 | payment_test.go::TestPayment_KafkaEventsOnPayment | covered |
 | Payment: unauthenticated rejected | TC-C2-PAY-013 | payment_test.go::TestPayment_UnauthenticatedCannotCreatePayment | covered |
-| Payment: cross-currency FX (different clients) | TC-C2-PAY-020 | — | NO-ENDPOINT |
+| Payment: cross-currency FX (different clients) | TC-C2-PAY-020 | payment_conversion_test.go::TestPayment_BetweenCurrencies | covered |
 | Transfer: same-currency own accounts | TC-C2-TRF-001 | transfer_test.go::TestTransfer_SameCurrency_EndToEnd, TestTransfer_InsufficientBalance | covered |
 | Transfer: cross-currency FX + commission to bank | TC-C2-TRF-002 | transfer_test.go::TestTransfer_CrossCurrencyRSDtoEUR | covered |
 | Transfer: preview (rate + commission) | TC-C2-TRF-003 | — | partial |
@@ -548,7 +548,7 @@ but only partly, or only unit/analogue-level test coverage, or a documented spec
 - **TC-C2-PAY-006** (P) — wrong-owner source-account (403) has no test.
 - **TC-C2-PAY-008** (P) — inactive/nonexistent recipient path has no test.
 - **TC-C2-PAY-009** (P) — over client daily/monthly limit boundary has no test.
-- **TC-C2-PAY-020** (NE) — cross-currency payment between different clients with FX: payments are single-currency; FX lives only in transfers.
+- **TC-C2-PAY-020** — ✅ FIXED 2026-12-23: payments between currencies are converted (`TestPayment_BetweenCurrencies`). Now **covered**.
 - **TC-C2-TRF-003** (P) — transfer preview (rate + commission) has no test.
 - **TC-C2-TRF-004** (P) — intra-client transfer guard (reject other client) has no test.
 - **TC-C2-TRF-006** (P) — reserved-funds-stays-0 (internal instant) semantics has no test.

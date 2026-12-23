@@ -1621,6 +1621,8 @@ Initiate a new payment from a client account. The destination may be at this ban
 | `reference_number` | string | No | Reference/model number |
 | `payment_purpose` | string | No | Description or purpose of payment |
 
+> **Different currencies:** `amount` is in the currency of the sender's account. When the recipient's account at this bank is in another currency, the bank converts through RSD at the selling rate and charges the commission of a transfer. The rate is fixed when the payment is created: `received_amount` (in `recipient_currency`) is what the recipient gets, `final_amount` is what the sender pays with the commission. The money goes through the bank's own accounts in both currencies.
+
 > **Payment to another bank:** When `to_account_number`'s 3-digit prefix differs from this bank's `OWN_BANK_CODE`, the payment is stored exactly like any other one (`201`, `pending_verification`, commission `0`), and nothing is sent to the other bank yet. The SI-TX protocol starts from `execute`, after the client has approved the payment with a code. **If the destination bank code is not a registered, active peer bank, the request is rejected with `404 not_found` ("peer bank XXX not registered").** `amount` may also be a string here. `peer_transaction_id` in the response is the id of the SI-TX transaction.
 
 **Example Request:**
@@ -1642,9 +1644,13 @@ Initiate a new payment from a client account. The destination may be at this ban
   "id": 1,
   "from_account_number": "265-1234567890123-56",
   "to_account_number": "265-9876543210987-12",
-  "initial_amount": 5000.00,
-  "final_amount": 5000.00,
-  "commission": 0.00,
+  "initial_amount": "5000.0000",
+  "final_amount": "5000.0000",
+  "commission": "0.0000",
+  "currency_code": "RSD",
+  "recipient_currency": "RSD",
+  "received_amount": "5000.0000",
+  "exchange_rate": "1",
   "recipient_name": "EX Tech d.o.o.",
   "payment_code": "289",
   "reference_number": "97 123456789",
@@ -1758,7 +1764,7 @@ List payments for a specific account, identified by account numeric ID. Supports
 
 ### POST /api/v3/me/payments/preview
 
-Preview what a payment would cost **before** creating it, so the frontend can show the fee and total. Payments are single-currency (no exchange): the fee is computed in the sender's account currency and debited on top of the amount, so `total_debit = input_amount + total_fee` and the recipient receives `input_amount`. Works for both intra-bank and cross-bank destinations (the fee is sender-side; the recipient account is not looked up).
+Preview what a payment would cost **before** creating it, so the frontend can show the fee and total. The fee is in the sender's currency and is debited on top of the amount, so `total_debit = input_amount + total_fee`. When the recipient's account is in another currency, `amount_received` is the converted amount in `recipient_currency`. A payment to another bank has no fee and is not converted; its recipient is not looked up.
 
 **Authentication:** Any JWT (AnyAuthMiddleware)
 
@@ -1778,7 +1784,9 @@ Preview what a payment would cost **before** creating it, so the frontend can sh
   "total_fee": "10.0000",
   "fee_breakdown": [ { "fee_type": "percentage", "amount": "10.0000" } ],
   "total_debit": "1010.0000",
-  "amount_received": "1000.0000"
+  "recipient_currency": "RSD",
+  "amount_received": "1000.0000",
+  "exchange_rate": "1"
 }
 ```
 
@@ -1843,9 +1851,13 @@ Execute a pending payment after verification. The payment must have been created
   "id": 1,
   "from_account_number": "265-1234567890123-56",
   "to_account_number": "265-9876543210987-12",
-  "initial_amount": 5000.00,
-  "final_amount": 5000.00,
-  "commission": 0.00,
+  "initial_amount": "5000.0000",
+  "final_amount": "5000.0000",
+  "commission": "0.0000",
+  "currency_code": "RSD",
+  "recipient_currency": "RSD",
+  "received_amount": "5000.0000",
+  "exchange_rate": "1",
   "recipient_name": "EX Tech d.o.o.",
   "payment_code": "289",
   "reference_number": "97 123456789",

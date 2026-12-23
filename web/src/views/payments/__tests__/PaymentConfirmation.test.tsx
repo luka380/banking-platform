@@ -109,4 +109,28 @@ describe('PaymentConfirmation', () => {
     )
     expect(screen.getByText(/EUR/)).toBeInTheDocument()
   })
+
+  it('shows the commission and what the recipient gets in another currency', () => {
+    renderWithProviders(
+      <PaymentConfirmation
+        formData={defaultFormData}
+        currency="RSD"
+        preview={{
+          currency: 'RSD',
+          total_fee: '25.0000',
+          total_debit: '5025.0000',
+          recipient_currency: 'EUR',
+          amount_received: '42.5000',
+          exchange_rate: '0.0085',
+        }}
+        onConfirm={onConfirm}
+        onBack={onBack}
+        submitting={false}
+        error={null}
+      />
+    )
+    expect(screen.getByText('Total debit').nextSibling).toHaveTextContent(/5\.025/)
+    expect(screen.getByText('Recipient gets').nextSibling).toHaveTextContent(/42,50.*EUR/)
+    expect(screen.getByText('Rate').nextSibling).toHaveTextContent('0.0085')
+  })
 })

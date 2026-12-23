@@ -4,6 +4,7 @@ import type {
   PaymentListResponse,
   PaymentFilters,
   CreatePaymentRequest,
+  PaymentPreview,
   PaymentRecipient,
   CreatePaymentRecipientRequest,
 } from '@/types/payment'
@@ -22,6 +23,15 @@ function normalizePayment(raw: Payment): Payment {
 
 export async function createPayment(payload: CreatePaymentRequest): Promise<Payment> {
   const response = await apiClient.post<Payment>('/me/payments', payload)
+  return response.data
+}
+
+export async function getPaymentPreview(payload: CreatePaymentRequest): Promise<PaymentPreview> {
+  const response = await apiClient.post<PaymentPreview>('/me/payments/preview', {
+    from_account_number: payload.from_account_number,
+    to_account_number: payload.to_account_number,
+    amount: payload.amount,
+  })
   return response.data
 }
 

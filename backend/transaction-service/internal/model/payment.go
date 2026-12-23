@@ -25,6 +25,11 @@ type Payment struct {
 	FinalAmount       decimal.Decimal `gorm:"type:numeric(18,4);not null"`
 	Commission        decimal.Decimal `gorm:"type:numeric(18,4);not null;default:0"`
 	CurrencyCode      string          `gorm:"size:3;not null;default:'RSD'"`
+	// What the recipient gets. Empty and zero in payments from before conversion
+	// existed: those were always in one currency.
+	RecipientCurrency string          `gorm:"size:3;not null;default:''"`
+	ReceivedAmount    decimal.Decimal `gorm:"type:numeric(18,4);not null;default:0"`
+	ExchangeRate      decimal.Decimal `gorm:"type:numeric(18,8);not null;default:1"`
 	RecipientName     string          `gorm:"size:255"`
 	PaymentCode       string          `gorm:"size:10"`
 	ReferenceNumber   string          `gorm:"size:50"`
@@ -38,4 +43,17 @@ type Payment struct {
 	// PeerTransactionID identifies a payment to another bank in the inter-bank
 	// protocol. Empty for payments inside the bank.
 	PeerTransactionID string `gorm:"size:64;not null;default:'';index"`
+}
+
+// Received returns what the recipient gets, and the rate.
+func (p *Payment) Received() (currency string, amount, rate decimal.Decimal) {
+	if p.RecipientCurrency == "" { // from before conversion existed
+		return p.CurrencyCode, p.InitialAmount, decimal.NewFromInt(1)
+	}
+	return p.RecipientCurrency, p.ReceivedAmount, p.ExchangeRate
+}
+
+// Converts reports whether the recipient gets another currency than the sender pays.
+func (p *Payment) Converts() bool {
+	return p.RecipientCurrency != "" && p.RecipientCurrency != p.CurrencyCode
 }

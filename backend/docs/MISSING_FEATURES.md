@@ -90,10 +90,11 @@ The following events create an in-app item but send **no email** (the requiremen
 
 ## 3. Celina 2 — Core Banking
 
-### 3.1 Cross-currency payment between different clients — **MISSING** · P1
+### 3.1 Cross-currency payment between different clients — ✅ **FIXED (2026-12-23)** · was P1
 - **Wants:** A client can **pay another client in a currency different from the source account**, with on-the-fly conversion. (Celina 2 payments; E2E "Plaćanje između računa različitih klijenata — različita valuta"; defense **Provera 4**.)
-- **Current:** Such a payment is rejected with an explanation. (Until 2026-12-23 it was accepted and credited 1,200 RSD as 1,200 USD.) Conversion exists only for transfers between a client's own accounts.
-- **TC:** TC-C2-PAY-020. **Build:** allow a target currency on payments with conversion + commission (mirror the transfer path).
+- **Was:** such a payment was rejected; conversion existed only for transfers between a client's own accounts.
+- **Fix:** the payment is converted like a transfer: through the bank's accounts, with the same rate and commission. The preview shows the rate and what the recipient gets. Tests: `transaction-service ... payment_conversion_test.go`, `TestPayment_BetweenCurrencies`.
+- **TC:** TC-C2-PAY-020.
 
 ### 3.2 Virtual card `unlimited` usage type — **MISSING** · P2
 - **Wants:** Virtual cards support three usage types: `single_use`, `multi_use` (with `max_uses`), and **`unlimited`**. (Celina 2 cards / virtual cards.)
@@ -278,13 +279,13 @@ The following events create an in-app item but send **no email** (the requiremen
 
 ## Summary
 
-Fixed since this list was written: 1.1, 2.1, 3.4, 4.2, 4.4, 7.1, 7.2, 7.3, 7.7, 7.8.
+Fixed since this list was written: 1.1, 2.1, 3.1, 3.4, 4.2, 4.4, 7.1, 7.2, 7.3, 7.7, 7.8.
 
 Size is the estimated work: **S** up to a day, **M** a few days, **L** more than a week.
 
 | Priority | S | M | L |
 |---|---|---|---|
-| **P1** (defense / money / security) | 4.1 | 3.1, 4.3 | 6.1 |
+| **P1** (defense / money / security) | 4.1 | 4.3 | 6.1 |
 | **P2** | 1.2, 1.3, 2.2, 3.2, 4.8, 5.2, 5.3 | 1.4, 1.5, 1.6, 4.5, 4.7, 4.9, 5.1, 6.2, 7.5 | 3.3, 7.4 |
 | **P3** | 2.3, 2.4, 2.5, 4.6, 5.4, 6.3, 6.4 | 7.6, 8.1, 8.2 | |
 

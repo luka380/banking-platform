@@ -119,8 +119,6 @@ It does not build the iOS app.
 - This is a university project, not a certified bank. `scripts/init-env.sh` prepares it for local use:
   it sets `VERIFICATION_DEV_CODE`, a fixed code that approves every payment. Leave that variable empty
   anywhere else.
-- A payment inside the bank needs both accounts in the same currency. Transfers between a client's own accounts
-  convert.
 - The iOS app has no tests.
 - [Known gaps](backend/docs/MISSING_FEATURES.md) lists what the specification asks for and the project
   does not have yet.

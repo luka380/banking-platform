@@ -452,6 +452,9 @@ type PaymentResponse struct {
 	CurrencyCode              string                 `protobuf:"bytes,15,opt,name=currency_code,json=currencyCode,proto3" json:"currency_code,omitempty"`
 	FailureReason             string                 `protobuf:"bytes,16,opt,name=failure_reason,json=failureReason,proto3" json:"failure_reason,omitempty"`               // why it failed or was cancelled
 	PeerTransactionId         string                 `protobuf:"bytes,17,opt,name=peer_transaction_id,json=peerTransactionId,proto3" json:"peer_transaction_id,omitempty"` // id in the inter-bank protocol; empty inside the bank
+	RecipientCurrency         string                 `protobuf:"bytes,18,opt,name=recipient_currency,json=recipientCurrency,proto3" json:"recipient_currency,omitempty"`
+	ReceivedAmount            string                 `protobuf:"bytes,19,opt,name=received_amount,json=receivedAmount,proto3" json:"received_amount,omitempty"` // in recipient_currency
+	ExchangeRate              string                 `protobuf:"bytes,20,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
 	unknownFields             protoimpl.UnknownFields
 	sizeCache                 protoimpl.SizeCache
 }
@@ -601,6 +604,27 @@ func (x *PaymentResponse) GetFailureReason() string {
 func (x *PaymentResponse) GetPeerTransactionId() string {
 	if x != nil {
 		return x.PeerTransactionId
+	}
+	return ""
+}
+
+func (x *PaymentResponse) GetRecipientCurrency() string {
+	if x != nil {
+		return x.RecipientCurrency
+	}
+	return ""
+}
+
+func (x *PaymentResponse) GetReceivedAmount() string {
+	if x != nil {
+		return x.ReceivedAmount
+	}
+	return ""
+}
+
+func (x *PaymentResponse) GetExchangeRate() string {
+	if x != nil {
+		return x.ExchangeRate
 	}
 	return ""
 }
@@ -4831,7 +4855,7 @@ const file_transaction_transaction_proto_rawDesc = "" +
 	"\n" +
 	"amount_min\x18\b \x01(\tR\tamountMin\x12\x1d\n" +
 	"\n" +
-	"amount_max\x18\t \x01(\tR\tamountMax\"\x95\x05\n" +
+	"amount_max\x18\t \x01(\tR\tamountMax\"\x92\x06\n" +
 	"\x0fPaymentResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12.\n" +
 	"\x13from_account_number\x18\x02 \x01(\tR\x11fromAccountNumber\x12*\n" +
@@ -4852,7 +4876,10 @@ const file_transaction_transaction_proto_rawDesc = "" +
 	"\tclient_id\x18\x0e \x01(\x04R\bclientId\x12#\n" +
 	"\rcurrency_code\x18\x0f \x01(\tR\fcurrencyCode\x12%\n" +
 	"\x0efailure_reason\x18\x10 \x01(\tR\rfailureReason\x12.\n" +
-	"\x13peer_transaction_id\x18\x11 \x01(\tR\x11peerTransactionId\"\x91\x02\n" +
+	"\x13peer_transaction_id\x18\x11 \x01(\tR\x11peerTransactionId\x12-\n" +
+	"\x12recipient_currency\x18\x12 \x01(\tR\x11recipientCurrency\x12'\n" +
+	"\x0freceived_amount\x18\x13 \x01(\tR\x0ereceivedAmount\x12#\n" +
+	"\rexchange_rate\x18\x14 \x01(\tR\fexchangeRate\"\x91\x02\n" +
 	"\x15CreateTransferRequest\x12.\n" +
 	"\x13from_account_number\x18\x01 \x01(\tR\x11fromAccountNumber\x12*\n" +
 	"\x11to_account_number\x18\x02 \x01(\tR\x0ftoAccountNumber\x12\x16\n" +

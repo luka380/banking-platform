@@ -52,6 +52,7 @@ type PaymentService struct {
 	bankAccounts   accountpb.BankAccountServiceClient
 	sagaRepo       *repository.SagaLogRepository // nil-safe: saga logging skipped when nil
 	retryConfig    shared.RetryConfig
+	exchange       ExchangeClientIface // see WithExchange
 
 	// Payments to other banks; see WithOtherBanks.
 	ownBankCode  string
@@ -79,6 +80,13 @@ func NewPaymentService(paymentRepo PaymentRepo, accountClient accountpb.AccountS
 // commission of a payment that is not in RSD.
 func (s *PaymentService) WithBankAccounts(client accountpb.BankAccountServiceClient) *PaymentService {
 	s.bankAccounts = client
+	return s
+}
+
+// WithExchange wires the conversion for payments between accounts in different
+// currencies. They also need WithBankAccounts.
+func (s *PaymentService) WithExchange(client ExchangeClientIface) *PaymentService {
+	s.exchange = client
 	return s
 }
 
@@ -151,24 +159,13 @@ func (s *PaymentService) CreatePayment(ctx context.Context, payment *model.Payme
 	if currency == "" {
 		currency = "RSD"
 	}
-	peerBank := s.otherBank(payment.ToAccountNumber)
-	commission := decimal.Zero // payments to other banks have no commission
-	var err error
-	if peerBank == "" {
-		commission, err = s.feeSvc.CalculateFee(payment.InitialAmount, "payment", currency)
-	}
-	if err != nil {
-		log.Printf("CreatePayment fee lookup failed: amount=%s currency=%s from=%s err=%v",
-			payment.InitialAmount.StringFixed(4), currency, payment.FromAccountNumber, err)
-		return fmt.Errorf("CreatePayment: %w", ErrFeeLookupFailed)
-	}
-	payment.Commission = commission
-	payment.FinalAmount = payment.InitialAmount.Add(payment.Commission)
+	payment.RecipientCurrency = currency
+	payment.ReceivedAmount = payment.InitialAmount
+	payment.ExchangeRate = decimal.NewFromInt(1)
 	payment.Timestamp = time.Now()
 
-	totalDebit := payment.FinalAmount
-
 	// 3. The recipient: a registered bank, or the account of another client of this bank
+	peerBank := s.otherBank(payment.ToAccountNumber)
 	if peerBank != "" {
 		if err := s.requireActivePeer(ctx, peerBank); err != nil {
 			return err
@@ -188,12 +185,39 @@ func (s *PaymentService) CreatePayment(ctx context.Context, payment *model.Payme
 		if fromAccount.OwnerId == toAccount.OwnerId {
 			return fmt.Errorf("payments must be between accounts of different clients; use transfers for same-client transactions")
 		}
-
-		if fromAccount.GetCurrencyCode() != toAccount.GetCurrencyCode() {
-			return fmt.Errorf("payment from %s (%s) to %s (%s): %w", payment.FromAccountNumber, fromAccount.GetCurrencyCode(),
-				payment.ToAccountNumber, toAccount.GetCurrencyCode(), ErrPaymentCurrencyMismatch)
+		if c := toAccount.GetCurrencyCode(); c != "" {
+			payment.RecipientCurrency = c
 		}
 	}
+
+	// A converted payment costs the same as a converted transfer.
+	feeType := "payment"
+	if payment.Converts() {
+		feeType = "transfer"
+		if s.exchange == nil {
+			return fmt.Errorf("payments between currencies require exchange service")
+		}
+		received, rate, err := s.exchange.ConvertViaRSD(ctx, currency, payment.RecipientCurrency, payment.InitialAmount)
+		if err != nil {
+			return fmt.Errorf("currency conversion failed: %w", err)
+		}
+		if !received.IsPositive() {
+			return fmt.Errorf("CreatePayment: %s %s is too little to convert to %s: %w", payment.InitialAmount, currency, payment.RecipientCurrency, ErrInvalidPayment)
+		}
+		payment.ReceivedAmount, payment.ExchangeRate = received, rate
+	}
+	payment.Commission = decimal.Zero // payments to other banks have no commission
+	if peerBank == "" {
+		commission, err := s.feeSvc.CalculateFee(payment.InitialAmount, feeType, currency)
+		if err != nil {
+			log.Printf("CreatePayment fee lookup failed: amount=%s currency=%s from=%s err=%v",
+				payment.InitialAmount.StringFixed(4), currency, payment.FromAccountNumber, err)
+			return fmt.Errorf("CreatePayment: %w", ErrFeeLookupFailed)
+		}
+		payment.Commission = commission
+	}
+	payment.FinalAmount = payment.InitialAmount.Add(payment.Commission)
+	totalDebit := payment.FinalAmount
 
 	if s.accountClient != nil {
 		// E0 — Fund RSD account outflow restriction.
@@ -309,6 +333,13 @@ func (s *PaymentService) ExecutePayment(ctx context.Context, paymentID uint64) e
 		}
 	}
 
+	fail := func(reason string) {
+		_ = s.paymentRepo.UpdateStatusWithReason(payment.ID, "failed", reason)
+		payment.FailureReason = reason
+		s.publishPaymentFailed(ctx, payment, reason)
+		s.publishPaymentFailedNotification(ctx, payment)
+	}
+
 	// Debit sender, credit recipient, and (when commission applies) credit bank — all
 	// as saga-logged steps so compensation is automatic if any step fails.
 	if s.accountClient != nil {
@@ -345,15 +376,28 @@ func (s *PaymentService) ExecutePayment(ctx context.Context, paymentID uint64) e
 		}
 		// Commission credit is a saga step so it can be compensated if it fails after
 		// debit_sender and credit_recipient have already executed.
-		if s.bankRSDAccount != "" && payment.Commission.IsPositive() {
+		// A conversion goes through the bank's accounts, which also takes the commission.
+		if payment.Converts() {
+			var err error
+			if s.bankAccounts == nil {
+				err = errors.New("payments between currencies need the bank's accounts")
+			} else {
+				steps, err = conversionSteps(ctx, s.accountClient, s.bankAccounts, s.retryConfig, conversion{
+					sagaID: paySagaID,
+					from:   payment.FromAccountNumber, fromCurrency: currency, debit: totalDebit,
+					to: payment.ToAccountNumber, toCurrency: payment.RecipientCurrency, received: payment.ReceivedAmount,
+				})
+			}
+			if err != nil {
+				fail(err.Error())
+				return fmt.Errorf("payment %d: %w", payment.ID, err)
+			}
+		} else if s.bankRSDAccount != "" && payment.Commission.IsPositive() {
 			commAmt := payment.Commission
 			bankAcct, err := s.commissionAccount(ctx, currency)
 			if err != nil {
 				reason := fmt.Sprintf("no bank account for the %s commission: %v", currency, err)
-				_ = s.paymentRepo.UpdateStatusWithReason(payment.ID, "failed", reason)
-				payment.FailureReason = reason
-				s.publishPaymentFailed(ctx, payment, reason)
-				s.publishPaymentFailedNotification(ctx, payment)
+				fail(reason)
 				return errors.New(reason)
 			}
 			steps = append(steps, sagaStep{
@@ -376,10 +420,7 @@ func (s *PaymentService) ExecutePayment(ctx context.Context, paymentID uint64) e
 		if err := executeWithSaga(ctx, s.sagaRepo, s.accountClient, s.retryConfig, payment.ID, "payment", steps); err != nil {
 			reason := fmt.Sprintf("payment execution failed for %s → %s amount %s %s: %v",
 				payment.FromAccountNumber, payment.ToAccountNumber, totalDebit.StringFixed(4), currency, err)
-			_ = s.paymentRepo.UpdateStatusWithReason(payment.ID, "failed", reason)
-			payment.FailureReason = reason
-			s.publishPaymentFailed(ctx, payment, reason)
-			s.publishPaymentFailedNotification(ctx, payment)
+			fail(reason)
 			return fmt.Errorf("payment %d execution failed: %w", payment.ID, err)
 		}
 	}
@@ -431,10 +472,11 @@ func (s *PaymentService) publishPaymentNotifications(ctx context.Context, paymen
 		AccountNumber: payment.ToAccountNumber,
 	})
 	if err == nil && toAcct != nil && toAcct.GetOwnerId() != 0 && toAcct.GetOwnerId() != 1_000_000_000 {
+		_, received, _ := payment.Received()
 		_ = s.notifier.PublishGeneralNotification(ctx, kafkamsg.GeneralNotificationMessage{
 			UserID:  toAcct.GetOwnerId(),
 			Type:    "PAYMENT_RECEIVED",
-			Data:    map[string]string{"amount": amount, "from_account": payment.FromAccountNumber},
+			Data:    map[string]string{"amount": received.StringFixed(2), "from_account": payment.FromAccountNumber},
 			RefType: "payment",
 			RefID:   payment.ID,
 		})

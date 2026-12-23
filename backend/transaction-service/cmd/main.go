@@ -182,6 +182,7 @@ func main() {
 
 	paymentSvc := service.NewPaymentService(paymentRepo, accountClient, feeSvc, producer, bankRSDAccountNumber, sagaLogRepo).
 		WithBankAccounts(bankClient).
+		WithExchange(exchangeClient).
 		WithOtherBanks(cfg.OwnBankCode, pb.NewPeerTxServiceClient(interbankConn), pb.NewPeerBankAdminServiceClient(interbankConn))
 	shared.RunScheduled(ctx, shared.ScheduledJob{
 		Name:       "peer-payment-sync",

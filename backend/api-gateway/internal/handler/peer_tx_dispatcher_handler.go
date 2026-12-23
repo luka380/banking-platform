@@ -77,7 +77,7 @@ func (h *PeerTxDispatcherHandler) CreatePayment(c *gin.Context) {
 	if receiver == "" {
 		receiver = req.ReceiverAccount
 	}
-	if len(receiver) < 3 || receiver[:3] == h.ownBankCode {
+	if !h.isForeign(receiver) {
 		h.tx.CreatePayment(c)
 		return
 	}
@@ -101,6 +101,17 @@ func (h *PeerTxDispatcherHandler) CreatePayment(c *gin.Context) {
 		PaymentPurpose:    req.PaymentPurpose,
 		Currency:          req.Currency,
 	})
+}
+
+// isForeign reports whether the account is at another bank, by its first three digits.
+func (h *PeerTxDispatcherHandler) isForeign(receiver string) bool {
+	return len(receiver) >= 3 && receiver[:3] != h.ownBankCode
+}
+
+// PreviewPayment is TransactionHandler.PreviewPayment, but knows which receivers
+// are at another bank.
+func (h *PeerTxDispatcherHandler) PreviewPayment(c *gin.Context) {
+	h.tx.previewPayment(c, h.isForeign)
 }
 
 // crossBankStatus resolves a cross-bank SI-TX transaction id (the

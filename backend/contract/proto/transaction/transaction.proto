@@ -86,6 +86,9 @@ message PaymentResponse {
   string currency_code = 15;
   string failure_reason = 16;       // why it failed or was cancelled
   string peer_transaction_id = 17;  // id in the inter-bank protocol; empty inside the bank
+  string recipient_currency = 18;
+  string received_amount = 19;      // in recipient_currency
+  string exchange_rate = 20;
 }
 
 message CreateTransferRequest {

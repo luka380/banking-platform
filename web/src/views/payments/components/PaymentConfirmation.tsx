@@ -1,11 +1,12 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/utils/format'
-import type { CreatePaymentRequest } from '@/types/payment'
+import type { CreatePaymentRequest, PaymentPreview } from '@/types/payment'
 
 interface PaymentConfirmationProps {
   formData: CreatePaymentRequest
   currency: string
+  preview?: PaymentPreview
   onConfirm: () => void
   onBack: () => void
   submitting: boolean
@@ -24,6 +25,7 @@ function ConfirmRow({ label, value }: { label: string; value: string }) {
 export function PaymentConfirmation({
   formData,
   currency,
+  preview,
   onConfirm,
   onBack,
   submitting,
@@ -39,6 +41,30 @@ export function PaymentConfirmation({
         <ConfirmRow label="To Account" value={formData.to_account_number} />
         <ConfirmRow label="Recipient" value={formData.recipient_name} />
         <ConfirmRow label="Amount" value={formatCurrency(formData.amount, currency)} />
+        {preview && (
+          <>
+            <ConfirmRow
+              label="Commission"
+              value={formatCurrency(Number(preview.total_fee), preview.currency)}
+            />
+            <ConfirmRow
+              label="Total debit"
+              value={formatCurrency(Number(preview.total_debit), preview.currency)}
+            />
+            {preview.recipient_currency !== preview.currency && (
+              <>
+                <ConfirmRow label="Rate" value={String(Number(preview.exchange_rate))} />
+                <ConfirmRow
+                  label="Recipient gets"
+                  value={formatCurrency(
+                    Number(preview.amount_received),
+                    preview.recipient_currency
+                  )}
+                />
+              </>
+            )}
+          </>
+        )}
         <ConfirmRow label="Code" value={formData.payment_code} />
         {formData.reference_number && (
           <ConfirmRow label="Reference Number" value={formData.reference_number} />

@@ -6,13 +6,27 @@ import {
   updatePaymentRecipient,
   deletePaymentRecipient,
   executePayment,
+  getPaymentPreview,
 } from '@/lib/api/payments'
-import type { PaymentFilters, CreatePaymentRecipientRequest } from '@/types/payment'
+import type {
+  PaymentFilters,
+  CreatePaymentRecipientRequest,
+  CreatePaymentRequest,
+} from '@/types/payment'
 
 export function usePayments(filters?: PaymentFilters) {
   return useQuery({
     queryKey: ['payments', filters],
     queryFn: () => getPayments(filters),
+  })
+}
+
+/** The fee and the converted amount of a payment that is not created yet. */
+export function usePaymentPreview(payload: CreatePaymentRequest | null) {
+  return useQuery({
+    queryKey: ['payment-preview', payload],
+    queryFn: () => getPaymentPreview(payload!),
+    enabled: payload !== null,
   })
 }
 

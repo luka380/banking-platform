@@ -129,7 +129,7 @@ func SetupV3(r *gin.Engine, h *Handlers) {
 		// rejects an unregistered peer bank (404) before any debit. Intra-bank
 		// payments run the standard flow.
 		me.POST("/payments", h.PeerTxDispatcher.CreatePayment)
-		me.POST("/payments/preview", h.Tx.PreviewPayment)
+		me.POST("/payments/preview", h.PeerTxDispatcher.PreviewPayment)
 		me.GET("/payments", h.Tx.ListMyPayments)
 		me.GET("/payments/:id", h.PeerTxDispatcher.GetPaymentByID)
 		me.GET("/payments/:id/status", h.PeerTxDispatcher.GetPaymentStatusByID)

@@ -12483,7 +12483,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the commission fee and total debit for a payment without creating it. Payments are single-currency (no exchange).",
+                "description": "Returns the fee, the total debit and the amount the recipient gets, converted when the accounts are in different currencies. Nothing is created.",
                 "consumes": [
                     "application/json"
                 ],

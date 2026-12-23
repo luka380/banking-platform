@@ -8,6 +8,7 @@ import { useClientAccounts } from '@/hooks/useAccounts'
 import {
   useCreatePaymentRecipient,
   useExecutePayment,
+  usePaymentPreview,
   usePaymentRecipients,
 } from '@/hooks/usePayments'
 import {
@@ -79,6 +80,9 @@ export function NewPaymentView() {
   const { data: accountsData } = useClientAccounts()
   const accounts = accountsData?.accounts ?? []
   const { data: recipients } = usePaymentRecipients()
+  const { data: preview } = usePaymentPreview(
+    step === 'confirmation' ? (formData as CreatePaymentRequest | null) : null
+  )
   const executePayment = useExecutePayment()
   const [verifying, setVerifying] = useState(false)
   const [awaitingBank, setAwaitingBank] = useState(false)
@@ -204,6 +208,7 @@ export function NewPaymentView() {
         <PaymentConfirmation
           formData={formData as CreatePaymentRequest}
           currency={selectedAccount?.currency_code ?? 'RSD'}
+          preview={preview}
           onConfirm={() => dispatch(submitPayment({ type: 'payment', data: formData! }))}
           onBack={() => dispatch(setPaymentStep('form'))}
           submitting={submitting}

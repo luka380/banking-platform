@@ -8,6 +8,10 @@ export interface Payment {
   final_amount: number
   commission: number
   currency_code?: string
+  /** Differs from `currency_code` when the bank converted the payment. */
+  recipient_currency?: string
+  received_amount?: string
+  exchange_rate?: string
   recipient_name: string
   payment_code: string
   reference_number?: string
@@ -41,6 +45,15 @@ export interface CreatePaymentRequest {
   payment_code: string
   reference_number?: string
   payment_purpose?: string
+}
+
+export interface PaymentPreview {
+  currency: string
+  total_fee: string
+  total_debit: string
+  recipient_currency: string
+  amount_received: string
+  exchange_rate: string
 }
 
 export interface CreateInternalTransferRequest {

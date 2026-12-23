@@ -35,7 +35,7 @@ routes: `REST_API_v3.md` §5–§19):**
 | # | Requirement says | Implementation does | Where covered |
 |---|---|---|---|
 | **D1** | Loan types named gotovinski/stambeni/auto/refinansirajući/studentski. The stale `REST_API_v3.md` example body shows `PERSONAL/MORTGAGE/AUTO/STUDENT/BUSINESS`. | Gateway validates **`cash`,`housing`,`auto`,`refinancing`,`student`** (`credit_handler.go` `oneOf`). The doc example is wrong. | TCs use the real enum; matrix flags the doc gap. |
-| **D2** | Payment between **different-currency** accounts should convert via the bank with a commission. | **Payments are single-currency** (`payment_service.go`: recipient credited `InitialAmount`, fee added on top, no FX). Cross-currency money movement lives in **transfers**. | TC-C2-PAY-020 marked NO-ENDPOINT / partial. |
+| **D2** | Payment between **different-currency** accounts should convert via the bank with a commission. | The payment is converted through the bank's accounts, with the rate and commission of a transfer (`payment_service.go`, `conversion.go`). | TC-C2-PAY-020 covered. |
 | **D3** | Verification: client gets a code, 5-min validity, 3 attempts. Recommends TOTP/30s. | `verification_method` active = `code_pull` (default) + `email`; `qr_scan`,`number_match` **planned, not active**. | Full flow → `cross-cutting-verification.md`; methods gap noted. |
 | **D4** | Virtual cards: single_use / multi_use / **unlimited**. | `POST /me/cards/virtual` accepts only **`single_use`,`multi_use`** (`card_handler.go` `oneOf`); `unlimited` is in the enum but not creatable via the API. | TC-C2-CARD-033 NO-ENDPOINT. |
 | **D5** | Card temporary-block + auto-unblock; deactivated card cannot be reactivated. | No card `activate`/`reactivate` route exists; unblocking a **deactivated** card → `409` (`ErrCardDeactivated`). | TC-C2-CARD-046. |
@@ -326,11 +326,11 @@ Default seeded rules stack: 0.1% for amount ≥1000 **and** 5% for amount ≥500
 - **Request:** `POST /api/v3/me/payments` no token
 - **Expected:** `401 unauthorized`.
 
-#### TC-C2-PAY-020 · Cross-currency payment with FX conversion (NEGATIVE / NO-ENDPOINT — discrepancy D2)
-- **Feature:** Plaćanje razl. valuta → preko banke, sa provizijom · **Spec:** Celina 2 §"Terminologija"; §"Logika" menjačnica · **Existing test:** —
+#### TC-C2-PAY-020 · Cross-currency payment with FX conversion (POSITIVE)
+- **Feature:** Plaćanje razl. valuta → preko banke, sa provizijom · **Spec:** Celina 2 §"Terminologija"; §"Logika" menjačnica · **Existing test:** test-app/workflows/payment_conversion_test.go::TestPayment_BetweenCurrencies
 - **Actor:** client
-- **Request:** `POST /api/v3/me/payments` from RSD account to a EUR account
-- **Expected:** **Implementation gap.** Payments are single-currency (`payment_service.go` credits raw `InitialAmount` with no FX). Either currencies must match (use **transfers** for FX), or the recipient is credited un-converted. Mark `NO-ENDPOINT`/partial; the FX path is covered by transfers (TC-C2-TRF-002). For different-owner cross-currency money movement, there is no FX-aware path today — log as gap.
+- **Request:** `POST /api/v3/me/payments/preview` and `POST /api/v3/me/payments` from an RSD account to another client's EUR account, then `execute` with a code
+- **Expected:** the sender pays `initial_amount + commission` in RSD, the recipient gets `received_amount` in EUR, as the preview said. The bank's RSD account gets what the sender paid and its EUR account pays the recipient. Repeated and simultaneous `execute` calls pay once.
 
 ---
 
@@ -703,8 +703,8 @@ Each chains the relevant TCs above into one named must-pass grading flow.
 
 #### TC-C2-E2E-P4 · Provera 4 — payment between different clients same + different currency, bank commission
 - **Spec:** odbrana flow §2 Provera 4
-- **Flow:** same-currency payment (TC-C2-PAY-001/002) → check bank commission credit (TC-C2-BANK-003). Different-currency payment → see D2 gap (TC-C2-PAY-020): FX payment between different clients is not implemented; document as gap during defense.
-- **Expected:** same-currency payment + fee to bank verified; different-currency payment flagged as the D2 limitation.
+- **Flow:** same-currency payment (TC-C2-PAY-001/002) → check bank commission credit (TC-C2-BANK-003). Different-currency payment → TC-C2-PAY-020.
+- **Expected:** both payments arrive and the bank gets the commission.
 
 #### TC-C2-E2E-P5 · Provera 5 — loan request → approve → bank debited, client credited
 - **Spec:** odbrana flow §2 Provera 5
@@ -843,7 +843,7 @@ Each chains the relevant TCs above into one named must-pass grading flow.
 | Payment: history + status filters | TC-C2-PAY-011 | payment_test.go::TestPayment_EmployeeCanReadPayments, TestPayment_PreviewAndStatus | covered |
 | Payment: Kafka notifications | TC-C2-PAY-012 | payment_test.go::TestPayment_KafkaEventsOnPayment | covered |
 | Payment: unauthenticated rejected | TC-C2-PAY-013 | payment_test.go::TestPayment_UnauthenticatedCannotCreatePayment | covered |
-| Payment: cross-currency FX (different clients) | TC-C2-PAY-020 | — | NO-ENDPOINT |
+| Payment: cross-currency FX (different clients) | TC-C2-PAY-020 | payment_conversion_test.go::TestPayment_BetweenCurrencies | covered |
 | Transfer: same-currency own accounts | TC-C2-TRF-001 | transfer_test.go::TestTransfer_SameCurrency_EndToEnd, TestTransfer_InsufficientBalance | covered |
 | Transfer: cross-currency FX + commission to bank | TC-C2-TRF-002 | transfer_test.go::TestTransfer_CrossCurrencyRSDtoEUR | covered |
 | Transfer: preview (rate + commission) | TC-C2-TRF-003 | — | partial |
@@ -900,9 +900,8 @@ Each chains the relevant TCs above into one named must-pass grading flow.
 
 **Summary:** ~95 test cases across 13 areas (accounts, companies, bank accounts, payments, transfers,
 recipients, menjačnica, cards, card requests, loans, installments, fees, + 7 defense-flow E2E scenarios),
-each with positive and negative siblings. **Notable gaps:** (1) cross-currency **payment** between
-different clients with FX is unimplemented — payments are single-currency, FX lives only in transfers
-(TC-C2-PAY-020, NO-ENDPOINT); (2) virtual `unlimited` usage_type is not creatable via the API though it
+each with positive and negative siblings. **Notable gaps:** (1) none any more: cross-currency **payments**
+between different clients are converted (TC-C2-PAY-020); (2) virtual `unlimited` usage_type is not creatable via the API though it
 exists in the enum (TC-C2-CARD-009); (3) no card-spend/POS endpoint, so multi-currency card-spend fees
 (2% + 0.5%) cannot be exercised (TC-C2-CARD-015); (4) automatic installment deduction (success/overdue)
 is a cron with no API trigger, untested by the Go suite (TC-C2-INST-005/006); (5) loan-type naming in
