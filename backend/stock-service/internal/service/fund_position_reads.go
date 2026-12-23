@@ -47,6 +47,11 @@ func toRSD(ctx context.Context, exchange FundExchangeClient, amount decimal.Deci
 	return converted
 }
 
+// PriceRSD returns a listing's current price in RSD.
+func (s *FundService) PriceRSD(ctx context.Context, listing *model.Listing) decimal.Decimal {
+	return toRSD(ctx, s.exchange, listing.Price, listing.Exchange.Currency)
+}
+
 // fundValueRSD returns fund cash + Σ holding (qty × current_price_rsd).
 // Holdings priced in non-RSD listings are converted via exchange-service.
 // Falls back to cash-only when the position-reads deps aren't fully wired.
@@ -73,7 +78,7 @@ func (s *FundService) fundValueRSD(ctx context.Context, fund *model.InvestmentFu
 		if err != nil {
 			continue
 		}
-		px := toRSD(ctx, s.exchange, listing.Price, listing.Exchange.Currency)
+		px := s.PriceRSD(ctx, listing)
 		total = total.Add(decimal.NewFromInt(h.Quantity).Mul(px))
 	}
 	return total, nil

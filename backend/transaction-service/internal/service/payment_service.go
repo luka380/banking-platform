@@ -140,6 +140,11 @@ func (s *PaymentService) CreatePayment(ctx context.Context, payment *model.Payme
 			return fmt.Errorf("payments must be between accounts of different clients; use transfers for same-client transactions")
 		}
 
+		if fromAccount.GetCurrencyCode() != toAccount.GetCurrencyCode() {
+			return fmt.Errorf("payment from %s (%s) to %s (%s): %w", payment.FromAccountNumber, fromAccount.GetCurrencyCode(),
+				payment.ToAccountNumber, toAccount.GetCurrencyCode(), ErrPaymentCurrencyMismatch)
+		}
+
 		// E0 — Fund RSD account outflow restriction.
 		// Money in a fund's RSD account may only leave via fund operations
 		// (buy-on-behalf-of-fund, dividend payout, investor redemption).

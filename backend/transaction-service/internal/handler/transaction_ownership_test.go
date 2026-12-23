@@ -78,6 +78,47 @@ func TestOWN1_GetTransferStatus_ClientForeign_NotFound(t *testing.T) {
 	assert.Equal(t, codes.NotFound, status.Code(err))
 }
 
+// A client must not be able to execute somebody else's pending payment or
+// transfer; the owner and an employee can.
+func TestOWN1_Execute_OnlyOwnerOrEmployee(t *testing.T) {
+	foreignClient := identity.Caller{PrincipalType: identity.PrincipalClient, PrincipalID: 5}
+	owner := identity.Caller{PrincipalType: identity.PrincipalClient, PrincipalID: 9}
+	employee := identity.Caller{PrincipalType: identity.PrincipalEmployee, PrincipalID: 7}
+
+	for _, tc := range []struct {
+		name    string
+		caller  identity.Caller
+		allowed bool
+	}{
+		{"other client", foreignClient, false},
+		{"owner", owner, true},
+		{"employee", employee, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			executed := 0
+			h := newTestHandler(func(pm *mockPaymentFacade) {
+				pm.getPaymentFn = func(id uint64) (*model.Payment, error) { return &model.Payment{ID: id, ClientID: 9}, nil }
+				pm.executePaymentFn = func(context.Context, uint64) error { executed++; return nil }
+			}, func(tm *mockTransferFacade) {
+				tm.getTransferFn = func(id uint64) (*model.Transfer, error) { return &model.Transfer{ID: id, ClientID: 9}, nil }
+				tm.executeTransferFn = func(context.Context, uint64) error { executed++; return nil }
+			}, nil)
+
+			_, payErr := h.ExecutePayment(ctxAs(tc.caller), &pb.ExecutePaymentRequest{PaymentId: 1})
+			_, transferErr := h.ExecuteTransfer(ctxAs(tc.caller), &pb.ExecuteTransferRequest{TransferId: 1})
+			if tc.allowed {
+				require.NoError(t, payErr)
+				require.NoError(t, transferErr)
+				assert.Equal(t, 2, executed)
+				return
+			}
+			assert.Equal(t, codes.NotFound, status.Code(payErr))
+			assert.Equal(t, codes.NotFound, status.Code(transferErr))
+			assert.Zero(t, executed, "nothing may be executed for a foreign client")
+		})
+	}
+}
+
 // foreignRecipient stubs the recipient facade to return a recipient owned by
 // client 9 for any id — the cross-tenant fixture for the OWN-1 recipient tests.
 func foreignRecipient(rm *mockRecipientFacade) {

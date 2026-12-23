@@ -90,6 +90,22 @@ func TestCreatePayment_SameClient_Rejected(t *testing.T) {
 	assert.Contains(t, err.Error(), "different clients")
 }
 
+// TestCreatePayment_DifferentCurrencies_Rejected: a payment credits exactly the
+// amount it debits, so paying 100 RSD into a EUR account would credit 100 EUR.
+func TestCreatePayment_DifferentCurrencies_Rejected(t *testing.T) {
+	repo := newMockPaymentRepo()
+	accountClient := &mockAccountClientForTransfer{
+		ownerOverrides: map[string]uint64{"FROM-RSD": 1, "TO-EUR-001": 2},
+	}
+	svc := NewPaymentService(repo, accountClient, newTestFeeService(0, 0.1), nil, "", nil)
+	svc.retryConfig = shared.RetryConfig{MaxAttempts: 1}
+
+	p := &model.Payment{IdempotencyKey: "fx", FromAccountNumber: "FROM-RSD", ToAccountNumber: "TO-EUR-001", InitialAmount: decimal.NewFromInt(100)}
+	err := svc.CreatePayment(context.Background(), p)
+	require.ErrorIs(t, err, ErrPaymentCurrencyMismatch)
+	assert.Empty(t, repo.payments, "the payment must not be stored")
+}
+
 // TestExecutePayment_AlreadyCompleted_Idempotent verifies that re-executing a
 // completed payment is a no-op.
 func TestExecutePayment_AlreadyCompleted_Idempotent(t *testing.T) {

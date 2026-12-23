@@ -158,6 +158,16 @@ func (h *TransactionGRPCHandler) CreatePayment(ctx context.Context, req *pb.Crea
 }
 
 func (h *TransactionGRPCHandler) ExecutePayment(ctx context.Context, req *pb.ExecutePaymentRequest) (*pb.PaymentResponse, error) {
+	// OWN-1: a client may only execute its own payment (others → 404, no leak). If
+	// the payment cannot be read, its owner is unknown and a client is refused.
+	var ownerID uint64
+	if pending, err := h.paymentSvc.GetPayment(req.GetPaymentId()); err == nil && pending != nil {
+		ownerID = pending.ClientID
+	}
+	if !ownsTxn(ctx, ownerID) {
+		return nil, service.ErrPaymentNotFound
+	}
+
 	// 1. Verify via verification-service
 	if req.GetChallengeId() > 0 {
 		verifyResp, err := h.verificationClient.GetChallengeStatus(ctx, &verificationpb.GetChallengeStatusRequest{
@@ -292,6 +302,16 @@ func (h *TransactionGRPCHandler) CreateTransfer(ctx context.Context, req *pb.Cre
 }
 
 func (h *TransactionGRPCHandler) ExecuteTransfer(ctx context.Context, req *pb.ExecuteTransferRequest) (*pb.TransferResponse, error) {
+	// OWN-1: a client may only execute its own transfer (others → 404, no leak). If
+	// the transfer cannot be read, its owner is unknown and a client is refused.
+	var ownerID uint64
+	if pending, err := h.transferSvc.GetTransfer(req.GetTransferId()); err == nil && pending != nil {
+		ownerID = pending.ClientID
+	}
+	if !ownsTxn(ctx, ownerID) {
+		return nil, service.ErrTransferNotFound
+	}
+
 	// 1. Verify via verification-service
 	if req.GetChallengeId() > 0 {
 		verifyResp, err := h.verificationClient.GetChallengeStatus(ctx, &verificationpb.GetChallengeStatusRequest{

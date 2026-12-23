@@ -223,9 +223,10 @@ func (h *InvestmentFundHandler) GetFund(ctx context.Context, in *stockpb.GetFund
 				}
 				if h.listings != nil {
 					if listing, lerr := h.listings.GetBySecurityIDAndType(h2.SecurityID, h2.SecurityType); lerr == nil && listing != nil {
-						item.CurrentPriceRsd = listing.Price.String()
+						price := h.fundSvc.PriceRSD(ctx, listing)
+						item.CurrentPriceRsd = price.String()
 						// current_value_rsd = quantity × current_price (E1 new field)
-						curVal := listing.Price.Mul(decimal.NewFromInt(h2.Quantity))
+						curVal := price.Mul(decimal.NewFromInt(h2.Quantity))
 						item.CurrentValueRsd = curVal.String()
 					}
 				}
