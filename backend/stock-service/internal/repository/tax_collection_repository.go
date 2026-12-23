@@ -150,7 +150,6 @@ func (r *TaxCollectionRepository) ListOwnersWithGains(year, month int, filter Ta
 	// Profit Banke exemption: bank-owned gains (actuary trading on behalf of
 	// the bank — premiums, option exercise, dividends, stock) are never taxed;
 	// the profit stays with the bank. Same rule dividends require.
-	// Spec: docs/superpowers/specs/2026-06-04-options-premium-tax-design.md §3.2
 	baseQuery = baseQuery.Where("cg.owner_type = ?", string(model.OwnerClient))
 
 	if filter.UserType != "" {

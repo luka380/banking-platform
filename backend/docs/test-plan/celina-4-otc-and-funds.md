@@ -4,7 +4,7 @@
 > ugovora), opcioni-ugovor SAGA izvršenje, porez na premiju/opciju, investicioni fondovi (pun životni
 > ciklus), raspodela dividendi u fondovima, statistika fondova, i Portal: Profit Banke.
 >
-> **Spec sources:** `Celina 4 2026.docx.md`; `TODO_final.pdf` (Celina-4 block: OTC negotiation
+> **Spec sources:** "Celina 4 2026" (course document); `TODO_final.pdf` (Celina-4 block: OTC negotiation
 > notifications, Istorija pregovora, Raspodela dividendi u fondovima, Statistika fondova);
 > `docs/Specification.md` §24 (Investment Funds), §26 (Intra-bank OTC Options), §20/§21 (enums &
 > business rules — option-premium tax resolution-month model §21 lines 2568-2575); `docs/api/REST_API_v3.md`

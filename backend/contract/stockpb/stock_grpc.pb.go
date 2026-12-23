@@ -1153,7 +1153,7 @@ type PortfolioGRPCServiceClient interface {
 	ExerciseOptionByOptionID(ctx context.Context, in *ExerciseOptionByOptionIDRequest, opts ...grpc.CallOption) (*ExerciseResult, error)
 	// GetHolding returns one Holding by ID. Carries owner_type +
 	// owner_id alongside the response so the gateway can perform the
-	// CLAUDE.md ownership pre-check before calling mutating RPCs like
+	// ownership pre-check before calling mutating RPCs like
 	// ExerciseOption. (Fix R5, 2026-05-16.)
 	GetHolding(ctx context.Context, in *GetHoldingRequest, opts ...grpc.CallOption) (*HoldingWithOwner, error)
 	// ListHoldingTransactions returns the executed order-transactions that
@@ -1256,7 +1256,7 @@ type PortfolioGRPCServiceServer interface {
 	ExerciseOptionByOptionID(context.Context, *ExerciseOptionByOptionIDRequest) (*ExerciseResult, error)
 	// GetHolding returns one Holding by ID. Carries owner_type +
 	// owner_id alongside the response so the gateway can perform the
-	// CLAUDE.md ownership pre-check before calling mutating RPCs like
+	// ownership pre-check before calling mutating RPCs like
 	// ExerciseOption. (Fix R5, 2026-05-16.)
 	GetHolding(context.Context, *GetHoldingRequest) (*HoldingWithOwner, error)
 	// ListHoldingTransactions returns the executed order-transactions that
@@ -2523,7 +2523,6 @@ type OTCOptionsServiceClient interface {
 	// OTCOffer is the (immutable) listing; many bidders each open their
 	// own OTCNegotiation chain. First-to-accept wins atomically; parent
 	// listing flips to "consumed" and sibling chains cascade-cancel.
-	// See docs/superpowers/plans/2026-05-16-otc-options-marketplace.md.
 	OpenNegotiation(ctx context.Context, in *OpenNegotiationRequest, opts ...grpc.CallOption) (*OTCNegotiationResponse, error)
 	CounterNegotiation(ctx context.Context, in *CounterNegotiationRequest, opts ...grpc.CallOption) (*OTCNegotiationResponse, error)
 	AcceptNegotiationChain(ctx context.Context, in *OTCAcceptNegotiationRequest, opts ...grpc.CallOption) (*OTCAcceptNegotiationResponse, error)
@@ -2783,7 +2782,6 @@ type OTCOptionsServiceServer interface {
 	// OTCOffer is the (immutable) listing; many bidders each open their
 	// own OTCNegotiation chain. First-to-accept wins atomically; parent
 	// listing flips to "consumed" and sibling chains cascade-cancel.
-	// See docs/superpowers/plans/2026-05-16-otc-options-marketplace.md.
 	OpenNegotiation(context.Context, *OpenNegotiationRequest) (*OTCNegotiationResponse, error)
 	CounterNegotiation(context.Context, *CounterNegotiationRequest) (*OTCNegotiationResponse, error)
 	AcceptNegotiationChain(context.Context, *OTCAcceptNegotiationRequest) (*OTCAcceptNegotiationResponse, error)

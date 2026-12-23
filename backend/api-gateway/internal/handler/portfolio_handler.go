@@ -127,8 +127,8 @@ func (h *PortfolioHandler) ExerciseOption(c *gin.Context) {
 	}
 	identity := c.MustGet("identity").(*middleware.ResolvedIdentity)
 
-	// Fix R5 (2026-05-16): gateway-side ownership pre-check per
-	// CLAUDE.md hard requirement. Without this we'd be trusting the
+	// Fix R5 (2026-05-16): gateway-side ownership pre-check.
+	// Without this we'd be trusting the
 	// service to enforce — defense in depth says verify here too. 404
 	// (not 403) for non-owner because we don't want to leak whether
 	// the holding id exists for someone else.

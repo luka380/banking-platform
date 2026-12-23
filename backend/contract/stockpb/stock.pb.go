@@ -24,8 +24,7 @@ const (
 
 // OwnerType discriminates resource ownership: clients have a non-null owner_id;
 // the bank as owner has owner_id == NULL. Replaces the legacy
-// (user_id, system_type) ownership pair. See plan
-// docs/superpowers/plans/2026-04-27-owner-type-schema.md (Spec C).
+// (user_id, system_type) ownership pair.
 type OwnerType int32
 
 const (

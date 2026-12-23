@@ -5,7 +5,7 @@
 //
 // Every loop in the codebase repeats the same shape: time.NewTicker →
 // defer ticker.Stop → for { select { case <-ctx.Done(): return; case <-ticker.C: doWork() } }.
-// CLAUDE.md mandates this exact structure (ctx-aware, stopped on shutdown).
+// Background jobs must use this structure (ctx-aware, stopped on shutdown).
 // This runner enforces it once.
 package shared
 

@@ -602,9 +602,8 @@ type AuthAccountStatusChangedMessage struct {
 // AuthSessionCreatedMessage is published when a new login session is created.
 //
 // PrincipalType + PrincipalID identify the authenticated subject of the session.
-// Renamed from (UserID, SystemType) by Task 9 of plan
-// docs/superpowers/plans/2026-04-27-owner-type-schema.md to align with the
-// JWT claim names introduced by Tasks 1-2.
+// Renamed from (UserID, SystemType) to align with the
+// JWT claim names.
 type AuthSessionCreatedMessage struct {
 	SessionID     int64  `json:"session_id"`
 	PrincipalType string `json:"principal_type"`
@@ -653,8 +652,7 @@ type StockFundUpdatedMessage struct {
 // StockFundInvestedMessage is published when a fund position is contributed to.
 //
 // OwnerType + OwnerID identify the position holder. OwnerID is nil iff
-// OwnerType == "bank". Renamed from (UserID, SystemType) by Task 9 of plan
-// docs/superpowers/plans/2026-04-27-owner-type-schema.md.
+// OwnerType == "bank". Renamed from (UserID, SystemType).
 type StockFundInvestedMessage struct {
 	MessageID      string  `json:"message_id"`
 	OccurredAt     string  `json:"occurred_at"`
@@ -672,8 +670,7 @@ type StockFundInvestedMessage struct {
 // StockFundRedeemedMessage is published when a fund position is redeemed.
 //
 // OwnerType + OwnerID identify the position holder. OwnerID is nil iff
-// OwnerType == "bank". Renamed from (UserID, SystemType) by Task 9 of plan
-// docs/superpowers/plans/2026-04-27-owner-type-schema.md.
+// OwnerType == "bank". Renamed from (UserID, SystemType).
 type StockFundRedeemedMessage struct {
 	MessageID       string  `json:"message_id"`
 	OccurredAt      string  `json:"occurred_at"`
@@ -719,8 +716,7 @@ const (
 // OTCParty identifies a participant on an OTC offer/contract event.
 //
 // OwnerType + OwnerID describe the resource owner: "client" with a non-nil
-// OwnerID, or "bank" with a nil OwnerID. Renamed from (UserID, SystemType)
-// by Task 9 of plan docs/superpowers/plans/2026-04-27-owner-type-schema.md.
+// OwnerID, or "bank" with a nil OwnerID. Renamed from (UserID, SystemType).
 //
 // BankCode is only set for cross-bank OTC events to disambiguate which
 // foreign bank the counterparty belongs to.

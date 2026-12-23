@@ -241,7 +241,7 @@ func (s *DividendService) Payout(ctx context.Context, dividendPaymentID uint64) 
 			continue
 		}
 
-		// Credit the account (outside DB tx per CLAUDE.md cross-service rule).
+		// Credit the account (outside DB tx).
 		creditMemo := fmt.Sprintf("Dividend %s %.4f/share × %d shares", payment.Ticker, payment.AmountPerShareRSD.InexactFloat64(), h.Quantity)
 		creditKey := fmt.Sprintf("dividend-credit-%d-%d", dividendPaymentID, h.ID)
 		_, creditErr := s.accounts.CreditAccount(ctx, accountNumber, net, creditMemo, creditKey)

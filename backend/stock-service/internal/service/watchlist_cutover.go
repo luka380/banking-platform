@@ -151,7 +151,7 @@ func MigrateWatchlistsToNamedLists(db *gorm.DB, repo *repository.WatchlistReposi
 			continue
 		}
 		// SkipHooks: a bulk Update builds a zero-value WatchlistItem whose
-		// BeforeSave would reject the empty owner_type (CLAUDE.md bulk-update
+		// BeforeSave would reject the empty owner_type (a bulk-update
 		// gotcha). We're only setting watchlist_id, so the owner validation is
 		// irrelevant here.
 		q := db.Session(&gorm.Session{SkipHooks: true}).Model(&model.WatchlistItem{}).

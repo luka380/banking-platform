@@ -1,7 +1,6 @@
 // Package model — OTCNegotiation is one bidder's negotiation chain
 // against a parent OTCOffer (which becomes the immutable LISTING).
 //
-// Plan: docs/superpowers/plans/2026-05-16-otc-options-marketplace.md §1.
 // Many users can each open their own negotiation chain against the same
 // parent listing; first chain to ACCEPT wins atomically (parent flips
 // to "consumed" and siblings auto-cancel inside a single TX with

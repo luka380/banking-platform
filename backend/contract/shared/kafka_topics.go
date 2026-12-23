@@ -2,8 +2,8 @@
 // Replaces the byte-identical internal/kafka/topics.go file shipped in
 // every service.
 //
-// CLAUDE.md mandates pre-creation of every topic a service produces or
-// consumes, because Kafka consumer groups that join before topics exist
+// Every topic a service produces or consumes must be created up front,
+// because Kafka consumer groups that join before topics exist
 // get assigned 0 partitions and silently never receive messages. The
 // retry loop here handles startup ordering in Docker Compose where Kafka
 // may take a few seconds to become reachable after the service starts.

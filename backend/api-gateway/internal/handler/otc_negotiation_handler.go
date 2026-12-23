@@ -1,6 +1,5 @@
 // Package handler — gateway routes for OTC option negotiation chains
-// (Phase 2 marketplace; see
-// docs/superpowers/plans/2026-05-16-otc-options-marketplace.md).
+// (Phase 2 marketplace).
 //
 // Methods are attached to the existing OTCOptionsHandler so they share
 // the OTCOptionsServiceClient + identity middleware wiring. The new
@@ -353,7 +352,7 @@ func (h *OTCOptionsHandler) CancelMyListing(c *gin.Context) {
 	identity := c.MustGet("identity").(*middleware.ResolvedIdentity)
 	// Gateway-level ownership pre-check: fetch the offer and verify the
 	// caller is the initiator. The service-layer also checks (defense in
-	// depth) but per CLAUDE.md ownership must be verified before the gRPC
+	// depth) but ownership must be verified before the gRPC
 	// call. GetOffer now returns the offer to any authenticated caller
 	// (OTC offers are publicly discoverable), so a missing offer yields a
 	// clean 404 here while a non-initiator falls through to the explicit

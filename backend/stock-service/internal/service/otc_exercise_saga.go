@@ -141,7 +141,6 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 	// tax row + keep basis at strike" rather than blocking the exercise (money
 	// safety first). Market price is in the underlying's exchange currency,
 	// which equals the strike currency for a same-stock option.
-	// Spec docs/superpowers/specs/2026-06-04-options-premium-tax-design.md §4 C2.
 	var marketPrice decimal.Decimal
 	marketPriceKnown := false
 	if s.capitalGainRepo != nil && s.stockMeta != nil {

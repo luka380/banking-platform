@@ -90,7 +90,7 @@ func (r *FundHoldingRepository) DecrementQuantity(holdingID uint64, q int64) err
 	// failing every fund sell/liquidation. The conditional `quantity >= ?` in
 	// the WHERE already guards against over-decrement (the UPDATE is atomic at
 	// the row level), and we bump version explicitly, so the version-check hook
-	// is both unnecessary and harmful here. (CLAUDE.md: intentional
+	// is both unnecessary and harmful here. (Intentional
 	// version-skipping bulk updates must use SkipHooks.)
 	res := r.db.Session(&gorm.Session{SkipHooks: true}).
 		Model(&model.FundHolding{}).

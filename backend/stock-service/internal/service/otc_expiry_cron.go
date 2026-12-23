@@ -284,7 +284,7 @@ func (cr *OTCExpiryCron) expireContract(ctx context.Context, c *model.OptionCont
 // Start launches a goroutine that triggers RunOnce immediately (to
 // catch up on missed expiries from any downtime that crossed a
 // settlement date) and then daily at cronUTC. Honors context
-// cancellation per CLAUDE.md.
+// cancellation.
 func (cr *OTCExpiryCron) Start(ctx context.Context) {
 	go func() {
 		// Catch-up pass on startup. Best-effort — failures here are

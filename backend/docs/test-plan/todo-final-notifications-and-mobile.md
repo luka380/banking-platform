@@ -1,13 +1,12 @@
 # TODO_final — Cross-cutting Notification Coverage + Mobile-App Features + Quick Approve
 
-**Source of truth:** `docs/bank-requirements/TODO_final.pdf` (Celina 1–4 notification refinements + the
+**Source of truth:** `TODO_final.pdf` (course document, not in this repository) (Celina 1–4 notification refinements + the
 "Proširenje za mobilne aplikacije" section). Cross-referenced with the live implementation:
 `notification-service/`, `contract/kafka/messages.go`, the api-gateway notification/websocket/mobile
 handlers, and `docs/api/REST_API_v3.md`.
 
-This file follows the template and ID scheme from
-`docs/superpowers/specs/2026-06-07-comprehensive-test-plan-design.md` §4
-(`TC-<AREA>-<nnn>`, areas `NOTIF` and `MOBILE`). Per spec §7 every requirement is written as a TC even
+This file follows the template from [`00-setup-and-conventions.md`](./00-setup-and-conventions.md)
+and the ID scheme from [`README.md`](./README.md) (`TC-<AREA>-<nnn>`, areas `NOTIF` and `MOBILE`). Per spec §7 every requirement is written as a TC even
 when no endpoint implements it — those rows are marked **NO-ENDPOINT** (a real gap to surface, not skip).
 
 ---

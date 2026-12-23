@@ -50,7 +50,7 @@ type AccountReservation struct {
 func (AccountReservation) TableName() string { return "account_reservations" }
 
 // BeforeUpdate enforces optimistic locking via Version column, matching the
-// pattern used by Account (CLAUDE.md §Concurrency).
+// pattern used by Account.
 func (r *AccountReservation) BeforeUpdate(tx *gorm.DB) error {
 	tx.Statement.Where("version = ?", r.Version)
 	r.Version++

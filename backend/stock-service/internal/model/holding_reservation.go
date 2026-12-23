@@ -84,7 +84,7 @@ func (h *HoldingReservation) BeforeCreate(tx *gorm.DB) error {
 	return nil
 }
 
-// BeforeUpdate enforces optimistic locking via Version (CLAUDE.md §Concurrency).
+// BeforeUpdate enforces optimistic locking via Version.
 func (h *HoldingReservation) BeforeUpdate(tx *gorm.DB) error {
 	tx.Statement.Where("version = ?", h.Version)
 	h.Version++

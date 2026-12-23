@@ -85,8 +85,7 @@ func TestOptionRepository_UpsertByTicker_PopulatesIDOnUpdate(t *testing.T) {
 // TestOptionRepository_SetListingID_ActuallyPersists guards against the bug
 // where `db.Model(&model.Option{}).Updates(...)` on a versioned model adds a
 // WHERE version = 0 clause via the BeforeUpdate hook, silently updating zero
-// rows. The fix skips hooks. See CLAUDE.md "NEVER use db.Model(&MyModel{}).
-// Updates(...) on a versioned model".
+// rows. The fix skips hooks.
 func TestOptionRepository_SetListingID_ActuallyPersists(t *testing.T) {
 	db := newOptionRepoTestDB(t)
 

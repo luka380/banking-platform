@@ -2026,7 +2026,7 @@ Unique on `(type, channel)`. The absence of a row ⇒ the code-defined registry 
 
 ### Stock Service (stock_db)
 
-> **Phase 2 complete (2026-04-22):** The securities fill path is now bank-safe. Funds are reserved at placement (`AccountReservation` + `Account.ReservedBalance`), holdings are reserved for sells (`HoldingReservation` + `Holding.ReservedQuantity`), every fill runs through a saga log with idempotent settlement, and Kafka events publish only after the fill saga commits. See `docs/superpowers/plans/2026-04-22-bank-safe-settlement.md`.
+> **Phase 2 complete (2026-04-22):** The securities fill path is now bank-safe. Funds are reserved at placement (`AccountReservation` + `Account.ReservedBalance`), holdings are reserved for sells (`HoldingReservation` + `Holding.ReservedQuantity`), every fill runs through a saga log with idempotent settlement, and Kafka events publish only after the fill saga commits.
 
 **StockExchange** — A stock exchange (e.g. NYSE, NASDAQ)
 ```
@@ -2613,7 +2613,7 @@ Keep these synchronized across API Gateway validation, protobuf definitions, and
 - **Every stock realisation path records a CapitalGain row.** In addition to the order-fill sell (`PortfolioService.recordCapitalGain`), the direct OTC stock sale (`OTCService.BuyOffer`), and the local OTC option exercise (`otc_exercise_saga.go`), realisation rows are now also written by:
   - `OTCStockService.FillBuyOffer` — when a seller fills a buyer's standing buy-offer; uses the holding snapshot captured in step 2 of the fill saga as cost basis and `offer.PricePerUnit` as sell price.
   - `PeerOTCGRPCHandler.recordOptionExercise` (DEBIT branch) — when a cross-bank OTC option exercise lands on the seller's bank; cost basis is snapshotted under the row lock inside `HoldingReservationService.ConsumeForPeerOptionContract` (exposed on `PartialSettleHoldingResult.AveragePriceBefore`), sell price is `contract.StrikePrice`. Wired via `PeerOTCGRPCHandler.WithCapitalGain(repo)` in `cmd/main.go`.
-- **Option premium tax — resolution-month model (2026-06-04, `docs/superpowers/specs/2026-06-04-options-premium-tax-design.md`).** The OTC option premium and exercise are taxed as follows:
+- **Option premium tax — resolution-month model (2026-06-04).** The OTC option premium and exercise are taxed as follows:
   - **Seller (writer) — at accept.** `OTCOfferService.Accept` writes one `SecurityType="option"`, `OTC=true` row: `+premium` for the seller, `Currency=PremiumCurrency`. The premium income is taxable when received (15%).
   - **Buyer — at resolution, NOT at accept.** The buyer's premium is no longer booked at accept (the `record_buyer_premium_cost` accept-saga step is now a no-op, kept in place so the saga shape — hence crash-recovery — is unchanged).
     - **On exercise:** `otc_exercise_saga.go` (`record_buyer_exercise_cost` step) writes the buyer's `SecurityType="option"`, `OTC=true` row with `TotalGain = (market − strike) × qty − premium`, in the exercise month, where `market` is the underlying `Listing.Price` snapshotted pre-saga. The row may be negative (premium > bargain), correctly reducing the buyer's monthly gain. Best-effort: skipped (and basis kept at strike) when the market price is unknown — never blocks the exercise.
@@ -2881,7 +2881,7 @@ Permission revoke that drops `funds.manage` → user-service writes a `user.supe
 
 ## 25. Inter-Bank Cross-Bank Communication (Celina 5 / SI-TX)
 
-Cross-bank money movement and OTC trading conform to the SI-TX cohort wire protocol (https://arsen.srht.site/si-tx-proto/) referenced by Celina 5. The implementation landed in Phases 2-4 of the SI-TX refactor; design doc: `docs/superpowers/specs/2026-04-29-celina5-sitx-refactor-design.md`. Phase plans: `docs/superpowers/plans/2026-04-29-celina5-sitx-phase{1,2,3,4}-*.md`.
+Cross-bank money movement and OTC trading conform to the SI-TX cohort wire protocol (https://arsen.srht.site/si-tx-proto/) referenced by Celina 5. The implementation landed in Phases 2-4 of the SI-TX refactor.
 
 §25 covers the **transfer-side** SI-TX implementation. Cross-bank OTC (negotiations + acceptance) is in §27.
 
@@ -3252,7 +3252,7 @@ Defined in `contract/sitx/otc_types.go`. Spec-conforming shapes (per cohort spec
     amount:          number                  // quantity (share count)
   }
   ```
-  The old flat fields (`ticker`, `strikePrice`, `currency` at top level) and the non-spec `intent` extension field were removed from the wire as of 2026-06-02 (see `docs/superpowers/specs/2026-06-02-sitx-option-wire-conformance-design.md`). Exercise TXs do NOT use `OptionDescription` — they use the OPTION-pseudo-account form (see Exercise lifecycle above). The accept-vs-exercise distinction is derived entirely from transaction shape, never from a wire `intent` flag.
+  The old flat fields (`ticker`, `strikePrice`, `currency` at top level) and the non-spec `intent` extension field were removed from the wire as of 2026-06-02. Exercise TXs do NOT use `OptionDescription` — they use the OPTION-pseudo-account form (see Exercise lifecycle above). The accept-vs-exercise distinction is derived entirely from transaction shape, never from a wire `intent` flag.
 - `UserInformation` — response shape of `GET /user/{rid}/{id}`.
 - `PublicStocksResponse` + `PublicStock` — response shape of `GET /public-stock`.
 

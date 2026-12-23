@@ -20,7 +20,6 @@ import (
 // uncollected (tax_collection_id IS NULL). Already-collected rows and rows for
 // already-resolved contracts (where the accept-time premium is the legitimate,
 // final accounting) are never touched. Idempotent and safe on every startup.
-// Spec docs/superpowers/specs/2026-06-04-options-premium-tax-design.md §6.
 func CleanupLegacyBuyerPremiumRows(db *gorm.DB) (int64, error) {
 	activeKeys := db.Model(&model.OptionContract{}).
 		Select("saga_id || ':buyer-premium-cg'").

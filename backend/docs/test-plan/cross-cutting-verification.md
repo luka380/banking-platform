@@ -23,7 +23,7 @@ challenge gate, lines 160-172, 294-309); `contract/kafka/messages.go` (lines 501
 mobile inbox + push); `docs/api/REST_API_v3.md` §24 (Verification); `docs/Specification.md`
 §6 (permissions: `verification.skip`, `verification.manage`), §20 (enum `verification_method`).
 Config defaults: `VERIFICATION_CHALLENGE_EXPIRY=5m`, `VERIFICATION_MAX_ATTEMPTS=3`.
-TODO_final: `docs/bank-requirements/TODO_final.pdf` mobile section item 7 (Quick Approve).
+TODO_final: `TODO_final.pdf` (course document, not in this repository) mobile section item 7 (Quick Approve).
 Existing Go tests: `test-app/workflows/verification_test.go`,
 `test-app/workflows/wf_mobile_verification_test.go`,
 `test-app/workflows/wf_verification_retry_test.go`,

@@ -1,7 +1,7 @@
 # SAGA.pdf SG-* conformance suite
 
 End-to-end tests that verify our **OTC option-exercise saga** against the
-scenarios in `docs/bank-requirements/SAGA.pdf`, run against a real Docker stack.
+scenarios in `SAGA.pdf` (course document, not in this repository), run against a real Docker stack.
 
 > **The saga is single-bank by design.** SAGA.pdf describes a five-phase
 > exercise saga over *one* ledger — the buyer's funds, the seller's shares and

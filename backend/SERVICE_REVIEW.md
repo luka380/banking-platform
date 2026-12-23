@@ -104,8 +104,8 @@ the client **silently refreshes** and gets updated claims.
   shared-Redis write. Decide the exact channel when we hit those services.
 
 #### 🔴 1.4 / OWN-1 — Move ALL ownership checks OUT of the gateway, INTO each owning service
-**Your decision, and it reverses a current CLAUDE.md hard rule.** Today the gateway
-verifies ownership *before* forwarding (CLAUDE.md "Resource Ownership Verification
+**Your decision, and it reverses a current hard rule.** Today the gateway
+verifies ownership *before* forwarding (the "Resource Ownership Verification
 Requirement"). New principle: **the gateway does NOT check ownership — each service
 checks ownership of its own resources.** The gateway's only job becomes propagating
 the *caller identity* so the owning service can decide.
@@ -153,7 +153,7 @@ builds that metadata.
 - **404-vs-403 semantics:** today client mismatch → 404 (existence hiding), employee
   mismatch → 403. Services must reproduce that, and any change gets logged in
   ROUTE-CHANGES.md.
-- **CLAUDE.md** "Resource Ownership Verification Requirement" must be rewritten to the
+- The "Resource Ownership Verification Requirement" must be rewritten to the
   new principle as part of this work.
 
 #### ✅ 1.5 — Cross-service aggregations are correct
@@ -201,7 +201,7 @@ Nothing to do here.
 - [x] **1.4 / OWN-1 Ownership relocation — DECIDED.** Gateway stops checking ownership;
   each owning service enforces ownership of its own resources using caller identity
   propagated via gRPC metadata. Cross-cutting — every service gets a matching item in
-  its section. Rewrite CLAUDE.md's ownership rule. Preserve cross-bank money-path
+  its section. Rewrite the ownership rule. Preserve cross-bank money-path
   guarantees + 404/403 semantics.
 - [x] **1.7 Edge logging — IN SCOPE; CORS — no change.** Add structured request logging
   + request-ID correlation (propagate downstream via gRPC metadata). Keep
@@ -510,7 +510,7 @@ registry are well-separated. No Redis — correct for this service. inbox_cleanu
 
 **Responsibilities:** Bank client CRUD (profile), client limits, changelog. Own
 Postgres + Redis cache. NOTE: client *credentials* live in auth-service's unified
-Account table — client-service has **no** ValidateCredentials RPC (the CLAUDE.md
+Account table — client-service has **no** ValidateCredentials RPC (the old
 client-login note is stale), and client *active-state* is auth's `SetAccountStatus`.
 
 ### Findings (Claude's opinion)
@@ -542,7 +542,7 @@ pre-check — **keep it** (removing breaks the seeder; not dead like notificatio
 #### 🟢 5.5 — Dead sentinels (vestiges of the moved credential flow)
 `ErrInvalidCredentials` + `ErrAccountNotActivated` (`errors.go`) are referenced **only** by
 a sentinel→code table test — no production path uses them since client credential/login
-validation moved to auth-service's Account table (same root cause as the stale CLAUDE.md
+validation moved to auth-service's Account table (same root cause as the stale
 client-login note). → **remove** both sentinels + their test rows (dead-code cleanup).
 
 #### ✅ 5.4 — Layering / caching clean; no cross-cutting gaps
@@ -633,7 +633,7 @@ not RPC calls). `CreateCompany`/`ListCurrencies` ARE used. Removing requires edi
 `account.proto` + `make proto`. The 3 reservation families are all USED and NON-redundant.
 
 #### F — Kafka publish from handler (layering): CreateAccount/UpdateAccountName/Limits/Status
-publish events from `grpc_handler.go`, not the service layer (violates the CLAUDE.md "publish
+publish events from `grpc_handler.go`, not the service layer (violates the "publish
 from service/" rule). Larger refactor; decision.
 
 ### Decision / agreed action items (DECIDED 2026-06-06 — maximal scope, phased commits)
@@ -657,7 +657,7 @@ from service/" rule). Larger refactor; decision.
   are SERVICE-TO-SERVICE with no caller identity — ownership can only apply to the user-facing tier
   (GetAccount, UpdateAccountName/Limits/Status, ListAccountsByClient, GetLedgerEntries, CreateAccount).
   Getting the trusted-service-vs-user split wrong breaks transfers/OTC/loans or opens an auth hole in
-  the money service. Full plan: docs/superpowers/plans/2026-06-06-own1-account-ownership-in-service.md
+  the money service. Plan:
   (D0 foundation → D1 enforce additively → D2 remove gateway checks). User chose to implement.
   IN PROGRESS: **D0 DONE** (43a2197b, 2.15.7 — contract/identity + gateway stamps caller identity);
   **D1 account-service DONE** (fc233996, 2.16.0 — enforces ownership on direct reads/list, additive,

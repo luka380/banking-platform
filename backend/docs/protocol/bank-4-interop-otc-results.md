@@ -143,7 +143,7 @@ Double-entry balanced; reservation consumed; option marked exercised on both sid
 - Banka 4: `docker compose -f docker-compose.yml -f docker-compose.exbanka.yml up -d --build` (built from source, default network `internal:true` = no internet egress; ports 8090–8094). Driven via `docker exec banka4be-<svc>-1 curl localhost:<port>`.
 - EXBanka-1: `docker compose up -d --build` (gateway on `:8080`).
 - Bridge: `docker network create --internal sitx_shared`; connect our `api-gateway`+`interbank-service`+`stock-service` and Banka 4 `interbank_service` (aliases `exbanka-gateway`, `exbanka-interbank`, `exbanka-stock`, `banka4-interbank`). **Note:** `docker compose up` reconciles and drops manual `network connect`s — reconnect after any rebuild.
-- Peer registration: our side `POST /api/v3/peer-banks {"bank_code":"444","routing_number":444,"base_url":"http://banka4-interbank:8093","api_token":"REMOVED_PEER_TOKEN","active":true}` (**`bank_code` must be the 3-digit routing code**, see `bank-4-interop.md` §6). Banka 4 side: `peers.yaml` entry for 111 → `http://exbanka-gateway:8080/api/v3/cross-bank-protocol`.
+- Peer registration: our side `POST /api/v3/peer-banks {"bank_code":"444","routing_number":444,"base_url":"http://banka4-interbank:8093","api_token":"<shared token>","active":true}` (**`bank_code` must be the 3-digit routing code**, see `bank-4-interop.md` §6). Banka 4 side: `peers.yaml` entry for 111 → `http://exbanka-gateway:8080/api/v3/cross-bank-protocol`.
 - OTC seed: shares via direct holding insert (egress-blocked stacks can't fetch a live stock catalog); declare public via `POST /api/v3/me/otc/stocks` (ours) / `asset_ownerships.public_amount` (Banka 4). No 2FA on any OTC step. Keep deals in a currency both clients hold an account in (here EUR) — neither side does cross-bank FX.
 
 ---
@@ -158,9 +158,7 @@ Double-entry balanced; reservation consumed; option marked exercised on both sid
 
 ## F. A-5 RESOLVED + Direction 2 live-verified (2026-06-10, feature `2.23.0`)
 
-A-5 (our buyer couldn't bid off a peer's `/public-stock`) was implemented as a feature
-(spec `docs/superpowers/specs/2026-06-10-cross-bank-public-stock-option-negotiation-design.md`,
-plan `docs/superpowers/plans/2026-06-10-cross-bank-public-stock-option-negotiation.md`):
+A-5 (our buyer couldn't bid off a peer's `/public-stock`) was implemented as a feature:
 each refresh ingests peer `/public-stock` into biddable `sell_initiated` "shell" `OTCOffer`
 rows (`has_preset_terms=false`, buyer-negotiated terms), surfaced through the existing
 list/bid routes; bid currency derives from the bidder's bound account.
@@ -195,7 +193,7 @@ when Banka 4 *forms* the exercise TX, i.e. Direction 1 where Banka 4 is the buye
 ### Peer-registration gotchas (operator notes)
 - `bank_code` MUST be the 3-digit routing code (`"444"`), not a friendly name — our outbound resolves peers by the account prefix.
 - The real hosted Banka 4 is `https://banka-4.radenkovic.rs/interbank-service` (root, no trailing `/interbank`); the host `banka-4.radenko.rs` in their old notes is dead.
-- Shared API key is **`REMOVED_PEER_TOKEN`** (not `REMOVED_PEER_TOKEN`); a wrong key returns 401 which the peer-liveness probe surfaces as "unavailable."
+- Shared API key is **`<shared token>`**; a wrong key returns 401 which the peer-liveness probe surfaces as "unavailable."
 
 ## G. Unified options-as-stock model (2026-06-11, `3.0.0`) — supersedes the `/public-option-offers` extension
 

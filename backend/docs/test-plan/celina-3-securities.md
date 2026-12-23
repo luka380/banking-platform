@@ -9,7 +9,7 @@
 > option exercise), dividends, capital-gains tax, recurring orders (DCA),
 > watchlist, and price alerts.
 >
-> Sources of truth: `docs/bank-requirements/Celina 3 2026.docx.md`;
+> Sources of truth: the "Celina 3 2026" course document (not in this repository);
 > `docs/api/REST_API_v3.md` §25–33, §40, §42, §43, §45, §51;
 > `docs/Specification.md` §17/§18/§20/§21; api-gateway handlers
 > (`stock_order_handler.go`, `securities_handler.go`, `stock_exchange_handler.go`,
@@ -22,7 +22,7 @@
 
 ## Conventions used in this file
 
-- Template per `docs/superpowers/specs/2026-06-07-comprehensive-test-plan-design.md` §4.
+- Template per [`00-setup-and-conventions.md`](./00-setup-and-conventions.md).
 - ID scheme `TC-C3-<AREA>-<nnn>`; actor variants get `a/b/c` suffixes.
 - Standard error codes: `validation_error`/400, `unauthorized`/401,
   `forbidden`/403, `not_found`/404, `conflict`/409, `business_rule_violation`/409,

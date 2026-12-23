@@ -200,7 +200,7 @@ Summary of problems:
       No call to exchange-service.Convert anywhere in the buy/sell path.
 
   4g. No saga log is used for cross-service order fills.
-      CLAUDE.md §"Cross-Service Operations (Saga Pattern)" mandates that
+      The project's saga rule mandates that
       multi-service business operations record each step in a saga log
       and use compensating transactions on failure. transaction-service
       follows this pattern; stock-service does not have a saga_logs table
@@ -214,8 +214,8 @@ Summary of problems:
       goroutine with no error handling after the txn + fill code path.
       If ProcessBuyFill failed (see 4b) the order_filled event still goes
       out, telling downstream consumers (tax-service, notifications,
-      portfolio views) that a trade settled when in fact it didn't. CLAUDE.md
-      also mandates "Kafka events MUST be published AFTER the DB
+      portfolio views) that a trade settled when in fact it didn't. The
+      project rules also mandate "Kafka events MUST be published AFTER the DB
       transaction commits" — the commit here is the txn write, not the
       whole fill, so the current behaviour is wrong even without 3b.
 
@@ -315,8 +315,8 @@ deliberately left as a TODO instead of being half-implemented.
    - The Celina spec describes the user-visible flow ("Klijent klikne
      Predlozi kontra ponudu") but does not lock the inter-bank wire
      contract. The four faculty banks must agree on the
-     counter / accept-intent payload shape and write it down in
-     docs/superpowers/refs/crossbank-otc-wire.md before any bank can
+     counter / accept-intent payload shape and write it down
+     before any bank can
      implement these handlers — a unilateral implementation would fail
      at HMAC + envelope validation on the receiving bank.
    - Until the wire shape is locked, both RPCs return
@@ -352,8 +352,7 @@ deliberately left as a TODO instead of being half-implemented.
      new EmailType enum value per topic. Outside the four OTC plans.
 
 5. Cross-bank OTC option BUYER taxation (resolution-month tax model, 2026-06-04)
-   - The options/premium tax extension (docs/superpowers/specs/
-     2026-06-04-options-premium-tax-design.md) taxes the OTC buyer at
+   - The options/premium tax extension taxes the OTC buyer at
      exercise on (market - strike) * qty - premium, and books a -premium
      loss at expiry. This is fully implemented for INTRA-bank OTC (the
      requirement's scenario) in otc_exercise_saga.go / otc_expiry_cron.go.

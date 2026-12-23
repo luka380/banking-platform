@@ -977,7 +977,7 @@ func (s *PortfolioService) GetCurrentPrice(listingID uint64) (decimal.Decimal, e
 }
 
 // GetHoldingByID returns the raw Holding row for the gRPC GetHolding
-// RPC. Used by api-gateway for the CLAUDE.md ownership pre-check
+// RPC. Used by api-gateway for the ownership pre-check
 // before mutating ops like ExerciseOption (Fix R5, 2026-05-16).
 // Returns ErrHoldingNotFound if missing.
 func (s *PortfolioService) GetHoldingByID(holdingID uint64) (*model.Holding, error) {

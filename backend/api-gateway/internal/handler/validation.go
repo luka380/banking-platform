@@ -181,8 +181,7 @@ func enforceOwnership(c *gin.Context, ownerID uint64) error {
 const bankSentinelOwnerID uint64 = 1_000_000_000
 
 // ResolveAndCheckAccount fetches the account and verifies it belongs to the
-// party the caller is acting as, per the Resource Ownership Verification
-// Requirement in CLAUDE.md:
+// party the caller is acting as, to verify resource ownership:
 //   - client principal       → account.owner_id == principal_id, not a bank account
 //   - employee, no on-behalf → account is a bank account (account_kind == "bank")
 //   - employee + on-behalf   → account.owner_id == onBehalfClientID

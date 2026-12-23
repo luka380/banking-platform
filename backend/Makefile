@@ -142,8 +142,7 @@ seed-otc-scenarios:
 
 # ---------------------------------------------------------------------------
 # CI: run the ENTIRE .github/workflows/ci.yml pipeline locally before finishing.
-# `make ci` must be green before any change is considered done (see CLAUDE.md
-# "Continuous Integration (CI) Requirement").
+# `make ci` must be green before any change is considered done.
 # ---------------------------------------------------------------------------
 
 # Auto-format every Go file in the repo.

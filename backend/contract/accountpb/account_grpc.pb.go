@@ -77,7 +77,7 @@ type AccountServiceClient interface {
 	PartialSettleReservation(ctx context.Context, in *PartialSettleReservationRequest, opts ...grpc.CallOption) (*PartialSettleReservationResponse, error)
 	GetReservation(ctx context.Context, in *GetReservationRequest, opts ...grpc.CallOption) (*GetReservationResponse, error)
 	// Credit-side reservation lifecycle for inter-bank inbound transfers
-	// (Spec 3 / docs/superpowers/specs/2026-04-24-interbank-2pc-transfers-design.md §4.3).
+	// (inter-bank 2PC transfers).
 	// idempotent
 	ReserveIncoming(ctx context.Context, in *ReserveIncomingRequest, opts ...grpc.CallOption) (*ReserveIncomingResponse, error)
 	// idempotent
@@ -409,7 +409,7 @@ type AccountServiceServer interface {
 	PartialSettleReservation(context.Context, *PartialSettleReservationRequest) (*PartialSettleReservationResponse, error)
 	GetReservation(context.Context, *GetReservationRequest) (*GetReservationResponse, error)
 	// Credit-side reservation lifecycle for inter-bank inbound transfers
-	// (Spec 3 / docs/superpowers/specs/2026-04-24-interbank-2pc-transfers-design.md §4.3).
+	// (inter-bank 2PC transfers).
 	// idempotent
 	ReserveIncoming(context.Context, *ReserveIncomingRequest) (*ReserveIncomingResponse, error)
 	// idempotent

@@ -76,7 +76,7 @@ func (r *FuturesRepository) UpsertByTicker(f *model.FuturesContract) error {
 
 // UpdatePriceByTicker updates only the price column for the futures contract with the given ticker.
 // Uses SkipHooks because Model(&FuturesContract{}) creates a zero-value struct; the BeforeUpdate
-// optimistic-lock hook would add WHERE version=0 and match nothing (see CLAUDE.md §3a).
+// optimistic-lock hook would add WHERE version=0 and match nothing.
 func (r *FuturesRepository) UpdatePriceByTicker(ticker string, price decimal.Decimal) error {
 	return r.db.Session(&gorm.Session{SkipHooks: true}).
 		Model(&model.FuturesContract{}).Where("ticker = ?", ticker).Update("price", price).Error

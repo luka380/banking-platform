@@ -1,7 +1,6 @@
 // Package service — OTCNegotiationService owns the per-bidder negotiation
 // chain lifecycle introduced by the OTC options marketplace refactor.
 //
-// Plan: docs/superpowers/plans/2026-05-16-otc-options-marketplace.md.
 // The headline guarantee is **first-accept-wins**: many bidders can each
 // open their own chain against the same OTCOffer listing, but only one
 // chain can ever transition to "accepted" — the winning Accept call locks
@@ -195,8 +194,7 @@ func (s *OTCNegotiationService) WithNotifier(n OTCNotifier) *OTCNegotiationServi
 // publishNotif is a best-effort notification publisher. A CLIENT recipient gets
 // a per-user "client"-scoped notification; a BANK recipient gets one on the
 // shared "employee" inbox (every bank employee sees it). Always returns
-// nil-equivalent — a failed publish must NEVER fail the business action
-// (CLAUDE.md Kafka rule).
+// nil-equivalent — a failed publish must NEVER fail the business action.
 func (s *OTCNegotiationService) publishNotif(
 	ctx context.Context,
 	recipientType model.OwnerType,
@@ -344,7 +342,7 @@ func (s *OTCNegotiationService) OpenNegotiation(ctx context.Context, in OpenNego
 		return nil, err
 	}
 	// Notify the listing's poster that a new bid landed. Best-effort,
-	// after-commit (CLAUDE.md Kafka rule).
+	// after-commit.
 	s.publishNotif(ctx,
 		parentSnapshot.InitiatorOwnerType, parentSnapshot.InitiatorOwnerID,
 		"OTC_OFFER_RECEIVED",
@@ -620,7 +618,7 @@ func (s *OTCNegotiationService) AcceptNegotiation(ctx context.Context, in Accept
 
 	// Persist the contract link on the winning negotiation row so the
 	// list endpoint can surface minted_contract_id. Versioned Save
-	// (CLAUDE.md optimistic-lock pattern). Best-effort — a failure here
+	// (optimistic lock). Best-effort — a failure here
 	// does NOT roll back the already-committed state TX or the minted
 	// contract; the contract exists, the user can still find it; the
 	// link field just stays nil until a future retry or background job

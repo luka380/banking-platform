@@ -1,6 +1,5 @@
 // Package model: ownership types for the owner_type/owner_id schema.
 //
-// Plan: docs/superpowers/plans/2026-04-27-owner-type-schema.md (Spec C, Task 4).
 // Replaces the (user_id, system_type) composite ownership pattern + the
 // BankSentinelUserID = 1_000_000_000 magic number with two explicit columns
 // per resource row: (owner_type, owner_id). owner_id is NULL iff

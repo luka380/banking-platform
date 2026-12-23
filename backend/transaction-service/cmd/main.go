@@ -63,7 +63,7 @@ func main() {
 		// outbound_peer_txs) moved to interbank-service (2026-06-07 cutover).
 		// They are no longer migrated here; existing rows in transaction_db are
 		// orphaned and may be dropped manually once peer_banks is migrated to
-		// interbank_db (see docs/superpowers/plans/2026-06-06-interbank-cutover.md).
+		// interbank_db.
 		&cronreg.CronPauseState{},
 	); err != nil {
 		log.Fatalf("failed to migrate: %v", err)

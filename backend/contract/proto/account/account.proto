@@ -33,7 +33,7 @@ service AccountService {
   rpc GetReservation(GetReservationRequest) returns (GetReservationResponse);
 
   // Credit-side reservation lifecycle for inter-bank inbound transfers
-  // (Spec 3 / docs/superpowers/specs/2026-04-24-interbank-2pc-transfers-design.md §4.3).
+  // (inter-bank 2PC transfers).
   // idempotent
   rpc ReserveIncoming(ReserveIncomingRequest) returns (ReserveIncomingResponse);
   // idempotent

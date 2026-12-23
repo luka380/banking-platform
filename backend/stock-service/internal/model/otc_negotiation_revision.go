@@ -3,7 +3,6 @@
 // (BID) and increments per COUNTER. Final ACCEPT or REJECT writes one last
 // row.
 //
-// Plan: docs/superpowers/plans/2026-05-16-otc-options-marketplace.md §1.
 // Parallel to OTCOfferRevision but keyed on negotiation_id rather than
 // offer_id, so each bidder's chain has its own independent history.
 package model

@@ -683,8 +683,7 @@ func (e *PostingExecutor) Reserve(ctx context.Context, postings []contractsitx.I
 	// as an idempotent duplicate of the 1st and silently skips it, so that recipient
 	// is never credited (money lost at COMMIT). No current flow has >1 money credit
 	// per bank, so reject the shape up front rather than silently dropping a credit.
-	// (Full per-posting-keyed multi-credit support is a documented follow-up — see
-	// docs/superpowers/plans/2026-06-12-saga-weak-spots-fixes.md #4.)
+	// (Full per-posting-keyed multi-credit support is a possible follow-up.)
 	monasCredits, firstCreditIdx := 0, -1
 	for i := range postings {
 		p := postings[i]

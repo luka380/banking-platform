@@ -209,8 +209,7 @@ func TestTaxCollectionRepository_Ops(t *testing.T) {
 
 // TestListOwnersWithGains_ExcludesBankOwners verifies the Profit Banke
 // exemption: bank-owned capital gains (actuary trading on behalf of the bank)
-// must never be returned for tax collection. Spec
-// docs/superpowers/specs/2026-06-04-options-premium-tax-design.md §3.2.
+// must never be returned for tax collection.
 func TestListOwnersWithGains_ExcludesBankOwners(t *testing.T) {
 	db := newTestDB(t)
 	if err := db.AutoMigrate(&model.CapitalGain{}, &model.TaxCollection{}, &model.Holding{}); err != nil {

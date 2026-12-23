@@ -10,10 +10,10 @@ as both buyer and seller, find/fix any bug on any side.
 |---|---|---|
 | Our bank — bytenity | `https://project-exbanka.bytenity.com/instance1` | The URL the user gave me. Version 4.4.4. |
 | Our bank — vlupsic | `https://exbanka.vlupsic.dev/instance1` | **The deployment the peers actually call back to.** Version 4.4.4. SEPARATE DB from bytenity. |
-| bank4 (444) | `https://banka-4.radenkovic.rs` | protocol base `/interbank-service`; login `POST /user-service/api/auth/login`; user-side OTC `/interbank-service/api/peer-otc/*`. Client: REMOVED_PEER_LOGIN (= bank4 client id 3, the OPK seller). |
-| exbank3 (333) | `https://exbanka-3.radenkovic.rs` | protocol base `/exchange`; login `POST /api/v1/auth/client/login`. Client: REMOVED_PEER_LOGIN (client id 1). |
+| bank4 (444) | `https://banka-4.radenkovic.rs` | protocol base `/interbank-service`; login `POST /user-service/api/auth/login`; user-side OTC `/interbank-service/api/peer-otc/*`. Client: a seeded test client (= bank4 client id 3, the OPK seller). |
+| exbank3 (333) | `https://exbanka-3.radenkovic.rs` | protocol base `/exchange`; login `POST /api/v1/auth/client/login`. Client: a seeded test client (client id 1). |
 
-Peer API keys (shared, sent as `X-Api-Key`): bank4 = `REMOVED_PEER_TOKEN`, REMOVED_PEER_TOKEN.
+Peer API keys (shared, sent as `X-Api-Key`): bank4 = `<shared token>`, exbank3 = `<shared token>`.
 
 ## ★ CRITICAL FINDING #1 — deployment/DB split breaks cross-bank callbacks (NOT a code bug)
 
@@ -44,7 +44,7 @@ with different DBs cannot both interoperate with a peer that points at only one 
 Note: the accept handler's lookup `GetRemoteNegByRoutingAndNative(peerRoutingForCode(peerBankCode), id)`
 is CORRECT — the mirror's `routing_number` is always the *peer's* routing in both hosting
 directions (confirmed in `CreateNegotiation`, line ~553, and the outbound `otc_negotiation_remote.go`),
-and `peerBankCode` resolves correctly (`X-Api-Key: REMOVED_PEER_TOKEN` → 444). Using the path
+and `peerBankCode` resolves correctly (`X-Api-Key: <shared token>` → 444). Using the path
 `rid` instead would BREAK the we-host direction. No change needed.
 
 ## ✅ VERIFIED WORKING — full cross-bank BUYER lifecycle (we = buyer, bank4 = seller)

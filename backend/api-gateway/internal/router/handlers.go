@@ -94,8 +94,7 @@ type Deps struct {
 	// OwnBankCode is the 3-digit bank prefix used by PeerTxDispatcherHandler
 	// to distinguish intra-bank receivers from foreign-bank ones. Foreign-
 	// prefix receivers dispatch to PeerTxService.InitiateOutboundTx
-	// (Phase 3 Task 11 of the SI-TX refactor; see docs/superpowers/specs/
-	// 2026-04-29-celina5-sitx-refactor-design.md).
+	// (Phase 3 Task 11 of the SI-TX refactor).
 	OwnBankCode string
 
 	// OwnBankName is the human-readable display name surfaced by the

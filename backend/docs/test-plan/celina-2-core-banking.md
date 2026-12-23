@@ -5,7 +5,7 @@
 > recipes, the test-case template, the verification fast-path, the gRPC→HTTP error-code table,
 > and how to read balances / scan Kafka. This file does not repeat them.
 
-**Scope (requirements: `Celina 2 2026.docx.md`; spec: `Specification.md` §17/§18/§20/§21;
+**Scope (requirements: "Celina 2 2026" (course document); spec: `Specification.md` §17/§18/§20/§21;
 routes: `REST_API_v3.md` §5–§19):**
 
 - **Accounts** — tekući (RSD-only) & devizni (EUR/CHF/USD/GBP/JPY/CAD/AUD); lični vs poslovni;
@@ -277,7 +277,7 @@ Default seeded rules stack: 0.1% for amount ≥1000 **and** 5% for amount ≥500
 - **Expected:** `409 business_rule_violation` ("Nedovoljno sredstava" / insufficient funds). side-effects: no balance change; payment ends `failed` (no partial debit).
 
 #### TC-C2-PAY-006 · Wrong-owner source account (NEGATIVE, ownership)
-- **Feature:** Resource ownership · **Spec:** CLAUDE.md Resource Ownership; §21 ownership · **Existing test:** —
+- **Feature:** Resource ownership · **Spec:** Resource ownership; §21 ownership · **Existing test:** —
 - **Actor:** client B
 - **Request:** `POST /api/v3/me/payments` with `from_account_number` belonging to client A
 - **Expected:** `403 forbidden` (or `404 not_found` to avoid leaking). side-effects: none.
@@ -682,7 +682,7 @@ housing ∈ {60,120,180,240,300,360}. Interest = `InterestRateTier`(fixed or var
 
 ---
 
-## M. Defense-flow end-to-end scenarios (Provere — `Banka 2025 - odbrana flow.docx.md` §2)
+## M. Defense-flow end-to-end scenarios (Provere — "Banka 2025 - odbrana flow" (course document) §2)
 
 Each chains the relevant TCs above into one named must-pass grading flow.
 

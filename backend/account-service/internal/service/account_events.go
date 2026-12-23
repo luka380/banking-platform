@@ -45,7 +45,7 @@ type clientReplicaReader interface {
 }
 
 // WithEvents wires the Kafka producer so the service publishes its domain events
-// itself (per CLAUDE.md, events are published from the service layer, not the
+// itself (events are published from the service layer, not the
 // handler). No-op publishing when nil. Returns the service for chaining.
 func (s *AccountService) WithEvents(p eventPublisher) *AccountService {
 	s.events = p

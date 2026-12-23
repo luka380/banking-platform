@@ -3,7 +3,6 @@
 // Refresher (which serves the stocks marketplace) but with the option-
 // specific shape: strike + premium + settlement_date + direction.
 //
-// Plan: docs/superpowers/plans/2026-05-16-otc-options-cross-bank.md.
 // The cache is consumed by OTCHandler.ListUnifiedOptionOffers, exposed
 // to the gateway as GET /api/v3/otc/options.
 //

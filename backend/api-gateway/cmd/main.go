@@ -242,8 +242,7 @@ func main() {
 	// /api/v3/me/transfers. Intra-bank receivers delegate to
 	// TransactionHandler; foreign-prefix receivers dispatch to
 	// PeerTxService.InitiateOutboundTx and return 202 Accepted with a
-	// poll URL. See docs/superpowers/specs/2026-04-29-celina5-sitx-
-	// refactor-design.md.
+	// poll URL.
 
 	// Cross-bank SI-TX clients (2026-06-07 cutover): interbank-service is now
 	// THE backend for the whole /cross-bank-protocol surface. PeerTx (2PC),

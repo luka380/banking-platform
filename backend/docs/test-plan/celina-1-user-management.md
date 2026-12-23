@@ -6,7 +6,7 @@ the brute-force lockout boundary, password reset, account activation, employee C
 and the access/refresh-token lifecycle (refresh, logout, revoke-session, revoke-all,
 session list, login history).
 
-**Spec references.** Celina 1 `docs/bank-requirements/Celina 1 2026.docx.md` (whole document);
+**Spec references.** The "Celina 1 2026" course document (not in this repository);
 `docs/Specification.md` §6 (auth/roles/permissions), §17 (routes), §18 (entities:
 `Account`, `AccountLock`, `LoginAttempt`, `Employee`, `Client`), §20 (enums), §21
 (business rules, line 2513: "5 failed login attempts → 30-min lockout");
@@ -15,8 +15,8 @@ session list, login history).
 service logic `auth-service/internal/service/{auth_service,auth_account}.go`,
 `auth-service/internal/repository/login_attempt_repository.go`,
 `user-service/internal/service/{employee_service,jmbg_validator}.go`.
-Defense flows: `Banka 2025 - odbrana flow.docx.md` §1 (Provera 1, Provera 2).
-E2E seeds: `Banka 2025 - E2E testovi.docx.md` (Feature: Autentifikacija korisnika; Feature: Kreiranje i upravljanje zaposlenima).
+Defense flows: "Banka 2025 - odbrana flow" (course document) §1 (Provera 1, Provera 2).
+E2E seeds: "Banka 2025 - E2E testovi" (course document) (Feature: Autentifikacija korisnika; Feature: Kreiranje i upravljanje zaposlenima).
 
 All routes are under `http://localhost:8080/api/v3`. Error envelope is
 `{"error":{"code","message","details?}}`. Standard error codes used below:

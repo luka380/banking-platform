@@ -126,13 +126,8 @@ cross-bank) is still recommended before relying on the full plan; record results
 
 ## Source of truth
 
-This plan is generated from the design spec — read it for the coverage methodology,
-the per-Celina scope checklist, and the accuracy/non-duplication rules:
-
-**[`docs/superpowers/specs/2026-06-07-comprehensive-test-plan-design.md`](../superpowers/specs/2026-06-07-comprehensive-test-plan-design.md)**
-
-Implementation plan (tasks/steps):
-[`docs/superpowers/plans/2026-06-07-comprehensive-test-plan.md`](../superpowers/plans/2026-06-07-comprehensive-test-plan.md).
+The requirements come from the course documents (Celina 1–5, `TODO_final.pdf`, `SAGA.pdf` and the
+test/defense documents). They belong to the university and are not part of this repository.
 Endpoint/entity/enum/rule references throughout point at `docs/api/REST_API_v3.md` and
 `docs/Specification.md` (§17 routes, §18 entities, §20 enums, §21 business rules,
 §14 error mapping, §6 auth/roles/permissions).

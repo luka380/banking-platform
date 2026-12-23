@@ -125,8 +125,7 @@ func (r *OptionRepository) DeleteExpiredBefore(cutoff time.Time) (int64, error) 
 
 // SetListingID sets the option.listing_id for a single row. Uses SkipHooks
 // because (a) the Option.BeforeUpdate optimistic-lock hook would add a
-// version-zero WHERE clause to this plain Updates() call (see CLAUDE.md
-// "NEVER use db.Model(&MyModel{}).Updates(map...) on a versioned model"),
+// version-zero WHERE clause to this plain Updates() call,
 // silently updating zero rows, and (b) this is an authoritative one-way
 // link attachment invoked from the seed/option-generation path where
 // version-race conflicts are not meaningful.

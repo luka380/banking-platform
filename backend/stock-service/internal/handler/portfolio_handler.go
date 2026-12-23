@@ -150,7 +150,7 @@ func (h *PortfolioHandler) GetPortfolioSummary(ctx context.Context, req *pb.GetP
 }
 
 // GetHolding returns a single Holding row plus its owner pair so the
-// gateway can perform the CLAUDE.md ownership pre-check before mutating
+// gateway can perform the ownership pre-check before mutating
 // ops. (Fix R5, 2026-05-16.)
 func (h *PortfolioHandler) GetHolding(ctx context.Context, req *pb.GetHoldingRequest) (*pb.HoldingWithOwner, error) {
 	if req.GetId() == 0 {

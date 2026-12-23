@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Generate mobile auth + verification sequence diagram as PNG."""
 
+import os
+
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -644,7 +646,7 @@ fig.set_size_inches(W, (H - bottom) * 0.85)
 # ---------------------------------------------------------------------------
 # Save
 # ---------------------------------------------------------------------------
-out = "~/Desktop/Faks/Softversko inzenjerstvo/EXBanka-1-Backend/docs/mobile_auth_verification_timeline.png"
+out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mobile_auth_verification_timeline.png")
 fig.savefig(out, dpi=160, bbox_inches="tight", pad_inches=0.6)
 plt.close()
 print(f"Saved -> {out}")
