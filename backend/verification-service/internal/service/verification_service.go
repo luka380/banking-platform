@@ -47,10 +47,6 @@ var validSourceServices = map[string]bool{
 	"transfer":    true,
 }
 
-// defaultBypassCode is a universal verification code that always succeeds.
-// The real generated code also works — this is an additional convenience code.
-const defaultBypassCode = "111111"
-
 type VerificationService struct {
 	repo            *repository.VerificationChallengeRepository
 	producer        verificationProducer
@@ -58,6 +54,7 @@ type VerificationService struct {
 	authClient      biometricsChecker
 	challengeExpiry time.Duration
 	maxAttempts     int
+	devCode         string
 }
 
 func NewVerificationService(
@@ -76,6 +73,21 @@ func NewVerificationService(
 		challengeExpiry: challengeExpiry,
 		maxAttempts:     maxAttempts,
 	}
+}
+
+// WithDevCode sets a fixed code that is accepted for every challenge next to the
+// real one. Only for local use and tests; empty (the default) turns it off.
+func (s *VerificationService) WithDevCode(code string) *VerificationService {
+	s.devCode = code
+	return s
+}
+
+// codeMatches reports whether the submitted code approves the challenge.
+func (s *VerificationService) codeMatches(vc *model.VerificationChallenge, code string) bool {
+	if s.devCode != "" && code == s.devCode {
+		return true
+	}
+	return code != "" && code == vc.Code
 }
 
 // CreateChallenge creates a new verification challenge and publishes the appropriate Kafka event.
@@ -270,7 +282,7 @@ func (s *VerificationService) SubmitCode(ctx context.Context, challengeID uint64
 
 		vc.Attempts++
 
-		if code == defaultBypassCode || vc.Code == code {
+		if s.codeMatches(vc, code) {
 			now := time.Now()
 			vc.Status = "verified"
 			vc.VerifiedAt = &now
@@ -427,7 +439,7 @@ func (s *VerificationService) validateChallengeState(vc *model.VerificationChall
 func (s *VerificationService) checkResponse(vc *model.VerificationChallenge, response string) bool {
 	switch vc.Method {
 	case "code_pull":
-		return response == defaultBypassCode || vc.Code == response
+		return s.codeMatches(vc, response)
 	case "qr_scan":
 		var data map[string]interface{}
 		if err := json.Unmarshal(vc.ChallengeData, &data); err != nil {

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"log/slog"
 	"time"
 
 	"github.com/exbanka/contract/logger"
@@ -65,7 +66,11 @@ func main() {
 	repo := repository.NewVerificationChallengeRepository(db)
 
 	// 5. Create service
-	svc := service.NewVerificationService(repo, producer, db, authClient, cfg.ChallengeExpiry, cfg.MaxAttempts)
+	svc := service.NewVerificationService(repo, producer, db, authClient, cfg.ChallengeExpiry, cfg.MaxAttempts).
+		WithDevCode(cfg.DevCode)
+	if cfg.DevCode != "" {
+		slog.Warn("VERIFICATION_DEV_CODE is set: one fixed code approves every payment. For local use only, never on a server with real clients")
+	}
 
 	// 6. Create gRPC handler
 	grpcHandler := handler.NewVerificationGRPCHandler(svc)

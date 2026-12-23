@@ -34,10 +34,10 @@ helpers in `test-app/workflows/helpers_test.go`; unit suites
 All routes are under `http://localhost:8080/api/v3`. Error envelope is
 `{"error":{"code","message","details?}}`. Standard error codes: `validation_error`/400,
 `unauthorized`/401, `forbidden`/403, `not_found`/404, `conflict`/409,
-`business_rule_violation`/409, `rate_limited`/429, `internal_error`/500. The universal
-bypass code is **`111111`** (`defaultBypassCode`, `verification_service.go:52`) — always
-verifies, in addition to the real generated 6-digit code; the workflow helpers use it so no
-Kafka scan is needed.
+`business_rule_violation`/409, `rate_limited`/429, `internal_error`/500. The
+bypass code is **`111111`**, set by `VERIFICATION_DEV_CODE` in the `.env` that
+`scripts/init-env.sh` writes. It verifies in addition to the real generated 6-digit code; the
+workflow helpers use it so no Kafka scan is needed. Without the variable only the real code works.
 
 ---
 

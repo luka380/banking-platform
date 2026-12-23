@@ -246,9 +246,9 @@ The following events create an in-app item but send **no email** (the requiremen
 - **Current:** Approximated by the biometric path only; there is no dedicated push-approve endpoint, and the mobile `ack` is delivery-only (not approval).
 - **TC:** TC-VERIF-080/081/082, TC-MOBILE-023. **Build:** a push-approve action with a 5-minute expiry.
 
-### 7.7 A fixed code passes every verification — **DIVERGES** · P1 before any real use
-- **Current:** `111111` is accepted for every `code_pull` challenge (`defaultBypassCode` in verification-service). The integration tests and demos rely on it.
-- **Build:** switch it off outside development, for example with an environment variable.
+### 7.7 A fixed code passes every verification — ✅ **FIXED (2026-12-23)** · was P1
+- **Was:** `111111` was accepted for every `code_pull` challenge, on every installation.
+- **Fix:** the fixed code is off. It works only when `VERIFICATION_DEV_CODE` sets it, and verification-service then logs a warning at start. `scripts/init-env.sh` sets it for local use and the integration tests; compose defaults to empty and the Helm charts do not set it. Tests: `verification-service ... TestSubmitCode_DevCodeIsOffByDefault`, `TestSubmitCode_DevCode_Verifies`.
 
 ### 7.8 A payment to another bank needs no verification code — **MISSING** · P1 (security)
 - **Wants:** Every payment is confirmed with a code. (Celina 2 "Verifikacioni kod".)
@@ -275,13 +275,13 @@ The following events create an in-app item but send **no email** (the requiremen
 
 ## Summary
 
-Fixed since this list was written: 2.1, 3.4, 4.2, 4.4, 7.2.
+Fixed since this list was written: 2.1, 3.4, 4.2, 4.4, 7.2, 7.7.
 
 Size is the estimated work: **S** up to a day, **M** a few days, **L** more than a week.
 
 | Priority | S | M | L |
 |---|---|---|---|
-| **P1** (defense / money / security) | 1.1, 4.1, 7.7 | 3.1, 4.3, 7.8 | 6.1 |
+| **P1** (defense / money / security) | 1.1, 4.1 | 3.1, 4.3, 7.8 | 6.1 |
 | **P2** | 1.2, 1.3, 2.2, 3.2, 4.8, 5.2, 5.3, 7.1, 7.3 | 1.4, 1.5, 1.6, 4.5, 4.7, 4.9, 5.1, 6.2, 7.5 | 3.3, 7.4 |
 | **P3** | 2.3, 2.4, 2.5, 4.6, 5.4, 6.3, 6.4 | 7.6, 8.1, 8.2 | |
 

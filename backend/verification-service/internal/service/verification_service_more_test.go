@@ -215,7 +215,7 @@ func TestSubmitCode_CorrectCode_PublishesVerified(t *testing.T) {
 	assert.Equal(t, "code_pull", prod.verifiedCalls[0].Method)
 }
 
-func TestSubmitCode_BypassCode_Verifies(t *testing.T) {
+func TestSubmitCode_DevCode_Verifies(t *testing.T) {
 	prod := &stubProducer{}
 	svc, db := newServiceWithStubs(t, prod, nil)
 
@@ -231,11 +231,34 @@ func TestSubmitCode_BypassCode_Verifies(t *testing.T) {
 		Version:       1,
 	})
 
-	success, remaining, err := svc.SubmitCode(context.Background(), vc.ID, defaultBypassCode)
+	success, remaining, err := svc.WithDevCode("111111").SubmitCode(context.Background(), vc.ID, "111111")
 	require.NoError(t, err)
 	assert.True(t, success)
 	assert.Equal(t, 2, remaining)
 	require.Len(t, prod.verifiedCalls, 1)
+}
+
+func TestSubmitCode_DevCodeIsOffByDefault(t *testing.T) {
+	prod := &stubProducer{}
+	svc, db := newServiceWithStubs(t, prod, nil)
+
+	vc := seedChallenge(t, db, &model.VerificationChallenge{
+		UserID:        1,
+		SourceService: "payment",
+		SourceID:      1,
+		Method:        "code_pull",
+		Code:          "999999",
+		ChallengeData: datatypes.JSON([]byte("{}")),
+		Status:        "pending",
+		ExpiresAt:     time.Now().Add(5 * time.Minute),
+		Version:       1,
+	})
+
+	success, remaining, err := svc.SubmitCode(context.Background(), vc.ID, "111111")
+	require.NoError(t, err)
+	assert.False(t, success)
+	assert.Equal(t, 2, remaining, "it counts as a wrong code")
+	assert.Empty(t, prod.verifiedCalls)
 }
 
 func TestSubmitCode_WrongCode_DecrementsRemaining(t *testing.T) {

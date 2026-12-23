@@ -12,13 +12,16 @@ func TestLoadDefaults(t *testing.T) {
 		"VERIFICATION_DB_HOST", "VERIFICATION_DB_PORT", "VERIFICATION_DB_USER",
 		"VERIFICATION_DB_PASSWORD", "VERIFICATION_DB_NAME", "VERIFICATION_DB_SSLMODE",
 		"VERIFICATION_GRPC_ADDR", "KAFKA_BROKERS", "VERIFICATION_CHALLENGE_EXPIRY",
-		"VERIFICATION_MAX_ATTEMPTS", "METRICS_PORT", "AUTH_GRPC_ADDR",
+		"VERIFICATION_MAX_ATTEMPTS", "METRICS_PORT", "AUTH_GRPC_ADDR", "VERIFICATION_DEV_CODE",
 	} {
 		_ = os.Unsetenv(k)
 	}
 	cfg := Load()
 	if cfg.DBHost != "localhost" || cfg.DBPort != "5441" {
 		t.Fatalf("defaults wrong: %+v", cfg)
+	}
+	if cfg.DevCode != "" {
+		t.Fatal("the development code must be off unless it is configured")
 	}
 	if cfg.ChallengeExpiry != 5*time.Minute || cfg.MaxAttempts != 3 {
 		t.Fatalf("expiry/attempts: %v %d", cfg.ChallengeExpiry, cfg.MaxAttempts)
@@ -29,7 +32,11 @@ func TestLoadOverrides(t *testing.T) {
 	t.Setenv("VERIFICATION_CHALLENGE_EXPIRY", "30s")
 	t.Setenv("VERIFICATION_MAX_ATTEMPTS", "7")
 	t.Setenv("VERIFICATION_DB_HOST", "h")
+	t.Setenv("VERIFICATION_DEV_CODE", "111111")
 	cfg := Load()
+	if cfg.DevCode != "111111" {
+		t.Fatalf("dev code: %q", cfg.DevCode)
+	}
 	if cfg.ChallengeExpiry != 30*time.Second || cfg.MaxAttempts != 7 || cfg.DBHost != "h" {
 		t.Fatalf("override: %+v", cfg)
 	}

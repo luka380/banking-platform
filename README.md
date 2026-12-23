@@ -116,8 +116,9 @@ It does not build the iOS app.
 
 ## Limits
 
-- This is a university project, not a certified bank. Before any real use, remove the fixed
-  verification code `111111`.
+- This is a university project, not a certified bank. `scripts/init-env.sh` prepares it for local use:
+  it sets `VERIFICATION_DEV_CODE`, a fixed code that approves every payment. Leave that variable empty
+  anywhere else.
 - Payments to another bank start without a verification code.
 - A payment inside the bank needs both accounts in the same currency. Transfers between a client's own accounts
   convert.

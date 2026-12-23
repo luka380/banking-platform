@@ -2005,7 +2005,7 @@ SourceID(uint64), Method(code_pull|email; qr_scan and number_match planned but n
 Code(6-digit), ChallengeData(JSONB), Status(pending|verified|expired|failed),
 Attempts(max 3), ExpiresAt(5min), VerifiedAt(nullable), DeviceID(nullable),
 Version(int64), CreatedAt, UpdatedAt
-Note: Code "111111" is accepted as a universal bypass code for development convenience.
+Note: when VERIFICATION_DEV_CODE is set (local use only), that code is accepted for every challenge next to the real one.
 ```
 
 ### Notification Service (notification_db)

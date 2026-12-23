@@ -270,7 +270,7 @@ Payments, transfers, and OTC exercises are gated by a verification challenge. Tw
   not the verification mechanism itself. In a TC, set **Verification:** `fast-path`.
 - **Full-flow (clients & any actor without `verification.skip`):** the client must
   request a challenge, receive the code, submit it, then execute. In tests, `code_pull`
-  challenges accept the universal **bypass code `"111111"`** (no Kafka/mobile-inbox
+  challenges accept the **bypass code `"111111"`** set by `VERIFICATION_DEV_CODE` (no Kafka/mobile-inbox
   round-trip needed for the code itself). The minimal sequence (helpers in
   `helpers_test.go`):
 

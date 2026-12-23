@@ -21,6 +21,10 @@ type Config struct {
 	MaxAttempts     int
 	MetricsPort     string
 	AuthGRPCAddr    string
+
+	// DevCode is accepted for every challenge when it is set. Never set it on a
+	// server that real clients use.
+	DevCode string
 }
 
 func Load() *Config {
@@ -51,6 +55,7 @@ func Load() *Config {
 		MaxAttempts:     maxAttempts,
 		MetricsPort:     getEnv("METRICS_PORT", "9111"),
 		AuthGRPCAddr:    getEnv("AUTH_GRPC_ADDR", "localhost:50051"),
+		DevCode:         os.Getenv("VERIFICATION_DEV_CODE"),
 	}
 }
 

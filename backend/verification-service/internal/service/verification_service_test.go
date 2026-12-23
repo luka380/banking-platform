@@ -114,13 +114,19 @@ func TestCheckResponse_CodePull_WrongCode(t *testing.T) {
 	assert.False(t, svc.checkResponse(vc, "999999"))
 }
 
-func TestCheckResponse_CodePull_BypassCode(t *testing.T) {
+func TestCheckResponse_CodePull_DevCode(t *testing.T) {
 	svc, _ := setupTestVerificationService(t)
 	vc := &model.VerificationChallenge{
 		Method: "code_pull",
 		Code:   "482957",
 	}
+	assert.False(t, svc.checkResponse(vc, "111111"), "off unless configured")
+	assert.False(t, svc.checkResponse(vc, ""))
+
+	svc.WithDevCode("111111")
 	assert.True(t, svc.checkResponse(vc, "111111"))
+	assert.True(t, svc.checkResponse(vc, "482957"), "the real code still works")
+	assert.False(t, svc.checkResponse(vc, ""))
 }
 
 func TestCheckResponse_QRScan_CorrectToken(t *testing.T) {
