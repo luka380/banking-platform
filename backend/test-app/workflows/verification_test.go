@@ -187,3 +187,48 @@ func TestVerification_AckEndpointRequiresMobileAuth(t *testing.T) {
 		t.Fatalf("expected 403 for non-mobile token on ACK endpoint, got %d", resp.StatusCode)
 	}
 }
+
+// TestVerification_OnlyTheOwnerCanSubmit: another client, in the browser or on a
+// phone, can neither read a challenge nor use up its attempts.
+func TestVerification_OnlyTheOwnerCanSubmit(t *testing.T) {
+	adminC := loginAsAdmin(t)
+	_, fromAcct, ownerC, _ := setupActivatedClient(t, adminC)
+	_, toAcct, strangerC, strangerPhone, _ := setupMobileDevice(t, adminC)
+
+	payResp, err := ownerC.POST("/api/v3/me/payments", map[string]interface{}{
+		"from_account_number": fromAcct, "to_account_number": toAcct, "amount": 100, "payment_purpose": "ownership",
+	})
+	if err != nil {
+		t.Fatalf("create payment: %v", err)
+	}
+	helpers.RequireStatus(t, payResp, 201)
+	challengeID, code := createChallengeOnly(t, ownerC, "payment", int(helpers.GetNumberField(t, payResp, "id")))
+
+	for i := 0; i < 3; i++ {
+		resp, err := strangerC.POST(fmt.Sprintf("/api/v3/verifications/%d/code", challengeID), map[string]interface{}{"code": "000000"})
+		if err != nil {
+			t.Fatalf("stranger submits: %v", err)
+		}
+		helpers.RequireStatus(t, resp, 404)
+	}
+	resp, err := strangerPhone.SignedPOST(fmt.Sprintf("/api/v3/mobile/verifications/%d/submit", challengeID), map[string]interface{}{"response": code})
+	if err != nil {
+		t.Fatalf("stranger submits from a phone: %v", err)
+	}
+	helpers.RequireStatus(t, resp, 404)
+	resp, err = strangerC.GET(fmt.Sprintf("/api/v3/verifications/%d/status", challengeID))
+	if err != nil {
+		t.Fatalf("stranger reads status: %v", err)
+	}
+	helpers.RequireStatus(t, resp, 404)
+
+	submitVerificationCode(t, ownerC, challengeID, code)
+	statusResp, err := ownerC.GET(fmt.Sprintf("/api/v3/verifications/%d/status", challengeID))
+	if err != nil {
+		t.Fatalf("owner reads status: %v", err)
+	}
+	helpers.RequireStatus(t, statusResp, 200)
+	if got := helpers.GetStringField(t, statusResp, "status"); got != "verified" {
+		t.Fatalf("status = %q, want verified", got)
+	}
+}

@@ -47,6 +47,15 @@ func main() {
 		}
 	}
 
+	// Columns added after the table was first created.
+	for _, field := range []string{"UserType"} {
+		if !db.Migrator().HasColumn(&model.VerificationChallenge{}, field) {
+			if err := db.Migrator().AddColumn(&model.VerificationChallenge{}, field); err != nil {
+				log.Fatalf("failed to add column %s: %v", field, err)
+			}
+		}
+	}
+
 	// 3. Create Kafka producer
 	producer := kafkaprod.NewProducer(cfg.KafkaBrokers)
 	defer producer.Close()

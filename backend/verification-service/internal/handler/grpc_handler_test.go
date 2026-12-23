@@ -38,7 +38,7 @@ type stubService struct {
 func (s *stubService) CreateChallenge(ctx context.Context, userID uint64, src string, srcID uint64, method string, deviceID string) (*model.VerificationChallenge, error) {
 	return s.createFn(ctx, userID, src, srcID, method, deviceID)
 }
-func (s *stubService) GetChallengeStatus(challengeID uint64) (*model.VerificationChallenge, error) {
+func (s *stubService) GetChallengeStatus(_ context.Context, challengeID uint64) (*model.VerificationChallenge, error) {
 	return s.statusFn(challengeID)
 }
 func (s *stubService) GetPendingChallenge(userID uint64) (*model.VerificationChallenge, error) {

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	authpb "github.com/exbanka/contract/authpb"
+	"github.com/exbanka/contract/identity"
 	kafkamsg "github.com/exbanka/contract/kafka"
 	shared "github.com/exbanka/contract/shared"
 	kafkaprod "github.com/exbanka/verification-service/internal/kafka"
@@ -118,6 +119,7 @@ func (s *VerificationService) CreateChallenge(ctx context.Context, userID uint64
 
 	vc := &model.VerificationChallenge{
 		UserID:        userID,
+		UserType:      identity.FromIncoming(ctx).PrincipalType,
 		SourceService: sourceService,
 		SourceID:      sourceID,
 		Method:        method,
@@ -156,11 +158,25 @@ func (s *VerificationService) CreateChallenge(ctx context.Context, userID uint64
 	return vc, nil
 }
 
-// GetChallengeStatus returns the current status of a challenge by ID.
-func (s *VerificationService) GetChallengeStatus(challengeID uint64) (*model.VerificationChallenge, error) {
+// ownedBy reports whether the challenge belongs to the caller. Calls from other
+// services carry no identity and are trusted.
+func ownedBy(ctx context.Context, vc *model.VerificationChallenge) bool {
+	caller := identity.FromIncoming(ctx)
+	if caller.IsService() {
+		return true
+	}
+	return uint64(caller.PrincipalID) == vc.UserID && (vc.UserType == "" || vc.UserType == caller.PrincipalType)
+}
+
+// GetChallengeStatus returns the current status of a challenge by ID. Somebody
+// else's challenge is reported as not found.
+func (s *VerificationService) GetChallengeStatus(ctx context.Context, challengeID uint64) (*model.VerificationChallenge, error) {
 	vc, err := s.repo.GetByID(challengeID)
 	if err != nil {
 		return nil, fmt.Errorf("challenge not found: %v: %w", err, ErrChallengeNotFound)
+	}
+	if !ownedBy(ctx, vc) {
+		return nil, ErrChallengeNotFound
 	}
 	return vc, nil
 }
@@ -181,6 +197,9 @@ func (s *VerificationService) SubmitVerification(ctx context.Context, challengeI
 		vc, err := s.repo.GetByIDForUpdate(tx, challengeID)
 		if err != nil {
 			return fmt.Errorf("challenge not found: %v: %w", err, ErrChallengeNotFound)
+		}
+		if !ownedBy(ctx, vc) {
+			return ErrChallengeNotFound
 		}
 
 		if err := s.validateChallengeState(vc); err != nil {
@@ -270,6 +289,9 @@ func (s *VerificationService) SubmitCode(ctx context.Context, challengeID uint64
 		vc, err := s.repo.GetByIDForUpdate(tx, challengeID)
 		if err != nil {
 			return fmt.Errorf("challenge not found: %v: %w", err, ErrChallengeNotFound)
+		}
+		if !ownedBy(ctx, vc) {
+			return ErrChallengeNotFound
 		}
 
 		if err := s.validateChallengeState(vc); err != nil {

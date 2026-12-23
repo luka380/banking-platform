@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	authpb "github.com/exbanka/contract/authpb"
+	"github.com/exbanka/contract/identity"
 )
 
 // MobileAuthMiddleware validates that the request comes from a registered mobile device.
@@ -53,6 +54,12 @@ func MobileAuthMiddleware(authClient authpb.AuthServiceClient) gin.HandlerFunc {
 		c.Set("permissions", resp.Permissions)
 		c.Set("device_type", resp.DeviceType)
 		c.Set("device_id", resp.DeviceId)
+
+		// The services check ownership by the identity in the request context.
+		c.Request = c.Request.WithContext(identity.Inject(c.Request.Context(), identity.Caller{
+			PrincipalType: resp.PrincipalType,
+			PrincipalID:   resp.PrincipalId,
+		}))
 
 		c.Next()
 	}

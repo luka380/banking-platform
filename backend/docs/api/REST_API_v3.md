@@ -4697,7 +4697,7 @@ Create a new verification challenge for a pending transaction.
 
 Poll the status of a verification challenge until `verified`.
 
-**Authentication:** Any JWT (AnyAuthMiddleware)
+**Authentication:** Any JWT (AnyAuthMiddleware). Only the owner of the challenge; anyone else gets `404`.
 
 **Path Parameters:**
 
@@ -4723,7 +4723,7 @@ Possible `status` values: `pending`, `verified`, `expired`, `failed`.
 
 Submit a verification code from the browser (for `code_pull` method).
 
-**Authentication:** Any JWT (AnyAuthMiddleware)
+**Authentication:** Any JWT (AnyAuthMiddleware). Only the owner of the challenge; anyone else gets `404`.
 
 **Path Parameters:**
 
@@ -4756,7 +4756,7 @@ Submit a verification code from the browser (for `code_pull` method).
 |---|---|
 | 200 | Code submission processed (check `success` field) |
 | 400 | Invalid challenge ID or missing code |
-| 404 | Challenge not found |
+| 404 | Challenge not found, or it belongs to someone else |
 | 409 | Challenge expired or max attempts exceeded |
 
 ---
@@ -4817,7 +4817,7 @@ Acknowledge a mobile inbox item, marking it as delivered. Acknowledged items no 
 
 Submit a verification response from the mobile app.
 
-**Authentication:** Mobile JWT + `X-Device-ID` + Device Signature
+**Authentication:** Mobile JWT + `X-Device-ID` + Device Signature. Only the owner of the challenge; anyone else gets `404`.
 
 **Path Parameters:**
 
@@ -4850,7 +4850,7 @@ Submit a verification response from the mobile app.
 |---|---|
 | 200 | Submission accepted (check `success` field) |
 | 400 | Invalid challenge ID or missing response |
-| 404 | Challenge not found |
+| 404 | Challenge not found, or it belongs to someone else |
 | 409 | Challenge expired or max attempts exceeded |
 
 ---

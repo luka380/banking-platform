@@ -53,7 +53,7 @@ The TCs below assert what the code actually does.
 | `verification_code` field | execute body carries `verification_code` | **vestigial** — transaction-service ignores it; only `challenge_id` is consulted | TC-VERIF-050/060 |
 | Failed challenge cancels the txn | `VerificationChallengeFailedMessage` "transaction-service consumes this to cancel the pending transaction" | **No service consumes `verification.challenge-*verified*`/`*-failed*`** (only `notification-service` consumes `challenge-created`). A failed/expired challenge leaves the payment in `pending_verification`; gating is synchronous at execute (`GetChallengeStatus`), not event-driven | TC-VERIF-041, TC-VERIF-053 |
 | Expiry publishes `challenge-failed{reason:"expired"}` | message documents `reason:"expired"` | **`ExpireOldChallenges` never publishes** — the sweep only flips `pending`→`expired` (`verification_service.go:400-410`, `repository.ExpireOld`). No event emitted on expiry | TC-VERIF-053 |
-| Code/QR submit ownership | — | `SubmitCode` (browser) and `SubmitVerification` (mobile) **do not check the caller owns the challenge**; only `VerifyByBiometric` checks `vc.UserID==userID`. Any authenticated caller can submit a code for any `challenge_id` | TC-VERIF-070 |
+| Code/QR submit ownership | — | Only the owner can submit a code or read the status; everyone else gets `404` | TC-VERIF-070 |
 | Quick Approve (push-approve) | TODO_final item 7: approve from push, 5-min window, all verifiable actions | **No dedicated push-approve endpoint.** The closest implemented "approve without typing a code" is biometric verify; the 5-min window is the challenge expiry. Quick Approve as a discrete feature is NO-ENDPOINT | TC-VERIF-080/081/082 |
 | `source_service` validation | gateway should validate | gateway does **not** `oneOf` it (only `binding:"required"`); the service rejects unknown values with `InvalidArgument`→400 | TC-VERIF-012 |
 
@@ -133,7 +133,7 @@ The TCs below assert what the code actually does.
 - **Actor:** client
 - **Preconditions:** challenge created (TC-VERIF-001).
 - **Request:** `GET /api/v3/verifications/<challengeID>/status`
-- **Expected:** `200` · before submit `{status:"pending", method:"code_pull", verified_at:null, expires_at}`; after a correct submit `{status:"verified", verified_at:<RFC3339>}` · side-effects: read-only. NOTE: no ownership check — any authenticated caller can poll any id (status-only leak; documented gap).
+- **Expected:** `200` · before submit `{status:"pending", method:"code_pull", verified_at:null, expires_at}`; after a correct submit `{status:"verified", verified_at:<RFC3339>}` · side-effects: read-only. Another user gets `404`.
 - **Negative siblings:** unknown id → 404 (TC-VERIF-051).
 
 #### TC-VERIF-031 · Browser submit correct/bypass code → verified (POSITIVE)
@@ -263,12 +263,12 @@ The TCs below assert what the code actually does.
 
 ## F. Ownership, device binding, biometric, QR — `TC-VERIF-07x`
 
-#### TC-VERIF-070 · Code submission has no caller-ownership check (NEGATIVE / adversarial GAP)
-- **Feature:** Verification — vlasništvo nad izazovom (browser submit) · **Spec:** `SubmitCode`/`SubmitVerification` take no `userID` — no ownership assertion · **Existing test:** —
+#### TC-VERIF-070 · Only the owner can submit a code (NEGATIVE / adversarial)
+- **Feature:** Verification — vlasništvo nad izazovom (browser submit) · **Spec:** `ownedBy` in verification-service · **Existing test:** test-app/workflows/verification_test.go::TestVerification_OnlyTheOwnerCanSubmit
 - **Actor:** client B (attacker), challenge belongs to client A
 - **Preconditions:** client A created challenge `X`; client B authenticated and knows/guesses `X`.
 - **Request:** `POST /api/v3/verifications/<X>/code` as client B · Body: `{"code":"111111"}`
-- **Expected (IMPLEMENTED):** `200` · `{success:true}` — B can verify A's challenge. This is a documented authorization gap: only `VerifyByBiometric` checks `vc.UserID==userID`. **Desired** behaviour is `403 forbidden`; the TC records the current (insecure) result so it is visible in the matrix.
+- **Expected:** `404` · A's attempts are not used up, and A can still submit the code. The same holds for a phone of B.
 - **Negative siblings:** biometric on another user's challenge → correctly 403 (TC-VERIF-073).
 
 #### TC-VERIF-071 · Mobile endpoints reject non-mobile (browser/client) token → 403 (NEGATIVE)
@@ -408,7 +408,7 @@ The verification challenge is only consulted by **transaction-service** (`Execut
 | Fast-path: execute without challenge_id → no verification | TC-VERIF-060 | — | NO-ENDPOINT |
 | verification.skip held by supervisor/admin (capability) | TC-VERIF-061 | — | partial |
 | verification.skip absent from basic/agent | TC-VERIF-062 | — | partial |
-| Code submit has no ownership check (adversarial GAP) | TC-VERIF-070 | — | partial |
+| Only the owner can submit a code | TC-VERIF-070 | verification_test.go::TestVerification_OnlyTheOwnerCanSubmit | covered |
 | Mobile endpoints reject non-mobile token → 403 | TC-VERIF-071 | verification_test.go::TestVerification_AckEndpointRequiresMobileAuth | covered |
 | Mobile submit from second device → device mismatch 409 | TC-VERIF-072 | grpc_handler_test.go::TestHandlerSubmitVerification_DeviceMismatch_FailedPrecondition | covered |
 | Biometric verify: success + ownership + biometrics-enabled | TC-VERIF-073 | grpc_handler_test.go::TestHandlerVerifyByBiometric_Success, ::_OwnershipDenied, ::_BiometricsDisabled | covered |

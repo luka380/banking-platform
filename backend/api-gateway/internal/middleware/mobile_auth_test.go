@@ -14,8 +14,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/metadata"
 
 	authpb "github.com/exbanka/contract/authpb"
+	"github.com/exbanka/contract/identity"
 )
 
 // mobileAuthClientStub overrides ValidateToken and ValidateDeviceSignature.
@@ -308,6 +310,12 @@ func TestMobileAuthMiddleware_ValidRequest_SetsContext(t *testing.T) {
 	r := gin.New()
 	r.Use(MobileAuthMiddleware(client))
 	r.GET("/mobile", func(c *gin.Context) {
+		// What the services receive: they check ownership by it.
+		md, _ := metadata.FromOutgoingContext(c.Request.Context())
+		caller := identity.FromIncoming(metadata.NewIncomingContext(c.Request.Context(), md))
+		assert.True(t, caller.IsClient())
+		assert.Equal(t, int64(42), caller.PrincipalID)
+
 		uid, _ := c.Get("principal_id")
 		deviceID, _ := c.Get("device_id")
 		deviceType, _ := c.Get("device_type")

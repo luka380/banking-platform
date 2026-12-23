@@ -16,7 +16,7 @@ import (
 // concrete service satisfies it.
 type verificationService interface {
 	CreateChallenge(ctx context.Context, userID uint64, sourceService string, sourceID uint64, method string, deviceID string) (*model.VerificationChallenge, error)
-	GetChallengeStatus(challengeID uint64) (*model.VerificationChallenge, error)
+	GetChallengeStatus(ctx context.Context, challengeID uint64) (*model.VerificationChallenge, error)
 	GetPendingChallenge(userID uint64) (*model.VerificationChallenge, error)
 	SubmitVerification(ctx context.Context, challengeID uint64, deviceID string, response string) (bool, int, string, error)
 	SubmitCode(ctx context.Context, challengeID uint64, code string) (bool, int, error)
@@ -72,7 +72,7 @@ func (h *VerificationGRPCHandler) CreateChallenge(ctx context.Context, req *pb.C
 }
 
 func (h *VerificationGRPCHandler) GetChallengeStatus(ctx context.Context, req *pb.GetChallengeStatusRequest) (*pb.GetChallengeStatusResponse, error) {
-	vc, err := h.svc.GetChallengeStatus(req.GetChallengeId())
+	vc, err := h.svc.GetChallengeStatus(ctx, req.GetChallengeId())
 	if err != nil {
 		return nil, err
 	}

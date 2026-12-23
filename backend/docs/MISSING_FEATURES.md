@@ -226,10 +226,11 @@ The following events create an in-app item but send **no email** (the requiremen
 - **Fix:** transaction-service asks every client for a matching challenge; the gateway refuses employees without the permission. Tests: `TestExecute_ClientNeedsOwnVerificationForThisTransaction`, `TestTx_ExecutePayment_EmployeeNeedsSkipPermission`.
 - **TC:** TC-VERIF-060/061/062.
 
-### 7.3 Challenge submission has no caller-ownership check — **DIVERGES** · P2 (security)
+### 7.3 Challenge submission has no caller-ownership check — ✅ **FIXED (2026-12-23)** · was P2 (security)
 - **Wants:** Only the challenge's owner can submit a response to it.
-- **Current:** Any logged-in user can submit a code for any challenge id. They cannot move money with it, but three wrong codes use up the owner's attempts.
-- **TC:** TC-VERIF-070. **Build:** bind the challenge to its principal and verify on submit.
+- **Was:** any logged-in user could submit a code for any challenge id, in the web app and from a phone, and use up the owner's attempts.
+- **Fix:** verification-service answers `404` to everyone but the owner, for submitting and for reading the status. The type of user is stored too, because the ids of clients and employees overlap. Tests: `verification-service ... TestChallenge_OnlyTheOwnerCanUseIt`, `TestVerification_OnlyTheOwnerCanSubmit`.
+- **TC:** TC-VERIF-070.
 
 ### 7.4 Only `code_pull` verification method works — **MISSING** · P2
 - **Wants:** Verification methods include `code_pull`, `qr_scan`, `number_match`, and `email`. (Spec enum `verification_method`.)
@@ -275,14 +276,14 @@ The following events create an in-app item but send **no email** (the requiremen
 
 ## Summary
 
-Fixed since this list was written: 2.1, 3.4, 4.2, 4.4, 7.2, 7.7.
+Fixed since this list was written: 2.1, 3.4, 4.2, 4.4, 7.2, 7.3, 7.7.
 
 Size is the estimated work: **S** up to a day, **M** a few days, **L** more than a week.
 
 | Priority | S | M | L |
 |---|---|---|---|
 | **P1** (defense / money / security) | 1.1, 4.1 | 3.1, 4.3, 7.8 | 6.1 |
-| **P2** | 1.2, 1.3, 2.2, 3.2, 4.8, 5.2, 5.3, 7.1, 7.3 | 1.4, 1.5, 1.6, 4.5, 4.7, 4.9, 5.1, 6.2, 7.5 | 3.3, 7.4 |
+| **P2** | 1.2, 1.3, 2.2, 3.2, 4.8, 5.2, 5.3, 7.1 | 1.4, 1.5, 1.6, 4.5, 4.7, 4.9, 5.1, 6.2, 7.5 | 3.3, 7.4 |
 | **P3** | 2.3, 2.4, 2.5, 4.6, 5.4, 6.3, 6.4 | 7.6, 8.1, 8.2 | |
 
 For the exhaustive non-`covered` list (including pure test-coverage gaps not repeated here), see [`docs/test-plan/coverage-matrix.md` → Gap list](./test-plan/coverage-matrix.md).

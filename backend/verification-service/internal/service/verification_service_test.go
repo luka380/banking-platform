@@ -291,7 +291,7 @@ func TestGetChallengeStatus_Found(t *testing.T) {
 		Version:       1,
 	})
 
-	vc, err := svc.GetChallengeStatus(created.ID)
+	vc, err := svc.GetChallengeStatus(context.Background(), created.ID)
 	require.NoError(t, err)
 	assert.Equal(t, created.ID, vc.ID)
 	assert.Equal(t, uint64(10), vc.UserID)
@@ -304,7 +304,7 @@ func TestGetChallengeStatus_Found(t *testing.T) {
 func TestGetChallengeStatus_NotFound(t *testing.T) {
 	svc, _ := setupTestVerificationService(t)
 
-	_, err := svc.GetChallengeStatus(999999)
+	_, err := svc.GetChallengeStatus(context.Background(), 999999)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "not found")
 }

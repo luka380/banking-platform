@@ -12,7 +12,8 @@ import (
 type VerificationChallenge struct {
 	ID            uint64         `gorm:"primaryKey;autoIncrement" json:"id"`
 	UserID        uint64         `gorm:"not null;index" json:"user_id"`
-	SourceService string         `gorm:"size:30;not null" json:"source_service"` // "transaction", "payment", "transfer"
+	UserType      string         `gorm:"size:10;not null;default:''" json:"user_type"` // "client" or "employee": their ids overlap; empty on old rows
+	SourceService string         `gorm:"size:30;not null" json:"source_service"`       // "transaction", "payment", "transfer"
 	SourceID      uint64         `gorm:"not null" json:"source_id"`
 	Method        string         `gorm:"size:20;not null" json:"method"` // "code_pull", "qr_scan", "number_match", "email"
 	Code          string         `gorm:"size:6;not null" json:"-"`       // 6-digit code (used for code_pull and email; internal for qr/number)
