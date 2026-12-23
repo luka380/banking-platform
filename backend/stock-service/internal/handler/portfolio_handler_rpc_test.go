@@ -161,11 +161,15 @@ func TestPortfolioHandler_GetPortfolioSummary_Success(t *testing.T) {
 	}
 }
 
-// hundredfold is an exchange where every currency is worth 100 RSD.
+// hundredfold is an exchange where every currency is worth 100 RSD. Like the
+// real one, it takes positive amounts only.
 type hundredfold struct{}
 
 func (hundredfold) Convert(_ context.Context, in *exchangepb.ConvertRequest) (*exchangepb.ConvertResponse, error) {
 	amount, err := decimal.NewFromString(in.Amount)
+	if err == nil && !amount.IsPositive() {
+		return nil, errors.New("amount must be positive")
+	}
 	return &exchangepb.ConvertResponse{ConvertedAmount: amount.Mul(decimal.NewFromInt(100)).String()}, err
 }
 

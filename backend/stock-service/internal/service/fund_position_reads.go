@@ -27,10 +27,14 @@ type PositionDTO struct {
 
 // toRSD converts an amount in a listing's currency to RSD through
 // exchange-service. If the rate is unavailable the amount is returned
-// unconverted, so a read never fails because of a missing rate.
+// unconverted, so a read never fails because of a missing rate. exchange-service
+// takes positive amounts only, so a loss is converted without its sign.
 func toRSD(ctx context.Context, exchange FundExchangeClient, amount decimal.Decimal, currency string) decimal.Decimal {
 	if currency == "" || currency == "RSD" || exchange == nil || amount.IsZero() {
 		return amount
+	}
+	if amount.IsNegative() {
+		return toRSD(ctx, exchange, amount.Neg(), currency).Neg()
 	}
 	resp, err := exchange.Convert(ctx, &exchangepb.ConvertRequest{
 		FromCurrency: currency,

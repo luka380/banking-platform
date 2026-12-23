@@ -151,3 +151,23 @@ func TestTaxService_ListUserTaxCollections_HasRows(t *testing.T) {
 		t.Errorf("got %d", len(rows))
 	}
 }
+
+func TestTaxService_GetUserGainsAndTax_LossIsConverted(t *testing.T) {
+	svc, mocks := buildTaxService()
+	now, uid := time.Now(), uint64(42)
+	if err := mocks.capitalGainRepo.Create(&model.CapitalGain{
+		OwnerType: model.OwnerClient, OwnerID: &uid, SecurityType: "stock", Ticker: "AAA", Quantity: 1,
+		TotalGain: decimal.NewFromInt(-4), Currency: "USD", AccountID: 100,
+		TaxYear: now.Year(), TaxMonth: int(now.Month()),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	mocks.exchangeClient.setRate("USD", "RSD", decimal.NewFromInt(100))
+	got, err := svc.GetUserGainsAndTax(model.OwnerClient, &uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := decimal.NewFromInt(-400); !got.RealizedGainLifetimeRSD.Equal(want) {
+		t.Errorf("a loss of 4 USD is %s RSD, got %s", want, got.RealizedGainLifetimeRSD)
+	}
+}

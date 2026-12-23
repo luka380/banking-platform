@@ -496,10 +496,15 @@ func (s *TaxService) convertToRSD(fromCurrency string, amount decimal.Decimal) (
 }
 
 // convertCurrency converts an amount between arbitrary currencies. A no-op
-// (returns amount unchanged) when from == to.
+// (returns amount unchanged) when from == to. exchange-service takes positive
+// amounts only, so a loss is converted without its sign.
 func (s *TaxService) convertCurrency(fromCurrency, toCurrency string, amount decimal.Decimal) (decimal.Decimal, error) {
 	if fromCurrency == toCurrency {
 		return amount, nil
+	}
+	if amount.IsNegative() {
+		converted, err := s.convertCurrency(fromCurrency, toCurrency, amount.Neg())
+		return converted.Neg(), err
 	}
 	resp, err := s.exchangeClient.Convert(context.Background(), &exchangepb.ConvertRequest{
 		FromCurrency: fromCurrency,

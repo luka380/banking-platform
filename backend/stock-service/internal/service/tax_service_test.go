@@ -8,6 +8,8 @@ import (
 
 	"github.com/shopspring/decimal"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	accountpb "github.com/exbanka/contract/accountpb"
 	exchangepb "github.com/exbanka/contract/exchangepb"
@@ -302,6 +304,9 @@ func (m *mockExchangeClient) Convert(_ context.Context, req *exchangepb.ConvertR
 		rate = decimal.NewFromInt(1)
 	}
 	amount, _ := decimal.NewFromString(req.Amount)
+	if !amount.IsPositive() { // like exchange-service
+		return nil, status.Error(codes.InvalidArgument, "amount must be positive")
+	}
 	converted := amount.Mul(rate)
 	return &exchangepb.ConvertResponse{
 		ConvertedAmount: converted.StringFixed(4),
