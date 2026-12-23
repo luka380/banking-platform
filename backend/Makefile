@@ -5,6 +5,9 @@
 CI_MODULES := contract api-gateway auth-service user-service notification-service client-service account-service card-service transaction-service credit-service exchange-service stock-service verification-service interbank-service seeder
 CI_SERVICES := api-gateway auth-service user-service notification-service client-service account-service card-service transaction-service credit-service exchange-service stock-service verification-service interbank-service seeder
 
+# Same version as in .github/workflows/ci.yml.
+GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+
 permissions:
 	go run ./tools/perm-codegen
 
@@ -112,7 +115,7 @@ test:
 lint:
 	@for dir in contract api-gateway auth-service user-service notification-service client-service account-service card-service transaction-service credit-service exchange-service stock-service verification-service seeder; do \
 		echo "=== $$dir ==="; \
-		(cd $$dir && golangci-lint run ./...); \
+		(cd $$dir && $(GOLANGCI_LINT) run --timeout=5m ./...); \
 	done
 
 # Tests whose failures do NOT count toward the integration exit code.

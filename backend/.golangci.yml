@@ -1,0 +1,12 @@
+# Keeps the checks that golangci-lint v1 ran by default.
+version: "2"
+linters:
+  exclusions:
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+  settings:
+    staticcheck:
+      checks: ["SA*", "S*", "-ST*"]
