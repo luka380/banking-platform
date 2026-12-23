@@ -5,22 +5,31 @@ struct Loan: Decodable, Identifiable {
     let loanNumber: String?
     let loanType: String
     let accountNumber: String?
-    let amount: Double
+    let amount: String
     let repaymentPeriod: Int?
-    let nominalInterestRate: Double?
-    let effectiveInterestRate: Double?
+    let nominalInterestRate: String?
+    let effectiveInterestRate: String?
     let interestType: String?
     let contractDate: String?
     let maturityDate: String?
-    let nextInstallmentAmount: Double?
+    let nextInstallmentAmount: String?
     let nextInstallmentDate: String?
-    let remainingDebt: Double?
+    let remainingDebt: String?
     let currencyCode: String?
     let status: String
     let createdAt: String?
 
-    var displayInterestRate: Double {
-        nominalInterestRate ?? effectiveInterestRate ?? 0
+    var displayInterestRate: String {
+        RSDFormat.percent(nominalInterestRate ?? effectiveInterestRate) ?? "-"
+    }
+
+    /// An amount with the currency of the loan.
+    func money(_ amount: String?) -> String {
+        RSDFormat.money(amount, currency: currencyCode ?? "RSD") ?? "-"
+    }
+
+    static func day(_ iso: String) -> String {
+        RSDFormat.date(iso)?.formatted(date: .abbreviated, time: .omitted) ?? iso
     }
 
     var loanTypeLabel: String {
@@ -43,10 +52,9 @@ struct LoansResponse: Decodable {
 }
 
 struct LoanInstallment: Decodable, Identifiable {
-    var id: Int { installmentNumber }
-    let installmentNumber: Int
-    let dueDate: String
-    let amount: Double
+    let id: Int
+    let expectedDate: String
+    let amount: String
     let status: String
 }
 

@@ -57,7 +57,7 @@ struct LoanRowView: View {
                 Text(loan.loanTypeLabel)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(.appForeground)
-                Text("\(String(format: "%.2f", loan.amount)) \(loan.currencyCode ?? "RSD")")
+                Text(loan.money(loan.amount))
                     .font(.caption)
                     .foregroundColor(.appMutedForeground)
             }
@@ -65,7 +65,7 @@ struct LoanRowView: View {
             Spacer()
 
             VStack(alignment: .trailing, spacing: 4) {
-                Text("\(String(format: "%.1f", loan.displayInterestRate))%")
+                Text(loan.displayInterestRate)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(.appForeground)
                 Text(loan.status.replacingOccurrences(of: "_", with: " ").capitalized)

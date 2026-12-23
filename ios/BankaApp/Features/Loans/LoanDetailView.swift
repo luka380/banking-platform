@@ -20,12 +20,12 @@ struct LoanDetailView: View {
                         if let num = loan.loanNumber {
                             LabeledRow(label: "Loan Number", value: num)
                         }
-                        LabeledRow(label: "Amount", value: "\(String(format: "%.2f", loan.amount)) \(loan.currencyCode ?? "RSD")")
+                        LabeledRow(label: "Amount", value: loan.money(loan.amount))
                         if let nominal = loan.nominalInterestRate {
-                            LabeledRow(label: "Nominal Interest Rate", value: "\(String(format: "%.2f", nominal))%")
+                            LabeledRow(label: "Nominal Interest Rate", value: RSDFormat.percent(nominal) ?? nominal)
                         }
                         if let effective = loan.effectiveInterestRate {
-                            LabeledRow(label: "Effective Interest Rate", value: "\(String(format: "%.2f", effective))%")
+                            LabeledRow(label: "Effective Interest Rate", value: RSDFormat.percent(effective) ?? effective)
                         }
                         if let interestType = loan.interestType {
                             LabeledRow(label: "Interest Type", value: interestType)
@@ -34,16 +34,16 @@ struct LoanDetailView: View {
                             LabeledRow(label: "Repayment Period", value: "\(period) months")
                         }
                         if let remaining = loan.remainingDebt {
-                            LabeledRow(label: "Remaining Debt", value: String(format: "%.2f", remaining))
+                            LabeledRow(label: "Remaining Debt", value: loan.money(remaining))
                         }
                         if let nextAmt = loan.nextInstallmentAmount, let nextDate = loan.nextInstallmentDate {
-                            LabeledRow(label: "Next Installment", value: "\(String(format: "%.2f", nextAmt)) on \(nextDate)")
+                            LabeledRow(label: "Next Installment", value: "\(loan.money(nextAmt)) on \(Loan.day(nextDate))")
                         }
                         if let contract = loan.contractDate {
-                            LabeledRow(label: "Contract Date", value: contract)
+                            LabeledRow(label: "Contract Date", value: Loan.day(contract))
                         }
                         if let maturity = loan.maturityDate {
-                            LabeledRow(label: "Maturity Date", value: maturity)
+                            LabeledRow(label: "Maturity Date", value: Loan.day(maturity))
                         }
                         LabeledRow(label: "Status", value: loan.status.replacingOccurrences(of: "_", with: " ").capitalized)
                     }
@@ -63,17 +63,17 @@ struct LoanDetailView: View {
                         } else if viewModel.installments.isEmpty {
                             Text("No installments.").font(.subheadline).foregroundColor(.appMutedForeground)
                         } else {
-                            ForEach(viewModel.installments) { inst in
+                            ForEach(Array(viewModel.installments.enumerated()), id: \.element.id) { index, inst in
                                 HStack {
-                                    Text("#\(inst.installmentNumber)")
+                                    Text("#\(index + 1)")
                                         .font(.caption)
                                         .foregroundColor(.appMutedForeground)
                                         .frame(width: 30, alignment: .leading)
-                                    Text(inst.dueDate)
+                                    Text(Loan.day(inst.expectedDate))
                                         .font(.caption)
                                         .foregroundColor(.appForeground)
                                     Spacer()
-                                    Text(String(format: "%.2f", inst.amount))
+                                    Text(loan.money(inst.amount))
                                         .font(.caption)
                                         .fontWeight(.medium)
                                         .foregroundColor(.appForeground)
