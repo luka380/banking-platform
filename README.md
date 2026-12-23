@@ -42,8 +42,8 @@ flowchart LR
 
 ## Run it
 
-You need Docker with the Compose plugin, `openssl`, and about 8 GB of memory for Docker. The first
-build takes a while.
+You need Docker with the Compose plugin and `openssl`. The running bank uses about 2 GB of memory. The
+first build takes a while.
 
 ```bash
 scripts/init-env.sh
