@@ -101,19 +101,3 @@ func TestInstallmentService_MarkOverdueInstallments(t *testing.T) {
 	assert.Len(t, overdue, 1, "only past-due unpaid should be flipped to overdue")
 }
 
-func TestInstallmentService_MarkInstallmentPaid(t *testing.T) {
-	db := newInstallmentExtraDB(t)
-	repo := repository.NewInstallmentRepository(db)
-	svc := NewInstallmentService(repo)
-
-	inst := &model.Installment{LoanID: 1, Amount: decimal.NewFromInt(1000), CurrencyCode: "RSD",
-		ExpectedDate: time.Now().AddDate(0, 1, 0), Status: "unpaid"}
-	require.NoError(t, db.Create(inst).Error)
-
-	require.NoError(t, svc.MarkInstallmentPaid(inst.ID))
-
-	var updated model.Installment
-	require.NoError(t, db.First(&updated, inst.ID).Error)
-	assert.Equal(t, "paid", updated.Status)
-	require.NotNil(t, updated.ActualDate)
-}

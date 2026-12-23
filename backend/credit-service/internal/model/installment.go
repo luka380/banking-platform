@@ -24,5 +24,7 @@ type Installment struct {
 	ExpectedDate time.Time       `json:"expected_date"`
 	ActualDate   *time.Time      `json:"actual_date,omitempty"`
 	Status       string          `gorm:"size:20;default:'unpaid'" json:"status"`
-	Version      int64           `gorm:"not null;default:1"`
+	// NextAttemptAt delays the next collection after a failed one.
+	NextAttemptAt *time.Time `json:"-"`
+	Version       int64      `gorm:"not null;default:1"`
 }

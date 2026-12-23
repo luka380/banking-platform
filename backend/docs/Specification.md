@@ -2437,7 +2437,7 @@ Keep these synchronized across API Gateway validation, protobuf definitions, and
 | `transaction_type` (fees) | `payment`, `transfer`, `all` |
 | `loan_type` | `cash`, `housing`, `auto`, `refinancing`, `student` |
 | `interest_type` | `fixed`, `variable` |
-| `loan_status` | `pending`, `approved`, `active`, `disbursement_failed`, `defaulted` |
+| `loan_status` | `pending`, `approved`, `active`, `disbursement_failed`, `defaulted`, `paid_off` |
 | `loan_request_status` | `pending`, `approved`, `rejected` |
 | `installment_status` | `unpaid`, `paid`, `overdue` |
 | `payment_status` | `pending`, `completed`, `failed` |

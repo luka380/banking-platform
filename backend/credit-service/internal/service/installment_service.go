@@ -49,10 +49,6 @@ func (s *InstallmentService) GetInstallmentsByLoan(loanID uint64) ([]model.Insta
 	return insts, nil
 }
 
-func (s *InstallmentService) MarkInstallmentPaid(installmentID uint64) error {
-	return s.installRepo.MarkPaid(installmentID)
-}
-
 func (s *InstallmentService) MarkOverdueInstallments() error {
 	return s.installRepo.MarkOverdue()
 }

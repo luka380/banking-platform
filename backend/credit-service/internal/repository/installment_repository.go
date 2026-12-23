@@ -67,19 +67,30 @@ func (r *InstallmentRepository) MarkOverdue() error {
 		Update("status", "overdue").Error
 }
 
-// GetDueInstallments returns unpaid installments whose expected_date is today or earlier.
+// GetDueInstallments returns the installments to collect now: not paid, expected
+// today or earlier, and not waiting for a later attempt.
 func (r *InstallmentRepository) GetDueInstallments() ([]model.Installment, error) {
 	var installments []model.Installment
-	if err := r.db.Where("status = ? AND expected_date <= ?", "unpaid", time.Now()).Find(&installments).Error; err != nil {
+	now := time.Now()
+	if err := r.db.Where("status IN ? AND expected_date <= ?", []string{"unpaid", "overdue"}, now).
+		Where("next_attempt_at IS NULL OR next_attempt_at <= ?", now).
+		Order("expected_date, id").Find(&installments).Error; err != nil {
 		return nil, err
 	}
 	return installments, nil
 }
 
-// CountUnpaidByLoan returns the number of unpaid installments for a given loan.
+// PostponeCollection sets when a failed installment is collected again.
+func (r *InstallmentRepository) PostponeCollection(id uint64, until time.Time) error {
+	return r.db.Session(&gorm.Session{SkipHooks: true}).Model(&model.Installment{}).
+		Where("id = ?", id).Update("next_attempt_at", until).Error
+}
+
+// CountUnpaidByLoan returns how many installments of a loan are still to be paid,
+// overdue ones included.
 func (r *InstallmentRepository) CountUnpaidByLoan(loanID uint64) (int64, error) {
 	var count int64
-	err := r.db.Model(&model.Installment{}).Where("loan_id = ? AND status = ?", loanID, "unpaid").Count(&count).Error
+	err := r.db.Model(&model.Installment{}).Where("loan_id = ? AND status <> ?", loanID, "paid").Count(&count).Error
 	return count, err
 }
 

@@ -36,6 +36,10 @@ type clientReplicaReader interface {
 	Upsert(ctx context.Context, in model.ClientReplica) error
 }
 
+// installmentRetryDelay is how long to wait before collecting a failed
+// installment again. The client is told this deadline.
+const installmentRetryDelay = 72 * time.Hour
+
 type CronService struct {
 	installService    *InstallmentService
 	loanService       *LoanService
@@ -198,8 +202,10 @@ func (c *CronService) processInstallment(ctx context.Context, installmentID, loa
 		return
 	}
 
-	retryDeadline := time.Now().Add(72 * time.Hour).Format(time.RFC3339)
-	installRef := fmt.Sprintf("installment:%d", installmentID)
+	nextAttempt := time.Now().Add(installmentRetryDelay)
+	retryDeadline := nextAttempt.Format(time.RFC3339)
+	// The day is part of the reference, so that a later attempt is a new charge.
+	installRef := fmt.Sprintf("installment:%d:%s", installmentID, time.Now().Format("2006-01-02"))
 
 	// Debit the loan's account via account-service
 	debitErr := shared.Retry(ctx, shared.DefaultRetryConfig, func() error {
@@ -220,6 +226,10 @@ func (c *CronService) processInstallment(ctx context.Context, installmentID, loa
 	if debitErr != nil {
 		CreditInstallmentCollectionTotal.WithLabelValues("failure").Inc()
 		log.Printf("CronService: installment %d debit failed: %v", installmentID, debitErr)
+		// The job runs every 24 hours; the extra hour keeps the third run from missing the deadline.
+		if err := c.installService.installRepo.PostponeCollection(installmentID, nextAttempt.Add(-time.Hour)); err != nil {
+			log.Printf("CronService: could not postpone installment %d: %v", installmentID, err)
+		}
 
 		// Send failure email notification to the client (replica-first, gRPC fallback).
 		if c.producer != nil {
@@ -304,17 +314,21 @@ func (c *CronService) processInstallment(ctx context.Context, installmentID, loa
 		return
 	}
 
-	// Credit the bank's own RSD account with the installment amount.
+	// Credit the bank's own account in the currency of the loan.
 	// If this fails, compensate by reversing the client debit — do NOT mark paid.
+	var bankAccount string
 	if c.accountClient != nil && c.bankRSDAccount != "" {
-		_, creditErr := c.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
-			AccountNumber:   c.bankRSDAccount,
-			Amount:          amount,
-			UpdateAvailable: true,
-			IdempotencyKey:  installRef + ":bank-credit",
-		})
+		var creditErr error
+		if bankAccount, creditErr = c.bankAccountFor(ctx, currencyCode); creditErr == nil {
+			_, creditErr = c.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
+				AccountNumber:   bankAccount,
+				Amount:          amount,
+				UpdateAvailable: true,
+				IdempotencyKey:  installRef + ":bank-credit",
+			})
+		}
 		if creditErr != nil {
-			log.Printf("CronService: failed to credit bank RSD account for installment %d: %v — reversing client debit", installmentID, creditErr)
+			log.Printf("CronService: failed to credit bank account for installment %d: %v — reversing client debit", installmentID, creditErr)
 			_, compErr := c.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
 				AccountNumber:   loan.AccountNumber,
 				Amount:          amount, // positive = credit back to client
@@ -336,16 +350,16 @@ func (c *CronService) processInstallment(ctx context.Context, installmentID, loa
 		log.Printf("CronService: CRITICAL: failed to parse installment amount %q for compensation of installment %d: %v — manual review required", amount, installmentID, parseErr)
 		return
 	}
-	if err := c.installService.MarkInstallmentPaid(installmentID); err != nil {
+	if err := c.recordInstallmentPaid(loan, installmentID, amtDecimal); err != nil {
 		if errors.Is(err, repository.ErrInstallmentAlreadyPaid) {
 			log.Printf("CronService: installment %d already paid — skipping compensation", installmentID)
 			return
 		}
 		log.Printf("CronService: mark-paid failed for installment %d: %v — compensating debit+credit", installmentID, err)
 		// Reverse bank credit (debit the bank account back)
-		if c.accountClient != nil && c.bankRSDAccount != "" {
+		if bankAccount != "" {
 			if _, compErr := c.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
-				AccountNumber:   c.bankRSDAccount,
+				AccountNumber:   bankAccount,
 				Amount:          amtDecimal.Neg().StringFixed(4),
 				UpdateAvailable: true,
 				IdempotencyKey:  installRef + ":bank-credit-compensate",
@@ -384,4 +398,62 @@ func (c *CronService) processInstallment(ctx context.Context, installmentID, loa
 	// In-app notification to the borrower: INSTALLMENT_COLLECTED.
 	// Best-effort; errors discarded inside helper.
 	c.notifyInstallment(ctx, loan, installmentID, "INSTALLMENT_COLLECTED", amount, "")
+}
+
+// bankAccountFor returns the bank's own account in a currency.
+func (c *CronService) bankAccountFor(ctx context.Context, currency string) (string, error) {
+	if currency == "RSD" || c.bankAccountClient == nil {
+		return c.bankRSDAccount, nil
+	}
+	resp, err := c.bankAccountClient.ListBankAccounts(ctx, &accountpb.ListBankAccountsRequest{})
+	if err != nil {
+		return "", fmt.Errorf("list bank accounts: %w", err)
+	}
+	for _, a := range resp.GetAccounts() {
+		if a.GetCurrencyCode() == currency && a.GetAccountCategory() != "investment_fund" {
+			return a.GetAccountNumber(), nil
+		}
+	}
+	return "", fmt.Errorf("no bank account in %s", currency)
+}
+
+// recordInstallmentPaid marks the installment paid and updates the loan in one
+// transaction. The debt drops by the installment without its interest, which is
+// one month's interest on the debt before the payment.
+func (c *CronService) recordInstallmentPaid(loan *model.Loan, installmentID uint64, amount decimal.Decimal) error {
+	return c.db.Transaction(func(tx *gorm.DB) error {
+		var inst model.Installment
+		if err := tx.First(&inst, installmentID).Error; err != nil {
+			return fmt.Errorf("load installment %d: %w", installmentID, err)
+		}
+		if err := repository.NewInstallmentRepository(tx).MarkPaid(installmentID); err != nil {
+			return err
+		}
+
+		interest := loan.RemainingDebt.Mul(inst.InterestRate).Div(decimal.NewFromInt(1200))
+		loan.RemainingDebt = decimal.Max(loan.RemainingDebt.Sub(amount.Sub(interest)), decimal.Zero).Round(4)
+
+		var next model.Installment
+		err := tx.Where("loan_id = ? AND status <> ?", loan.ID, "paid").Order("expected_date, id").First(&next).Error
+		switch {
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			loan.RemainingDebt = decimal.Zero
+			loan.NextInstallmentAmount = decimal.Zero
+			loan.Status = "paid_off"
+		case err != nil:
+			return fmt.Errorf("next installment of loan %d: %w", loan.ID, err)
+		default:
+			loan.NextInstallmentAmount = next.Amount
+			loan.NextInstallmentDate = next.ExpectedDate
+		}
+
+		res := tx.Save(loan)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return fmt.Errorf("loan %d was changed at the same time", loan.ID)
+		}
+		return nil
+	})
 }
