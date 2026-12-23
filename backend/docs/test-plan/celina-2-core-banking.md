@@ -886,8 +886,8 @@ Each chains the relevant TCs above into one named must-pass grading flow.
 | Loan: interest tiers + bank margins config | TC-C2-LOAN-010 | — | partial |
 | Installment: schedule + formula on creation | TC-C2-INST-001 | loan_test.go::TestLoan_FullLifecycle | partial |
 | Installment: rate-tier boundary by amount | TC-C2-INST-002 | — | partial |
-| Installment: auto monthly deduction success | TC-C2-INST-005 | — | NO-ENDPOINT |
-| Installment: auto deduction failure (overdue + notice) | TC-C2-INST-006 | — | NO-ENDPOINT |
+| Installment: auto monthly deduction success | TC-C2-INST-005 | credit-service ::TestCollect_* (unit) | covered |
+| Installment: auto deduction failure (overdue + notice) | TC-C2-INST-006 | credit-service ::TestCollect_* (unit) | covered |
 | Transfer fees: rule CRUD + stacking | TC-C2-FEE-001 | payment_test.go::TestPayment_WithFee | partial |
 | Defense Provera 1 (business acct, no card, new client+company, x2 FX) | TC-C2-E2E-P1 | — | partial |
 | Defense Provera 2 (personal acct + card, new client, x2 FX) | TC-C2-E2E-P2 | — | partial |
@@ -904,6 +904,6 @@ each with positive and negative siblings. **Notable gaps:** (1) none any more: c
 between different clients are converted (TC-C2-PAY-020); (2) virtual `unlimited` usage_type is not creatable via the API though it
 exists in the enum (TC-C2-CARD-009); (3) no card-spend/POS endpoint, so multi-currency card-spend fees
 (2% + 0.5%) cannot be exercised (TC-C2-CARD-015); (4) automatic installment deduction (success/overdue)
-is a cron with no API trigger, untested by the Go suite (TC-C2-INST-005/006); (5) loan-type naming in
+has unit tests only (TC-C2-INST-005/006); (5) loan-type naming in
 `REST_API_v3.md` example (`PERSONAL/MORTGAGE/...`) is stale — the gateway actually validates
 `cash/housing/auto/refinancing/student` (D1).

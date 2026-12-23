@@ -49,10 +49,10 @@ The TCs below assert what the code actually does.
 | Topic | Doc/spec says | **IMPLEMENTED** | TC |
 |---|---|---|---|
 | Active methods | enum has `code_pull,qr_scan,number_match,email` | only **`code_pull`** is creatable (`validMethods`, `verification_service.go:39-42`; gateway `oneOf("method",…,"code_pull")`). `qr_scan`/`number_match`/`email` → 400 | TC-VERIF-020/021/022 |
-| `verification.skip` bypass | "employees with `verification.skip` bypass verification entirely" | **No permission is checked anywhere.** The bypass is structural: `ExecutePayment`/`ExecuteTransfer` only verify when `challenge_id > 0` (`grpc_handler.go:162,296`). Omit `challenge_id` → no challenge ever required, for ANY caller | TC-VERIF-060/061/062 |
+| `verification.skip` bypass | "employees with `verification.skip` bypass verification entirely" | An employee needs `verification.skip.any` to execute without a challenge, else `403`. A client always needs an own, verified challenge for that payment or transfer | TC-VERIF-060/061/062 |
 | `verification_code` field | execute body carries `verification_code` | **vestigial** — transaction-service ignores it; only `challenge_id` is consulted | TC-VERIF-050/060 |
-| Failed challenge cancels the txn | `VerificationChallengeFailedMessage` "transaction-service consumes this to cancel the pending transaction" | **No service consumes `verification.challenge-*verified*`/`*-failed*`** (only `notification-service` consumes `challenge-created`). A failed/expired challenge leaves the payment in `pending_verification`; gating is synchronous at execute (`GetChallengeStatus`), not event-driven | TC-VERIF-041, TC-VERIF-053 |
-| Expiry publishes `challenge-failed{reason:"expired"}` | message documents `reason:"expired"` | **`ExpireOldChallenges` never publishes** — the sweep only flips `pending`→`expired` (`verification_service.go:400-410`, `repository.ExpireOld`). No event emitted on expiry | TC-VERIF-053 |
+| Failed challenge cancels the txn | `VerificationChallengeFailedMessage` "transaction-service consumes this to cancel the pending transaction" | As in the spec: three wrong codes or expiry set the pending payment or transfer to `cancelled` | TC-VERIF-041, TC-VERIF-053 |
+| Expiry publishes `challenge-failed{reason:"expired"}` | message documents `reason:"expired"` | As in the spec, unless a newer challenge exists for the same transaction | TC-VERIF-053 |
 | Code/QR submit ownership | — | Only the owner can submit a code or read the status; everyone else gets `404` | TC-VERIF-070 |
 | Quick Approve (push-approve) | TODO_final item 7: approve from push, 5-min window, all verifiable actions | **No dedicated push-approve endpoint.** The closest implemented "approve without typing a code" is biometric verify; the 5-min window is the challenge expiry. Quick Approve as a discrete feature is NO-ENDPOINT | TC-VERIF-080/081/082 |
 | `source_service` validation | gateway should validate | gateway does **not** `oneOf` it (only `binding:"required"`); the service rejects unknown values with `InvalidArgument`→400 | TC-VERIF-012 |
@@ -236,14 +236,13 @@ The TCs below assert what the code actually does.
 
 ## E. verification.skip / fast-path — `TC-VERIF-06x`
 
-#### TC-VERIF-060 · Fast-path: execute WITHOUT challenge_id → no verification required (POSITIVE)
-- **Feature:** Verification — fast-path (preskakanje provere) · **Spec:** `grpc_handler.go:162` gate is `if challenge_id > 0`; omit → no check; REST §24 "verification.skip … bypass entirely" · **Existing test:** — (helpers always pass a challenge; the no-challenge path is untested)
-- **Actor:** client or employee (no permission is actually enforced — see reality note)
+#### TC-VERIF-060 · Execute WITHOUT challenge_id (NEGATIVE)
+- **Feature:** Verification — izvršenje bez provere · **Spec:** REST §24 "verification.skip … bypass entirely" · **Existing test:** transaction-service `TestExecute_ClientNeedsOwnVerificationForThisTransaction`; test-app/workflows/peer_payment_test.go
+- **Actor:** client, and an employee without `verification.skip.any`
 - **Preconditions:** payment created in `pending_verification`.
 - **Request:** `POST /api/v3/me/payments/<id>/execute` · Body: `{"challenge_id":0}` (or omit the field entirely)
-- **Verification:** fast-path
-- **Expected:** `200` · payment executes · side-effects: sender debited (amount+commission), recipient credited, bank fee credited to RSD sentinel, ledger entries written, `payment.status:"completed"`, `payment.completed` Kafka event. **No** challenge is ever created or consulted.
-- **Negative siblings:** providing a non-verified `challenge_id>0` → 409 (TC-VERIF-050). NOTE: because the gate is purely structural, this "fast-path" is available to ANY caller, not only holders of `verification.skip` — a real authorization gap to surface.
+- **Expected:** client → `409`, employee → `403`; the payment stays `pending_verification` and no money moves. An employee with the permission → `200`.
+- **Negative siblings:** an unverified challenge, another client's challenge or one for another payment → `409` (TC-VERIF-050).
 
 #### TC-VERIF-061 · Supervisor/admin holds verification.skip permission (POSITIVE, capability)
 - **Feature:** RBAC — verification.skip dodeljen supervizoru/adminu · **Spec:** `docs/Specification.md` §6 (EmployeeSupervisor/Admin → `verification.skip`); `contract/permissions/perms.gen.go:74,756,845` · **Existing test:** — (permission seed is asserted in role seed tests)
@@ -251,12 +250,12 @@ The TCs below assert what the code actually does.
 - **Preconditions:** seeded roles.
 - **Request:** inspect effective permissions (e.g. token claims after login, or `GET /api/v3/roles/:id`).
 - **Expected:** `verification.skip.any` (and `verification.manage.any`) present for EmployeeSupervisor and EmployeeAdmin; absent for EmployeeBasic/EmployeeAgent.
-- **Negative siblings:** EmployeeBasic must NOT carry `verification.skip` (TC-VERIF-062). **Caveat:** the permission is currently decorative — no execute path checks it (see TC-VERIF-060).
+- **Negative siblings:** EmployeeBasic must NOT carry `verification.skip` (TC-VERIF-062).
 
 #### TC-VERIF-062 · Basic/agent role lacks verification.skip (NEGATIVE)
 - **Feature:** RBAC — odsustvo verification.skip · **Spec:** as above · **Existing test:** —
 - **Actor:** basic / agent
-- **Expected:** `verification.skip` NOT in effective permissions for EmployeeBasic / EmployeeAgent. (Functionally moot today because the execute path never checks it; flagged so the cohort wires the check.)
+- **Expected:** `verification.skip` NOT in effective permissions for EmployeeBasic / EmployeeAgent.
 - **Negative siblings:** —
 
 ---
@@ -339,13 +338,14 @@ The TCs below assert what the code actually does.
 ## Gated-action matrix (does the action require verification? fast-path?)
 
 The verification challenge is only consulted by **transaction-service** (`ExecutePayment` /
-`ExecuteTransfer`), and only when the caller supplies `challenge_id > 0`. Valid
+`ExecuteTransfer`). Clients always need one, employees need one or the permission
+`verification.skip.any`. Valid
 `source_service` values are `payment`, `transfer`, `transaction`.
 
 | Gated action | Endpoint | Requires verification? | How it references the challenge | Fast-path available? |
 |---|---|---|---|---|
-| Payment execute | `POST /api/v3/me/payments/:id/execute` | **Advisory** — only if `challenge_id>0` is passed; `GetChallengeStatus` must be `verified` else 409 | body `{"challenge_id":<id>}` (`source_service:"payment"`) | **Yes** — omit `challenge_id` (or `0`) → no check (TC-VERIF-060) |
-| Transfer execute | `POST /api/v3/me/transfers/:id/execute` | **Advisory** — same gate (`grpc_handler.go:294-309`) | body `{"challenge_id":<id>}` (`source_service:"transfer"`) | **Yes** — omit `challenge_id` |
+| Payment execute | `POST /api/v3/me/payments/:id/execute` | **Required** for clients: an own `verified` challenge for this payment, else 409 | body `{"challenge_id":<id>}` (`source_service:"payment"`) | Employees with `verification.skip.any` only (TC-VERIF-060) |
+| Transfer execute | `POST /api/v3/me/transfers/:id/execute` | **Required** — same gate | body `{"challenge_id":<id>}` (`source_service:"transfer"`) | Same as for payments |
 | Generic "transaction" | (no specific route) | source_service `transaction` is *valid* to create a challenge but no action wires it | — | n/a |
 | OTC option exercise | `POST /api/v3/…/exercise` | **No** — no verification integration | — | n/a (NO-ENDPOINT for verification) |
 | Client/account limit change | `PUT /api/v3/clients/:id/limits` etc. | **No** — not gated | — | n/a (NO-ENDPOINT for verification) |
@@ -405,7 +405,7 @@ The verification challenge is only consulted by **transaction-service** (`Execut
 | Execute payment/transfer with non-verified challenge → 409 | TC-VERIF-050 | wf_verification_retry_test.go::TestWF_PaymentVerificationFailureAndRetry | covered |
 | Submit/status on nonexistent challenge → 404 | TC-VERIF-051 | grpc_handler_test.go::TestHandlerSubmitCode_NotFound, ::TestHandlerGetChallengeStatus_NotFound | covered |
 | Submit on already-consumed (verified/failed) → 409 | TC-VERIF-052 | verification_service_test.go::TestValidateChallengeState_AlreadyVerified, ::TestValidateChallengeState_StatusFailed | covered |
-| Fast-path: execute without challenge_id → no verification | TC-VERIF-060 | — | NO-ENDPOINT |
+| Execute without challenge_id → refused | TC-VERIF-060 | transaction-service ::TestExecute_ClientNeedsOwnVerificationForThisTransaction (unit); peer_payment_test.go | covered |
 | verification.skip held by supervisor/admin (capability) | TC-VERIF-061 | — | partial |
 | verification.skip absent from basic/agent | TC-VERIF-062 | — | partial |
 | Only the owner can submit a code | TC-VERIF-070 | verification_test.go::TestVerification_OnlyTheOwnerCanSubmit | covered |

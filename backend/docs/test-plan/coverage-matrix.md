@@ -17,14 +17,14 @@ Rows are reproduced verbatim from each source file's "Coverage rows" block. The
 
 | Source file | Covered | Partial | NO-ENDPOINT | Total |
 |---|---:|---:|---:|---:|
-| Celina 1 — User Management | 38 | 15 | 2 | 55 |
-| Celina 2 — Core Banking | 47 | 31 | 5 | 83 |
-| Celina 3 — Securities | 69 | 6 | 7 | 82 |
+| Celina 1 — User Management | 39 | 15 | 1 | 55 |
+| Celina 2 — Core Banking | 50 | 31 | 2 | 83 |
+| Celina 3 — Securities | 72 | 6 | 4 | 82 |
 | Celina 4 — OTC & Funds | 62 | 4 | 3 | 69 |
 | Celina 5 — Cross-Bank | 50 | 15 | 6 | 71 |
-| Cross-cutting — Verification | 22 | 7 | 3 | 32 |
-| TODO_final — Notifications & Mobile | 20 | 17 | 6 | 43 |
-| **Grand total** | **308** | **95** | **32** | **435** |
+| Cross-cutting — Verification | 24 | 6 | 2 | 32 |
+| TODO_final — Notifications & Mobile | 21 | 17 | 5 | 43 |
+| **Grand total** | **318** | **94** | **23** | **435** |
 
 ---
 
@@ -167,8 +167,8 @@ Rows are reproduced verbatim from each source file's "Coverage rows" block. The
 | Loan: interest tiers + bank margins config | TC-C2-LOAN-010 | — | partial |
 | Installment: schedule + formula on creation | TC-C2-INST-001 | loan_test.go::TestLoan_FullLifecycle | partial |
 | Installment: rate-tier boundary by amount | TC-C2-INST-002 | — | partial |
-| Installment: auto monthly deduction success | TC-C2-INST-005 | — | NO-ENDPOINT |
-| Installment: auto deduction failure (overdue + notice) | TC-C2-INST-006 | — | NO-ENDPOINT |
+| Installment: auto monthly deduction success | TC-C2-INST-005 | credit-service ::TestCollect_ChargesDueInstallmentAndUpdatesLoan (unit) | covered |
+| Installment: auto deduction failure (overdue + notice) | TC-C2-INST-006 | credit-service ::TestCollect_RetriesFailedInstallmentAfterDeadline, ::TestCollect_LoanIsDelinquentUntilNothingIsLate (unit) | covered |
 | Transfer fees: rule CRUD + stacking | TC-C2-FEE-001 | payment_test.go::TestPayment_WithFee | partial |
 | Defense Provera 1 (business acct, no card, new client+company, x2 FX) | TC-C2-E2E-P1 | — | partial |
 | Defense Provera 2 (personal acct + card, new client, x2 FX) | TC-C2-E2E-P2 | — | partial |
@@ -443,14 +443,14 @@ Rows are reproduced verbatim from each source file's "Coverage rows" block. The
 | Wrong code → success:false, attempt counter++ | TC-VERIF-040 | verification_test.go::TestVerification_SubmitWrongCode; verification_service_test.go::TestCheckResponse_CodePull_WrongCode | covered |
 | 3 wrong → challenge failed + challenge-failed event; txn not executable | TC-VERIF-041 | wf_verification_retry_test.go::TestWF_PaymentVerificationFailureAndRetry | covered |
 | Boundary: 2 wrong then correct → verified | TC-VERIF-042 | verification_service_test.go::TestValidateChallengeState_MaxAttemptsReached (unit) | partial |
-| Submit after 5-min expiry → 409; no expiry event | TC-VERIF-053 | verification_service_test.go::TestValidateChallengeState_Expired; grpc_handler_test.go::TestHandlerSubmitVerification_Expired_FailedPrecondition | covered |
+| Submit after 5-min expiry → 409; the payment is cancelled | TC-VERIF-053 | verification_service_test.go::TestValidateChallengeState_Expired; grpc_handler_test.go::TestHandlerSubmitVerification_Expired_FailedPrecondition | covered |
 | Execute payment/transfer with non-verified challenge → 409 | TC-VERIF-050 | wf_verification_retry_test.go::TestWF_PaymentVerificationFailureAndRetry | covered |
 | Submit/status on nonexistent challenge → 404 | TC-VERIF-051 | grpc_handler_test.go::TestHandlerSubmitCode_NotFound, ::TestHandlerGetChallengeStatus_NotFound | covered |
 | Submit on already-consumed (verified/failed) → 409 | TC-VERIF-052 | verification_service_test.go::TestValidateChallengeState_AlreadyVerified, ::TestValidateChallengeState_StatusFailed | covered |
-| Fast-path: execute without challenge_id → no verification | TC-VERIF-060 | — | NO-ENDPOINT |
+| Execute without challenge_id → refused | TC-VERIF-060 | transaction-service ::TestExecute_ClientNeedsOwnVerificationForThisTransaction (unit); peer_payment_test.go | covered |
 | verification.skip held by supervisor/admin (capability) | TC-VERIF-061 | — | partial |
 | verification.skip absent from basic/agent | TC-VERIF-062 | — | partial |
-| Code submit has no ownership check (adversarial GAP) | TC-VERIF-070 | — | partial |
+| Only the owner can submit a code | TC-VERIF-070 | verification_test.go::TestVerification_OnlyTheOwnerCanSubmit | covered |
 | Mobile endpoints reject non-mobile token → 403 | TC-VERIF-071 | verification_test.go::TestVerification_AckEndpointRequiresMobileAuth | covered |
 | Mobile submit from second device → device mismatch 409 | TC-VERIF-072 | grpc_handler_test.go::TestHandlerSubmitVerification_DeviceMismatch_FailedPrecondition | covered |
 | Biometric verify: success + ownership + biometrics-enabled | TC-VERIF-073 | grpc_handler_test.go::TestHandlerVerifyByBiometric_Success, ::_OwnershipDenied, ::_BiometricsDisabled | covered |
@@ -518,7 +518,7 @@ The "no silent caps" checklist: every non-`covered` row, grouped by source file,
 what is missing. **NE** = NO-ENDPOINT (no implementing endpoint/behaviour); **P** = partial (implemented
 but only partly, or only unit/analogue-level test coverage, or a documented spec divergence).
 
-### Celina 1 — User Management (16 partial, 2 NO-ENDPOINT)
+### Celina 1 — User Management (15 partial, 1 NO-ENDPOINT)
 
 - **TC-C1-LOCK-040** (P) — 4th-attempt-allowed boundary only exercised indirectly via the lock test; no dedicated boundary assertion.
 - **TC-C1-LOCK-043** (P) — 30-min lock auto-expiry recovery has no test (asserts impl 30 min vs Celina-1's 10 min).
@@ -536,7 +536,7 @@ but only partly, or only unit/analogue-level test coverage, or a documented spec
 - **TC-C1-TOK-154/155/156/157** (P×4) — sessions list / revoke-one / revoke-others / login-history only have gateway unit tests; no end-to-end workflow test.
 - **TC-C1-E2E-200** (P) — defense Provera 1 (create→activate→login) only as a loose chain, not a single named E2E test.
 
-### Celina 2 — Core Banking (31 partial, 5 NO-ENDPOINT)
+### Celina 2 — Core Banking (31 partial, 2 NO-ENDPOINT)
 
 - **TC-C2-ACC-005a..f** (P) — personal subtypes + maintenance-fee mapping have no test.
 - **TC-C2-ACC-006a..c** (P) — business subtypes (DOO/AD/Fondacija) have no test.
@@ -563,11 +563,10 @@ but only partly, or only unit/analogue-level test coverage, or a documented spec
 - **TC-C2-LOAN-007** (P) — loan currency-must-match-account rule has no test.
 - **TC-C2-LOAN-009/010** (P) — variable-rate tier recalculation + interest-tier/bank-margin config have no test.
 - **TC-C2-INST-001/002** (P) — installment schedule/formula + rate-tier-by-amount boundary only partly covered.
-- **TC-C2-INST-005/006** (NE×2) — automatic monthly installment deduction (success / overdue+notice) is a cron with no API trigger; untested.
 - **TC-C2-FEE-001** (P) — transfer-fee rule CRUD + stacking only exercised via a fee'd payment.
 - **TC-C2-E2E-P1/P2/P3/P4/P6** (P×5) — defense Provere 1,2,3,4,6 only as loose chains, not single named E2E tests.
 
-### Celina 3 — Securities (7 partial, 8 NO-ENDPOINT)
+### Celina 3 — Securities (6 partial, 4 NO-ENDPOINT)
 
 - **TC-C3-EXC-031** (P) — after-hours slow-fill + `after_hours` flag has no test.
 - **TC-C3-VIS-002/003** — ✅ FIXED 2026-06-07: gateway `DenyClientToken()` 403s clients on `/securities/forex*` + `/securities/options*` (live-verified). Now **covered**.
@@ -609,19 +608,17 @@ but only partly, or only unit/analogue-level test coverage, or a documented spec
 - **TC-C5-E2E-001** (P) — defense Provera 2 (OTC trade external chain) covered only by a two-stack skip.
 - **TC-C5-E2E-030** (NE) — defense Provera 3 (cross-bank payment DIFFERENT currency + Bank B fee): no conformant wire representation.
 
-### Cross-cutting — Verification (7 partial, 3 NO-ENDPOINT)
+### Cross-cutting — Verification (6 partial, 2 NO-ENDPOINT)
 
 - **TC-VERIF-042** (P) — 2-wrong-then-correct boundary only covered by a unit test.
-- **TC-VERIF-060** (NE) — fast-path execute without `challenge_id` (no verification required) has no test; the gate is structural, not permission-checked.
-- **TC-VERIF-061/062** (P×2) — `verification.skip` presence/absence on roles is decorative (no execute path checks it); seed-only.
-- **TC-VERIF-070** (P) — code submit has no caller-ownership check (adversarial gap: any caller can verify any challenge).
+- **TC-VERIF-061/062** (P×2) — `verification.skip` presence/absence on roles has no integration test of its own.
 - **TC-VERIF-074** (NE) — QR verify endpoint unusable (no qr_scan challenge can be created).
 - **TC-VERIF-080** (P) — Quick Approve via push approximated by biometric only.
 - **TC-VERIF-081** (P) — Quick Approve 5-min expiry only covered by unit tests.
 - **TC-VERIF-082** (NE) — dedicated push-approve endpoint does not exist.
 - **Gated-action matrix** (P) — only payment/transfer are verification-gated; OTC exercise / limit changes are not gated.
 
-### TODO_final — Notifications & Mobile (17 partial, 6 NO-ENDPOINT)
+### TODO_final — Notifications & Mobile (17 partial, 5 NO-ENDPOINT)
 
 - **TC-NOTIF-001** — ✅ FIXED 2026-12-23, see TC-C1-LOCK-050. Now **covered**.
 - **TC-NOTIF-002/003** (P×2) — payment/transfer executed notify is in-app only; email gap.
