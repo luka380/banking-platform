@@ -1,6 +1,6 @@
 # EXBanka — Missing & Incomplete Features
 
-**Generated:** 2026-06-07 · **Source:** the requirements (Celina 1–5 + `TODO_final.pdf` + defense flow) reconciled against the implementation by the test plan in [`docs/test-plan/`](./test-plan/). The authoritative row-by-row checklist is [`docs/test-plan/coverage-matrix.md`](./test-plan/coverage-matrix.md); this document is the **curated, detailed** view of the genuine functional gaps.
+**Generated:** 2026-06-07, checked again against the running system on 2026-12-23 · **Source:** the requirements (Celina 1–5 + `TODO_final.pdf` + defense flow) reconciled against the implementation by the test plan in [`docs/test-plan/`](./test-plan/). The authoritative row-by-row checklist is [`docs/test-plan/coverage-matrix.md`](./test-plan/coverage-matrix.md); this document is the **curated, detailed** view of the genuine functional gaps.
 
 ## How to read this
 
@@ -91,8 +91,8 @@ The following events create an in-app item but send **no email** (the requiremen
 
 ### 3.1 Cross-currency payment between different clients — **MISSING** · P1
 - **Wants:** A client can **pay another client in a currency different from the source account**, with on-the-fly conversion. (Celina 2 payments; E2E "Plaćanje između računa različitih klijenata — različita valuta"; defense **Provera 4**.)
-- **Current:** Payments are single-currency; FX exists only in the *transfer* (own-account) flow.
-- **TC:** TC-C2-PAY-020. **Build:** allow a target currency on payments with conversion + commission (mirror the transfer FX path).
+- **Current:** Such a payment is rejected with an explanation. (Until 2026-12-23 it was accepted and credited 1,200 RSD as 1,200 USD.) Conversion exists only for transfers between a client's own accounts.
+- **TC:** TC-C2-PAY-020. **Build:** allow a target currency on payments with conversion + commission (mirror the transfer path).
 
 ### 3.2 Virtual card `unlimited` usage type — **MISSING** · P2
 - **Wants:** Virtual cards support three usage types: `single_use`, `multi_use` (with `max_uses`), and **`unlimited`**. (Celina 2 cards / virtual cards.)
@@ -104,10 +104,11 @@ The following events create an in-app item but send **no email** (the requiremen
 - **Current:** There is no card-spend / POS transaction endpoint at all, so the fee has nowhere to apply.
 - **TC:** TC-C2-CARD-015. **Build:** a card-spend transaction path that converts + charges the fee. (Lower priority if card spend is out of project scope — confirm.)
 
-### 3.4 Automatic monthly installment deduction + overdue notice — **VERIFY / PARTIAL** · P1
-- **Wants:** Loan installments are **deducted automatically each month**; on success the client is debited and notified; on failure the installment goes **overdue** and the client gets a failure notice (like a missed payment). (Celina 2 loans "Automatic installment deduction".)
-- **Current:** Implemented as a cron with no manual trigger and no test; the overdue + failure-notice path is unverified.
-- **TC:** TC-C2-INST-005/006. **Action:** confirm the cron debits + handles insufficient funds (overdue + notice); add an admin trigger to make it testable.
+### 3.4 Automatic monthly installment deduction + overdue notice — ✅ **FIXED (2026-12-23)** · was P1
+- **Wants:** Loan installments are deducted automatically; on failure the installment goes overdue, the client is notified and the bank tries again. (Celina 2 loans "Automatsko skidanje rata".)
+- **Was:** the daily job marked due installments as overdue first and then collected only unpaid ones, so nobody was ever charged.
+- **Fix:** due and overdue installments are collected, a failed one again after 72 hours; a payment lowers the remaining debt. The job can be started from the admin cron endpoint. Tests: `credit-service ... TestCollect_*`.
+- **TC:** TC-C2-INST-005/006.
 
 ---
 
@@ -164,10 +165,10 @@ The following events create an in-app item but send **no email** (the requiremen
 
 ## 5. Celina 4 — OTC & Investment Funds
 
-### 5.1 Fund partial liquidation on insufficient liquidity — **MISSING** · P1
+### 5.1 Fund partial liquidation on insufficient liquidity — **PARTIAL** · P2
 - **Wants:** When a redemption exceeds the fund's liquid cash, the system **automatically sells fund securities** to cover the shortfall and notifies the client that payout will follow shortly. (Celina 4 funds; E2E "Delimična likvidacija sredstava".)
-- **Current:** The redemption simply returns `409` on short cash; no auto-liquidation, no deferred-payout notice.
-- **TC:** TC-C4-FUND-010. **Build:** liquidation step (sell securities → cover) + deferred-payout notification.
+- **Current:** The fund sells securities and waits for them to be filled; if that does not raise enough cash, the redemption returns `409`. There is no deferred payout and no notice.
+- **TC:** TC-C4-FUND-010. **Build:** deferred payout + notification.
 
 ### 5.2 Block deposit while a withdrawal is pending — **MISSING** · P2
 - **Wants:** If a client has a pending withdrawal from a fund, **block new deposits** into that same fund until it resolves. (Celina 4 funds; E2E "Blokirati uplatu ako je isplata na čekanju".)
@@ -214,19 +215,20 @@ The following events create an in-app item but send **no email** (the requiremen
 
 ## 7. Verification & Quick Approve (security-sensitive)
 
-### 7.1 Verification result is not enforced on the gated action — **DIVERGES / MISSING** · P1 (security/money)
-- **Wants:** A money action that requires verification proceeds **only after** the challenge is verified; a wrong/expired/exhausted challenge cancels the action. (Celina 2 "Verifikacioni kod".)
-- **Current:** `verification.challenge-verified` / `-failed` have **no consumer**, so a failed or expired challenge does not auto-cancel the payment — it can sit in `pending_verification`. The enforcement loop is open.
-- **TC:** TC-VERIF-041/050. **Build:** consume the verification result and gate/cancel the action accordingly.
+### 7.1 A failed verification does not cancel the transaction — **PARTIAL** · P2
+- **Wants:** A money action proceeds **only after** the challenge is verified; after 3 wrong attempts the transaction is cancelled. (Celina 2 "Verifikacioni kod".)
+- **Current:** The first half holds since 2026-12-23: a client cannot execute without a verified challenge of their own for that payment or transfer. A failed or expired challenge does not cancel the transaction, though: it stays in `pending_verification` and the client can ask for a new challenge.
+- **TC:** TC-VERIF-041/050. **Build:** consume `verification.challenge-failed` and cancel the action.
 
-### 7.2 `verification.skip` permission is not enforced — **DIVERGES** · P1 (security)
+### 7.2 `verification.skip` permission is not enforced — ✅ **FIXED (2026-12-23)** · was P1
 - **Wants:** Only holders of `verification.skip` (supervisor/admin) may bypass verification. (Spec roles.)
-- **Current:** The bypass is **structural** — any caller can skip simply by omitting `challenge_id`; the permission is decorative (no execute path checks it).
-- **TC:** TC-VERIF-060/061/062. **Build:** require `verification.skip` on the no-challenge path; reject otherwise.
+- **Was:** any caller could skip by omitting `challenge_id`, and a client could reuse an old challenge or another client's.
+- **Fix:** transaction-service asks every client for a matching challenge; the gateway refuses employees without the permission. Tests: `TestExecute_ClientNeedsOwnVerificationForThisTransaction`, `TestTx_ExecutePayment_EmployeeNeedsSkipPermission`.
+- **TC:** TC-VERIF-060/061/062.
 
-### 7.3 Challenge submission has no caller-ownership check — **DIVERGES** · P1 (security)
+### 7.3 Challenge submission has no caller-ownership check — **DIVERGES** · P2 (security)
 - **Wants:** Only the challenge's owner can submit a response to it.
-- **Current:** Code submission performs no caller-ownership check — any caller can verify any challenge id.
+- **Current:** Any logged-in user can submit a code for any challenge id. They cannot move money with it, but three wrong codes use up the owner's attempts.
 - **TC:** TC-VERIF-070. **Build:** bind the challenge to its principal and verify on submit.
 
 ### 7.4 Only `code_pull` verification method works — **MISSING** · P2
@@ -243,6 +245,10 @@ The following events create an in-app item but send **no email** (the requiremen
 - **Wants:** Approve a verification-required action directly from the **push notification** (no code typed); the request **expires after 5 minutes** with no response; applies to all verification actions. (`TODO_final` mobile item 7.)
 - **Current:** Approximated by the biometric path only; there is no dedicated push-approve endpoint, and the mobile `ack` is delivery-only (not approval).
 - **TC:** TC-VERIF-080/081/082, TC-MOBILE-023. **Build:** a push-approve action with a 5-minute expiry.
+
+### 7.7 A fixed code passes every verification — **DIVERGES** · P1 before any real use
+- **Current:** `111111` is accepted for every `code_pull` challenge (`defaultBypassCode` in verification-service). The integration tests and demos rely on it.
+- **Build:** switch it off outside development, for example with an environment variable.
 
 ---
 
@@ -262,14 +268,16 @@ The following events create an in-app item but send **no email** (the requiremen
 
 ---
 
-## Summary by priority
+## Summary
 
-**✅ Fixed 2026-06-07:** 2.1 (reset unlock), 4.2 (client forex/options 403), 4.4 (approval disjunction). 10 P1 items remain.
+Fixed since this list was written: 2.1, 3.4, 4.2, 4.4, 7.2.
 
-| Priority | Count | Items |
-|---|---|---|
-| **P1** (defense / money / security) | 10 | 1.1, 3.1, 3.4, 4.1, 4.3, 5.1, 6.1, 7.1, 7.2, 7.3 |
-| **P2** | 16 | 1.2, 1.5, 3.2, 3.3, 4.5, 4.7, 4.8, 4.9, 5.2, 5.3, 6.2, 7.4, 7.5, + notif emails (1.2/1.3/1.4/1.5/1.6) |
-| **P3** | rest | thresholds/TTL divergences, FX-SLA, audit object, Quick Approve, mobile niceties, frontend-only |
+Size is the estimated work: **S** up to a day, **M** a few days, **L** more than a week.
+
+| Priority | S | M | L |
+|---|---|---|---|
+| **P1** (defense / money / security) | 1.1, 4.1, 7.7 | 3.1, 4.3 | 6.1 |
+| **P2** | 1.2, 1.3, 2.2, 3.2, 4.8, 5.2, 5.3, 7.1, 7.3 | 1.4, 1.5, 1.6, 4.5, 4.7, 4.9, 5.1, 6.2, 7.5 | 3.3, 7.4 |
+| **P3** | 2.3, 2.4, 2.5, 4.6, 5.4, 6.3, 6.4 | 7.6, 8.1, 8.2 | |
 
 For the exhaustive non-`covered` list (including pure test-coverage gaps not repeated here), see [`docs/test-plan/coverage-matrix.md` → Gap list](./test-plan/coverage-matrix.md).
