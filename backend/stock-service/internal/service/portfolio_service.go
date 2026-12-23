@@ -974,12 +974,12 @@ func (s *PortfolioService) ListHoldingTransactions(
 }
 
 // GetCurrentPrice retrieves current listing price for a holding.
-func (s *PortfolioService) GetCurrentPrice(listingID uint64) (decimal.Decimal, error) {
+func (s *PortfolioService) GetCurrentPrice(listingID uint64) (price decimal.Decimal, currency string, err error) {
 	listing, err := s.listingRepo.GetByID(listingID)
 	if err != nil {
-		return decimal.Zero, err
+		return decimal.Zero, "", err
 	}
-	return listing.Price, nil
+	return listing.Price, listing.Exchange.Currency, nil
 }
 
 // GetHoldingByID returns the raw Holding row for the gRPC GetHolding

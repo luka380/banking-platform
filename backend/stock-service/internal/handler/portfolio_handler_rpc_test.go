@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	exchangepb "github.com/exbanka/contract/exchangepb"
 	pb "github.com/exbanka/contract/stockpb"
 	"github.com/exbanka/stock-service/internal/model"
 	"github.com/exbanka/stock-service/internal/repository"
@@ -36,11 +37,12 @@ func (m *mockPortfolioSvc) ListHoldings(ownerType model.OwnerType, ownerID *uint
 	return nil, 0, nil
 }
 
-func (m *mockPortfolioSvc) GetCurrentPrice(listingID uint64) (decimal.Decimal, error) {
+func (m *mockPortfolioSvc) GetCurrentPrice(listingID uint64) (decimal.Decimal, string, error) {
 	if m.priceFn != nil {
-		return m.priceFn(listingID)
+		price, err := m.priceFn(listingID)
+		return price, "USD", err
 	}
-	return decimal.Zero, nil
+	return decimal.Zero, "", nil
 }
 
 func (m *mockPortfolioSvc) ExerciseOption(holdingID uint64, ownerType model.OwnerType, ownerID *uint64) (*service.ExerciseResult, error) {
@@ -156,6 +158,32 @@ func TestPortfolioHandler_GetPortfolioSummary_Success(t *testing.T) {
 	}
 	if resp.ClosedTradesThisYear != 3 {
 		t.Errorf("expected ClosedTradesThisYear=3, got %d", resp.ClosedTradesThisYear)
+	}
+}
+
+// hundredfold is an exchange where every currency is worth 100 RSD.
+type hundredfold struct{}
+
+func (hundredfold) Convert(_ context.Context, in *exchangepb.ConvertRequest) (*exchangepb.ConvertResponse, error) {
+	amount, err := decimal.NewFromString(in.Amount)
+	return &exchangepb.ConvertResponse{ConvertedAmount: amount.Mul(decimal.NewFromInt(100)).String()}, err
+}
+
+func TestPortfolioHandler_GetPortfolioSummary_ForeignProfitIsInRSD(t *testing.T) {
+	psvc := &mockPortfolioSvc{
+		listFn: func(_ model.OwnerType, _ *uint64, _ service.HoldingFilter) ([]model.Holding, int64, error) {
+			return []model.Holding{{ID: 1, ListingID: 50, Quantity: 10, AveragePrice: decimal.NewFromInt(100)}}, 1, nil
+		},
+		priceFn: func(_ uint64) (decimal.Decimal, error) { return decimal.NewFromInt(98), nil },
+	}
+	h := newPortfolioHandlerForTest(psvc, &mockTaxSvc{}).
+		WithUnifiedPortfolioService(service.NewUnifiedPortfolioService(nil, nil, nil, nil, nil, nil).WithExchange(hundredfold{}))
+	resp, err := h.GetPortfolioSummary(context.Background(), &pb.GetPortfolioSummaryRequest{UserId: 5, SystemType: "client"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.UnrealizedProfit != "-2000.00" || resp.TotalProfitRsd != "-2000.00" {
+		t.Errorf("a loss of 20 USD is -2000 RSD, got unrealized %s, total %s", resp.UnrealizedProfit, resp.TotalProfitRsd)
 	}
 }
 

@@ -1147,7 +1147,7 @@ func TestPortfolio_GetCurrentPrice_Success(t *testing.T) {
 	listing := stockListing(1, 100, 123.45)
 	mocks.listingRepo.addListing(listing)
 
-	price, err := svc.GetCurrentPrice(1)
+	price, _, err := svc.GetCurrentPrice(1)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -1160,7 +1160,7 @@ func TestPortfolio_GetCurrentPrice_Success(t *testing.T) {
 func TestPortfolio_GetCurrentPrice_NotFound(t *testing.T) {
 	svc, _ := buildPortfolioService()
 
-	_, err := svc.GetCurrentPrice(999)
+	_, _, err := svc.GetCurrentPrice(999)
 	if err == nil {
 		t.Fatal("expected error for non-existent listing")
 	}

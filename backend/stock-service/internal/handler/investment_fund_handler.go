@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"log"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -119,7 +120,7 @@ func (h *InvestmentFundHandler) ListFunds(ctx context.Context, in *stockpb.ListF
 		}
 		out := &stockpb.ListFundsResponse{Total: total, Funds: make([]*stockpb.FundResponse, 0, len(funds))}
 		for i := range funds {
-			fr := toFundResponse(&funds[i])
+			fr := h.fundWithValue(ctx, &funds[i])
 			fillFundMetrics(fr, metrics[i], avail[i])
 			out.Funds = append(out.Funds, fr)
 		}
@@ -137,13 +138,27 @@ func (h *InvestmentFundHandler) ListFunds(ctx context.Context, in *stockpb.ListF
 	}
 	out := &stockpb.ListFundsResponse{Total: total, Funds: make([]*stockpb.FundResponse, 0, len(rows))}
 	for i := range rows {
-		fr := toFundResponse(&rows[i])
+		fr := h.fundWithValue(ctx, &rows[i])
 		// Fill per-fund metrics for display on the returned page.
 		m, ok := h.fundSvc.FundMetricsFor(rows[i].ID)
 		fillFundMetrics(fr, m, ok)
 		out.Funds = append(out.Funds, fr)
 	}
 	return out, nil
+}
+
+// fundWithValue renders a fund with its current value, cash and profit.
+func (h *InvestmentFundHandler) fundWithValue(ctx context.Context, f *model.InvestmentFund) *stockpb.FundResponse {
+	fr := toFundResponse(f)
+	stat, err := h.fundSvc.Statistics(ctx, f)
+	if err != nil {
+		log.Printf("WARN: value of fund %d is not available: %v", f.ID, err)
+		return fr
+	}
+	fr.ValueRsd = stat.TotalValueRSD.StringFixed(2)
+	fr.LiquidRsd = stat.LiquidRSDBal.StringFixed(2)
+	fr.ProfitRsd = stat.ProfitRSD.StringFixed(2)
+	return fr
 }
 
 // fillFundMetrics writes the SP3 statistics onto a FundResponse. When metrics

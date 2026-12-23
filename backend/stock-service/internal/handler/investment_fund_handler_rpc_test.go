@@ -118,6 +118,11 @@ func TestInvestmentFundHandler_ListFunds(t *testing.T) {
 	if resp.GetTotal() != 2 {
 		t.Errorf("total=%d", resp.GetTotal())
 	}
+	for _, f := range resp.GetFunds() {
+		if f.GetValueRsd() == "" || f.GetLiquidRsd() == "" || f.GetProfitRsd() == "" {
+			t.Errorf("fund %q is listed without its value: %v", f.GetName(), f)
+		}
+	}
 }
 
 func TestInvestmentFundHandler_ListFunds_ActiveOnly(t *testing.T) {

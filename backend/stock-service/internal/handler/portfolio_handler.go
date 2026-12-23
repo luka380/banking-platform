@@ -19,7 +19,7 @@ import (
 // portfolioSvcFacade is the narrow interface of PortfolioService used by PortfolioHandler.
 type portfolioSvcFacade interface {
 	ListHoldings(ownerType model.OwnerType, ownerID *uint64, filter service.HoldingFilter) ([]model.Holding, int64, error)
-	GetCurrentPrice(listingID uint64) (decimal.Decimal, error)
+	GetCurrentPrice(listingID uint64) (price decimal.Decimal, currency string, err error)
 	GetHoldingByID(holdingID uint64) (*model.Holding, error)
 	ExerciseOption(holdingID uint64, ownerType model.OwnerType, ownerID *uint64) (*service.ExerciseResult, error)
 	ListHoldingTransactions(holdingID uint64, ownerType model.OwnerType, ownerID *uint64, direction string, page, pageSize int) ([]repository.HoldingTransactionRow, int64, error)
@@ -98,9 +98,7 @@ func (h *PortfolioHandler) ListHoldings(ctx context.Context, req *pb.ListHolding
 }
 
 func (h *PortfolioHandler) GetPortfolioSummary(ctx context.Context, req *pb.GetPortfolioSummaryRequest) (*pb.PortfolioSummary, error) {
-	// Compute unrealized profit across all current holdings. Summed in each
-	// holding's native listing currency (no FX) — acceptable for display until
-	// multi-currency holdings become common.
+	// Compute the unrealized profit across all current holdings, in RSD.
 	ownerType, ownerID := model.OwnerFromLegacy(req.UserId, req.SystemType)
 	allHoldings, _, err := h.portfolioSvc.ListHoldings(ownerType, ownerID, service.HoldingFilter{
 		Page: 1, PageSize: 10000,
@@ -115,11 +113,14 @@ func (h *PortfolioHandler) GetPortfolioSummary(ctx context.Context, req *pb.GetP
 			continue
 		}
 		openPositions++
-		currentPrice, priceErr := h.portfolioSvc.GetCurrentPrice(holding.ListingID)
+		currentPrice, currency, priceErr := h.portfolioSvc.GetCurrentPrice(holding.ListingID)
 		if priceErr != nil {
 			continue
 		}
 		profit := currentPrice.Sub(holding.AveragePrice).Mul(decimal.NewFromInt(holding.Quantity))
+		if h.unifiedSvc != nil {
+			profit = h.unifiedSvc.ToRSD(ctx, profit, currency)
+		}
 		unrealized = unrealized.Add(profit)
 	}
 
@@ -130,7 +131,7 @@ func (h *PortfolioHandler) GetPortfolioSummary(ctx context.Context, req *pb.GetP
 	}
 
 	// Backwards-compat: total_profit / total_profit_rsd combine lifetime
-	// realised (RSD) + unrealised (native) so clients that only look at this
+	// realised + unrealised (both RSD) so clients that only look at this
 	// field still see a meaningful number after the user closes positions.
 	totalProfit := gt.RealizedGainLifetimeRSD.Add(unrealized).Round(2)
 

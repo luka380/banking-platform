@@ -222,6 +222,7 @@ func TestFund_ListFunds_RendersFundRows(t *testing.T) {
 	require.Contains(t, body, `"name":"Growth"`)
 	require.Contains(t, body, `"metrics_available":true`)
 	require.Contains(t, body, `"dividend_mode":"reinvest"`)
+	require.Contains(t, body, `"fund_value_rsd":"10000"`)
 }
 
 func TestFund_ListFunds_GRPCError(t *testing.T) {

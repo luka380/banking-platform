@@ -128,6 +128,11 @@ func (s *UnifiedPortfolioService) WithExchange(exchange FundExchangeClient) *Uni
 	return &cp
 }
 
+// ToRSD converts an amount in a listing's currency to RSD.
+func (s *UnifiedPortfolioService) ToRSD(ctx context.Context, amount decimal.Decimal, currency string) decimal.Decimal {
+	return toRSD(ctx, s.exchange, amount, currency)
+}
+
 // Get returns the unified portfolio for the given owner. ownerID may be nil
 // when ownerType == "bank".
 func (s *UnifiedPortfolioService) Get(ctx context.Context, ownerType string, ownerID *uint64) (*UnifiedPortfolio, error) {
