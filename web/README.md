@@ -8,7 +8,9 @@ the banking platform backend.
 
 ## Run it
 
-You need Node 24 and a running backend.
+`docker compose up` in the root of the repository already serves the built app at
+`http://localhost:5173` ([main README](../README.md#run-it)). To work on it, stop that container with
+`docker compose stop web`. You need Node 24.
 
 ```bash
 npm ci
@@ -19,7 +21,7 @@ npm run dev
 ```
 
 The app opens at `http://localhost:5173`. Log in with the admin email and password from the
-backend's `.env`.
+`.env` file in the root of the repository.
 
 ## Configuration
 

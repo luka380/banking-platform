@@ -35,14 +35,12 @@ flowchart LR
 
 ## Run it
 
-You need Docker with the Compose plugin, and `openssl`.
+The [main README](../README.md#run-it) starts the backend together with the web app. Run its commands,
+and the ones below, in the root of the repository unless a step names another folder. To start only the
+backend, name its last service:
 
 ```bash
-scripts/init-env.sh
-```
-
-```bash
-docker compose up -d --build
+docker compose up -d --build api-gateway seeder
 ```
 
 The API is at `http://localhost:8080`. The admin email and generated password are in `.env`.
@@ -56,7 +54,7 @@ with `docker compose down -v`. This deletes all local data.
 1. Stop the main stack with `docker compose down`. It and `bank1` both use port 8080.
 2. Create the settings with `scripts/init-env.sh --banks`, and build the shared images with
    `docker compose build`.
-3. Run `docker compose up -d` in `bank1/` and again in `bank2/`. Bank 1 answers on port 8080,
+3. Run `docker compose up -d` in `backend/bank1/` and again in `backend/bank2/`. Bank 1 answers on port 8080,
    bank 2 on port 8081.
 4. Register each bank with the other. Until then they reject each other's requests. Log in to each
    bank as its admin (`POST /api/v3/auth/login`, password in that bank's `.env`) and send
