@@ -53,7 +53,7 @@ func (h *PeerBankAdminHandler) Get(c *gin.Context) {
 // base_url is the FULL prefix that the peer exposes its SI-TX leaf
 // routes (/interbank, /public-stock, /negotiations, /user) under. For
 // banks built from this codebase that's e.g.
-// "http://bank-b.example.com/api/v3"; for banks with a different
+// "http://bank-b.example.com/api/v3/cross-bank-protocol"; for banks with a different
 // gateway layout it's whatever they publish. The outbound clients
 // append only the leaf name so different cohort banks can each route
 // SI-TX traffic under their own prefix.

@@ -7164,7 +7164,7 @@ Register a new peer bank.
 |---|---|---|---|
 | `bank_code` | string | Yes | 3-digit prefix (e.g. "222") |
 | `routing_number` | int64 | Yes | The peer's routing number. MUST equal the numeric value of `bank_code` (e.g. `bank_code` `"222"` ⇒ `routing_number` `222`); a non-numeric `bank_code` or a mismatch is rejected (see the invariant note below). |
-| `base_url` | string | Yes | Peer's `/api/v3` base URL |
+| `base_url` | string | Yes | Prefix of the peer's protocol routes. For a bank running this code: `http://<host>/api/v3/cross-bank-protocol` |
 | `api_token` | string | Yes | Plaintext API token issued by peer; bcrypt-hashed before persist |
 | `hmac_inbound_key` | string | No | HMAC key to verify inbound HMAC-mode requests from this peer |
 | `hmac_outbound_key` | string | No | HMAC key to sign outbound requests to this peer |

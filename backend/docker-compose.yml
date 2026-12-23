@@ -1,3 +1,6 @@
+# Fixed project name: bank1/ and bank2/ reuse the images built here as exbanka-1-backend-<service>.
+name: exbanka-1-backend
+
 services:
 
   # ─── Third-party infrastructure ───────────────────────────────────────────
@@ -796,7 +799,7 @@ services:
   # /cross-bank-protocol surface here (step 1), and stock-service's OTC egress
   # (negotiations + public-stock/option discovery) flows through ProxyToPeer
   # here (step 2). transaction-service still hosts the engine until step 3
-  # removes it (see docs/superpowers/plans/2026-06-06-interbank-cutover.md).
+  # removes it.
   interbank-service:
     build:
       context: .

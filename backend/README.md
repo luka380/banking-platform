@@ -47,8 +47,24 @@ docker compose up -d --build
 
 The API is at `http://localhost:8080`. The admin email and generated password are in `.env`.
 
-To run two banks that trade with each other, use `scripts/init-env.sh --banks`, build the images
-once with `docker compose build`, then run `docker compose up -d` in both `bank1/` and `bank2/`.
+### Two banks that trade with each other
+
+1. Stop the main stack with `docker compose down`. It and `bank1` both use port 8080.
+2. Create the settings with `scripts/init-env.sh --banks`, and build the shared images with
+   `docker compose build`.
+3. Run `docker compose up -d` in `bank1/` and again in `bank2/`. Bank 1 answers on port 8080,
+   bank 2 on port 8081.
+4. Register each bank with the other. Until then they reject each other's requests. Log in to each
+   bank as its admin (`POST /api/v3/auth/login`, password in that bank's `.env`) and send
+   `POST /api/v3/peer-banks` with the returned `access_token` as the bearer token:
+
+| Send to | `bank_code` | `routing_number` | `base_url` |
+|---|---|---|---|
+| `http://localhost:8080` | `"222"` | `222` | `http://host.docker.internal:8081/api/v3/cross-bank-protocol` |
+| `http://localhost:8081` | `"111"` | `111` | `http://host.docker.internal:8080/api/v3/cross-bank-protocol` |
+
+Both requests also need `"active": true` and the same `api_token`, any random string of up to 72
+characters, for example from `openssl rand -hex 32`.
 
 ## Configuration
 
@@ -72,6 +88,16 @@ To create a signing key:
 
 ```bash
 openssl ecparam -genkey -name prime256v1 -noout | openssl pkcs8 -topk8 -nocrypt
+```
+
+The key has several lines. Put all of them in `.env` inside double quotes, and give the key any
+fixed name so that existing logins stay valid after a restart:
+
+```
+JWT_EC_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----
+<key lines>
+-----END PRIVATE KEY-----"
+JWT_EC_KID=main-key
 ```
 
 ## Tests
