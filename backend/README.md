@@ -122,6 +122,6 @@ make test
 
 ## Team
 
-Built by a student team at RAF, Belgrade. The original repository is
-[RAF-SI-2025/EXBanka-1-Backend](https://github.com/RAF-SI-2025/EXBanka-1-Backend). I wrote most of
-the backend, across all services.
+Built by a student team at RAF, Belgrade. Luka Savic built the backend. The original repository is
+[RAF-SI-2025/EXBanka-1-Backend](https://github.com/RAF-SI-2025/EXBanka-1-Backend).
+The [main README](../README.md#team) credits the whole team.

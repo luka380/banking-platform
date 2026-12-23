@@ -48,6 +48,6 @@ while it runs. The tests fake the backend responses, so no backend is needed.
 
 ## Team
 
-Built by a student team at RAF, Belgrade. The original repository is
-[RAF-SI-2025/EXBanka-1-Frontend](https://github.com/RAF-SI-2025/EXBanka-1-Frontend). I worked mainly
-on the API layer, OTC options, cards, accounts, authentication and notifications.
+Built by a student team at RAF, Belgrade. Mihajlo Matic, Nevena Toroman and Marija Simic built the web
+frontend. The original repository is [RAF-SI-2025/EXBanka-1-Frontend](https://github.com/RAF-SI-2025/EXBanka-1-Frontend).
+The [main README](../README.md#team) credits the whole team.

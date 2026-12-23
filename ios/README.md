@@ -29,6 +29,6 @@ The app contains no keys or passwords. The available backend addresses are in
 
 ## Team
 
-Built by a student team at RAF, Belgrade. The iOS app was built jointly by Luka Savic and marija. The
+Built by a student team at RAF, Belgrade. Luka Savic and Marija Simic built the iOS app together. The
 original repository is [RAF-SI-2025/EXBanka-1-Mobile](https://github.com/RAF-SI-2025/EXBanka-1-Mobile).
 The [main README](../README.md#team) credits the whole team.
