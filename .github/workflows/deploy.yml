@@ -21,8 +21,9 @@ jobs:
 
       - name: Validate against the Kubernetes schemas
         run: |
+          mkdir rendered
           for chart in deploy/project-exbanka/*; do
-            helm template "$(basename "$chart")" "$chart" -n test > "$RUNNER_TEMP/$(basename "$chart").yaml"
+            helm template "$(basename "$chart")" "$chart" -n test > "rendered/$(basename "$chart").yaml"
           done
-          docker run --rm -v "$RUNNER_TEMP:/charts:ro" ghcr.io/yannh/kubeconform:v0.7.0 \
-            -strict -summary -ignore-missing-schemas /charts
+          go run github.com/yannh/kubeconform/cmd/kubeconform@v0.7.0 \
+            -strict -summary -ignore-missing-schemas rendered deploy/clusters

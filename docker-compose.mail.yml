@@ -1,0 +1,22 @@
+# Optional: catches all outgoing email locally, so that activation codes and links can be read without
+# an email account. Inbox: http://localhost:8025
+#
+#   docker compose -f docker-compose.yml -f docker-compose.mail.yml up -d
+services:
+  notification-service:
+    environment:
+      SMTP_HOST: localhost
+      SMTP_PORT: "1025"
+      SMTP_USER: local
+      SMTP_PASSWORD: local
+      SMTP_FROM: bank@example.com
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  # Shares the network of notification-service because the service sends unencrypted mail only to localhost.
+  mail:
+    image: axllent/mailpit:v1.35.1
+    network_mode: service:notification-service
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
