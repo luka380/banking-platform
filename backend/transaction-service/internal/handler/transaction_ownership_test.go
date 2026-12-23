@@ -6,12 +6,14 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
 	"github.com/exbanka/contract/identity"
 	pb "github.com/exbanka/contract/transactionpb"
+	verificationpb "github.com/exbanka/contract/verificationpb"
 	"github.com/exbanka/transaction-service/internal/model"
 )
 
@@ -104,8 +106,14 @@ func TestOWN1_Execute_OnlyOwnerOrEmployee(t *testing.T) {
 				tm.executeTransferFn = func(context.Context, uint64) error { executed++; return nil }
 			}, nil)
 
-			_, payErr := h.ExecutePayment(ctxAs(tc.caller), &pb.ExecutePaymentRequest{PaymentId: 1})
-			_, transferErr := h.ExecuteTransfer(ctxAs(tc.caller), &pb.ExecuteTransferRequest{TransferId: 1})
+			// The owner has approved both: challenge 1 is for the payment, 2 for the transfer.
+			h.verificationClient = &mockVerificationClient{getChallengeStatusFn: func(_ context.Context, in *verificationpb.GetChallengeStatusRequest, _ ...grpc.CallOption) (*verificationpb.GetChallengeStatusResponse, error) {
+				source := map[uint64]string{1: "payment", 2: "transfer"}[in.GetChallengeId()]
+				return &verificationpb.GetChallengeStatusResponse{Status: "verified", UserId: 9, SourceService: source, SourceId: 1}, nil
+			}}
+
+			_, payErr := h.ExecutePayment(ctxAs(tc.caller), &pb.ExecutePaymentRequest{PaymentId: 1, ChallengeId: 1})
+			_, transferErr := h.ExecuteTransfer(ctxAs(tc.caller), &pb.ExecuteTransferRequest{TransferId: 1, ChallengeId: 2})
 			if tc.allowed {
 				require.NoError(t, payErr)
 				require.NoError(t, transferErr)

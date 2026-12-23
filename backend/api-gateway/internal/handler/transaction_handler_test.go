@@ -1087,3 +1087,33 @@ func TestTx_PreviewTransfer_FromAccountNotFound(t *testing.T) {
 	r.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusNotFound, rec.Code)
 }
+
+// An employee may leave out the verification challenge only with the permission
+// to skip it. A client's request always goes on to transaction-service, which
+// asks for the challenge.
+func TestTx_ExecutePayment_EmployeeNeedsSkipPermission(t *testing.T) {
+	for name, tc := range map[string]struct {
+		permissions []string
+		body        string
+		want        int
+	}{
+		"without permission": {nil, `{}`, http.StatusForbidden},
+		"with permission":    {[]string{"verification.skip.any"}, `{}`, http.StatusOK},
+		"with a challenge":   {nil, `{"challenge_id":4}`, http.StatusOK},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tx := &stubTransactionClient{executePaymentFn: func(*transactionpb.ExecutePaymentRequest) (*transactionpb.PaymentResponse, error) {
+				return &transactionpb.PaymentResponse{Id: 9}, nil
+			}}
+			r := gin.New()
+			r.POST("/payments/:id/execute", func(c *gin.Context) {
+				c.Set("principal_id", int64(3))
+				c.Set("principal_type", "employee")
+				c.Set("permissions", tc.permissions)
+			}, newTxHandler(tx, &stubFeeClient{}, &accountFullStub{}, &stubExchangeClient{}).ExecutePayment)
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, httptest.NewRequest("POST", "/payments/9/execute", strings.NewReader(tc.body)))
+			require.Equal(t, tc.want, rec.Code)
+		})
+	}
+}

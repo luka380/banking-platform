@@ -42,6 +42,9 @@ message GetChallengeStatusResponse {
   string method       = 3;
   string expires_at   = 4; // RFC3339
   string verified_at  = 5; // RFC3339, empty if not verified
+  uint64 user_id        = 6; // who has to approve
+  string source_service = 7; // what is approved: "payment", "transfer" or "transaction"
+  uint64 source_id      = 8;
 }
 
 message GetPendingChallengeRequest {

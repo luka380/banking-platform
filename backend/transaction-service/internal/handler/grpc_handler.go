@@ -12,6 +12,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/exbanka/contract/identity"
 	kafkamsg "github.com/exbanka/contract/kafka"
 	pb "github.com/exbanka/contract/transactionpb"
 	verificationpb "github.com/exbanka/contract/verificationpb"
@@ -157,6 +158,35 @@ func (h *TransactionGRPCHandler) CreatePayment(ctx context.Context, req *pb.Crea
 	return paymentToProto(payment), nil
 }
 
+// checkVerified makes sure the caller approved this payment or transfer. A client
+// always needs a verified challenge that is their own and was created for this
+// very operation. Employees who may skip verification send no challenge; the
+// gateway checks that permission.
+func (h *TransactionGRPCHandler) checkVerified(ctx context.Context, challengeID uint64, source string, sourceID uint64) error {
+	caller := identity.FromIncoming(ctx)
+	if challengeID == 0 {
+		if caller.IsClient() {
+			return status.Errorf(codes.FailedPrecondition, "verification required")
+		}
+		return nil
+	}
+	challenge, err := h.verificationClient.GetChallengeStatus(ctx, &verificationpb.GetChallengeStatusRequest{ChallengeId: challengeID})
+	if status.Code(err) == codes.NotFound {
+		return status.Errorf(codes.FailedPrecondition, "verification not completed")
+	}
+	if err != nil {
+		return status.Errorf(codes.Internal, "verification check failed: %v", err)
+	}
+	if challenge.GetStatus() != "verified" {
+		return status.Errorf(codes.FailedPrecondition, "verification not completed")
+	}
+	if challenge.GetSourceService() != source || challenge.GetSourceId() != sourceID ||
+		(caller.IsClient() && challenge.GetUserId() != uint64(caller.PrincipalID)) {
+		return status.Errorf(codes.FailedPrecondition, "the verification belongs to another transaction")
+	}
+	return nil
+}
+
 func (h *TransactionGRPCHandler) ExecutePayment(ctx context.Context, req *pb.ExecutePaymentRequest) (*pb.PaymentResponse, error) {
 	// OWN-1: a client may only execute its own payment (others → 404, no leak). If
 	// the payment cannot be read, its owner is unknown and a client is refused.
@@ -169,16 +199,8 @@ func (h *TransactionGRPCHandler) ExecutePayment(ctx context.Context, req *pb.Exe
 	}
 
 	// 1. Verify via verification-service
-	if req.GetChallengeId() > 0 {
-		verifyResp, err := h.verificationClient.GetChallengeStatus(ctx, &verificationpb.GetChallengeStatusRequest{
-			ChallengeId: req.GetChallengeId(),
-		})
-		if err != nil {
-			return nil, status.Errorf(codes.Internal, "verification check failed: %v", err)
-		}
-		if verifyResp.Status != "verified" {
-			return nil, status.Errorf(codes.FailedPrecondition, "verification not completed")
-		}
+	if err := h.checkVerified(ctx, req.GetChallengeId(), "payment", req.GetPaymentId()); err != nil {
+		return nil, err
 	}
 
 	// 2. Execute the payment (balance changes)
@@ -322,16 +344,8 @@ func (h *TransactionGRPCHandler) ExecuteTransfer(ctx context.Context, req *pb.Ex
 	}
 
 	// 1. Verify via verification-service
-	if req.GetChallengeId() > 0 {
-		verifyResp, err := h.verificationClient.GetChallengeStatus(ctx, &verificationpb.GetChallengeStatusRequest{
-			ChallengeId: req.GetChallengeId(),
-		})
-		if err != nil {
-			return nil, status.Errorf(codes.Internal, "verification check failed: %v", err)
-		}
-		if verifyResp.Status != "verified" {
-			return nil, status.Errorf(codes.FailedPrecondition, "verification not completed")
-		}
+	if err := h.checkVerified(ctx, req.GetChallengeId(), "transfer", req.GetTransferId()); err != nil {
+		return nil, err
 	}
 
 	// 2. Execute the transfer (balance changes)

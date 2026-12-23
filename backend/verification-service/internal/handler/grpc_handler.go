@@ -78,10 +78,13 @@ func (h *VerificationGRPCHandler) GetChallengeStatus(ctx context.Context, req *p
 	}
 
 	resp := &pb.GetChallengeStatusResponse{
-		ChallengeId: vc.ID,
-		Status:      vc.Status,
-		Method:      vc.Method,
-		ExpiresAt:   vc.ExpiresAt.UTC().Format(time.RFC3339),
+		ChallengeId:   vc.ID,
+		Status:        vc.Status,
+		Method:        vc.Method,
+		ExpiresAt:     vc.ExpiresAt.UTC().Format(time.RFC3339),
+		UserId:        vc.UserID,
+		SourceService: vc.SourceService,
+		SourceId:      vc.SourceID,
 	}
 	if vc.VerifiedAt != nil {
 		resp.VerifiedAt = vc.VerifiedAt.UTC().Format(time.RFC3339)

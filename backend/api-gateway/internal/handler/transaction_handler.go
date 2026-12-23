@@ -9,8 +9,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/shopspring/decimal"
 
+	"github.com/exbanka/api-gateway/internal/middleware"
 	accountpb "github.com/exbanka/contract/accountpb"
 	exchangepb "github.com/exbanka/contract/exchangepb"
+	perms "github.com/exbanka/contract/permissions"
 	transactionpb "github.com/exbanka/contract/transactionpb"
 )
 
@@ -256,6 +258,18 @@ func (h *TransactionHandler) ListPaymentsByClient(c *gin.Context) {
 	})
 }
 
+// mayExecute refuses an employee who sends no verification challenge and is not
+// allowed to skip it. transaction-service checks the challenge itself, and always
+// asks clients for one.
+func mayExecute(c *gin.Context, challengeID uint64) bool {
+	if challengeID != 0 || c.GetString("principal_type") != "employee" ||
+		middleware.HasPermission(c, string(perms.Verification.Skip.Any)) {
+		return true
+	}
+	apiError(c, http.StatusForbidden, ErrForbidden, "verification required")
+	return false
+}
+
 type executePaymentRequest struct {
 	VerificationCode string `json:"verification_code"`
 	ChallengeID      uint64 `json:"challenge_id"`
@@ -291,6 +305,10 @@ func (h *TransactionHandler) ExecutePayment(c *gin.Context) {
 	clientID, ok := uid.(int64)
 	if !ok {
 		apiError(c, 401, ErrUnauthorized, "not authenticated")
+		return
+	}
+
+	if !mayExecute(c, req.ChallengeID) {
 		return
 	}
 
@@ -414,6 +432,10 @@ func (h *TransactionHandler) ExecuteTransfer(c *gin.Context) {
 	clientID, ok := uid.(int64)
 	if !ok {
 		apiError(c, 401, ErrUnauthorized, "not authenticated")
+		return
+	}
+
+	if !mayExecute(c, req.ChallengeID) {
 		return
 	}
 

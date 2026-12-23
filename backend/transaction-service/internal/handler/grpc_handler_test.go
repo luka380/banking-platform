@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
 	kafkamsg "github.com/exbanka/contract/kafka"
@@ -743,4 +744,51 @@ func TestPaymentToProto_TimeAndCurrency(t *testing.T) {
 	p := paymentToProto(&model.Payment{CurrencyCode: "USD", Timestamp: time.Date(2026, 5, 10, 18, 0, 0, 123, time.UTC)})
 	assert.Equal(t, "2026-05-10T18:00:00Z", p.Timestamp, "clients read ISO 8601 dates")
 	assert.Equal(t, "USD", p.CurrencyCode)
+}
+
+// A client may only execute what they approved: no challenge, somebody else's
+// challenge, or one made for another payment or transfer is refused.
+func TestExecute_ClientNeedsOwnVerificationForThisTransaction(t *testing.T) {
+	const clientID, txID = 7, 5
+	good := verificationpb.GetChallengeStatusResponse{Status: "verified", UserId: clientID, SourceId: txID}
+	for _, kind := range []string{"payment", "transfer"} {
+		for name, tc := range map[string]struct {
+			challenge uint64
+			change    func(*verificationpb.GetChallengeStatusResponse)
+			want      codes.Code
+		}{
+			"verified":     {1, func(*verificationpb.GetChallengeStatusResponse) {}, codes.OK},
+			"none":         {0, nil, codes.FailedPrecondition},
+			"pending":      {1, func(r *verificationpb.GetChallengeStatusResponse) { r.Status = "pending" }, codes.FailedPrecondition},
+			"other client": {1, func(r *verificationpb.GetChallengeStatusResponse) { r.UserId = 8 }, codes.FailedPrecondition},
+			"other id":     {1, func(r *verificationpb.GetChallengeStatusResponse) { r.SourceId = 6 }, codes.FailedPrecondition},
+			"other kind":   {1, func(r *verificationpb.GetChallengeStatusResponse) { r.SourceService = "transaction" }, codes.FailedPrecondition},
+		} {
+			t.Run(kind+"/"+name, func(t *testing.T) {
+				executed := false
+				run := func(context.Context, uint64) error { executed = true; return nil }
+				pm := &mockPaymentFacade{executePaymentFn: run, getPaymentFn: func(id uint64) (*model.Payment, error) {
+					return &model.Payment{ID: id, ClientID: clientID}, nil
+				}}
+				tm := &mockTransferFacade{executeTransferFn: run, getTransferFn: func(id uint64) (*model.Transfer, error) {
+					return &model.Transfer{ID: id, ClientID: clientID}, nil
+				}}
+				verif := &mockVerificationClient{getChallengeStatusFn: func(context.Context, *verificationpb.GetChallengeStatusRequest, ...grpc.CallOption) (*verificationpb.GetChallengeStatusResponse, error) {
+					resp := &verificationpb.GetChallengeStatusResponse{Status: good.Status, UserId: good.UserId, SourceId: good.SourceId, SourceService: kind}
+					tc.change(resp)
+					return resp, nil
+				}}
+				h := newTransactionGRPCHandlerForTest(pm, tm, &mockRecipientFacade{}, verif, &mockTxProducer{})
+				ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("x-principal-type", "client", "x-principal-id", "7"))
+				var err error
+				if kind == "payment" {
+					_, err = h.ExecutePayment(ctx, &pb.ExecutePaymentRequest{PaymentId: txID, ChallengeId: tc.challenge})
+				} else {
+					_, err = h.ExecuteTransfer(ctx, &pb.ExecuteTransferRequest{TransferId: txID, ChallengeId: tc.challenge})
+				}
+				assert.Equal(t, tc.want, status.Code(err))
+				assert.Equal(t, tc.want == codes.OK, executed, "money may only move after a valid approval")
+			})
+		}
+	}
 }

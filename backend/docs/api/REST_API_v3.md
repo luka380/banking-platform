@@ -1654,7 +1654,7 @@ Initiate a new payment from a client account. The destination may be at this ban
 }
 ```
 
-> **Note:** Payment is created in `pending_verification` status. The browser must create a verification challenge via `POST /api/v3/verifications` and then poll `GET /api/v3/verifications/:id/status` until verified. Once verified, call `POST /api/v3/me/payments/:id/execute` with the `challenge_id`. Users with `verification.skip` permission skip verification entirely.
+> **Note:** Payment is created in `pending_verification` status. The browser must create a verification challenge via `POST /api/v3/verifications` and then poll `GET /api/v3/verifications/:id/status` until verified. Once verified, call `POST /api/v3/me/payments/:id/execute` with the `challenge_id`. The challenge must belong to the caller and to this payment (`source_service` and `source_id`); without one, a client gets `409`. Only employees with the `verification.skip.any` permission may leave it out; others get `403`.
 
 > **Fund account restriction (E0, Plan E 2026-05-28):** The source account (`from_account_number`) must NOT belong to an investment fund's RSD account (`account_category = "investment_fund"`). Fund cash may only exit via dedicated fund operations (buy on behalf of fund, dividend payout, investor redemption). Using a fund account as the source returns `403 forbidden` with code `fund_account_outflow_restricted`.
 
@@ -1909,7 +1909,7 @@ Initiate a currency transfer between accounts.
 }
 ```
 
-> **Note:** Transfer is created in `pending_verification` status. The browser must create a verification challenge via `POST /api/v3/verifications` and then poll `GET /api/v3/verifications/:id/status` until verified. Once verified, call `POST /api/v3/me/transfers/:id/execute` with the `challenge_id`. Users with `verification.skip` permission skip verification entirely.
+> **Note:** Transfer is created in `pending_verification` status. The browser must create a verification challenge via `POST /api/v3/verifications` and then poll `GET /api/v3/verifications/:id/status` until verified. Once verified, call `POST /api/v3/me/transfers/:id/execute` with the `challenge_id`. The challenge must belong to the caller and to this payment (`source_service` and `source_id`); without one, a client gets `409`. Only employees with the `verification.skip.any` permission may leave it out; others get `403`.
 
 > **Intra-bank only:** Transfers are between accounts of the **same client** within this bank (e.g. your own RSD → EUR account, with FX). Both `from_account_number` and `to_account_number` must belong to the same client and to this bank. To send money to **another person or another bank**, use **payments** (`POST /api/v3/me/payments`), which is where cross-bank (SI-TX) dispatch lives. A cross-bank `to_account_number` here is rejected (intra-client/intra-bank validation fails).
 
