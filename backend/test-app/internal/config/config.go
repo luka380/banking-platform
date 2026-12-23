@@ -23,13 +23,13 @@ func Load() *Config {
 		KafkaBrokers:  getEnv("TEST_KAFKA_BROKERS", "localhost:9094"),
 		AdminEmail:    getEnv("ADMIN_EMAIL", "admin+testadmin@admin.com"),
 		AdminPassword: mustEnv("ADMIN_PASSWORD"),
-		BaseEmail:     getEnv("TEST_BASE_EMAIL", "REMOVED_STUDENT_EMAIL+test@raf.rs"),
+		BaseEmail:     getEnv("TEST_BASE_EMAIL", "test@example.com"),
 		Password:      getEnv("TEST_ACCOUNT_PASSWORD", "LocalTest2026!"),
 	}
 }
 
 // ClientEmail returns the base email with a numbered +clientN tag.
-// e.g. user@raf.rs + n=1 → user+client1@raf.rs
+// e.g. test@example.com + n=1 → test+client1@example.com
 // Use sequential numbers across tests to avoid email collisions.
 func (c *Config) ClientEmail(n int) string {
 	return buildTaggedEmail(c.BaseEmail, fmt.Sprintf("client%d", n))
