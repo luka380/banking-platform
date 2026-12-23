@@ -42,21 +42,18 @@ func TestOwnership_BobCannotReadAlicePayment(t *testing.T) {
 	t.Parallel()
 	adminC := loginAsAdmin(t)
 	_, aliceAcct, aliceC, _ := setupActivatedClient(t, adminC)
-	_, _, bobC, _ := setupActivatedClient(t, adminC)
+	_, bobAcct, bobC, _ := setupActivatedClient(t, adminC)
 
-	// Alice creates a payment (intentionally to a likely-nonexistent account — just need the record).
 	payResp, err := aliceC.POST("/api/v3/me/payments", map[string]interface{}{
 		"from_account_number": aliceAcct,
-		"to_account_number":   "999000000000000001",
+		"to_account_number":   bobAcct,
 		"amount":              100,
 		"payment_purpose":     "ownership lockdown test",
 	})
 	if err != nil {
 		t.Fatalf("alice create payment: %v", err)
 	}
-	if payResp.StatusCode != 201 {
-		t.Skipf("alice could not create payment (%d body=%v) — skipping ownership test", payResp.StatusCode, payResp.Body)
-	}
+	helpers.RequireStatus(t, payResp, 201)
 	alicePayID := int(helpers.GetNumberField(t, payResp, "id"))
 
 	// Bob tries to read it → 404.

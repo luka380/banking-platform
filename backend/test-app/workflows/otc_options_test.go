@@ -90,6 +90,7 @@ func TestOTCOptions_ClientLifecycle(t *testing.T) {
 		"order_type": "market",
 		"direction":  "buy",
 		"quantity":   10,
+		"account_id": sellerAcctID,
 	})
 	if err != nil {
 		t.Fatalf("seed buy: %v", err)
