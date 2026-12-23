@@ -4,6 +4,7 @@ package workflows
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -79,6 +80,34 @@ func TestInvestmentFunds_CreateAndList(t *testing.T) {
 	detailFund, _ := detailResp.Body["fund"].(map[string]interface{})
 	if int(detailFund["id"].(float64)) != fundID {
 		t.Errorf("detail.fund.id mismatch: got %v want %d", detailFund["id"], fundID)
+	}
+}
+
+// The list is sorted by name in both directions.
+func TestInvestmentFunds_SortedByName(t *testing.T) {
+	t.Parallel()
+	adminC := loginAsAdmin(t)
+	prefix := fmt.Sprintf("Sort-%d-", time.Now().UnixNano())
+	for _, name := range []string{"b", "c", "a"} {
+		resp, err := adminC.POST("/api/v3/investment-funds", map[string]interface{}{"name": prefix + name, "minimum_contribution_rsd": "0"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		helpers.RequireStatus(t, resp, 201)
+	}
+	for order, want := range map[string]string{"asc": "abc", "desc": "cba"} {
+		resp, err := adminC.GET("/api/v3/investment-funds?sort_by=name&sort_order=" + order + "&search=" + prefix)
+		if err != nil {
+			t.Fatal(err)
+		}
+		helpers.RequireStatus(t, resp, 200)
+		got := ""
+		for _, f := range resp.Body["funds"].([]interface{}) {
+			got += strings.TrimPrefix(f.(map[string]interface{})["name"].(string), prefix)
+		}
+		if got != want {
+			t.Errorf("sort_order=%s: got %q, want %q", order, got, want)
+		}
 	}
 }
 

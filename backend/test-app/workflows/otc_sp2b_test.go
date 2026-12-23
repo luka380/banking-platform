@@ -212,6 +212,9 @@ func TestSP2b_UnifiedLocalLifecycle_BidCounterAcceptForms(t *testing.T) {
 				if meOwner, _ := item["me_owner"].(bool); !meOwner {
 					t.Errorf("SP-2b lifecycle: buyer's contract should be me_owner=true; item=%v", item)
 				}
+				if ticker, _ := item["ticker"].(string); ticker == "" {
+					t.Errorf("SP-2b lifecycle: the contract does not name the stock; item=%v", item)
+				}
 			}
 			break
 		}
