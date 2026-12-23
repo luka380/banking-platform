@@ -8,9 +8,12 @@ HMAC-SHA256. Transactions are approved by code, QR scan or number matching.
 
 ## Run it
 
+You need Xcode 26.4 or newer. The app runs on iOS 26.4 or newer, on a simulator or a device.
+
 1. Start the [banking platform backend](https://github.com/RAF-SI-2025/EXBanka-1-Backend).
 2. Open `BankaApp.xcodeproj` in Xcode and run it on a simulator.
-3. On the login screen, choose the **Localhost** backend.
+3. The app connects to `http://localhost:8080`. The first screen lets you choose another backend. On a
+   real device `localhost` is the device itself, so choose a backend with an HTTPS address there.
 
 ## Configuration
 

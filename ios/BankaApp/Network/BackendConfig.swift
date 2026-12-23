@@ -3,7 +3,7 @@ import Combine
 
 private enum BackendDefaults {
     static let storageKey = "backendBaseURL"
-    static let baseURL = "https://project-exbanka.bytenity.com/instance1"
+    static let baseURL = "http://localhost:8080"
 }
 
 @MainActor
@@ -17,10 +17,10 @@ final class BackendConfig: ObservableObject {
     static let shared = BackendConfig()
 
     static let presets: [Preset] = [
+        Preset(name: "Localhost", url: "http://localhost:8080"),
         Preset(name: "Instance 1", url: "https://project-exbanka.bytenity.com/instance1"),
         Preset(name: "Instance 2", url: "https://project-exbanka.bytenity.com/instance2"),
         Preset(name: "Instance 3", url: "https://project-exbanka.bytenity.com/instance3"),
-        Preset(name: "Localhost", url: "http://localhost:8080"),
     ]
 
     @Published private(set) var baseURL: String
