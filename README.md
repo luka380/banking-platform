@@ -30,7 +30,7 @@ flowchart LR
   C --> IF[("InfluxDB<br/>price history")]
   Core -- events --> K{{"Kafka"}} --> N["notification<br/>email and in-app"]
   D <--> Other["Other banks"]
-  Core -. metrics and logs .-> M["Prometheus · Loki · Grafana"]
+  Core -.-> M["Metrics and logs<br/>Prometheus · Loki · Grafana"]
 ```
 
 | Folder | Contents |
