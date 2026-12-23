@@ -44,8 +44,8 @@ func (c *RedisCache) Delete(ctx context.Context, key string) error {
 
 func (c *RedisCache) DeleteByPattern(ctx context.Context, pattern string) error {
 	iter := c.client.Scan(ctx, 0, pattern, 100).Iterator()
-	for iter.Next(ctx) {
-		c.client.Del(ctx, iter.Val())
+	for key := range iter.Vals(ctx) {
+		c.client.Del(ctx, key)
 	}
 	return iter.Err()
 }

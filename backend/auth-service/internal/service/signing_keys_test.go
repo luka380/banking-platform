@@ -79,7 +79,7 @@ func TestLoadSigningKeyFromPEM_PKCS8RoundTrip(t *testing.T) {
 	key, err := LoadSigningKeyFromPEM("kid-1", pemStr)
 	require.NoError(t, err)
 	assert.Equal(t, "kid-1", key.Kid)
-	assert.Equal(t, priv.D, key.Private.D)
+	assert.True(t, priv.Equal(key.Private))
 }
 
 func TestLoadSigningKeyFromPEM_Rejects(t *testing.T) {

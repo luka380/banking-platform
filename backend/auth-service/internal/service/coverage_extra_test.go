@@ -64,7 +64,7 @@ func TestLoadSigningKeyFromPEM_SEC1_AutoKid(t *testing.T) {
 	key, err := LoadSigningKeyFromPEM("", pemStr)
 	require.NoError(t, err)
 	assert.NotEmpty(t, key.Kid, "an empty kid must be auto-assigned")
-	assert.Equal(t, priv.D, key.Private.D)
+	assert.True(t, priv.Equal(key.Private))
 }
 
 func TestLoadSigningKeyFromPEM_RejectsNonP256_SEC1(t *testing.T) {

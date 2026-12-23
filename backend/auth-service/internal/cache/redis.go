@@ -53,8 +53,8 @@ func (c *RedisCache) Delete(ctx context.Context, key string) error {
 func (c *RedisCache) DeleteByPattern(ctx context.Context, pattern string) error {
 	iter := c.client.Scan(ctx, 0, pattern, 100).Iterator()
 	var firstErr error
-	for iter.Next(ctx) {
-		if err := c.client.Del(ctx, iter.Val()).Err(); err != nil && firstErr == nil {
+	for key := range iter.Vals(ctx) {
+		if err := c.client.Del(ctx, key).Err(); err != nil && firstErr == nil {
 			firstErr = err
 		}
 	}

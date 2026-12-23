@@ -133,7 +133,7 @@ func RunGRPCServer(ctx context.Context, cfg GRPCServerConfig) error {
 			srv.Stop()
 		}
 		// Drain serveErr so the goroutine doesn't leak.
-		<-serveErr
+		<-serveErr //nolint:errcheck // only drained; the shutdown result is already decided
 		return nil
 	}
 }
