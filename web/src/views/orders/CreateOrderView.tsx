@@ -14,9 +14,9 @@ import { useFunds } from '@/hooks/useFunds'
 import { useCreateRecurringOrder } from '@/hooks/useRecurringOrders'
 import { useAppSelector } from '@/hooks/useAppSelector'
 import { selectUserType } from '@/store/selectors/authSelectors'
-import { notifyError } from '@/lib/errors'
+import { notifyError, notifyInfo } from '@/lib/errors'
 import { buildRecurringOrderPayload } from '@/views/orders/components/buildRecurringOrderPayload'
-import type { CreateOrderPayload, OrderDirection } from '@/types/order'
+import type { CreateOrderPayload, Order, OrderDirection } from '@/types/order'
 import type { RecurringOrderInterval } from '@/types/recurringOrder'
 import type { CreateOptionOrderPayload } from '@/types/security'
 import type { Client } from '@/types/client'
@@ -26,6 +26,12 @@ import { CreateOrderForm } from '@/views/orders/components/CreateOrderForm'
 import { ViewShell } from '@/views/shared'
 
 type ChargeMode = 'bank' | 'client' | 'fund'
+
+const EXCHANGE_NOTICE = {
+  closed: 'The exchange is closed. The order is accepted and will be filled after it opens.',
+  after_hours:
+    'The exchange closed less than four hours ago (after hours). The order is accepted, waits until it opens and is then filled more slowly.',
+}
 
 export function CreateOrderView() {
   const [searchParams] = useSearchParams()
@@ -126,7 +132,9 @@ export function CreateOrderView() {
   }
 
   const handleSubmit = (payload: CreateOrderPayload, frequency?: RecurringOrderInterval) => {
-    const onSuccess = () => {
+    const onSuccess = (order?: Order) => {
+      const status = order?.exchange_status
+      if (status === 'closed' || status === 'after_hours') notifyInfo(EXCHANGE_NOTICE[status])
       triggerPiggy(payload.direction === 'sell' ? 'fill' : 'break')
       if (frequency) {
         scheduleRecurring(payload, frequency, () => navigate('/orders'))

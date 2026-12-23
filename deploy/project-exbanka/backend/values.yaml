@@ -246,6 +246,7 @@ microservices:
       ACCOUNT_GRPC_ADDR: "account-service:50055"
       EXCHANGE_GRPC_ADDR: "exchange-service:50059"
       CLIENT_GRPC_ADDR: "client-service:50054"
+      CREDIT_GRPC_ADDR: "credit-service:50058"
       TRANSACTION_GRPC_ADDR: "transaction-service:50057"
       STATE_ACCOUNT_NUMBER: "0000000000000099"
       SECURITY_SYNC_INTERVAL_MINUTES: "15"

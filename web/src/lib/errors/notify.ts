@@ -6,6 +6,10 @@ export function notifyError(err: unknown): void {
   toast.error(title, { description: message })
 }
 
+export function notifyInfo(message: string): void {
+  toast.info(message)
+}
+
 export function notifySuccess(message: string): void {
   toast.success(message)
 }

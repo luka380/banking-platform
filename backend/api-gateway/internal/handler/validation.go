@@ -14,6 +14,7 @@ import (
 
 	"github.com/exbanka/api-gateway/internal/middleware"
 	accountpb "github.com/exbanka/contract/accountpb"
+	perms "github.com/exbanka/contract/permissions"
 )
 
 // oneOf checks that value (lowercased) is one of the allowed values.
@@ -174,6 +175,17 @@ func enforceOwnership(c *gin.Context, ownerID uint64) error {
 		return fmt.Errorf("ownership mismatch: resource owner %d does not match caller %d", ownerID, userID)
 	}
 	return nil
+}
+
+// mayUseMargin refuses a margin order of an employee without the permission. For
+// clients stock-service checks that they have an approved loan.
+func mayUseMargin(c *gin.Context, margin bool) bool {
+	if !margin || c.GetString("principal_type") != "employee" ||
+		middleware.HasPermission(c, string(perms.Orders.Place.Margin)) {
+		return true
+	}
+	apiError(c, http.StatusForbidden, ErrForbidden, "margin orders need the permission orders.place.margin")
+	return false
 }
 
 // checkSourceAccount verifies that the caller may move money out of acct: a

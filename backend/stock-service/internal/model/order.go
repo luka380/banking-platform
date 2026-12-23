@@ -37,8 +37,10 @@ type Order struct {
 	AfterHours        bool             `gorm:"not null;default:false" json:"after_hours"`
 	AllOrNone         bool             `gorm:"not null;default:false" json:"all_or_none"`
 	Margin            bool             `gorm:"not null;default:false" json:"margin"`
-	AccountID         uint64           `gorm:"not null" json:"account_id"`
-	ActingEmployeeID  *uint64          `gorm:"index" json:"acting_employee_id,omitempty"`
+	// ExchangeStatus is set only on a new order: "open", "after_hours" or "closed".
+	ExchangeStatus   string  `gorm:"-" json:"-"`
+	AccountID        uint64  `gorm:"not null" json:"account_id"`
+	ActingEmployeeID *uint64 `gorm:"index" json:"acting_employee_id,omitempty"`
 	// Reservation metadata populated on placement; read on cancellation and
 	// recovery. Nullable because historical orders pre-date Phase 2.
 	ReservationAmount    *decimal.Decimal `gorm:"type:numeric(18,4)" json:"reservation_amount,omitempty"`

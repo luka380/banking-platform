@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"log"
+	"slices"
 	"sort"
 	"time"
 
@@ -55,7 +56,8 @@ func (s *RoleService) WithDB(db *gorm.DB) *RoleService {
 //
 // Permission catalog rows are upserted on every call (idempotent by code)
 // so adding a new permission to the catalog still seeds the lookup row.
-// Role↔permission mappings, however, are only seeded once.
+// Role↔permission mappings, however, are only seeded once. The exception is a
+// permission that is new in the catalog: its default roles get it.
 //
 // As a final step, EnsureAgentOTCPermissions runs on EVERY call (both fresh
 // and existing DBs) so that already-deployed databases — whose one-time role
@@ -68,6 +70,7 @@ func (s *RoleService) SeedRolesAndPermissions() error {
 	}
 
 	// 1. Upsert the permission catalog (lookup table). Idempotent by code.
+	var added []string
 	for _, p := range permissions.Catalog {
 		if _, err := s.permRepo.GetByCode(string(p)); err != nil {
 			if err2 := s.permRepo.Create(&model.Permission{
@@ -77,6 +80,7 @@ func (s *RoleService) SeedRolesAndPermissions() error {
 			}); err2 != nil {
 				return err2
 			}
+			added = append(added, string(p))
 		}
 	}
 
@@ -91,6 +95,8 @@ func (s *RoleService) SeedRolesAndPermissions() error {
 		if err := s.seedDefaultRoleMappings(); err != nil {
 			return err
 		}
+	} else if err := s.grantAddedPermissions(added); err != nil {
+		return err
 	}
 
 	// 3. Always backfill the EmployeeAgent OTC grants. This is idempotent and
@@ -98,6 +104,38 @@ func (s *RoleService) SeedRolesAndPermissions() error {
 	// these grants and is otherwise skipped above) up to date WITHOUT clobbering
 	// any admin customizations.
 	return s.EnsureAgentOTCPermissions()
+}
+
+// grantAddedPermissions gives permissions that this version added to the catalog to
+// their default roles. No admin can have changed those grants yet.
+func (s *RoleService) grantAddedPermissions(codes []string) error {
+	if len(codes) == 0 {
+		return nil
+	}
+	rows, err := s.permRepo.ListByCodes(codes)
+	if err != nil {
+		return err
+	}
+	for name, defaults := range permissions.DefaultRoles {
+		role, err := s.roleRepo.GetByName(name)
+		if err != nil || role == nil {
+			continue // removed by an admin
+		}
+		merged := role.Permissions
+		for _, row := range rows {
+			if slices.Contains(defaults, permissions.Permission(row.Code)) {
+				merged = mergePermissions(merged, row)
+			}
+		}
+		if len(merged) == len(role.Permissions) {
+			continue
+		}
+		if err := s.roleRepo.SetPermissions(role.ID, merged); err != nil {
+			return err
+		}
+		s.publishRolePermissionsChanged(role.ID, role.Name, "grant_added_permissions")
+	}
+	return nil
 }
 
 // seedDefaultRoleMappings inserts the catalog's default role↔permission

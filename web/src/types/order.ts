@@ -18,6 +18,8 @@ export interface Order {
   stop_value: string | null
   all_or_none: boolean
   margin: boolean
+  /** Only in the answer to placing an order. */
+  exchange_status?: 'open' | 'after_hours' | 'closed'
   account_id: number
   ticker: string
   security_name: string

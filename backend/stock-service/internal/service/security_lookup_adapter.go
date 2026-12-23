@@ -3,6 +3,8 @@ package service
 import (
 	"fmt"
 	"time"
+
+	"github.com/shopspring/decimal"
 )
 
 // SecurityLookupAdapter implements SecurityLookupRepo by composing existing repos.
@@ -80,4 +82,39 @@ func (a *SecurityLookupAdapter) GetSecurityTicker(securityType string, securityI
 		return o.Ticker, nil
 	}
 	return "", nil
+}
+
+// InitialMarginCost implements MarginLookup with the figures that the security pages show.
+func (a *SecurityLookupAdapter) InitialMarginCost(securityType string, securityID uint64) (decimal.Decimal, error) {
+	switch securityType {
+	case "stock":
+		s, err := a.stockRepo.GetByID(securityID)
+		if err != nil {
+			return decimal.Zero, fmt.Errorf("stock %d: %w", securityID, err)
+		}
+		return s.InitialMarginCost(), nil
+	case "futures":
+		f, err := a.futuresRepo.GetByID(securityID)
+		if err != nil {
+			return decimal.Zero, fmt.Errorf("futures %d: %w", securityID, err)
+		}
+		return f.InitialMarginCost(), nil
+	case "forex":
+		fp, err := a.forexRepo.GetByID(securityID)
+		if err != nil {
+			return decimal.Zero, fmt.Errorf("forex pair %d: %w", securityID, err)
+		}
+		return fp.InitialMarginCost(), nil
+	case "option":
+		o, err := a.optionRepo.GetByID(securityID)
+		if err != nil {
+			return decimal.Zero, fmt.Errorf("option %d: %w", securityID, err)
+		}
+		s, err := a.stockRepo.GetByID(o.StockID)
+		if err != nil {
+			return decimal.Zero, fmt.Errorf("stock %d of option %d: %w", o.StockID, securityID, err)
+		}
+		return o.InitialMarginCost(s.Price), nil
+	}
+	return decimal.Zero, fmt.Errorf("unknown security type %q", securityType)
 }

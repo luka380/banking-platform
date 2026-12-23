@@ -2976,6 +2976,9 @@ type Order struct {
 	// filled_quantity is Quantity - RemainingPortions. Surfaced so the UI can
 	// render "3 of 10 filled" without re-calling /orders/{id}.
 	FilledQuantity int64 `protobuf:"varint,28,opt,name=filled_quantity,json=filledQuantity,proto3" json:"filled_quantity,omitempty"`
+	// Only in the answer to CreateOrder: "open" | "after_hours" | "closed". An order
+	// placed while the exchange is not open is filled later.
+	ExchangeStatus string `protobuf:"bytes,29,opt,name=exchange_status,json=exchangeStatus,proto3" json:"exchange_status,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -3204,6 +3207,13 @@ func (x *Order) GetFilledQuantity() int64 {
 		return x.FilledQuantity
 	}
 	return 0
+}
+
+func (x *Order) GetExchangeStatus() string {
+	if x != nil {
+		return x.ExchangeStatus
+	}
+	return ""
 }
 
 type OrderTransaction struct {
@@ -17689,7 +17699,7 @@ const file_stock_stock_proto_rawDesc = "" +
 	"\x06volume\x18\x06 \x01(\x03R\x06volume\"X\n" +
 	"\x12GetCandlesResponse\x12,\n" +
 	"\acandles\x18\x01 \x03(\v2\x12.stock.CandlePointR\acandles\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\x03R\x05count\"\xb7\a\n" +
+	"\x05count\x18\x02 \x01(\x03R\x05count\"\xe0\a\n" +
 	"\x05Order\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\x04R\x06userId\x12\x1d\n" +
@@ -17730,7 +17740,8 @@ const file_stock_stock_proto_rawDesc = "" +
 	"stop_value\x18\x19 \x01(\tH\x01R\tstopValue\x88\x01\x01\x12,\n" +
 	"\x12acting_employee_id\x18\x1a \x01(\x04R\x10actingEmployeeId\x12\x14\n" +
 	"\x05state\x18\x1b \x01(\tR\x05state\x12'\n" +
-	"\x0ffilled_quantity\x18\x1c \x01(\x03R\x0efilledQuantityB\x0e\n" +
+	"\x0ffilled_quantity\x18\x1c \x01(\x03R\x0efilledQuantity\x12'\n" +
+	"\x0fexchange_status\x18\x1d \x01(\tR\x0eexchangeStatusB\x0e\n" +
 	"\f_limit_valueB\r\n" +
 	"\v_stop_value\"\xa6\x01\n" +
 	"\x10OrderTransaction\x12\x0e\n" +

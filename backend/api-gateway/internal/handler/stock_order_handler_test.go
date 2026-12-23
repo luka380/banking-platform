@@ -377,3 +377,46 @@ func (*stubAccountClient) SettleOutgoing(context.Context, *accountpb.SettleOutgo
 func (*stubAccountClient) ReleaseOutgoing(context.Context, *accountpb.ReleaseOutgoingRequest, ...grpc.CallOption) (*accountpb.ReleaseOutgoingResponse, error) {
 	return nil, nil
 }
+
+// An employee needs the permission orders.place.margin for a margin order. Clients
+// are checked by stock-service.
+func TestCreateOrder_MarginPermission(t *testing.T) {
+	with := func(perms ...string) gin.HandlerFunc {
+		return func(c *gin.Context) {
+			c.Set("principal_type", "employee")
+			c.Set("permissions", perms)
+		}
+	}
+	for _, tc := range []struct {
+		name, path, extra string
+		who               gin.HandlerFunc
+		want              int
+	}{
+		{"employee without it", "/me/orders", `"margin":true`, with("orders.place.own"), 403},
+		{"employee with it", "/me/orders", `"margin":true`, with("orders.place.margin"), 201},
+		{"employee without margin", "/me/orders", `"margin":false`, with("orders.place.own"), 201},
+		{"for a client, without it", "/orders", `"margin":true,"client_id":7`, with("orders.place.on_behalf_client"), 403},
+		{"for a client, with it", "/orders", `"margin":true,"client_id":7`, with("orders.place.margin"), 201},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ord := &stubOrderClient{}
+			h := handler.NewStockOrderHandler(ord, &stubAccountClient{
+				getAccountFn: func(*accountpb.GetAccountRequest) *accountpb.AccountResponse {
+					return &accountpb.AccountResponse{Id: 42, OwnerId: 7}
+				},
+			})
+			gin.SetMode(gin.TestMode)
+			router := gin.New()
+			router.POST("/me/orders", employeeIdentity(11), tc.who, h.CreateOrder)
+			router.POST("/orders", employeeIdentity(11), tc.who, h.CreateOrderOnBehalf)
+			req := httptest.NewRequest("POST", tc.path, strings.NewReader(
+				`{"listing_id":5,"direction":"buy","order_type":"limit","quantity":1,"limit_value":"100","account_id":42,`+tc.extra+`}`))
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			require.Equal(t, tc.want, rec.Code, rec.Body.String())
+			if tc.want == 403 {
+				require.Nil(t, ord.lastCreateReq)
+			}
+		})
+	}
+}

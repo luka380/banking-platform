@@ -36,6 +36,7 @@ var Catalog = []Permission{
 	"orders.place.own",
 	"orders.place.on_behalf_client",
 	"orders.place.on_behalf_bank",
+	"orders.place.margin",
 	"orders.cancel.own",
 	"orders.cancel.all",
 	"securities.read.holdings_all",
@@ -501,6 +502,7 @@ var Orders = struct {
 		Own Permission
 	}
 	Place struct {
+		Margin         Permission
 		OnBehalfBank   Permission
 		OnBehalfClient Permission
 		Own            Permission
@@ -518,10 +520,12 @@ var Orders = struct {
 		Own: "orders.cancel.own",
 	},
 	Place: struct {
+		Margin         Permission
 		OnBehalfBank   Permission
 		OnBehalfClient Permission
 		Own            Permission
 	}{
+		Margin:         "orders.place.margin",
 		OnBehalfBank:   "orders.place.on_behalf_bank",
 		OnBehalfClient: "orders.place.on_behalf_client",
 		Own:            "orders.place.own",
@@ -732,6 +736,7 @@ var DefaultRoles = map[string][]Permission{
 		"notifications.templates.manage",
 		"orders.cancel.all",
 		"orders.cancel.own",
+		"orders.place.margin",
 		"orders.place.on_behalf_bank",
 		"orders.place.on_behalf_client",
 		"orders.place.own",
@@ -829,6 +834,7 @@ var DefaultRoles = map[string][]Permission{
 		"funds.read.all",
 		"funds.redeem.own",
 		"orders.cancel.all",
+		"orders.place.margin",
 		"orders.place.on_behalf_bank",
 		"orders.place.on_behalf_client",
 		"orders.place.own",

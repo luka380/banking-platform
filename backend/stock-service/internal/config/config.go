@@ -20,6 +20,7 @@ type Config struct {
 	AccountGRPCAddr  string
 	ExchangeGRPCAddr string
 	ClientGRPCAddr   string
+	CreditGRPCAddr   string
 	ExchangeCSVPath  string
 	// Securities sync
 	AlphaVantageAPIKey       string
@@ -86,6 +87,7 @@ func Load() *Config {
 		AccountGRPCAddr:                getEnv("ACCOUNT_GRPC_ADDR", "localhost:50055"),
 		ExchangeGRPCAddr:               getEnv("EXCHANGE_GRPC_ADDR", "localhost:50059"),
 		ClientGRPCAddr:                 getEnv("CLIENT_GRPC_ADDR", "localhost:50054"),
+		CreditGRPCAddr:                 getEnv("CREDIT_GRPC_ADDR", "localhost:50058"),
 		ExchangeCSVPath:                getEnv("EXCHANGE_CSV_PATH", "data/exchanges.csv"),
 		AlphaVantageAPIKey:             getEnv("ALPHAVANTAGE_API_KEY", ""),
 		SecuritySyncIntervalMins:       syncMins,

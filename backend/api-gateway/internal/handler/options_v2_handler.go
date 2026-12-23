@@ -73,6 +73,9 @@ func (h *OptionsV2Handler) CreateOrder(c *gin.Context) {
 		return
 	}
 
+	if !mayUseMargin(c, req.Margin) {
+		return
+	}
 	direction, err := oneOf("direction", req.Direction, "buy", "sell")
 	if err != nil {
 		apiError(c, http.StatusBadRequest, ErrValidation, err.Error())

@@ -170,3 +170,54 @@ func TestSeedRolesAndPermissions_BackfillsAgentOTCPerms_ExistingDB(t *testing.T)
 		}
 	}
 }
+
+// A permission that a new version adds to the catalog reaches its default roles in an
+// existing database. A grant that an admin removed stays removed.
+func TestSeedRolesAndPermissions_GrantsAddedPermissions_ExistingDB(t *testing.T) {
+	db := testutil.SetupTestDB(t, &model.Permission{}, &model.Role{}, &model.Employee{})
+	svc := service.NewRoleService(repository.NewRoleRepository(db), repository.NewPermissionRepository(db)).WithDB(db)
+	if err := svc.SeedRolesAndPermissions(); err != nil {
+		t.Fatal(err)
+	}
+	has := func(role, code string) bool {
+		var n int64
+		db.Raw(`SELECT COUNT(*) FROM role_permissions rp JOIN roles r ON r.id = rp.role_id
+			JOIN permissions p ON p.id = rp.permission_id WHERE r.name = ? AND p.code = ?`, role, code).Scan(&n)
+		return n == 1
+	}
+	remove := func(where string, args ...any) {
+		if err := db.Exec("DELETE FROM role_permissions WHERE "+where, args...).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	const margin, cancel = "orders.place.margin", "orders.cancel.all"
+	// The database of the version before the margin permission.
+	remove("permission_id = (SELECT id FROM permissions WHERE code = ?)", margin)
+	if err := db.Exec("DELETE FROM permissions WHERE code = ?", margin).Error; err != nil {
+		t.Fatal(err)
+	}
+	remove(`permission_id = (SELECT id FROM permissions WHERE code = ?)
+		AND role_id = (SELECT id FROM roles WHERE name = 'EmployeeSupervisor')`, cancel)
+
+	if err := svc.SeedRolesAndPermissions(); err != nil {
+		t.Fatal(err)
+	}
+	if !has("EmployeeSupervisor", margin) || !has("EmployeeAdmin", margin) {
+		t.Error("supervisor and admin must get the new permission")
+	}
+	if has("EmployeeAgent", margin) {
+		t.Error("the agent must not get it")
+	}
+	if has("EmployeeSupervisor", cancel) {
+		t.Error("a removed grant came back")
+	}
+	// An admin takes it away again: the next start leaves that alone.
+	remove(`permission_id = (SELECT id FROM permissions WHERE code = ?)
+			AND role_id = (SELECT id FROM roles WHERE name = 'EmployeeSupervisor')`, margin)
+	if err := svc.SeedRolesAndPermissions(); err != nil {
+		t.Fatal(err)
+	}
+	if has("EmployeeSupervisor", margin) {
+		t.Error("a grant that an admin removed came back")
+	}
+}

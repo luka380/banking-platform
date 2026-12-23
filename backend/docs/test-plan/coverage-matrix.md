@@ -186,7 +186,7 @@ Rows are reproduced verbatim from each source file's "Coverage rows" block. The
 |---|---|---|---|
 | exchanges: list/search/detail | TC-C3-EXC-001..011 | stock_exchange_test.go::TestStockExchange_ListExchanges/_SearchFilter/_GetExchange/_GetExchange_NotFound/_ListExchanges_Unauthenticated | covered |
 | exchanges: testing-mode toggle (open/close for testing) | TC-C3-EXC-020,021 | stock_exchange_test.go::TestStockExchange_TestingMode_SetAndGet/_RequiresSupervisor | covered |
-| order rejected when exchange closed ("Berza je zatvorena") | TC-C3-EXC-030 | — | NO-ENDPOINT |
+| order while the exchange is closed: accepted, with a notice | TC-C3-EXC-030 | order_margin_test.go::TestCreateOrder_ExchangeStatus (unit) | covered |
 | after-hours (<4h to close) slow fill + after_hours flag | TC-C3-EXC-031 | — | partial |
 | listings: stocks list/search/sort/filter | TC-C3-LST-001..005 | securities_test.go::TestSecurities_ListStocks/_SearchByTicker/_SortByPrice/_InvalidSortBy | covered |
 | listings: stock detail + price history periods | TC-C3-LST-010,011 | securities_test.go::TestSecurities_GetStock/_GetStockHistory/_GetStockHistory_InvalidPeriod | covered |
@@ -212,8 +212,8 @@ Rows are reproduced verbatim from each source file's "Coverage rows" block. The
 | order: fill saga no-divergence | TC-C3-ORD-041 | wf_stock_fill_failure_test.go::TestWF_StockFill_AccountServiceFailure_NoDivergence | covered |
 | AON: blocks partial fill / full fill | TC-C3-AON-001,002 | wf_order_types_test.go::TestWF_MultiAssetOrderTypes | partial |
 | margin: flag persisted | TC-C3-MGN-001 | wf_order_types_test.go::TestWF_MultiAssetOrderTypes | covered |
-| margin: permission prerequisite | TC-C3-MGN-002 | — | NO-ENDPOINT |
-| margin: credit/cash ≥ IMC prerequisite | TC-C3-MGN-003 | — | NO-ENDPOINT |
+| margin: permission prerequisite | TC-C3-MGN-002 | margin_order_test.go::TestMarginOrder_NeedsLoanAndCover | covered |
+| margin: credit/cash ≥ IMC prerequisite | TC-C3-MGN-003 | margin_order_test.go::TestMarginOrder_NeedsLoanAndCover | covered |
 | margin: IMC = MM×1.1 display | TC-C3-MGN-004 | securities_test.go::TestSecurities_GetStock | covered |
 | agent approval: over-limit+needApproval → pending | TC-C3-APV-001 | wf_order_approval_test.go::TestWF_OrderApprovalWorkflow | covered |
 | agent approval: under-limit auto-approve (boundary) | TC-C3-APV-002 | wf_order_approval_test.go::TestWF_OrderApprovalWorkflow; wf_actuary_limit_owner_type_test.go::TestActuaryLimit_EmployeeMeOrder_OwnerType | covered |
@@ -569,12 +569,9 @@ but only partly, or only unit/analogue-level test coverage, or a documented spec
 
 ### Celina 3 — Securities (7 partial, 8 NO-ENDPOINT)
 
-- **TC-C3-EXC-030** (NE) — "Berza je zatvorena" exchange-closed rejection not server-enforced (order accepted, fill deferred).
 - **TC-C3-EXC-031** (P) — after-hours slow-fill + `after_hours` flag has no test.
 - **TC-C3-VIS-002/003** — ✅ FIXED 2026-06-07: gateway `DenyClientToken()` 403s clients on `/securities/forex*` + `/securities/options*` (live-verified). Now **covered**.
 - **TC-C3-AON-001/002** (P) — All-or-None partial-block / full-fill only via the multi-asset order test.
-- **TC-C3-MGN-002** (NE) — margin permission prerequisite not gated server-side.
-- **TC-C3-MGN-003** (NE) — margin credit/cash ≥ IMC prerequisite not enforced (IMC display-only).
 - **TC-C3-APV-003** — ✅ FIXED 2026-06-07: approval gate is now the spec's disjunction (`decideNeedsApproval`, 9-case test; live-verified). Now **covered**.
 - **TC-C3-APV-004** (P) — multi-currency limit via no-commission conversion only via the cross-currency order test.
 - **TC-C3-DIV-010** (P) — dividend account-routing fallback → RSD has no test.

@@ -116,10 +116,12 @@ The following events create an in-app item but send **no email** (the requiremen
 
 ## 4. Celina 3 — Securities Trading
 
-### 4.1 Exchange-closed order rejection — **DIVERGES** · P1
-- **Wants:** An order placed while the exchange is **closed** must be **rejected** with the message "Berza je zatvorena". (Celina 3 exchange hours; E2E "Nalog odbijen van radnog vremena berze".)
-- **Current:** The order is accepted and its fill is merely deferred; there is no server-side closed-market rejection.
-- **TC:** TC-C3-EXC-030. **Build:** reject (or hold with explicit status) when the listing's exchange is closed.
+### 4.1 Order while the exchange is closed — ✅ **FIXED (2026-12-23)** · was P1
+- **Wants:** the two documents contradict each other. Celina 3 "Create Orders" says the order is accepted: the user is told that the exchange is closed or in "after-hours" (closed for less than four hours), and an after-hours order is filled more slowly, for example 30 minutes later. The E2E document says such an order is rejected with "Berza je zatvorena".
+- **Decision:** the specification wins, so the order is accepted and waits until the exchange opens, as before.
+- **Was:** the user was not told.
+- **Fix:** the answer to placing an order has `exchange_status` (`open`, `after_hours`, `closed`), and the web shows a notice. Tests: `stock-service ... TestCreateOrder_ExchangeStatus`, web `CreateOrderView.test.tsx`.
+- **TC:** TC-C3-EXC-030.
 
 ### 4.2 Client forex/options visibility restriction — ✅ **FIXED (2026-06-07)** · was P1
 - **Wants:** Clients may view/trade **only stocks and futures** — never forex pairs or options. (Celina 3 portal access matrix; E2E.)
@@ -127,10 +129,11 @@ The following events create an in-app item but send **no email** (the requiremen
 - **Fix:** new `DenyClientToken()` gateway middleware on `/securities/forex*` and `/securities/options*` → `403` for client principals (candles stay open for stocks/futures). Live-verified: client→403, agent→200. Test: `api-gateway ... TestDenyClientToken_*`.
 - **TC:** TC-C3-VIS-002/003.
 
-### 4.3 Margin trading prerequisites not enforced — **MISSING** · P1
-- **Wants:** A **margin** order is allowed only if the trader is eligible: an employee needs explicit margin permission; a client needs approved credit; and available credit **or** cash must be **≥ the initial margin cost** (= maintenance margin × 1.1). Otherwise the order is rejected. (Celina 3 "Margin Order".)
-- **Current:** The `margin` flag is persisted but no eligibility/funding check is enforced server-side (initial margin cost is display-only).
-- **TC:** TC-C3-MGN-002/003. **Build:** gate margin orders on permission/credit and the IMC funding check.
+### 4.3 Margin trading prerequisites — ✅ **FIXED (2026-12-23)** · was P1
+- **Wants:** a **margin** order needs permission: an employee has it explicitly, a client gets it with an approved loan. The initial margin cost (= maintenance margin × 1.1) must be lower than a loan of the client, or lower than the money on the chosen account. (Celina 3 "Margin Order".)
+- **Was:** the `margin` flag was stored and nothing was checked.
+- **Fix:** employees need `orders.place.margin` (supervisor and admin by default; an existing database gets the grant at the first start of the new version). stock-service checks the loans of the client and the available balance of the account for the whole order. A paid-off, late or not disbursed loan does not count. Tests: `stock-service ... TestCreateOrder_Margin`, `api-gateway ... TestCreateOrder_MarginPermission`, integration `TestMarginOrder_NeedsLoanAndCover`.
+- **TC:** TC-C3-MGN-002/003.
 
 ### 4.4 Order-approval condition is a conjunction, not a disjunction — ✅ **FIXED (2026-06-07)** · was P1
 - **Wants:** An agent's order needs supervisor approval if **any** of: the agent has `needApproval=true`, **OR** the agent's daily limit is exhausted, **OR** the order would exceed the remaining daily limit. (Celina 3 approval workflow.)
@@ -279,13 +282,13 @@ The following events create an in-app item but send **no email** (the requiremen
 
 ## Summary
 
-Fixed since this list was written: 1.1, 2.1, 3.1, 3.4, 4.2, 4.4, 7.1, 7.2, 7.3, 7.7, 7.8.
+Fixed since this list was written: 1.1, 2.1, 3.1, 3.4, 4.1, 4.2, 4.3, 4.4, 7.1, 7.2, 7.3, 7.7, 7.8.
 
 Size is the estimated work: **S** up to a day, **M** a few days, **L** more than a week.
 
 | Priority | S | M | L |
 |---|---|---|---|
-| **P1** (defense / money / security) | 4.1 | 4.3 | 6.1 |
+| **P1** (defense / money / security) | | | 6.1 |
 | **P2** | 1.2, 1.3, 2.2, 3.2, 4.8, 5.2, 5.3 | 1.4, 1.5, 1.6, 4.5, 4.7, 4.9, 5.1, 6.2, 7.5 | 3.3, 7.4 |
 | **P3** | 2.3, 2.4, 2.5, 4.6, 5.4, 6.3, 6.4 | 7.6, 8.1, 8.2 | |
 

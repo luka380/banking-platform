@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
 	// Embed the IANA timezone database into the binary. stock-service runs on a
 	// minimal alpine image that ships NO system tzdata, so time.LoadLocation
 	// ("Australia/Sydney", …) would otherwise fail at runtime — which made
@@ -26,6 +27,7 @@ import (
 	accountpb "github.com/exbanka/contract/accountpb"
 	adminpb "github.com/exbanka/contract/adminpb"
 	clientpb "github.com/exbanka/contract/clientpb"
+	creditpb "github.com/exbanka/contract/creditpb"
 	"github.com/exbanka/contract/cronreg"
 	exchangepb "github.com/exbanka/contract/exchangepb"
 	"github.com/exbanka/contract/influx"
@@ -386,6 +388,16 @@ func main() {
 	defer clientConn.Close()
 	clientClient := clientpb.NewClientServiceClient(clientConn)
 
+	// Credit service client (loans that cover margin orders)
+	creditConn, err := grpc.NewClient(cfg.CreditGRPCAddr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
+	)
+	if err != nil {
+		log.Fatalf("failed to connect to credit-service: %v", err)
+	}
+	defer creditConn.Close()
+
 	// Interbank service client. As of the 2026-06-07 cutover, the cross-bank
 	// SI-TX engine, the peer_banks registry, and the single outbound HTTP
 	// egress all live in interbank-service. stock-service dials it for:
@@ -666,7 +678,9 @@ func main() {
 		orderRepo, orderTxRepo, listingRepo, settingRepo, securityLookup, producer,
 		sagaLogRepo, stockAccountClient, exchangeClient, holdingReservationSvc,
 		forexRepo, nil, // nil settings → uses defaults (5% slippage, 0.25% commission)
-	).WithActuaryClient(stockActuaryClient).WithFundSupport(fundRepo)
+	).WithActuaryClient(stockActuaryClient).WithFundSupport(fundRepo).
+		WithMarginChecks(securityLookup, creditpb.NewCreditServiceClient(creditConn)).
+		WithExchangeChecker(exchangeSvc)
 
 	// Upgrade portfolioSvc with Phase-2 fill-saga deps so ProcessBuyFill and
 	// ProcessSellFill run the saga paths. Buy saga:

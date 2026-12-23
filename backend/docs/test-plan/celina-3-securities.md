@@ -44,12 +44,11 @@
 These are the places where the requirement text and the shipped backend diverge;
 each is tested against the **implemented** behavior and surfaced as a matrix row.
 
-1. **Exchange-closed rejection.** The E2E doc + spec scope say a `Market` order
-   placed while the exchange is closed must be **rejected** with `"Berza je
-   zatvorena"`. The backend does **not** reject — it accepts the order and the
-   fill engine simply does not fill (or fills slowly) until the exchange reopens.
-   No `"Berza je zatvorena"` error string exists server-side. Covered as
-   `NO-ENDPOINT` (TC-C3-EXC-030).
+1. **Order while the exchange is closed.** The E2E doc wants it rejected with
+   `"Berza je zatvorena"`, but the specification wants it accepted, with a notice
+   and slower filling after hours. The backend follows the specification: the order
+   waits until the exchange opens, and the answer has `exchange_status`
+   (TC-C3-EXC-030).
 2. **Client visibility restriction.** Spec: clients may see **only stocks +
    futures**; forex/options must be hidden/forbidden. The backend serves every
    `/securities/*` route under `AnyAuthMiddleware` with **no** principal-type
@@ -61,12 +60,10 @@ each is tested against the **implemented** behavior and surfaced as a matrix row
    `NeedApproval==true AND Limit>0 AND used+orderRSD>Limit`. So an agent with
    `NeedApproval=false` is auto-approved even when over limit. Tested against the
    implemented conjunction (TC-C3-APV-001..006) and flagged.
-4. **Margin prerequisites not enforced.** `margin=true` is stored on the order
-   but the backend does **not** verify the actuary/employee permission, an
-   approved credit > Initial Margin Cost, or cash > IMC. `Initial Margin Cost =
-   Maintenance Margin × 1.1` is computed only for *display* (`listing_derived.go`).
-   The "reject Margin order when neither credit nor cash ≥ IMC" rule is
-   `NO-ENDPOINT` (TC-C3-MGN-001..004).
+4. **Margin prerequisites.** A margin order needs the permission
+   `orders.place.margin` (employee) or an approved loan (client), and a loan or the
+   money on the account above the initial margin cost of the whole order
+   (TC-C3-MGN-001..004).
 5. **Tax extras.** PDF export, report-by-year filter, and profit-discrepancy
    flagging (all in the E2E doc) have **no endpoint** (TC-C3-TAX-040..042).
 6. **Dividend formula.** Spec formula is `qty × price × yield/4`, quarterly,
@@ -151,14 +148,14 @@ each is tested against the **implemented** behavior and surfaced as a matrix row
 - **Verification:** n/a
 - **Expected:** `403` · `error.code=forbidden`. Client token also 403.
 
-#### TC-C3-EXC-030 · Order placed while exchange CLOSED is not server-rejected (NEGATIVE / NO-ENDPOINT)
+#### TC-C3-EXC-030 · Order placed while the exchange is CLOSED (POSITIVE)
 - **Feature:** "Berza je zatvorena" rejection · **Spec:** E2E "Nalog odbijen van radnog vremena berze"; Celina 3 §Create Orders · **Existing test:** — (placement-only asserts in test-app/workflows/wf_full_day_test.go / wf_cross_currency_test.go)
 - **Actor:** agent / client
 - **Preconditions:** `testing_mode=false`; chosen listing's exchange currently outside trading hours (wall-clock).
 - **Request:** `POST /api/v3/me/orders` Body market buy (see TC-C3-ORD-001)
   - Auth: `Bearer <token>`
 - **Verification:** n/a
-- **Expected (implemented):** `201` — order created `status=pending/approved`, **not** filled (no `OrderTransaction`, `is_done=false`) until the exchange reopens. No `"Berza je zatvorena"` error is returned. **Documented gap:** the spec/E2E rejection-with-message is not implemented (NO-ENDPOINT).
+- **Expected (implemented):** `201` — order created `status=pending/approved`, **not** filled (no `OrderTransaction`, `is_done=false`) until the exchange reopens. The answer has `exchange_status` = `closed` or `after_hours`, which the web shows to the user. The rejection in the E2E document contradicts Celina 3 and is not implemented.
 
 #### TC-C3-EXC-031 · After-hours order flagged + slow fill (POSITIVE)
 - **Feature:** After-hours sporo izvršavanje (<4h to close) · **Spec:** Celina 3 §Create Orders "after-hours … sporije … 30 min" + Order.AfterHours · **Existing test:** —
@@ -523,17 +520,17 @@ options chain, candles, daily-price history.
 - **Verification:** n/a
 - **Expected:** `201` · order field `margin=true` recorded.
 
-#### TC-C3-MGN-002 · Margin permission prerequisite (NEGATIVE / NO-ENDPOINT)
-- **Feature:** Margin permisija · **Spec:** Celina 3 §Margin "Zaposleni mora imati permisiju; Klijent sa odobrenim kreditom dobija je" · **Existing test:** —
+#### TC-C3-MGN-002 · Margin permission prerequisite (NEGATIVE)
+- **Feature:** Margin permisija · **Spec:** Celina 3 §Margin "Zaposleni mora imati permisiju; Klijent sa odobrenim kreditom dobija je" · **Existing test:** test-app/workflows/margin_order_test.go::TestMarginOrder_NeedsLoanAndCover
 - **Actor:** client/agent without margin permission
 - **Request:** margin order.
-- **Expected (implemented):** order accepted regardless of any margin permission — the backend does **not** gate on a margin permission. **Documented gap:** NO-ENDPOINT.
+- **Expected:** `403`; no order is stored and no money reserved.
 
-#### TC-C3-MGN-003 · Margin credit/cash ≥ Initial Margin Cost prerequisite (NEGATIVE / NO-ENDPOINT)
-- **Feature:** Margin uslov (kredit ili sredstva > IMC) · **Spec:** Celina 3 §Margin "Ako jedan od dva uslova … nije zadovoljen, Margin Order neće biti prihvaćen"; `IMC = MaintenanceMargin × 1.1` · **Existing test:** —
+#### TC-C3-MGN-003 · Margin credit/cash ≥ Initial Margin Cost prerequisite (NEGATIVE)
+- **Feature:** Margin uslov (kredit ili sredstva > IMC) · **Spec:** Celina 3 §Margin "Ako jedan od dva uslova … nije zadovoljen, Margin Order neće biti prihvaćen"; `IMC = MaintenanceMargin × 1.1` · **Existing test:** test-app/workflows/margin_order_test.go::TestMarginOrder_NeedsLoanAndCover
 - **Actor:** client/agent with neither approved credit > IMC nor cash > IMC
 - **Request:** margin order.
-- **Expected (implemented):** order accepted (no IMC check). **Documented gap:** the "reject if neither credit nor cash ≥ IMC" rule is not enforced server-side; IMC is computed only for display (`listing_derived.go`). NO-ENDPOINT.
+- **Expected:** `409`; no order is stored and no money reserved.
 
 #### TC-C3-MGN-004 · Initial Margin Cost display value (POSITIVE)
 - **Feature:** Initial Margin Cost prikaz · **Spec:** Celina 3 §Izvedeni podaci "IMC = MM × 1.1" · **Existing test:** test-app/workflows/securities_test.go::TestSecurities_GetStock (initial_margin_cost field)
@@ -1018,7 +1015,7 @@ Each chains the relevant TCs into one must-pass grading flow (defense
 | `security_type` | `"stock"`/`"futures"`/`"forex"`/`"option"` | unknown → 400 (oneOf) |
 | `base_account_id` | owned, ≠ account_id (forex) | missing for forex → 400; == account_id → 400 "must differ"; not owned → 403 |
 | `all_or_none` | `true`/`false` | non-bool → 400 (bind error) |
-| `margin` | `true`/`false` | (no prerequisite check — see TC-C3-MGN-002/003) |
+| `margin` | `true`/`false` | needs permission and cover, see TC-C3-MGN-002/003 |
 | `client_id` vs `on_behalf_of_fund_id` (POST /orders) | exactly one set | neither → 400; both → 400; account not owned by client → 403 |
 
 ### 17.2 Listing / Option read filters

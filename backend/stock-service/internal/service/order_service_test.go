@@ -433,12 +433,14 @@ func (r *mockSagaRepo) GetByStepName(orderID uint64, stepName string) (*model.Sa
 type mockStubAccountClient struct {
 	// Per-account metadata consulted by GetAccount.
 	accountCcy map[uint64]string
+	// accountAvailable is the available balance, "" when not set.
+	accountAvailable map[uint64]string
 	// getAccountErr, when non-nil, causes GetAccount to fail.
 	getAccountErr error
 }
 
 func newMockStubAccountClient() *mockStubAccountClient {
-	return &mockStubAccountClient{accountCcy: make(map[uint64]string)}
+	return &mockStubAccountClient{accountCcy: make(map[uint64]string), accountAvailable: make(map[uint64]string)}
 }
 
 func (m *mockStubAccountClient) GetAccount(_ context.Context, req *accountpb.GetAccountRequest, _ ...grpc.CallOption) (*accountpb.AccountResponse, error) {
@@ -449,7 +451,7 @@ func (m *mockStubAccountClient) GetAccount(_ context.Context, req *accountpb.Get
 	if !ok {
 		return nil, errors.New("account not found")
 	}
-	return &accountpb.AccountResponse{Id: req.Id, CurrencyCode: ccy}, nil
+	return &accountpb.AccountResponse{Id: req.Id, CurrencyCode: ccy, AvailableBalance: m.accountAvailable[req.Id]}, nil
 }
 
 // Remaining AccountServiceClient methods — unused stubs to satisfy the interface.

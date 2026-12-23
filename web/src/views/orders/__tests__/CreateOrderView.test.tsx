@@ -27,6 +27,7 @@ jest.mock('@/hooks/useRecurringOrders')
 jest.mock('@/lib/errors', () => ({
   ...jest.requireActual('@/lib/errors'),
   notifyError: jest.fn(),
+  notifyInfo: jest.fn(),
 }))
 
 const noopMutation = { mutate: jest.fn(), isPending: false }
@@ -359,5 +360,38 @@ describe('CreateOrderView — Fund chargeMode', () => {
     expect(submitted.on_behalf_of_fund_id).toBe(42)
     expect(submitted.account_id).toBe(200)
     expect(submitted.quantity).toBe(5)
+  })
+})
+
+describe('CreateOrderView — state of the exchange', () => {
+  it.each([
+    ['closed', /exchange is closed/i],
+    ['after_hours', /after hours/i],
+    ['open', undefined],
+  ])('tells the user when it is %s', (exchange_status, notice) => {
+    const mutate = jest.fn((_payload, options) => options.onSuccess({ id: 1, exchange_status }))
+    jest.mocked(useOrdersHook.useCreateOrder).mockReturnValue({ mutate, isPending: false } as any)
+    jest.mocked(useAccountsHook.useClientAccounts).mockReturnValue({
+      data: {
+        accounts: [
+          { id: 50, account_number: 'A', account_name: 'My Account', currency_code: 'RSD' },
+        ],
+      },
+      isLoading: false,
+    } as any)
+    mockSearchParams = new URLSearchParams({ listingId: '7', direction: 'buy' })
+    renderWithProviders(<CreateOrderView />, {
+      preloadedState: { auth: { userType: 'client' } as any },
+    })
+    fireEvent.change(screen.getByLabelText('Account'), { target: { value: '50' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Place Order' }))
+
+    expect(mutate).toHaveBeenCalled()
+    if (notice) {
+      expect(errors.notifyInfo).toHaveBeenCalledWith(expect.stringMatching(notice))
+    } else {
+      expect(errors.notifyInfo).not.toHaveBeenCalled()
+    }
+    expect(mockNavigate).toHaveBeenCalledWith('/orders')
   })
 })

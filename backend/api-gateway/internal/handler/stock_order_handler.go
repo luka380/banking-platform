@@ -57,6 +57,9 @@ func (h *StockOrderHandler) CreateOrder(c *gin.Context) {
 		return
 	}
 
+	if !mayUseMargin(c, req.Margin) {
+		return
+	}
 	direction, err := oneOf("direction", req.Direction, "buy", "sell")
 	if err != nil {
 		apiError(c, 400, ErrValidation, err.Error())
@@ -342,6 +345,9 @@ func (h *StockOrderHandler) CreateOrderOnBehalf(c *gin.Context) {
 	}
 	if !isFundOrder && req.ClientID == 0 {
 		apiError(c, 400, ErrValidation, "client_id or on_behalf_of_fund_id is required")
+		return
+	}
+	if !mayUseMargin(c, req.Margin) {
 		return
 	}
 	direction, err := oneOf("direction", req.Direction, "buy", "sell")

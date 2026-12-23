@@ -256,6 +256,7 @@ func toOrderProto(o *model.Order) *pb.Order {
 		AfterHours:        o.AfterHours,
 		AllOrNone:         o.AllOrNone,
 		Margin:            o.Margin,
+		ExchangeStatus:    o.ExchangeStatus,
 		AccountId:         o.AccountID,
 		ActingEmployeeId:  derefU64(o.ActingEmployeeID),
 		LastModification:  o.LastModification.Format("2006-01-02T15:04:05Z"),

@@ -5326,7 +5326,7 @@ An **employee** may also pass `on_behalf_of_fund_id` here to place the order aga
 | `limit_value` | string | Conditional | Required for `limit` or `stop_limit` orders |
 | `stop_value` | string | Conditional | Required for `stop` or `stop_limit` orders |
 | `all_or_none` | boolean | No | Default: false |
-| `margin` | boolean | No | Default: false |
+| `margin` | boolean | No | Default: false. See [Margin orders](#margin-orders). |
 | `account_id` | uint64 | Conditional | Account to debit; must belong to the JWT caller. Required for buy. **Optional for fund orders** (`on_behalf_of_fund_id` set) — auto-resolves to the fund's RSD account. |
 | `on_behalf_of_fund_id` | uint64 | No | Employee-only. Place the order against an investment fund the caller manages. `account_id` auto-resolves; fills target `fund_holdings`. |
 | `base_account_id` | uint64 | Yes (forex) | Required when `security_type=forex`. Account that will be credited with the base currency on fill. MUST differ from `account_id`; MUST be owned by the JWT caller. Ignored for non-forex orders. |
@@ -5355,14 +5355,21 @@ An **employee** may also pass `on_behalf_of_fund_id` here to place the order aga
 }
 ```
 
-**Response 201:** Order object.
+**Response 201:** Order object. The answer to placing an order also has `exchange_status`: `open`, `after_hours` (closed for less than four hours) or `closed`. The order is accepted in every state. It waits until the exchange opens, and an order placed after hours is then filled more slowly.
+
+#### Margin orders
+
+An order with `margin: true` is accepted only when:
+
+1. the employee has the permission `orders.place.margin`, or the client has an approved loan (else `403`);
+2. the initial margin cost of the whole order (`initial_margin_cost` of the security × quantity) is lower than one of the client's loans, or lower than the available money on the account (else `409`). For an order of the bank or of a fund only the account counts.
 
 | Status | Description |
 |---|---|
 | 201 | Order created |
 | 400 | Validation error — including: `forex orders must be direction=buy`, `forex orders require base_account_id`, `base_account_id must differ from account_id` |
-| 403 | Account (or base account) does not belong to JWT caller |
-| 409 | Business rule violation (e.g., insufficient available balance) |
+| 403 | Account (or base account) does not belong to JWT caller; or a margin order without permission or approved loan |
+| 409 | Business rule violation (e.g., insufficient available balance, or a margin order without cover) |
 
 ---
 
@@ -5529,7 +5536,7 @@ The order is recorded with `acting_employee_id` set to the caller's employee ID.
 | `limit_value` | string | Conditional | Required for `limit` or `stop_limit` orders |
 | `stop_value` | string | Conditional | Required for `stop` or `stop_limit` orders |
 | `all_or_none` | boolean | No | Default: false |
-| `margin` | boolean | No | Default: false |
+| `margin` | boolean | No | Default: false. See [Margin orders](#margin-orders). |
 | `base_account_id` | uint64 | Yes (forex) | Required when `security_type=forex`. For client orders must belong to `client_id` and differ from `account_id`. |
 
 **Example Request (on behalf of a client):**
@@ -5589,7 +5596,7 @@ Place an order on a market option contract by its `option_id` (the gateway resol
 | `limit_value` | string (decimal) | Conditional | Required when `order_type` is `limit` or `stop_limit` |
 | `stop_value` | string (decimal) | Conditional | Required when `order_type` is `stop` or `stop_limit` |
 | `all_or_none` | bool | No | All-or-none flag |
-| `margin` | bool | No | Margin flag |
+| `margin` | bool | No | Default: false. See [Margin orders](#margin-orders). |
 | `account_id` | uint64 | Yes | Account funding the order |
 | `holding_id` | uint64 | No | Existing holding to consume on a sell |
 

@@ -116,6 +116,10 @@ type OrderService struct {
 	// fundRepo backs the on_behalf_of=fund branch of CreateOrder. Nil = the
 	// branch rejects with FailedPrecondition. Wired via WithFundSupport.
 	fundRepo FundLookup
+	// See WithMarginChecks and WithExchangeChecker.
+	margins         MarginLookup
+	loans           LoanClient
+	exchangeChecker ExchangeOpenChecker
 }
 
 // FundLookup is the narrow interface OrderService needs to validate
@@ -463,7 +467,14 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 		orderOwnerType, orderOwnerID = model.OwnerBank, nil
 	}
 
+	if req.Margin {
+		if err := s.checkMargin(ctx, listing, req.Quantity, req.AccountID, orderOwnerType, orderOwnerID); err != nil {
+			return nil, err
+		}
+	}
+
 	order := &model.Order{
+		ExchangeStatus:    s.exchangeStatus(listing),
 		OwnerType:         orderOwnerType,
 		OwnerID:           orderOwnerID,
 		ListingID:         req.ListingID,

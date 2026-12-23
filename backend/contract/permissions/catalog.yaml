@@ -57,6 +57,7 @@ permissions:
   - orders.place.own
   - orders.place.on_behalf_client
   - orders.place.on_behalf_bank
+  - orders.place.margin
   - orders.cancel.own
   - orders.cancel.all
 
@@ -181,6 +182,7 @@ default_roles:
       - accounts.deactivate.any
       - orders.read.all
       - orders.place.on_behalf_bank
+      - orders.place.margin
       - orders.cancel.all
       - cards.read.all
       - cards.approve.physical

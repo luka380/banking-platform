@@ -411,6 +411,9 @@ message Order {
   // filled_quantity is Quantity - RemainingPortions. Surfaced so the UI can
   // render "3 of 10 filled" without re-calling /orders/{id}.
   int64 filled_quantity = 28;
+  // Only in the answer to CreateOrder: "open" | "after_hours" | "closed". An order
+  // placed while the exchange is not open is filled later.
+  string exchange_status = 29;
 }
 
 message OrderTransaction {
