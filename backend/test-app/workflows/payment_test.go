@@ -584,3 +584,43 @@ func TestPayment_PreviewAndStatus(t *testing.T) {
 	}
 	t.Logf("payment %d status=%v", paymentID, st.Body["status"])
 }
+
+// TestPayment_Execute_NeedsOwnVerification: money moves only after the client
+// approved this very payment. No challenge, a challenge used for an earlier
+// payment, and the receiver's challenge are all refused.
+func TestPayment_Execute_NeedsOwnVerification(t *testing.T) {
+	t.Parallel()
+	adminC := loginAsAdmin(t)
+	_, fromAccount, payer, _ := setupActivatedClient(t, adminC)
+	_, toAccount, receiver, _ := setupActivatedClient(t, adminC)
+
+	pay := func() int {
+		t.Helper()
+		resp, err := payer.POST("/api/v3/me/payments", map[string]interface{}{
+			"from_account_number": fromAccount, "to_account_number": toAccount, "amount": 100, "payment_purpose": "verification",
+		})
+		if err != nil {
+			t.Fatalf("create payment: %v", err)
+		}
+		helpers.RequireStatus(t, resp, 201)
+		return int(helpers.GetNumberField(t, resp, "id"))
+	}
+	execute := func(paymentID int, body map[string]interface{}, want int) {
+		t.Helper()
+		resp, err := payer.POST(fmt.Sprintf("/api/v3/me/payments/%d/execute", paymentID), body)
+		if err != nil {
+			t.Fatalf("execute payment: %v", err)
+		}
+		helpers.RequireStatus(t, resp, want)
+	}
+
+	first := pay()
+	firstChallenge := createAndVerifyChallenge(t, payer, "payment", first)
+	execute(first, map[string]interface{}{"challenge_id": firstChallenge}, 200)
+
+	second := pay()
+	execute(second, map[string]interface{}{}, 409)
+	execute(second, map[string]interface{}{"challenge_id": firstChallenge}, 409)
+	execute(second, map[string]interface{}{"challenge_id": createAndVerifyChallenge(t, receiver, "payment", second)}, 409)
+	execute(second, map[string]interface{}{"challenge_id": createAndVerifyChallenge(t, payer, "payment", second)}, 200)
+}
