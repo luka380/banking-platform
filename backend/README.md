@@ -47,6 +47,10 @@ docker compose up -d --build
 
 The API is at `http://localhost:8080`. The admin email and generated password are in `.env`.
 
+The databases use PostgreSQL 18, which cannot read volumes created by an earlier version. If you ran
+this project before with PostgreSQL 17, the databases will not start until you remove the old volumes
+with `docker compose down -v`. This deletes all local data.
+
 ### Two banks that trade with each other
 
 1. Stop the main stack with `docker compose down`. It and `bank1` both use port 8080.

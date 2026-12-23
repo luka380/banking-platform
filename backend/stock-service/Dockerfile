@@ -1,4 +1,4 @@
-FROM golang:1.26-alpine AS builder
+FROM golang:1.27-alpine AS builder
 WORKDIR /app
 # GO_TAGS lets a test image opt into build tags (e.g. "sagafaults" for the
 # SG-* saga fault-injection suite). Empty by default → a normal production
@@ -12,7 +12,7 @@ RUN cd stock-service && \
     go mod edit -replace github.com/exbanka/contract=../contract && \
     go mod download && go build -tags "$GO_TAGS" -o /stock-service ./cmd
 
-FROM alpine:3.19
+FROM alpine:3.25
 # tzdata: exchange trading-hours (isWithinTradingHours) call time.LoadLocation
 # with IANA zone names ("Australia/Sydney", …). The binary also embeds the tz
 # database via the `_ "time/tzdata"` import, but installing the system package

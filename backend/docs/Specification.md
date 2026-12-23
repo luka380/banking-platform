@@ -35,21 +35,21 @@
 
 | Component | Technology | Version |
 |---|---|---|
-| Language | Go | 1.25.0 |
+| Language | Go | 1.27 |
 | Workspace | `go.work` | monorepo |
 | HTTP Framework | Gin | 1.12.0 |
-| Inter-service | gRPC + Protobuf | 1.79.2 / 1.36.11 |
-| Database | PostgreSQL | 16 |
-| ORM | GORM | 1.31.1 |
-| Cache | Redis | 7-alpine |
-| Message Queue | Apache Kafka | 3.7.0 |
-| Kafka Client | segmentio/kafka-go | 0.4.50 |
+| Inter-service | gRPC + Protobuf | 1.86.0 / 1.36.12 |
+| Database | PostgreSQL | 18 |
+| ORM | GORM | 1.31.2 |
+| Cache | Redis | 8.2 |
+| Message Queue | Apache Kafka | 4.4.0 |
+| Kafka Client | segmentio/kafka-go | 0.4.51 |
 | JWT | golang-jwt/jwt/v5 | - |
 | Password Hashing | bcrypt (golang.org/x/crypto) | - |
 | 2FA/TOTP | pquerna/otp | - |
-| Decimal Math | shopspring/decimal | 1.4.0 |
+| Decimal Math | shopspring/decimal | 1.6.0 |
 | API Docs | swag / swaggo/gin-swagger | 1.16.6 |
-| Testing | testify | 1.11.1 |
+| Testing | testify | 1.12.1 |
 
 ---
 
@@ -107,7 +107,7 @@ Every gRPC microservice follows this layout:
 When adding a new service, it **must** be added to `go.work` or it won't compile:
 
 ```
-go 1.25.0
+go 1.27.5
 
 use (
     ./account-service
@@ -1202,7 +1202,7 @@ grpcMessage(err error) string                    // Extracts message string from
 ```yaml
 # 1. Add the database
 new-service-db:
-  image: postgres:16-alpine
+  image: postgres:18-alpine
   environment:
     POSTGRES_DB: new_service_db
     POSTGRES_USER: postgres
@@ -1210,7 +1210,7 @@ new-service-db:
   ports:
     - "5440:5432"
   volumes:
-    - new-service-db-data:/var/lib/postgresql/data
+    - new-service-db-data:/var/lib/postgresql
   healthcheck:
     test: ["CMD-SHELL", "pg_isready -U postgres"]
     interval: 5s

@@ -6,7 +6,7 @@
 name: bank1
 services:
   kafka:
-    image: apache/kafka:3.8.1
+    image: apache/kafka:4.4.0
     environment:
       TZ: UTC
       KAFKA_NODE_ID: 1
@@ -27,7 +27,7 @@ services:
       retries: 5
       start_period: 30s
   redis:
-    image: redis:7.4-alpine
+    image: redis:8.2-alpine
     volumes:
     - redis_data:/data
     healthcheck:
@@ -39,7 +39,7 @@ services:
       timeout: 5s
       retries: 5
   influxdb:
-    image: influxdb:2.7-alpine
+    image: influxdb:2.10-alpine
     environment:
       TZ: UTC
       DOCKER_INFLUXDB_INIT_MODE: setup
@@ -60,14 +60,14 @@ services:
       retries: 5
       start_period: 15s
   user-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: user_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}
     volumes:
-    - user_db_data:/var/lib/postgresql/data
+    - user_db_data:/var/lib/postgresql
     healthcheck:
       test:
       - CMD-SHELL
@@ -76,14 +76,14 @@ services:
       timeout: 5s
       retries: 5
   auth-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: auth_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}
     volumes:
-    - auth_db_data:/var/lib/postgresql/data
+    - auth_db_data:/var/lib/postgresql
     healthcheck:
       test:
       - CMD-SHELL
@@ -92,14 +92,14 @@ services:
       timeout: 5s
       retries: 5
   client-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: clientdb
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}
     volumes:
-    - client-db-data:/var/lib/postgresql/data
+    - client-db-data:/var/lib/postgresql
     healthcheck:
       test:
       - CMD-SHELL
@@ -108,14 +108,14 @@ services:
       timeout: 5s
       retries: 5
   account-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: accountdb
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}
     volumes:
-    - account-db-data:/var/lib/postgresql/data
+    - account-db-data:/var/lib/postgresql
     healthcheck:
       test:
       - CMD-SHELL
@@ -124,14 +124,14 @@ services:
       timeout: 5s
       retries: 5
   card-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: carddb
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}
     volumes:
-    - card-db-data:/var/lib/postgresql/data
+    - card-db-data:/var/lib/postgresql
     healthcheck:
       test:
       - CMD-SHELL
@@ -140,14 +140,14 @@ services:
       timeout: 5s
       retries: 5
   transaction-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: transactiondb
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}
     volumes:
-    - transaction-db-data:/var/lib/postgresql/data
+    - transaction-db-data:/var/lib/postgresql
     healthcheck:
       test:
       - CMD-SHELL
@@ -156,14 +156,14 @@ services:
       timeout: 5s
       retries: 5
   credit-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: creditdb
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}
     volumes:
-    - credit-db-data:/var/lib/postgresql/data
+    - credit-db-data:/var/lib/postgresql
     healthcheck:
       test:
       - CMD-SHELL
@@ -172,14 +172,14 @@ services:
       timeout: 5s
       retries: 5
   exchange-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: exchangedb
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}
     volumes:
-    - exchange-db-data:/var/lib/postgresql/data
+    - exchange-db-data:/var/lib/postgresql
     healthcheck:
       test:
       - CMD-SHELL
@@ -188,14 +188,14 @@ services:
       timeout: 5s
       retries: 5
   stock-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: stockdb
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}
     volumes:
-    - stock-db-data:/var/lib/postgresql/data
+    - stock-db-data:/var/lib/postgresql
     healthcheck:
       test:
       - CMD-SHELL
@@ -204,14 +204,14 @@ services:
       timeout: 5s
       retries: 5
   verification-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: verificationdb
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}
     volumes:
-    - verification-db-data:/var/lib/postgresql/data
+    - verification-db-data:/var/lib/postgresql
     healthcheck:
       test:
       - CMD-SHELL
@@ -220,14 +220,14 @@ services:
       timeout: 5s
       retries: 5
   notification-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: notification_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}
     volumes:
-    - notification-db-data:/var/lib/postgresql/data
+    - notification-db-data:/var/lib/postgresql
     healthcheck:
       test:
       - CMD-SHELL
@@ -236,7 +236,7 @@ services:
       timeout: 5s
       retries: 5
   prometheus:
-    image: prom/prometheus:v2.54.1
+    image: prom/prometheus:v3.13.7
     volumes:
     - ../prometheus.yml:/etc/prometheus/prometheus.yml:ro
     - prometheus_data:/prometheus
@@ -246,7 +246,7 @@ services:
     profiles:
     - observability
   grafana:
-    image: grafana/grafana:11.4.0
+    image: grafana/grafana:13.4.1
     volumes:
     - grafana_data:/var/lib/grafana
     - ../grafana/provisioning:/etc/grafana/provisioning:ro
@@ -260,17 +260,16 @@ services:
     profiles:
     - observability
   loki:
-    image: grafana/loki:3.0.0
+    image: grafana/loki:3.7.11
     volumes:
     - loki_data:/loki
     command: -config.file=/etc/loki/local-config.yaml
-  promtail:
-    image: grafana/promtail:3.0.0
+  alloy:
+    image: grafana/alloy:v1.23.0
     volumes:
-    - /var/lib/docker/containers:/var/lib/docker/containers:ro
-    - /var/run/docker.sock:/var/run/docker.sock
-    - ../promtail-config.docker.yml:/etc/promtail/config.yml:ro
-    command: -config.file=/etc/promtail/config.yml
+    - /var/run/docker.sock:/var/run/docker.sock:ro
+    - ../alloy-config.alloy:/etc/alloy/config.alloy:ro
+    command: run --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
     depends_on:
     - loki
   user-service:
@@ -706,14 +705,14 @@ services:
     restart: on-failure
     image: exbanka-1-backend-seeder:latest
   interbank-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: interbankdb
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}
     volumes:
-    - interbank-db-data:/var/lib/postgresql/data
+    - interbank-db-data:/var/lib/postgresql
     healthcheck:
       test:
       - CMD-SHELL

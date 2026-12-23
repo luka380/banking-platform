@@ -6,7 +6,7 @@ services:
   # ─── Third-party infrastructure ───────────────────────────────────────────
 
   kafka:
-    image: apache/kafka:3.8.1
+    image: apache/kafka:4.4.0
     environment:
       TZ: UTC
       KAFKA_NODE_ID: 1
@@ -29,7 +29,7 @@ services:
       start_period: 30s
 
   redis:
-    image: redis:7.4-alpine
+    image: redis:8.2-alpine
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
@@ -41,7 +41,7 @@ services:
       retries: 5
 
   influxdb:
-    image: influxdb:2.7-alpine
+    image: influxdb:2.10-alpine
     environment:
       TZ: UTC
       DOCKER_INFLUXDB_INIT_MODE: setup
@@ -64,7 +64,7 @@ services:
   # ─── Databases ────────────────────────────────────────────────────────────
 
   user-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: user_db
@@ -73,7 +73,7 @@ services:
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
-      - user_db_data:/var/lib/postgresql/data
+      - user_db_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -81,7 +81,7 @@ services:
       retries: 5
 
   auth-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: auth_db
@@ -90,7 +90,7 @@ services:
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
-      - auth_db_data:/var/lib/postgresql/data
+      - auth_db_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -98,7 +98,7 @@ services:
       retries: 5
 
   client-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: clientdb
@@ -107,7 +107,7 @@ services:
     ports:
       - "127.0.0.1:5434:5432"
     volumes:
-      - client-db-data:/var/lib/postgresql/data
+      - client-db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -115,7 +115,7 @@ services:
       retries: 5
 
   account-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: accountdb
@@ -124,7 +124,7 @@ services:
     ports:
       - "127.0.0.1:5435:5432"
     volumes:
-      - account-db-data:/var/lib/postgresql/data
+      - account-db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -132,7 +132,7 @@ services:
       retries: 5
 
   card-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: carddb
@@ -141,7 +141,7 @@ services:
     ports:
       - "127.0.0.1:5436:5432"
     volumes:
-      - card-db-data:/var/lib/postgresql/data
+      - card-db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -149,7 +149,7 @@ services:
       retries: 5
 
   transaction-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: transactiondb
@@ -158,7 +158,7 @@ services:
     ports:
       - "127.0.0.1:5437:5432"
     volumes:
-      - transaction-db-data:/var/lib/postgresql/data
+      - transaction-db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -166,7 +166,7 @@ services:
       retries: 5
 
   credit-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: creditdb
@@ -175,7 +175,7 @@ services:
     ports:
       - "127.0.0.1:5438:5432"
     volumes:
-      - credit-db-data:/var/lib/postgresql/data
+      - credit-db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -183,7 +183,7 @@ services:
       retries: 5
 
   exchange-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: exchangedb
@@ -192,7 +192,7 @@ services:
     ports:
       - "127.0.0.1:5439:5432"
     volumes:
-      - exchange-db-data:/var/lib/postgresql/data
+      - exchange-db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -200,7 +200,7 @@ services:
       retries: 5
 
   stock-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: stockdb
@@ -209,7 +209,7 @@ services:
     ports:
       - "127.0.0.1:5442:5432"
     volumes:
-      - stock-db-data:/var/lib/postgresql/data
+      - stock-db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -217,7 +217,7 @@ services:
       retries: 5
 
   verification-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: verificationdb
@@ -226,7 +226,7 @@ services:
     ports:
       - "127.0.0.1:5440:5432"
     volumes:
-      - verification-db-data:/var/lib/postgresql/data
+      - verification-db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -234,7 +234,7 @@ services:
       retries: 5
 
   notification-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: notification_db
@@ -243,7 +243,7 @@ services:
     ports:
       - "127.0.0.1:5441:5432"
     volumes:
-      - notification-db-data:/var/lib/postgresql/data
+      - notification-db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -253,7 +253,7 @@ services:
   # ─── Monitoring ───────────────────────────────────────────────────────────
 
   prometheus:
-    image: prom/prometheus:v2.54.1
+    image: prom/prometheus:v3.13.7
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
@@ -264,7 +264,7 @@ services:
       - "--storage.tsdb.retention.time=30d"
 
   grafana:
-    image: grafana/grafana:11.4.0
+    image: grafana/grafana:13.4.1
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
@@ -279,20 +279,20 @@ services:
       - loki
 
   loki:
-    image: grafana/loki:3.0.0
+    image: grafana/loki:3.7.11
     ports:
       - "127.0.0.1:3100:3100"
     volumes:
       - loki_data:/loki
     command: -config.file=/etc/loki/local-config.yaml
 
-  promtail:
-    image: grafana/promtail:3.0.0
+  # Sends container logs to Loki.
+  alloy:
+    image: grafana/alloy:v1.23.0
     volumes:
-      - /var/lib/docker/containers:/var/lib/docker/containers:ro
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ./promtail-config.docker.yml:/etc/promtail/config.yml:ro
-    command: -config.file=/etc/promtail/config.yml
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./alloy-config.alloy:/etc/alloy/config.alloy:ro
+    command: run --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
     depends_on:
       - loki
 
@@ -782,7 +782,7 @@ services:
     restart: on-failure
 
   interbank-db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       TZ: UTC
       POSTGRES_DB: interbankdb
@@ -791,7 +791,7 @@ services:
     ports:
       - "127.0.0.1:5443:5432"
     volumes:
-      - interbank-db-data:/var/lib/postgresql/data
+      - interbank-db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s

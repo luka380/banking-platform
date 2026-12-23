@@ -1,4 +1,4 @@
-FROM golang:1.25-alpine AS builder
+FROM golang:1.27-alpine AS builder
 WORKDIR /app
 # GO_TAGS opts a test image into build tags (e.g. "sagafaults" so the gateway
 # forwards X-Saga-* fault headers for the SG suite). Empty by default.
@@ -17,7 +17,7 @@ RUN cd api-gateway && \
       -ldflags "-X github.com/exbanka/api-gateway/internal/version.Version=$(cat /app/VERSION)" \
       -o /api-gateway ./cmd
 
-FROM alpine:3.19
+FROM alpine:3.25
 RUN apk --no-cache add ca-certificates
 COPY --from=builder /api-gateway /api-gateway
 CMD ["/api-gateway"]

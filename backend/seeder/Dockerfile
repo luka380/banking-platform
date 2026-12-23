@@ -1,4 +1,4 @@
-FROM golang:1.26-alpine AS builder
+FROM golang:1.27-alpine AS builder
 WORKDIR /app
 COPY contract/ contract/
 COPY seeder/ seeder/
@@ -8,7 +8,7 @@ RUN cd seeder && \
     go mod download && \
     go build -o /seeder ./cmd
 
-FROM alpine:3.20
+FROM alpine:3.25
 RUN apk --no-cache add ca-certificates
 COPY --from=builder /seeder /seeder
 ENTRYPOINT ["/seeder"]
