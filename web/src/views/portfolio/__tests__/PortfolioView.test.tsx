@@ -89,7 +89,7 @@ describe('PortfolioView', () => {
   it('displays summary card', async () => {
     renderWithProviders(<PortfolioView />)
     await screen.findByText('Unrealized P&L')
-    expect(screen.getByText('1500.00')).toBeInTheDocument()
+    expect(screen.getByText('1500.00 RSD')).toBeInTheDocument()
   })
 
   it('shows loading state', () => {

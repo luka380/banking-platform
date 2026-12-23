@@ -14,7 +14,7 @@ jest.mock('@/views/tax/api/taxApi', () => ({
 beforeEach(() => {
   jest.clearAllMocks()
   jest.mocked(taxApi.list).mockResolvedValue({
-    tax_records: [createMockTaxRecord({ id: 1, first_name: 'John', last_name: 'Doe' })],
+    tax_records: [createMockTaxRecord({ user_id: 1, first_name: 'John', last_name: 'Doe' })],
     total_count: 1,
   })
   jest.mocked(taxApi.collect).mockResolvedValue({

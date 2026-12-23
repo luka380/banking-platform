@@ -6,7 +6,7 @@ import { createMockPortfolioSummary } from '@/__tests__/fixtures/portfolio-fixtu
 describe('PortfolioSummaryCard', () => {
   it('renders summary values', () => {
     renderWithProviders(<PortfolioSummaryCard summary={createMockPortfolioSummary()} />)
-    expect(screen.getByText('1500.00')).toBeInTheDocument()
+    expect(screen.getByText('1500.00 RSD')).toBeInTheDocument()
     expect(screen.getByText('3000.00 RSD')).toBeInTheDocument()
     expect(screen.getByText('300.00 RSD')).toBeInTheDocument()
     expect(screen.getByText('5')).toBeInTheDocument()
