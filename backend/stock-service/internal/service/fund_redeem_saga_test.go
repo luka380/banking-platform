@@ -221,31 +221,43 @@ func TestRedeem_InsufficientCash_NoLiquidationWired(t *testing.T) {
 	}
 }
 
-// A redemption is paid in RSD without conversion, and only to the investor.
-func TestRedeem_TargetAccountMustBeInvestorsRSDAccount(t *testing.T) {
-	for _, tc := range []struct {
-		name     string
-		owner    uint64
-		currency string
-		want     error
-	}{
-		{"account of another client", 98, "RSD", ErrFundAccountNotFound},
-		{"account in another currency", 99, "USD", ErrFundCurrencyMismatch},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			fx := newRedeemFixture(t, nil, false)
-			seedPosition(t, fx.pos, fx.fund.ID, 99, decimal.NewFromInt(1000))
-			fx.accounts.setOwner(5001, tc.owner, tc.currency)
-			_, err := fx.svc.Redeem(context.Background(), RedeemInput{
-				FundID: fx.fund.ID, ActorUserID: 99, ActorSystemType: "client",
-				AmountRSD: decimal.NewFromInt(400), TargetAccountID: 5001,
-			})
-			if !errors.Is(err, tc.want) {
-				t.Fatalf("got %v, want %v", err, tc.want)
-			}
-			if len(fx.accounts.debitCalls)+len(fx.accounts.creditCalls) != 0 {
-				t.Error("no money may move")
-			}
-		})
+// A redemption is paid only to an account of the investor.
+func TestRedeem_TargetAccountMustBelongToInvestor(t *testing.T) {
+	fx := newRedeemFixture(t, nil, false)
+	seedPosition(t, fx.pos, fx.fund.ID, 99, decimal.NewFromInt(1000))
+	fx.accounts.setOwner(5001, 98, "RSD")
+	_, err := fx.svc.Redeem(context.Background(), RedeemInput{
+		FundID: fx.fund.ID, ActorUserID: 99, ActorSystemType: "client",
+		AmountRSD: decimal.NewFromInt(400), TargetAccountID: 5001,
+	})
+	if !errors.Is(err, ErrFundAccountNotFound) {
+		t.Fatalf("got %v, want %v", err, ErrFundAccountNotFound)
+	}
+	if len(fx.accounts.debitCalls)+len(fx.accounts.creditCalls) != 0 {
+		t.Error("no money may move")
+	}
+}
+
+// 1,000 RSD paid to a USD account must arrive as their value in USD, not as 1,000 USD.
+func TestRedeem_ForeignAccountGetsConvertedAmount(t *testing.T) {
+	fx := newRedeemFixture(t, nil, false)
+	seedPosition(t, fx.pos, fx.fund.ID, 99, decimal.NewFromInt(1000))
+	fx.accounts.setOwner(5001, 99, "USD")
+	fx.svc.exchange = &fakeFundExchangeClient{convert: "9.0550", rate: "0.009055"}
+	contrib, err := fx.svc.Redeem(context.Background(), RedeemInput{
+		FundID: fx.fund.ID, ActorUserID: 99, ActorSystemType: "client",
+		AmountRSD: decimal.NewFromInt(1000), TargetAccountID: 5001,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fx.accounts.debitCalls[0].Amount; got != "1000" {
+		t.Errorf("fund debited %s, want 1000 RSD", got)
+	}
+	if got := fx.accounts.creditCalls[0].Amount; got != "9.055" {
+		t.Errorf("investor credited %s, want 9.055 USD", got)
+	}
+	if contrib.NativeCurrency != "USD" || !contrib.AmountRSD.Equal(decimal.NewFromInt(1000)) {
+		t.Errorf("contribution %s %s / %s RSD", contrib.AmountNative, contrib.NativeCurrency, contrib.AmountRSD)
 	}
 }

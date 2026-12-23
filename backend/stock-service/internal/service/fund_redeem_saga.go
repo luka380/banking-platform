@@ -12,6 +12,7 @@ import (
 	"google.golang.org/grpc/codes"
 
 	accountpb "github.com/exbanka/contract/accountpb"
+	exchangepb "github.com/exbanka/contract/exchangepb"
 	kafkamsg "github.com/exbanka/contract/kafka"
 	"github.com/exbanka/contract/shared/saga"
 	"github.com/exbanka/contract/shared/svcerr"
@@ -35,7 +36,7 @@ type RedeemInput struct {
 //  3. Requires fund RSD account balance >= AmountRSD + Fee. Liquidation
 //     (selling securities to free cash) is invoked when the fund is short.
 //  4. Debits the fund RSD account by AmountRSD + Fee.
-//  5. Credits the target account by AmountRSD.
+//  5. Credits the target account by AmountRSD, converted to its currency.
 //  6. Credits the bank's RSD account by Fee (when fee > 0).
 //  7. Decrements the position by AmountRSD (best-effort, post-saga).
 //
@@ -81,9 +82,29 @@ func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundCo
 	if err != nil {
 		return nil, fmt.Errorf("get target account: %w", err)
 	}
-	// The fund pays out in RSD without conversion.
-	if err := checkInvestorAccount(targetAcct, posOwnerType, posOwnerID, "RSD"); err != nil {
+	payoutCurrency := targetAcct.GetCurrencyCode()
+	if err := checkInvestorAccount(targetAcct, posOwnerType, posOwnerID, payoutCurrency); err != nil {
 		return nil, err
+	}
+
+	payout := in.AmountRSD
+	var fxRate *decimal.Decimal
+	if payoutCurrency != "RSD" {
+		if s.exchange == nil {
+			return nil, svcerr.New(codes.Internal, "cross-currency redeem requires exchange client")
+		}
+		conv, err := s.exchange.Convert(ctx, &exchangepb.ConvertRequest{
+			FromCurrency: "RSD", ToCurrency: payoutCurrency, Amount: in.AmountRSD.String(),
+		})
+		if err != nil {
+			return nil, fmt.Errorf("FX convert: %w", err)
+		}
+		if payout, err = decimal.NewFromString(conv.ConvertedAmount); err != nil || !payout.IsPositive() {
+			return nil, svcerr.New(codes.Internal, "exchange returned an invalid payout")
+		}
+		if rate, err := decimal.NewFromString(conv.EffectiveRate); err == nil {
+			fxRate = &rate
+		}
 	}
 
 	feeRSD := decimal.Zero
@@ -134,9 +155,10 @@ func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundCo
 		OwnerType:               posOwnerType,
 		OwnerID:                 posOwnerID,
 		Direction:               model.FundDirectionRedeem,
-		AmountNative:            in.AmountRSD,
-		NativeCurrency:          "RSD",
+		AmountNative:            payout,
+		NativeCurrency:          payoutCurrency,
 		AmountRSD:               in.AmountRSD,
+		FxRate:                  fxRate,
 		FeeRSD:                  feeRSD,
 		SourceOrTargetAccountID: in.TargetAccountID,
 		SagaID:                  sagaID,
@@ -152,6 +174,7 @@ func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundCo
 		fundAcctNumber: fundAcct.AccountNumber, targetAcctNumber: targetAcct.AccountNumber,
 		bankRSDAcctNumber: bankRSDAcctNo,
 		amountRSD:         in.AmountRSD, feeRSD: feeRSD,
+		payout: payout, payoutCurrency: payoutCurrency,
 	})
 	if err := sg.Execute(ctx, state); err != nil {
 		_ = s.contribs.UpdateStatus(contrib.ID, model.FundContributionStatusFailed)
@@ -206,6 +229,8 @@ type redeemSagaParams struct {
 	bankRSDAcctNumber string
 	amountRSD         decimal.Decimal
 	feeRSD            decimal.Decimal
+	payout            decimal.Decimal // amountRSD in the currency of the target account
+	payoutCurrency    string
 }
 
 // buildRedeemSaga assembles the fund-redeem saga under sagaID. Every money step
@@ -229,8 +254,8 @@ func (s *FundService) buildRedeemSaga(sagaID string, p redeemSagaParams) (*saga.
 	state.Set("order_id", p.contribID)
 	state.Set("step:debit_fund:amount", debitTotal)
 	state.Set("step:debit_fund:currency", "RSD")
-	state.Set("step:credit_target:amount", p.amountRSD)
-	state.Set("step:credit_target:currency", "RSD")
+	state.Set("step:credit_target:amount", p.payout)
+	state.Set("step:credit_target:currency", p.payoutCurrency)
 	if !p.feeRSD.IsZero() {
 		state.Set("step:credit_bank_fee:amount", p.feeRSD)
 		state.Set("step:credit_bank_fee:currency", "RSD")
@@ -251,11 +276,11 @@ func (s *FundService) buildRedeemSaga(sagaID string, p redeemSagaParams) (*saga.
 		Add(saga.Step{
 			Name: saga.StepCreditTarget,
 			Forward: func(ctx context.Context, _ *saga.State) error {
-				_, e := s.accounts.CreditAccount(ctx, p.targetAcctNumber, p.amountRSD, creditMemo, creditKey)
+				_, e := s.accounts.CreditAccount(ctx, p.targetAcctNumber, p.payout, creditMemo, creditKey)
 				return e
 			},
 			Backward: func(ctx context.Context, _ *saga.State) error {
-				_, e := s.accounts.DebitAccount(ctx, p.targetAcctNumber, p.amountRSD, compTargetMemo, compTargetKey)
+				_, e := s.accounts.DebitAccount(ctx, p.targetAcctNumber, p.payout, compTargetMemo, compTargetKey)
 				return e
 			},
 		}).

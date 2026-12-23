@@ -6075,7 +6075,7 @@ Redeem money out of a fund. Runs the redeem saga: `debit_fund` (amount + fee) â†
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `amount_rsd` | string (decimal) | Yes | Amount to redeem in RSD |
-| `target_account_id` | uint64 | Yes | RSD account of the investor that receives the proceeds |
+| `target_account_id` | uint64 | Yes | Account of the investor that receives the proceeds, converted to its currency |
 | `on_behalf_of_type` | string | No | `self` (default) or `bank` |
 
 **Response 201:**

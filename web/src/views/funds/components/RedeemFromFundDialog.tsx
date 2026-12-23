@@ -50,9 +50,7 @@ export function RedeemFromFundDialog({
     if (next) setAmount(position.current_value_rsd)
   }
 
-  // Funds pay out in RSD without conversion.
-  const rsdAccounts = accounts.filter((a) => a.currency_code === 'RSD')
-  const account = rsdAccounts.find((a) => a.id === accountId)
+  const account = accounts.find((a) => a.id === accountId)
 
   const decimalOk = DECIMAL_RE.test(amount)
   const withinPosition = decimalOk && Number(amount) <= Number(position.current_value_rsd)
@@ -124,7 +122,7 @@ export function RedeemFromFundDialog({
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                {rsdAccounts.map((a) => (
+                {accounts.map((a) => (
                   <SelectItem key={a.id} value={a.id.toString()}>
                     {a.account_number} — {a.account_name} ({a.currency_code})
                   </SelectItem>

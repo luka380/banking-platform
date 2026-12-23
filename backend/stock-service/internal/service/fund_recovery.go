@@ -95,6 +95,7 @@ func (s *FundService) RecoverFundSaga(ctx context.Context, sagaID string, contri
 			fundAcctNumber: fundAcct.AccountNumber, targetAcctNumber: counterAcct.AccountNumber,
 			bankRSDAcctNumber: bankRSDAcctNo,
 			amountRSD:         contrib.AmountRSD, feeRSD: contrib.FeeRSD,
+			payout: contrib.AmountNative, payoutCurrency: contrib.NativeCurrency,
 		})
 		if rollingBack {
 			if cerr := sg.Compensate(ctx, state); cerr != nil {
