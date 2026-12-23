@@ -2,7 +2,7 @@
 
 This document describes how errors flow through the EXBanka frontend and how to add (or NOT add) error handling when you build a new feature.
 
-> **Mandatory.** Every feature you ship MUST surface its errors through this system. See `CLAUDE.md` for the policy. There are exactly two correct outcomes for any failure: a toast (default) or feature-specific UX (you decide). There is no third "swallow it silently" option.
+> **Mandatory.** Every feature you ship MUST surface its errors through this system. There are exactly two correct outcomes for any failure: a toast (default) or feature-specific UX (you decide). There is no third "swallow it silently" option.
 
 ---
 
@@ -146,4 +146,4 @@ For Cypress smoke testing of the error path, use `cy.intercept(...)` with `{ sta
 
 - **Unit:** the error-handling infrastructure itself has full coverage; you don't need to test that it works.
 - **Component:** if your feature *renders* an error inline (form-field validation, in-page banners), test that path. Don't test the global toast — it's covered.
-- **Cypress:** smoke a backend 4xx/5xx for at least the most user-visible flows in your feature. Decode the JWT and confirm the fixture matches per the rule in CLAUDE.md.
+- **Cypress:** smoke a backend 4xx/5xx for at least the most user-visible flows in your feature. Decode the JWT and confirm the fixture matches.

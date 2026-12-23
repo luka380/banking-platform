@@ -1086,7 +1086,7 @@ interface AuthState {
 
 ### Error Handling (`lib/errors/`, `lib/queryClient.ts`, `components/shared/AppErrorBoundary.tsx`)
 
-Errors are surfaced to the user through one canonical pipeline. **No silent failures.** See [Error Handling — Developer Guide](/docs/error-handling.md) and the policy in `CLAUDE.md`.
+Errors are surfaced to the user through one canonical pipeline. **No silent failures.** See [Error Handling — Developer Guide](/docs/error-handling.md).
 
 | Layer | File | Responsibility |
 |---|---|---|

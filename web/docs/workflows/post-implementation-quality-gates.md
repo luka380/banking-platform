@@ -6,8 +6,6 @@ Run after every implementation commit, in order. Each gate that produces fixes g
 
 ## Gate 1 — Code Review
 
-**Tool:** `code-quality-enforcer` agent
-
 Check for:
 - `useState`+`useEffect` for server data (should be TanStack Query)
 - `any` types
@@ -86,7 +84,7 @@ Must succeed with no errors or type warnings.
 
 | # | Gate | Command | Commit prefix |
 |---|------|---------|---------------|
-| 1 | Code Review | `code-quality-enforcer` agent | `review:` |
+| 1 | Code Review | Reviewer | `review:` |
 | 2 | All Tests | `npm test` | `fix:` |
 | 3 | Coverage | `npm test -- --coverage` | `test:` |
 | 4 | Lint + Types | `npm run lint` + `npx tsc --noEmit` | `style:` |
