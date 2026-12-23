@@ -1,0 +1,21 @@
+{
+  "tax_records": [
+    {
+      "id": 1,
+      "user_type": "client",
+      "first_name": "Marko",
+      "last_name": "Jovanović",
+      "unpaid_tax": "138.75",
+      "last_collection": null
+    },
+    {
+      "id": 2,
+      "user_type": "actuary",
+      "first_name": "Petar",
+      "last_name": "Nikolić",
+      "unpaid_tax": "780.00",
+      "last_collection": "2026-03-31T00:00:00Z"
+    }
+  ],
+  "total_count": 2
+}

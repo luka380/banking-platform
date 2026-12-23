@@ -1,0 +1,4 @@
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwcmluY2lwYWxfaWQiOjQyLCJlbWFpbCI6Im1hcmtvQGV4YW1wbGUuY29tIiwicm9sZXMiOlsiY2xpZW50Il0sInBlcm1pc3Npb25zIjpbXSwicHJpbmNpcGFsX3R5cGUiOiJjbGllbnQifQ.mock-signature",
+  "refresh_token": "mock-refresh-token-client"
+}
