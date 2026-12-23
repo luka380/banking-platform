@@ -32,7 +32,7 @@ func TestSG09_InfraDownOnF1_Compensates(t *testing.T) {
 	}
 	container := os.Getenv("SG_ACCOUNT_CONTAINER")
 	if container == "" {
-		container = "exbanka-1-backend-account-service-1"
+		container = "banking-platform-account-service-1"
 	}
 
 	adminC := loginAsAdmin(t)
@@ -144,7 +144,7 @@ func TestSG11_CoordinatorKilledMidFlight_Recovers(t *testing.T) {
 	}
 	stockC := os.Getenv("SG_STOCK_CONTAINER")
 	if stockC == "" {
-		stockC = "exbanka-1-backend-stock-service-1"
+		stockC = "banking-platform-stock-service-1"
 	}
 
 	adminC := loginAsAdmin(t)
