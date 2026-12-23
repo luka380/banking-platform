@@ -89,7 +89,7 @@ func TestWF_OptionExerciseTaxCycle(t *testing.T) {
 		t.Fatalf("accept: %v", err)
 	}
 	helpers.RequireStatus(t, accept, 200)
-	contractID := int(helpers.GetNumberField(t, accept, "contract_id"))
+	contractID := int(helpers.GetNestedNumberField(t, accept, "contract", "id"))
 
 	// Buyer exercises (market > strike).
 	ex, err := buyerC.POST(fmt.Sprintf("/api/v3/otc/contracts/%d/exercise", contractID), map[string]interface{}{})
