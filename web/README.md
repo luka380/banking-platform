@@ -8,7 +8,7 @@ the banking platform backend.
 
 ## Run it
 
-You need Node 22 or newer and a running backend.
+You need Node 24 and a running backend.
 
 ```bash
 npm ci
