@@ -14,7 +14,7 @@
     "check-types": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
-    "prepare": "husky",
+    "prepare": "cd .. && husky web/.husky",
     "cy:open": "cypress open",
     "cy:run": "cypress run"
   },

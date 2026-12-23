@@ -2,7 +2,7 @@
 # Creates .env files with fresh random secrets. Existing files are never overwritten.
 #
 #   scripts/init-env.sh          .env for the main stack
-#   scripts/init-env.sh --banks  also bank1/.env and bank2/.env for the cross-bank stacks
+#   scripts/init-env.sh --banks  also backend/bank1/.env and backend/bank2/.env for the cross-bank stacks
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
@@ -30,6 +30,6 @@ create() { # path, bank code, bank name
 
 create .env 111 "EXBanka"
 if [ "${1:-}" = "--banks" ]; then
-  create bank1/.env 111 "EXBanka One"
-  create bank2/.env 222 "EXBanka Two"
+  create backend/bank1/.env 111 "EXBanka One"
+  create backend/bank2/.env 222 "EXBanka Two"
 fi

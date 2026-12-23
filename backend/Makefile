@@ -1,11 +1,11 @@
 .PHONY: proto permissions proto-check clean build tidy docker-up docker-down docker-logs test swagger test-integration lint fmt fmt-check ci-build ci-test tidy-check ci
 
 # Go modules and buildable services exactly as enumerated by the CI matrices in
-# .github/workflows/ci.yml. Keep these in sync with that file.
+# .github/workflows/backend.yml. Keep these in sync with that file.
 CI_MODULES := contract api-gateway auth-service user-service notification-service client-service account-service card-service transaction-service credit-service exchange-service stock-service verification-service interbank-service seeder
 CI_SERVICES := api-gateway auth-service user-service notification-service client-service account-service card-service transaction-service credit-service exchange-service stock-service verification-service interbank-service seeder
 
-# Same version as in .github/workflows/ci.yml.
+# Same version as in .github/workflows/backend.yml.
 GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 
 permissions:
@@ -79,13 +79,13 @@ tidy:
 	cd verification-service && go mod tidy
 
 docker-up:
-	docker compose up --build -d
+	cd .. && docker compose up --build -d
 
 docker-down:
-	docker compose down
+	cd .. && docker compose down
 
 docker-logs:
-	docker compose logs -f
+	cd .. && docker compose logs -f
 
 clean:
 	rm -f contract/authpb/*.go contract/userpb/*.go contract/notificationpb/*.go
@@ -144,7 +144,7 @@ seed-otc-scenarios:
 	cd tools/seed-otc-scenarios && go run .
 
 # ---------------------------------------------------------------------------
-# CI: run the ENTIRE .github/workflows/ci.yml pipeline locally before finishing.
+# CI: run the ENTIRE .github/workflows/backend.yml pipeline locally before finishing.
 # `make ci` must be green before any change is considered done.
 # ---------------------------------------------------------------------------
 
@@ -186,7 +186,7 @@ tidy-check:
 	fi; \
 	echo "go mod tidy: clean"
 
-# Full local CI — mirrors every job in .github/workflows/ci.yml.
+# Full local CI — mirrors every job in .github/workflows/backend.yml.
 ci: fmt-check ci-build ci-test lint tidy-check
 	@echo ""
 	@echo "===================================="

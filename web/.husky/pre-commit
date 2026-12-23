@@ -1,3 +1,4 @@
+cd web
 npx lint-staged
 npm run check-types
 npm test -- --bail --passWithNoTests

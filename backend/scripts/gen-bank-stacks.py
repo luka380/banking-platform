@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """Generate self-contained per-bank docker-compose files for cross-bank testing.
 
-Reads the root docker-compose.yml and emits bank1/docker-compose.yml and
+Reads backend/docker-compose.yml and emits bank1/docker-compose.yml and
 bank2/docker-compose.yml. Each is an independent stack (its own project name →
 namespaced containers/volumes/networks) that:
-  - reuses the root-built images (image: exbanka-1-backend-<svc>:latest) but
+  - reuses the root-built images (image: banking-platform-<svc>:latest) but
     keeps a build section (context: ..) so `docker compose ... up --build` still
     works from the bank folder;
   - publishes ONLY the api-gateway host port (per bank) so the two stacks don't
     collide on host ports — services reach each other over the compose network;
   - reads OWN_BANK_CODE / gateway port / secrets from the sibling .env.
 
-Run from repo root:  python3 scripts/gen-bank-stacks.py
+Run from backend/:  python3 scripts/gen-bank-stacks.py
 """
 import copy
 import yaml

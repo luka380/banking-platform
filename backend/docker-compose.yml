@@ -1,5 +1,7 @@
-# Fixed project name: bank1/ and bank2/ reuse the images built here as exbanka-1-backend-<service>.
-name: exbanka-1-backend
+# Backend part of the stack. Start it from the repository root, whose docker-compose.yml includes this
+# file and reads .env. The project name matches the root one because bank1/ and bank2/ reuse the images
+# built there as banking-platform-<service>.
+name: banking-platform
 
 services:
 

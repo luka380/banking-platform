@@ -5,7 +5,7 @@
 # for running the SAGA.pdf SG-* conformance suite — never deploy it.
 #
 # Usage:
-#   docker compose -f docker-compose.yml -f docker-compose.sagafaults.yml up -d --build
+#   docker compose --env-file ../.env -f docker-compose.yml -f docker-compose.sagafaults.yml up -d --build
 services:
   stock-service:
     build:

@@ -1,8 +1,20 @@
-name: CI
+name: Backend
 
 on:
+  push:
+    branches: [main]
+    paths: &paths
+      - backend/**
+      - docker-compose.yml
+      - .env.example
+      - scripts/**
+      - .github/workflows/backend.yml
   pull_request:
-    branches: ['**']
+    paths: *paths
+
+defaults:
+  run:
+    working-directory: backend
 
 jobs:
   build:
@@ -32,8 +44,9 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: go.work
+          go-version-file: backend/go.work
           cache: true
+          cache-dependency-path: backend/**/go.sum
 
       - name: Build ${{ matrix.service }}
         run: cd ${{ matrix.service }} && go build -o bin/${{ matrix.service }} ./cmd
@@ -66,8 +79,9 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: go.work
+          go-version-file: backend/go.work
           cache: true
+          cache-dependency-path: backend/**/go.sum
 
       - name: Install gcc (for SQLite tests)
         run: sudo apt-get update && sudo apt-get install -y gcc
@@ -104,8 +118,9 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: go.work
+          go-version-file: backend/go.work
           cache: true
+          cache-dependency-path: backend/**/go.sum
 
       - name: Install golangci-lint
         run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
@@ -122,8 +137,9 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: go.work
+          go-version-file: backend/go.work
           cache: true
+          cache-dependency-path: backend/**/go.sum
 
       - name: Check gofmt
         run: |
@@ -143,8 +159,9 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: go.work
+          go-version-file: backend/go.work
           cache: true
+          cache-dependency-path: backend/**/go.sum
 
       - name: Check go mod tidy
         run: |
@@ -184,8 +201,9 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: go.work
+          go-version-file: backend/go.work
           cache: true
+          cache-dependency-path: backend/**/go.sum
 
       - name: Install protoc
         run: |
@@ -226,10 +244,12 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: go.work
+          go-version-file: backend/go.work
           cache: true
+          cache-dependency-path: backend/**/go.sum
 
       - name: Create .env with random secrets
+        working-directory: .
         # The mask is registered before the value is exported, so no later step logs it.
         run: |
           scripts/init-env.sh
@@ -239,10 +259,12 @@ jobs:
           echo "ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
 
       - name: Start all services
+        working-directory: .
         run: docker compose up --build -d --wait
         timeout-minutes: 15
 
       - name: Wait for seeder to complete
+        working-directory: .
         run: |
           echo "Waiting for seeder to finish bootstrapping..."
           timeout 180 bash -c 'while ! docker compose logs seeder 2>&1 | grep -q "all bootstrapping complete"; do sleep 5; done'
@@ -251,6 +273,7 @@ jobs:
 
       - name: Dump container logs on failure
         if: failure()
+        working-directory: .
         run: docker compose logs --tail=200
 
       - name: Run integration tests
@@ -265,4 +288,5 @@ jobs:
 
       - name: Stop services
         if: always()
+        working-directory: .
         run: docker compose down -v

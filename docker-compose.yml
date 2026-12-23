@@ -1,0 +1,14 @@
+# The whole bank: backend services, databases, monitoring and the web app.
+# Settings come from .env in this folder; scripts/init-env.sh creates it.
+name: banking-platform
+
+include:
+  - path: backend/docker-compose.yml
+    env_file: .env
+
+services:
+  web:
+    build: ./web
+    ports:
+      - "5173:80"
+    restart: unless-stopped

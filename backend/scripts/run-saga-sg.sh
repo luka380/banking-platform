@@ -18,7 +18,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.sagafaults.yml)
+COMPOSE=(docker compose --env-file ../.env -f docker-compose.yml -f docker-compose.sagafaults.yml)
 GATEWAY_URL="${TEST_GATEWAY_URL:-http://localhost:8080}"
 
 if [[ "${1:-}" != "--no-build" ]]; then
