@@ -202,3 +202,13 @@ func TestRole_SetEmployeeAdditionalPermissions_BadID(t *testing.T) {
 	r.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusBadRequest, rec.Code)
 }
+
+func TestRole_GetRole_NoPermissionsIsAnEmptyList(t *testing.T) {
+	c := &stubUserClient{getRoleFn: func(*userpb.GetRoleRequest) (*userpb.RoleResponse, error) {
+		return &userpb.RoleResponse{Id: 9, Name: "Empty"}, nil
+	}}
+	rec := httptest.NewRecorder()
+	roleRouter(handler.NewRoleHandler(c)).ServeHTTP(rec, httptest.NewRequest("GET", "/roles/9", nil))
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Contains(t, rec.Body.String(), `"permissions":[]`)
+}

@@ -314,6 +314,6 @@ func employeeToJSONWithActive(emp *userpb.EmployeeResponse, active bool) gin.H {
 		"active":        active,
 		"role":          emp.Role,
 		"roles":         emp.Roles,
-		"permissions":   emp.Permissions,
+		"permissions":   emptyIfNil(emp.Permissions),
 	}
 }

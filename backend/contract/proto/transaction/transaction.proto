@@ -61,6 +61,11 @@ message ListPaymentsByClientRequest {
   int32 page = 2;
   int32 page_size = 3;
   repeated string account_numbers = 4;
+  string date_from = 5;     // RFC 3339 or YYYY-MM-DD
+  string date_to = 6;       // RFC 3339 or YYYY-MM-DD (the whole day)
+  string status_filter = 7; // one status, or several separated by commas
+  string amount_min = 8;
+  string amount_max = 9;
 }
 
 message PaymentResponse {
@@ -78,6 +83,7 @@ message PaymentResponse {
   string timestamp = 12;
   int64 verification_code_expires_at = 13;
   uint64 client_id = 14; // owner of the payment, used for /api/me ownership checks
+  string currency_code = 15;
 }
 
 message CreateTransferRequest {
@@ -129,6 +135,8 @@ message TransferResponse {
   string status = 9;
   int64 verification_code_expires_at = 10;
   uint64 client_id = 11; // owner of the transfer, used for /api/me ownership checks
+  string from_currency = 12;
+  string to_currency = 13;
 }
 
 message CreatePaymentRecipientRequest {

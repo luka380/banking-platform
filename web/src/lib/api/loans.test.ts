@@ -1,5 +1,11 @@
 import { apiClient } from '@/lib/api/axios'
-import { getLoan, getLoans, getAllLoans } from '@/lib/api/loans'
+import {
+  getLoan,
+  getLoans,
+  getAllLoans,
+  getLoanInstallments,
+  getLoanRequests,
+} from '@/lib/api/loans'
 
 jest.mock('@/lib/api/axios', () => ({
   apiClient: { get: jest.fn() },
@@ -158,5 +164,50 @@ describe('getAllLoans', () => {
 
     expect(result.loans[0].period).toBe(24)
     expect(result.loans[0].interest_rate).toBe(9.1)
+  })
+})
+
+describe('values written in lower case by the API', () => {
+  it('are shown in the form the app uses', async () => {
+    mockGet.mockResolvedValueOnce({
+      data: {
+        loans: [
+          {
+            id: 1,
+            loan_type: 'housing',
+            interest_type: 'fixed',
+            status: 'paid_off',
+            next_installment_amount: '100.0000',
+          },
+        ],
+        total: 1,
+      },
+    })
+    const { loans } = await getAllLoans()
+    expect(loans[0]).toMatchObject({
+      loan_type: 'HOUSING',
+      interest_type: 'FIXED',
+      status: 'PAID_OFF',
+      installment_amount: '100.0000',
+    })
+
+    mockGet.mockResolvedValueOnce({
+      data: { requests: [{ id: 1, loan_type: 'cash', status: 'pending' }], total: 1 },
+    })
+    const { requests } = await getLoanRequests()
+    expect(requests[0]).toMatchObject({ loan_type: 'CASH', status: 'PENDING' })
+
+    mockGet.mockResolvedValueOnce({
+      data: { installments: [{ status: 'paid' }, { status: 'unpaid' }, { status: 'overdue' }] },
+    })
+    const installments = await getLoanInstallments(1)
+    expect(installments.map((i) => i.status)).toEqual(['PAID', 'PENDING', 'OVERDUE'])
+  })
+
+  it('are used in filters', async () => {
+    mockGet.mockResolvedValueOnce({ data: { loans: [], total: 0 } })
+    await getAllLoans({ loan_type: 'HOUSING', status: 'ACTIVE' })
+    const { params } = mockGet.mock.calls[0][1] as { params: URLSearchParams }
+    expect(params.toString()).toBe('loan_type_filter=housing&status_filter=active')
   })
 })

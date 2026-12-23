@@ -37,8 +37,8 @@ export function TransferHistoryTable({ transfers }: TransferHistoryTableProps) {
             <TableCell>{formatDate(t.timestamp)}</TableCell>
             <TableCell>{formatAccountNumber(t.from_account_number)}</TableCell>
             <TableCell>{formatAccountNumber(t.to_account_number)}</TableCell>
-            <TableCell>{formatCurrency(t.initial_amount, 'RSD')}</TableCell>
-            <TableCell>{t.final_amount}</TableCell>
+            <TableCell>{formatCurrency(t.initial_amount, t.from_currency ?? 'RSD')}</TableCell>
+            <TableCell>{formatCurrency(t.final_amount, t.to_currency ?? 'RSD')}</TableCell>
             <TableCell>{t.exchange_rate}</TableCell>
             <TableCell>{Number(t.commission).toFixed(2)}</TableCell>
           </TableRow>

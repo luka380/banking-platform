@@ -33,7 +33,7 @@ type paymentFacade interface {
 	ExecutePayment(ctx context.Context, paymentID uint64) error
 	GetPayment(id uint64) (*model.Payment, error)
 	ListPaymentsByAccount(accountNumber, dateFrom, dateTo, statusFilter string, amountMin, amountMax float64, page, pageSize int) ([]model.Payment, int64, error)
-	ListPaymentsByClient(accountNumbers []string, page, pageSize int) ([]model.Payment, int64, error)
+	ListPaymentsByClient(accountNumbers []string, filter model.PaymentFilter, page, pageSize int) ([]model.Payment, int64, error)
 }
 
 // transferFacade is the subset of *service.TransferService used by the gRPC handler.
@@ -247,8 +247,17 @@ func (h *TransactionGRPCHandler) ListPaymentsByAccount(ctx context.Context, req 
 }
 
 func (h *TransactionGRPCHandler) ListPaymentsByClient(ctx context.Context, req *pb.ListPaymentsByClientRequest) (*pb.ListPaymentsResponse, error) {
+	amountMin, _ := strconv.ParseFloat(req.GetAmountMin(), 64)
+	amountMax, _ := strconv.ParseFloat(req.GetAmountMax(), 64)
 	payments, total, err := h.paymentSvc.ListPaymentsByClient(
 		req.GetAccountNumbers(),
+		model.PaymentFilter{
+			DateFrom:  req.GetDateFrom(),
+			DateTo:    req.GetDateTo(),
+			Status:    req.GetStatusFilter(),
+			AmountMin: amountMin,
+			AmountMax: amountMax,
+		},
 		int(req.GetPage()),
 		int(req.GetPageSize()),
 	)
@@ -518,6 +527,7 @@ func paymentToProto(p *model.Payment) *pb.PaymentResponse {
 		PaymentCode:       p.PaymentCode,
 		ReferenceNumber:   p.ReferenceNumber,
 		PaymentPurpose:    p.PaymentPurpose,
+		CurrencyCode:      p.CurrencyCode,
 		Status:            p.Status,
 		Timestamp:         p.Timestamp.String(),
 	}
@@ -533,6 +543,8 @@ func transferToProto(t *model.Transfer) *pb.TransferResponse {
 		FinalAmount:       t.FinalAmount.StringFixed(4),
 		ExchangeRate:      t.ExchangeRate.StringFixed(4),
 		Commission:        t.Commission.StringFixed(4),
+		FromCurrency:      t.FromCurrency,
+		ToCurrency:        t.ToCurrency,
 		Timestamp:         t.Timestamp.String(),
 		Status:            t.Status,
 	}

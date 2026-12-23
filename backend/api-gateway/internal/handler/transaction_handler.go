@@ -235,6 +235,11 @@ func (h *TransactionHandler) ListPaymentsByClient(c *gin.Context) {
 		Page:           int32(page),
 		PageSize:       int32(pageSize),
 		AccountNumbers: accountNumbers,
+		DateFrom:       c.Query("date_from"),
+		DateTo:         c.Query("date_to"),
+		StatusFilter:   c.Query("status_filter"),
+		AmountMin:      c.Query("amount_min"),
+		AmountMax:      c.Query("amount_max"),
 	})
 	if err != nil {
 		handleGRPCError(c, err)
@@ -659,6 +664,11 @@ func (h *TransactionHandler) ListMyPayments(c *gin.Context) {
 		Page:           int32(page),
 		PageSize:       int32(pageSize),
 		AccountNumbers: accountNumbers,
+		DateFrom:       c.Query("date_from"),
+		DateTo:         c.Query("date_to"),
+		StatusFilter:   c.Query("status_filter"),
+		AmountMin:      c.Query("amount_min"),
+		AmountMax:      c.Query("amount_max"),
 	})
 	if err != nil {
 		handleGRPCError(c, err)
@@ -881,6 +891,11 @@ func (h *TransactionHandler) ListPaymentsByClientPath(c *gin.Context) {
 		Page:           int32(page),
 		PageSize:       int32(pageSize),
 		AccountNumbers: accountNumbers,
+		DateFrom:       c.Query("date_from"),
+		DateTo:         c.Query("date_to"),
+		StatusFilter:   c.Query("status_filter"),
+		AmountMin:      c.Query("amount_min"),
+		AmountMax:      c.Query("amount_max"),
 	})
 	if err != nil {
 		handleGRPCError(c, err)
@@ -1005,6 +1020,7 @@ func paymentToJSON(p *transactionpb.PaymentResponse) gin.H {
 		"payment_code":        p.PaymentCode,
 		"reference_number":    p.ReferenceNumber,
 		"payment_purpose":     p.PaymentPurpose,
+		"currency_code":       p.CurrencyCode,
 		"status":              p.Status,
 		"timestamp":           p.Timestamp,
 	}
@@ -1022,6 +1038,8 @@ func transferToJSON(t *transactionpb.TransferResponse) gin.H {
 		"to_account_number":   t.ToAccountNumber,
 		"initial_amount":      t.InitialAmount,
 		"final_amount":        t.FinalAmount,
+		"from_currency":       t.FromCurrency,
+		"to_currency":         t.ToCurrency,
 		"exchange_rate":       t.ExchangeRate,
 		"commission":          t.Commission,
 		"timestamp":           t.Timestamp,

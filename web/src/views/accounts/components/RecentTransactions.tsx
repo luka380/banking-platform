@@ -41,7 +41,7 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
             <TableCell className="text-sm">{formatDate(tx.timestamp)}</TableCell>
             <TableCell className="text-sm">{tx.recipient_name}</TableCell>
             <TableCell className="text-sm text-right">
-              {formatCurrency(tx.initial_amount, 'RSD')}
+              {formatCurrency(tx.initial_amount, tx.currency_code ?? 'RSD')}
             </TableCell>
             <TableCell>
               <StatusBadge status={tx.status}>{STATUS_LABELS[tx.status] ?? tx.status}</StatusBadge>

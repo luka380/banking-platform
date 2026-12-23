@@ -77,7 +77,7 @@ func (m *mockPaymentRepo) ListByAccount(accountNumber, dateFrom, dateTo, statusF
 	return nil, 0, nil
 }
 
-func (m *mockPaymentRepo) ListByAccountNumbers(accountNumbers []string, page, pageSize int) ([]model.Payment, int64, error) {
+func (m *mockPaymentRepo) ListByAccountNumbers(accountNumbers []string, _ model.PaymentFilter, page, pageSize int) ([]model.Payment, int64, error) {
 	return nil, 0, nil
 }
 

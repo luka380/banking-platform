@@ -7,6 +7,7 @@ export interface Payment {
   initial_amount: number
   final_amount: number
   commission: number
+  currency_code?: string
   recipient_name: string
   payment_code: string
   reference_number?: string

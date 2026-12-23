@@ -30,7 +30,7 @@ export interface Loan {
   effective_interest_rate?: number
   interest_type?: InterestType
   period?: number
-  installment_amount: number
+  installment_amount?: number
   contract_date?: string
   maturity_date?: string
   next_installment_amount?: number

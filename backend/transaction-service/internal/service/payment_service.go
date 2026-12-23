@@ -27,7 +27,7 @@ type PaymentRepo interface {
 	UpdateStatus(id uint64, status string) error
 	UpdateStatusWithReason(id uint64, status, reason string) error
 	ListByAccount(accountNumber, dateFrom, dateTo, statusFilter string, amountMin, amountMax float64, page, pageSize int) ([]model.Payment, int64, error)
-	ListByAccountNumbers(accountNumbers []string, page, pageSize int) ([]model.Payment, int64, error)
+	ListByAccountNumbers(accountNumbers []string, filter model.PaymentFilter, page, pageSize int) ([]model.Payment, int64, error)
 }
 
 // notifier is the narrow slice of the Kafka producer the service uses for
@@ -442,6 +442,6 @@ func (s *PaymentService) ListPaymentsByAccount(accountNumber, dateFrom, dateTo, 
 	return s.paymentRepo.ListByAccount(accountNumber, dateFrom, dateTo, statusFilter, amountMin, amountMax, page, pageSize)
 }
 
-func (s *PaymentService) ListPaymentsByClient(accountNumbers []string, page, pageSize int) ([]model.Payment, int64, error) {
-	return s.paymentRepo.ListByAccountNumbers(accountNumbers, page, pageSize)
+func (s *PaymentService) ListPaymentsByClient(accountNumbers []string, filter model.PaymentFilter, page, pageSize int) ([]model.Payment, int64, error) {
+	return s.paymentRepo.ListByAccountNumbers(accountNumbers, filter, page, pageSize)
 }

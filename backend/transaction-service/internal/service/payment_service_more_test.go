@@ -31,7 +31,7 @@ func TestPaymentService_TrivialWrappers(t *testing.T) {
 	_, _, err = svc.ListPaymentsByAccount("A", "", "", "", 0, 0, 1, 10)
 	require.NoError(t, err)
 
-	_, _, err = svc.ListPaymentsByClient([]string{"A"}, 1, 10)
+	_, _, err = svc.ListPaymentsByClient([]string{"A"}, model.PaymentFilter{}, 1, 10)
 	require.NoError(t, err)
 }
 

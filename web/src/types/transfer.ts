@@ -4,6 +4,8 @@ export interface Transfer {
   to_account_number: string
   initial_amount: number
   final_amount: number
+  from_currency?: string
+  to_currency?: string
   exchange_rate: number
   commission: number
   timestamp: string

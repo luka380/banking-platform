@@ -346,6 +346,6 @@ func roleToJSON(r *userpb.RoleResponse) gin.H {
 		"id":          r.Id,
 		"name":        r.Name,
 		"description": r.Description,
-		"permissions": r.Permissions,
+		"permissions": emptyIfNil(r.Permissions),
 	}
 }

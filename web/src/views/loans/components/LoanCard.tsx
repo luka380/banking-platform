@@ -46,7 +46,7 @@ export function LoanCard({ loan, onClick }: LoanCardProps) {
           <p className="text-sm text-muted-foreground">Approved: {formatDate(loan.created_at)}</p>
         </div>
         <div className="text-right space-y-1">
-          <p className="text-lg font-bold">{formatCurrency(loan.amount, 'RSD')}</p>
+          <p className="text-lg font-bold">{formatCurrency(loan.amount, currency)}</p>
           <StatusBadge
             status={loan.status}
             tone={LOAN_TONE_OVERRIDES[loan.status] ?? statusTone(loan.status)}

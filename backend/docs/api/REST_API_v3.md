@@ -4041,6 +4041,9 @@ List payments for the authenticated principal.
 |---|---|---|
 | `page` | int | Page number (default: 1) |
 | `page_size` | int | Items per page (default: 20) |
+| `date_from`, `date_to` | string | RFC 3339 moment or `YYYY-MM-DD`; `date_to` includes the whole day |
+| `status_filter` | string | One status, or several separated by commas |
+| `amount_min`, `amount_max` | decimal | Range of the payment amount |
 
 **Response 200:**
 ```json

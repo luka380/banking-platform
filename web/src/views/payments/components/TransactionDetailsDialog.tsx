@@ -41,7 +41,7 @@ export function TransactionDetailsDialog({
             <span className="text-muted-foreground">Recipient</span>
             <span>{payment.recipient_name}</span>
             <span className="text-muted-foreground">Amount</span>
-            <span>{formatCurrency(payment.initial_amount, 'RSD')}</span>
+            <span>{formatCurrency(payment.initial_amount, payment.currency_code ?? 'RSD')}</span>
             <span className="text-muted-foreground">Payment Code</span>
             <span>{payment.payment_code}</span>
             {payment.reference_number && (

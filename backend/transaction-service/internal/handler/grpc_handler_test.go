@@ -29,7 +29,7 @@ type mockPaymentFacade struct {
 	executePaymentFn        func(ctx context.Context, paymentID uint64) error
 	getPaymentFn            func(id uint64) (*model.Payment, error)
 	listPaymentsByAccountFn func(accountNumber, dateFrom, dateTo, statusFilter string, amountMin, amountMax float64, page, pageSize int) ([]model.Payment, int64, error)
-	listPaymentsByClientFn  func(accountNumbers []string, page, pageSize int) ([]model.Payment, int64, error)
+	listPaymentsByClientFn  func(accountNumbers []string, filter model.PaymentFilter, page, pageSize int) ([]model.Payment, int64, error)
 }
 
 func (m *mockPaymentFacade) CreatePayment(ctx context.Context, payment *model.Payment) error {
@@ -60,9 +60,9 @@ func (m *mockPaymentFacade) ListPaymentsByAccount(accountNumber, dateFrom, dateT
 	return nil, 0, nil
 }
 
-func (m *mockPaymentFacade) ListPaymentsByClient(accountNumbers []string, page, pageSize int) ([]model.Payment, int64, error) {
+func (m *mockPaymentFacade) ListPaymentsByClient(accountNumbers []string, filter model.PaymentFilter, page, pageSize int) ([]model.Payment, int64, error) {
 	if m.listPaymentsByClientFn != nil {
-		return m.listPaymentsByClientFn(accountNumbers, page, pageSize)
+		return m.listPaymentsByClientFn(accountNumbers, filter, page, pageSize)
 	}
 	return nil, 0, nil
 }
@@ -572,7 +572,7 @@ func TestListPaymentsByAccount_Error(t *testing.T) {
 
 func TestListPaymentsByClient_Success(t *testing.T) {
 	pm := &mockPaymentFacade{
-		listPaymentsByClientFn: func(_ []string, _, _ int) ([]model.Payment, int64, error) {
+		listPaymentsByClientFn: func(_ []string, _ model.PaymentFilter, _, _ int) ([]model.Payment, int64, error) {
 			return []model.Payment{{ID: 1, InitialAmount: decimal.NewFromInt(75)}}, 1, nil
 		},
 	}
@@ -586,7 +586,7 @@ func TestListPaymentsByClient_Success(t *testing.T) {
 
 func TestListPaymentsByClient_Error(t *testing.T) {
 	pm := &mockPaymentFacade{
-		listPaymentsByClientFn: func(_ []string, _, _ int) ([]model.Payment, int64, error) {
+		listPaymentsByClientFn: func(_ []string, _ model.PaymentFilter, _, _ int) ([]model.Payment, int64, error) {
 			return nil, 0, errors.New("db down")
 		},
 	}

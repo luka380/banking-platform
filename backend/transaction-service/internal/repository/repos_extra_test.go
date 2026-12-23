@@ -1,6 +1,7 @@
 package repository_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -84,12 +85,44 @@ func TestPaymentRepository_CRUD(t *testing.T) {
 	_, _, _ = r.ListByAccount("111-1", "garbage", "garbage", "", 0, 0, 1, 5)
 
 	// ListByAccountNumbers
-	list2, total2, err := r.ListByAccountNumbers([]string{"111-1"}, 0, 0)
+	list2, total2, err := r.ListByAccountNumbers([]string{"111-1"}, model.PaymentFilter{}, 0, 0)
 	if err != nil || total2 < 1 || len(list2) < 1 {
 		t.Fatalf("list nums: %v %d %d", err, total2, len(list2))
 	}
-	if list3, total3, err := r.ListByAccountNumbers(nil, 1, 5); err != nil || total3 != 0 || list3 != nil {
+	if list3, total3, err := r.ListByAccountNumbers(nil, model.PaymentFilter{}, 1, 5); err != nil || total3 != 0 || list3 != nil {
 		t.Fatalf("list empty: %v %d %v", err, total3, list3)
+	}
+}
+
+func TestPaymentRepository_ClientFilters(t *testing.T) {
+	r := repository.NewPaymentRepository(newCommonDB(t))
+	at := time.Date(2026, 5, 10, 18, 0, 0, 0, time.UTC)
+	for i, p := range []model.Payment{
+		{FromAccountNumber: "A", ToAccountNumber: "X", InitialAmount: decimal.NewFromInt(100), Status: "completed", Timestamp: at},
+		{FromAccountNumber: "X", ToAccountNumber: "A", InitialAmount: decimal.NewFromInt(900), Status: "failed", Timestamp: at.AddDate(0, 0, 5)},
+		{FromAccountNumber: "X", ToAccountNumber: "Y", InitialAmount: decimal.NewFromInt(100), Status: "completed", Timestamp: at},
+	} {
+		p.IdempotencyKey = fmt.Sprintf("filter-%d", i)
+		if err := r.Create(&p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, tc := range map[string]struct {
+		filter model.PaymentFilter
+		want   int64
+	}{
+		"none":             {model.PaymentFilter{}, 2},
+		"status":           {model.PaymentFilter{Status: "completed"}, 1},
+		"several statuses": {model.PaymentFilter{Status: "completed,failed"}, 2},
+		"minimum":          {model.PaymentFilter{AmountMin: 500}, 1},
+		"maximum":          {model.PaymentFilter{AmountMax: 500}, 1},
+		"from a day":       {model.PaymentFilter{DateFrom: "2026-05-11"}, 1},
+		"to a whole day":   {model.PaymentFilter{DateTo: "2026-05-10"}, 1},
+		"to a moment":      {model.PaymentFilter{DateTo: "2026-05-10T17:00:00Z"}, 0},
+	} {
+		if _, total, err := r.ListByAccountNumbers([]string{"A"}, tc.filter, 1, 10); err != nil || total != tc.want {
+			t.Errorf("%s: got %d payments (err %v), want %d", name, total, err, tc.want)
+		}
 	}
 }
 

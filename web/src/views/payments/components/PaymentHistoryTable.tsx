@@ -48,7 +48,7 @@ export function PaymentHistoryTable({ payments }: PaymentHistoryTableProps) {
                 {formatAccountNumber(p.from_account_number)}
               </TableCell>
               <TableCell>{p.recipient_name}</TableCell>
-              <TableCell>{formatCurrency(p.initial_amount, 'RSD')}</TableCell>
+              <TableCell>{formatCurrency(p.initial_amount, p.currency_code ?? 'RSD')}</TableCell>
               <TableCell>
                 <StatusBadge status={p.status}>{STATUS_LABELS[p.status] ?? p.status}</StatusBadge>
               </TableCell>

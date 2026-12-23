@@ -16,7 +16,7 @@ export function generateReceiptPdf(payment: Payment): void {
     ['From Account:', formatAccountNumber(payment.from_account_number)],
     ['To Account:', formatAccountNumber(payment.to_account_number)],
     ['Recipient:', payment.recipient_name],
-    ['Amount:', formatCurrency(payment.initial_amount, 'RSD')],
+    ['Amount:', formatCurrency(payment.initial_amount, payment.currency_code ?? 'RSD')],
     ['Payment Code:', payment.payment_code],
     ['Status:', payment.status],
     ['Date:', formatDate(payment.timestamp)],
