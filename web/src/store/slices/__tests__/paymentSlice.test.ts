@@ -128,3 +128,48 @@ describe('submitPayment thunk', () => {
     expect(state.submitting).toBe(false)
   })
 })
+
+describe('payment to another bank', () => {
+  const started = { transaction_id: 'abc-1', status: 'pending' }
+
+  beforeEach(() => {
+    jest.useFakeTimers()
+    jest.mocked(paymentsApi.createPayment).mockResolvedValue(started)
+  })
+  afterEach(() => jest.useRealTimers())
+
+  const submit = async (ms: number) => {
+    const store = createStore()
+    const done = store.dispatch(submitPayment({ type: 'payment', data: samplePayload }))
+    await jest.advanceTimersByTimeAsync(ms)
+    await done
+    return store.getState().payment
+  }
+
+  it('waits for the other bank and skips the verification step', async () => {
+    jest
+      .mocked(paymentsApi.getPeerPaymentStatus)
+      .mockResolvedValueOnce(started)
+      .mockResolvedValueOnce({ ...started, status: 'committed' })
+    const state = await submit(2000)
+    expect(state.step).toBe('success')
+    expect(state.result).toEqual({ id: 'abc-1', peerStatus: 'committed' })
+    expect(paymentsApi.createPayment).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports a payment the other bank rejected', async () => {
+    jest
+      .mocked(paymentsApi.getPeerPaymentStatus)
+      .mockResolvedValue({ ...started, status: 'rolled_back' })
+    const state = await submit(1000)
+    expect(state.step).toBe('form')
+    expect(state.error).toMatch(/No money was taken/)
+  })
+
+  it('never calls an unanswered payment failed', async () => {
+    jest.mocked(paymentsApi.getPeerPaymentStatus).mockRejectedValue(new Error('offline'))
+    const state = await submit(20000)
+    expect(state.step).toBe('success')
+    expect(state.result).toEqual({ id: 'abc-1', peerStatus: 'pending' })
+  })
+})

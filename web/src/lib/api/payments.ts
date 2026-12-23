@@ -3,6 +3,7 @@ import type {
   Payment,
   PaymentListResponse,
   PaymentFilters,
+  PeerPayment,
   CreatePaymentRequest,
   PaymentRecipient,
   CreatePaymentRecipientRequest,
@@ -20,8 +21,13 @@ function normalizePayment(raw: Payment): Payment {
   return { ...raw, status: known ? known[0] : raw.status }
 }
 
-export async function createPayment(payload: CreatePaymentRequest): Promise<Payment> {
-  const response = await apiClient.post<Payment>('/me/payments', payload)
+export async function createPayment(payload: CreatePaymentRequest): Promise<Payment | PeerPayment> {
+  const response = await apiClient.post<Payment | PeerPayment>('/me/payments', payload)
+  return response.data
+}
+
+export async function getPeerPaymentStatus(transactionId: string): Promise<PeerPayment> {
+  const response = await apiClient.get<PeerPayment>(`/me/payments/${transactionId}/status`)
   return response.data
 }
 

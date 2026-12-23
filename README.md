@@ -61,7 +61,10 @@ from the start, all with the password `ADMIN_PASSWORD` from `.env`:
 | `admin+testadmin@admin.com` | Administrator |
 | `admin+testsupervisor@admin.com` | Supervisor: approves orders, manages funds and taxes |
 | `admin+testagent@admin.com` | Agent: trades for the bank within a limit |
-| `admin+testclient@admin.com`, `testclient2`, `testclient3` | Clients with RSD, EUR and USD accounts |
+| `admin+testclient@admin.com`, `testclient2`, `testclient3` | Clients |
+
+Clients start without accounts. Log in as the administrator and open some under Accounts, with a
+starting balance.
 
 A payment or transfer waits for the client's approval. Approve it in the [iOS app](ios/README.md), or
 type the development code `111111` in the web app. No email leaves the machine for these users: the
@@ -115,7 +118,8 @@ It does not build the iOS app.
 
 - This is a university project, not a certified bank. Before any real use, remove the fixed
   verification code `111111`.
-- A payment needs both accounts in the same currency. Transfers between a client's own accounts
+- Payments to another bank start without a verification code.
+- A payment inside the bank needs both accounts in the same currency. Transfers between a client's own accounts
   convert.
 - The iOS app has no tests.
 - [Known gaps](backend/docs/MISSING_FEATURES.md) lists what the specification asks for and the project

@@ -124,15 +124,19 @@ export function NewPaymentView() {
 
   if (step === 'success' && result) {
     const paymentFormData = formData as CreatePaymentRequest | null
+    const pending = result.peerStatus !== undefined && result.peerStatus !== 'committed'
     const recipientExists = recipients?.some(
       (r) => r.account_number === paymentFormData?.to_account_number
     )
 
     return (
-      <ViewShell title="Payment successful!">
+      <ViewShell title={pending ? 'Payment sent' : 'Payment successful!'}>
         <Card>
           <CardContent className="pt-6 space-y-4 text-center">
             <p>Transaction ID: {result.id}</p>
+            {pending && (
+              <p>The other bank has not confirmed the payment yet. Do not send it again.</p>
+            )}
 
             {!recipientExists && paymentFormData && (
               <AddRecipientPrompt
