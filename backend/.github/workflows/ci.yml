@@ -229,6 +229,15 @@ jobs:
           go-version-file: go.work
           cache: true
 
+      - name: Create .env with random secrets
+        # The mask is registered before the value is exported, so no later step logs it.
+        run: |
+          scripts/init-env.sh
+          admin_password="$(sed -n 's/^ADMIN_PASSWORD=//p' .env)"
+          test -n "$admin_password"
+          echo "::add-mask::$admin_password"
+          echo "ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
+
       - name: Start all services
         run: docker compose up --build -d --wait
         timeout-minutes: 15
