@@ -35,7 +35,7 @@
 //
 //	GATEWAY_URL    — gateway base URL          (default http://localhost:8080)
 //	ADMIN_EMAIL    — admin email               (default admin+testadmin@admin.com)
-//	ADMIN_PASSWORD — admin + test-client pw    (default REMOVED_ADMIN_PASSWORD)
+//	ADMIN_PASSWORD — admin + test-client pw    (required)
 package main
 
 import (
@@ -235,7 +235,11 @@ func main() {
 
 	gateway := env("GATEWAY_URL", "http://localhost:8080")
 	adminEmail := env("ADMIN_EMAIL", "admin+testadmin@admin.com")
-	password := env("ADMIN_PASSWORD", "REMOVED_ADMIN_PASSWORD")
+	password := os.Getenv("ADMIN_PASSWORD")
+	if password == "" {
+		fmt.Fprintln(os.Stderr, "ADMIN_PASSWORD must be set (see .env)")
+		os.Exit(1)
+	}
 
 	log.Printf("seed-otc-scenarios: gateway=%s admin=%s", gateway, adminEmail)
 

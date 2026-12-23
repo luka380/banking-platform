@@ -65,17 +65,17 @@ add an explicit `/api/v4/` router (no transparent fallback).
 
 The seeder (`seeder/cmd/main.go`) provisions **four employees + three clients**, all
 sharing the same password from `docker-compose.yml`
-(`ADMIN_PASSWORD`, default **`REMOVED_ADMIN_PASSWORD`** — note the trailing dot). Emails are
+(`ADMIN_PASSWORD`, required, set in `.env`). Emails are
 derived from `ADMIN_EMAIL` (`admin+testadmin@admin.com`) by swapping the `+suffix`:
 
 | Role | Email | Password | Seeded role |
 |---|---|---|---|
-| **admin** | `admin+testadmin@admin.com` | `REMOVED_ADMIN_PASSWORD` | `EmployeeAdmin` (all permissions) |
-| **agent** | `admin+testagent@admin.com` | `REMOVED_ADMIN_PASSWORD` | `EmployeeAgent` (+ securities trading) |
-| **supervisor** | `admin+testsupervisor@admin.com` | `REMOVED_ADMIN_PASSWORD` | `EmployeeSupervisor` (+ OTC/funds/`verification.skip`/`verification.manage`) |
-| **client** | `admin+testclient@admin.com` | `REMOVED_ADMIN_PASSWORD` | bank client |
-| **client (2nd)** | `admin+testclient2@admin.com` | `REMOVED_ADMIN_PASSWORD` | bank client (for counterparty/multi-bidder flows) |
-| **client (3rd)** | `admin+testclient3@admin.com` | `REMOVED_ADMIN_PASSWORD` | bank client |
+| **admin** | `admin+testadmin@admin.com` | `$ADMIN_PASSWORD` | `EmployeeAdmin` (all permissions) |
+| **agent** | `admin+testagent@admin.com` | `$ADMIN_PASSWORD` | `EmployeeAgent` (+ securities trading) |
+| **supervisor** | `admin+testsupervisor@admin.com` | `$ADMIN_PASSWORD` | `EmployeeSupervisor` (+ OTC/funds/`verification.skip`/`verification.manage`) |
+| **client** | `admin+testclient@admin.com` | `$ADMIN_PASSWORD` | bank client |
+| **client (2nd)** | `admin+testclient2@admin.com` | `$ADMIN_PASSWORD` | bank client (for counterparty/multi-bidder flows) |
+| **client (3rd)** | `admin+testclient3@admin.com` | `$ADMIN_PASSWORD` | bank client |
 
 > Roles map to permission sets per `Specification.md` §6 "Role Definitions":
 > `EmployeeBasic` ⊂ `EmployeeAgent` ⊂ `EmployeeSupervisor` ⊂ `EmployeeAdmin`.
@@ -91,7 +91,7 @@ the principal type and mints the matching JWT (`system_type`/`principal_type` =
 ```bash
 curl -s -X POST http://localhost:8080/api/v3/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"email":"admin+testadmin@admin.com","password":"REMOVED_ADMIN_PASSWORD"}'
+  -d '{"email":"admin+testadmin@admin.com","password":"$ADMIN_PASSWORD"}'
 ```
 
 Request body fields: **`email`**, **`password`** (both required).
@@ -120,7 +120,7 @@ Authorization: Bearer <access_token>
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:8080/api/v3/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"email":"admin+testadmin@admin.com","password":"REMOVED_ADMIN_PASSWORD"}' | jq -r .access_token)
+  -d '{"email":"admin+testadmin@admin.com","password":"$ADMIN_PASSWORD"}' | jq -r .access_token)
 
 curl -s http://localhost:8080/api/v3/clients -H "Authorization: Bearer $TOKEN"
 ```

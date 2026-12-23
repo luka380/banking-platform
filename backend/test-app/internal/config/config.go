@@ -22,9 +22,9 @@ func Load() *Config {
 		GatewayURL:    getEnv("TEST_GATEWAY_URL", "http://localhost:8080"),
 		KafkaBrokers:  getEnv("TEST_KAFKA_BROKERS", "localhost:9094"),
 		AdminEmail:    getEnv("ADMIN_EMAIL", "admin+testadmin@admin.com"),
-		AdminPassword: getEnv("ADMIN_PASSWORD", "REMOVED_ADMIN_PASSWORD"),
+		AdminPassword: mustEnv("ADMIN_PASSWORD"),
 		BaseEmail:     getEnv("TEST_BASE_EMAIL", "REMOVED_STUDENT_EMAIL+test@raf.rs"),
-		Password:      "REMOVED_ADMIN_PASSWORD",
+		Password:      getEnv("TEST_ACCOUNT_PASSWORD", "LocalTest2026!"),
 	}
 }
 
@@ -49,4 +49,13 @@ func getEnv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// mustEnv stops the run early with a clear message instead of failing every login.
+func mustEnv(key string) string {
+	v := os.Getenv(key)
+	if v == "" {
+		panic(key + " must be set; use the value from the .env of the stack under test")
+	}
+	return v
 }

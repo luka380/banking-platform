@@ -16,8 +16,8 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
     ports:
-      - "9092:9092"
-      - "9094:9094"
+      - "127.0.0.1:9092:9092"
+      - "127.0.0.1:9094:9094"
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list || exit 1"]
       interval: 10s
@@ -28,7 +28,7 @@ services:
   redis:
     image: redis:7.4-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -43,12 +43,12 @@ services:
       TZ: UTC
       DOCKER_INFLUXDB_INIT_MODE: setup
       DOCKER_INFLUXDB_INIT_USERNAME: admin
-      DOCKER_INFLUXDB_INIT_PASSWORD: adminpassword
+      DOCKER_INFLUXDB_INIT_PASSWORD: "${INFLUX_ADMIN_PASSWORD:?run scripts/init-env.sh to create .env}"
       DOCKER_INFLUXDB_INIT_ORG: exbanka
       DOCKER_INFLUXDB_INIT_BUCKET: stock_prices
-      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: REMOVED_OLD_INFLUX_TOKEN
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: "${INFLUX_TOKEN:?run scripts/init-env.sh to create .env}"
     ports:
-      - "8086:8086"
+      - "127.0.0.1:8086:8086"
     volumes:
       - influxdb_data:/var/lib/influxdb2
     healthcheck:
@@ -66,9 +66,9 @@ services:
       TZ: UTC
       POSTGRES_DB: user_db
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - user_db_data:/var/lib/postgresql/data
     healthcheck:
@@ -83,9 +83,9 @@ services:
       TZ: UTC
       POSTGRES_DB: auth_db
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - auth_db_data:/var/lib/postgresql/data
     healthcheck:
@@ -100,9 +100,9 @@ services:
       TZ: UTC
       POSTGRES_DB: clientdb
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - client-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -117,9 +117,9 @@ services:
       TZ: UTC
       POSTGRES_DB: accountdb
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
     ports:
-      - "5435:5432"
+      - "127.0.0.1:5435:5432"
     volumes:
       - account-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -134,9 +134,9 @@ services:
       TZ: UTC
       POSTGRES_DB: carddb
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
     ports:
-      - "5436:5432"
+      - "127.0.0.1:5436:5432"
     volumes:
       - card-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -151,9 +151,9 @@ services:
       TZ: UTC
       POSTGRES_DB: transactiondb
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
     ports:
-      - "5437:5432"
+      - "127.0.0.1:5437:5432"
     volumes:
       - transaction-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -168,9 +168,9 @@ services:
       TZ: UTC
       POSTGRES_DB: creditdb
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
     ports:
-      - "5438:5432"
+      - "127.0.0.1:5438:5432"
     volumes:
       - credit-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -185,9 +185,9 @@ services:
       TZ: UTC
       POSTGRES_DB: exchangedb
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
     ports:
-      - "5439:5432"
+      - "127.0.0.1:5439:5432"
     volumes:
       - exchange-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -202,9 +202,9 @@ services:
       TZ: UTC
       POSTGRES_DB: stockdb
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
     ports:
-      - "5442:5432"
+      - "127.0.0.1:5442:5432"
     volumes:
       - stock-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -219,9 +219,9 @@ services:
       TZ: UTC
       POSTGRES_DB: verificationdb
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
     ports:
-      - "5440:5432"
+      - "127.0.0.1:5440:5432"
     volumes:
       - verification-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -236,9 +236,9 @@ services:
       TZ: UTC
       POSTGRES_DB: notification_db
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
     ports:
-      - "5441:5432"
+      - "127.0.0.1:5441:5432"
     volumes:
       - notification-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -255,7 +255,7 @@ services:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.retention.time=30d"
@@ -268,9 +268,9 @@ services:
     environment:
       TZ: UTC
       GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?run scripts/init-env.sh to create .env}"
     ports:
-      - "3001:3000"
+      - "127.0.0.1:3001:3000"
     depends_on:
       - prometheus
       - loki
@@ -278,7 +278,7 @@ services:
   loki:
     image: grafana/loki:3.0.0
     ports:
-      - "3100:3100"
+      - "127.0.0.1:3100:3100"
     volumes:
       - loki_data:/loki
     command: -config.file=/etc/loki/local-config.yaml
@@ -304,7 +304,7 @@ services:
       USER_DB_HOST: user-db
       USER_DB_PORT: "5432"
       USER_DB_USER: postgres
-      USER_DB_PASSWORD: postgres
+      USER_DB_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
       USER_DB_NAME: user_db
       USER_GRPC_ADDR: ":50052"
       KAFKA_BROKERS: kafka:9092
@@ -312,8 +312,8 @@ services:
       USER_DB_SSLMODE: disable
       METRICS_PORT: "9102"
     ports:
-      - "50052:50052"
-      - "9102:9102"
+      - "127.0.0.1:50052:50052"
+      - "127.0.0.1:9102:9102"
     depends_on:
       user-db:
         condition: service_healthy
@@ -331,12 +331,11 @@ services:
       AUTH_DB_HOST: auth-db
       AUTH_DB_PORT: "5432"
       AUTH_DB_USER: postgres
-      AUTH_DB_PASSWORD: postgres
+      AUTH_DB_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
       AUTH_DB_NAME: auth_db
       AUTH_GRPC_ADDR: ":50051"
       USER_GRPC_ADDR: "user-service:50052"
       KAFKA_BROKERS: kafka:9092
-      JWT_SECRET: REMOVED_OLD_JWT_SECRET
       # Access tokens are signed with ES256. Set JWT_EC_PRIVATE_KEY to a PEM
       # ECDSA P-256 key (with JWT_EC_KID) to keep tokens valid across restarts;
       # left unset, auth-service generates an ephemeral key at startup (dev).
@@ -347,13 +346,13 @@ services:
       REDIS_ADDR: redis:6379
       AUTH_DB_SSLMODE: disable
       FRONTEND_BASE_URL: "http://localhost:5173"
-      PASSWORD_PEPPER: "${PASSWORD_PEPPER}"
+      PASSWORD_PEPPER: "${PASSWORD_PEPPER:?run scripts/init-env.sh to create .env}"
       MOBILE_REFRESH_EXPIRY: "2160h"
       MOBILE_ACTIVATION_EXPIRY: "15m"
       METRICS_PORT: "9101"
     ports:
-      - "50051:50051"
-      - "9101:9101"
+      - "127.0.0.1:50051:50051"
+      - "127.0.0.1:9101:9101"
     depends_on:
       auth-db:
         condition: service_healthy
@@ -374,19 +373,19 @@ services:
       KAFKA_BROKERS: kafka:9092
       SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
       SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_USER: ${SMTP_USER:-REMOVED_SMTP_USER}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-REMOVED_SMTP_PASSWORD}
-      SMTP_FROM: ${SMTP_FROM:-REMOVED_SMTP_USER}
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      SMTP_FROM: "${SMTP_FROM:-}"
       NOTIFICATION_DB_HOST: notification-db
       NOTIFICATION_DB_PORT: "5432"
       NOTIFICATION_DB_USER: postgres
-      NOTIFICATION_DB_PASSWORD: postgres
+      NOTIFICATION_DB_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
       NOTIFICATION_DB_NAME: notification_db
       NOTIFICATION_DB_SSLMODE: disable
       METRICS_PORT: "9103"
     ports:
-      - "50053:50053"
-      - "9103:9103"
+      - "127.0.0.1:50053:50053"
+      - "127.0.0.1:9103:9103"
     depends_on:
       notification-db:
         condition: service_healthy
@@ -402,7 +401,7 @@ services:
       CLIENT_DB_HOST: client-db
       CLIENT_DB_PORT: "5432"
       CLIENT_DB_USER: postgres
-      CLIENT_DB_PASSWORD: postgres
+      CLIENT_DB_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
       CLIENT_DB_NAME: clientdb
       CLIENT_GRPC_ADDR: ":50054"
       USER_GRPC_ADDR: "user-service:50052"
@@ -410,8 +409,8 @@ services:
       REDIS_ADDR: redis:6379
       METRICS_PORT: "9104"
     ports:
-      - "50054:50054"
-      - "9104:9104"
+      - "127.0.0.1:50054:50054"
+      - "127.0.0.1:9104:9104"
     depends_on:
       client-db:
         condition: service_healthy
@@ -431,7 +430,7 @@ services:
       ACCOUNT_DB_HOST: account-db
       ACCOUNT_DB_PORT: "5432"
       ACCOUNT_DB_USER: postgres
-      ACCOUNT_DB_PASSWORD: postgres
+      ACCOUNT_DB_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
       ACCOUNT_DB_NAME: accountdb
       ACCOUNT_GRPC_ADDR: ":50055"
       CLIENT_GRPC_ADDR: "client-service:50054"
@@ -443,8 +442,8 @@ services:
       # COMMIT/ROLLBACK from the peer is released after this TTL (Go duration).
       OUTGOING_RESERVATION_TTL: "${OUTGOING_RESERVATION_TTL:-10m}"
     ports:
-      - "50055:50055"
-      - "9105:9105"
+      - "127.0.0.1:50055:50055"
+      - "127.0.0.1:9105:9105"
     depends_on:
       account-db:
         condition: service_healthy
@@ -464,7 +463,7 @@ services:
       CARD_DB_HOST: card-db
       CARD_DB_PORT: "5432"
       CARD_DB_USER: postgres
-      CARD_DB_PASSWORD: postgres
+      CARD_DB_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
       CARD_DB_NAME: carddb
       CARD_GRPC_ADDR: ":50056"
       CLIENT_GRPC_ADDR: "client-service:50054"
@@ -472,8 +471,8 @@ services:
       REDIS_ADDR: redis:6379
       METRICS_PORT: "9106"
     ports:
-      - "50056:50056"
-      - "9106:9106"
+      - "127.0.0.1:50056:50056"
+      - "127.0.0.1:9106:9106"
     depends_on:
       card-db:
         condition: service_healthy
@@ -493,7 +492,7 @@ services:
       TRANSACTION_DB_HOST: transaction-db
       TRANSACTION_DB_PORT: "5432"
       TRANSACTION_DB_USER: postgres
-      TRANSACTION_DB_PASSWORD: postgres
+      TRANSACTION_DB_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
       TRANSACTION_DB_NAME: transactiondb
       TRANSACTION_GRPC_ADDR: ":50057"
       ACCOUNT_GRPC_ADDR: "account-service:50055"
@@ -507,8 +506,8 @@ services:
       # transaction-service is pure local payments/transfers/fees and makes no
       # outbound HTTP to peers.
     ports:
-      - "50057:50057"
-      - "9107:9107"
+      - "127.0.0.1:50057:50057"
+      - "127.0.0.1:9107:9107"
     depends_on:
       transaction-db:
         condition: service_healthy
@@ -530,7 +529,7 @@ services:
       CREDIT_DB_HOST: credit-db
       CREDIT_DB_PORT: "5432"
       CREDIT_DB_USER: postgres
-      CREDIT_DB_PASSWORD: postgres
+      CREDIT_DB_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
       CREDIT_DB_NAME: creditdb
       CREDIT_GRPC_ADDR: ":50058"
       ACCOUNT_GRPC_ADDR: "account-service:50055"
@@ -539,8 +538,8 @@ services:
       KAFKA_BROKERS: kafka:9092
       METRICS_PORT: "9108"
     ports:
-      - "50058:50058"
-      - "9108:9108"
+      - "127.0.0.1:50058:50058"
+      - "127.0.0.1:9108:9108"
     depends_on:
       credit-db:
         condition: service_healthy
@@ -562,7 +561,7 @@ services:
       EXCHANGE_DB_HOST: exchange-db
       EXCHANGE_DB_PORT: "5432"
       EXCHANGE_DB_USER: postgres
-      EXCHANGE_DB_PASSWORD: postgres
+      EXCHANGE_DB_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
       EXCHANGE_DB_NAME: exchangedb
       EXCHANGE_GRPC_ADDR: ":50059"
       KAFKA_BROKERS: kafka:9092
@@ -572,8 +571,8 @@ services:
       EXCHANGE_DB_SSLMODE: disable
       METRICS_PORT: "9109"
     ports:
-      - "50059:50059"
-      - "9109:9109"
+      - "127.0.0.1:50059:50059"
+      - "127.0.0.1:9109:9109"
     healthcheck:
       test: ["CMD-SHELL", "nc -z localhost 50059 || exit 1"]
       interval: 10s
@@ -597,7 +596,7 @@ services:
       STOCK_DB_HOST: stock-db
       STOCK_DB_PORT: "5432"
       STOCK_DB_USER: postgres
-      STOCK_DB_PASSWORD: postgres
+      STOCK_DB_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
       STOCK_DB_NAME: stockdb
       STOCK_DB_SSLMODE: disable
       STOCK_GRPC_ADDR: ":50060"
@@ -608,14 +607,14 @@ services:
       EXCHANGE_GRPC_ADDR: "exchange-service:50059"
       CLIENT_GRPC_ADDR: "client-service:50054"
       STATE_ACCOUNT_NUMBER: "0000000000000099"
-      ALPHAVANTAGE_API_KEY: ${ALPHAVANTAGE_API_KEY:-REMOVED_ALPHAVANTAGE_API_KEY}
+      ALPHAVANTAGE_API_KEY: "${ALPHAVANTAGE_API_KEY:-}"
       SECURITY_SYNC_INTERVAL_MINUTES: "1"
-      EODHD_API_KEY: ${EODHD_API_KEY:-REMOVED_EODHD_API_KEY}
+      EODHD_API_KEY: "${EODHD_API_KEY:-}"
       ALPACA_API_KEY: ${ALPACA_API_KEY:-}
       ALPACA_API_SECRET: ${ALPACA_API_SECRET:-}
-      FINNHUB_API_KEY: ${FINNHUB_API_KEY:-REMOVED_FINNHUB_API_KEY}
+      FINNHUB_API_KEY: "${FINNHUB_API_KEY:-}"
       INFLUX_URL: http://influxdb:8086
-      INFLUX_TOKEN: REMOVED_OLD_INFLUX_TOKEN
+      INFLUX_TOKEN: "${INFLUX_TOKEN:?run scripts/init-env.sh to create .env}"
       INFLUX_ORG: exbanka
       INFLUX_BUCKET: stock_prices
       METRICS_PORT: "9110"
@@ -630,8 +629,8 @@ services:
       INTERBANK_GRPC_ADDR: "interbank-service:50062"
       OWN_BANK_CODE: "${OWN_BANK_CODE:-111}"
     ports:
-      - "50060:50060"
-      - "9110:9110"
+      - "127.0.0.1:50060:50060"
+      - "127.0.0.1:9110:9110"
     depends_on:
       stock-db:
         condition: service_healthy
@@ -661,7 +660,7 @@ services:
       VERIFICATION_DB_HOST: verification-db
       VERIFICATION_DB_PORT: "5432"
       VERIFICATION_DB_USER: postgres
-      VERIFICATION_DB_PASSWORD: postgres
+      VERIFICATION_DB_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
       VERIFICATION_DB_NAME: verificationdb
       VERIFICATION_GRPC_ADDR: ":50061"
       KAFKA_BROKERS: kafka:9092
@@ -671,8 +670,8 @@ services:
       METRICS_PORT: "9111"
       AUTH_GRPC_ADDR: "auth-service:50051"
     ports:
-      - "50061:50061"
-      - "9111:9111"
+      - "127.0.0.1:50061:50061"
+      - "127.0.0.1:9111:9111"
     depends_on:
       verification-db:
         condition: service_healthy
@@ -715,7 +714,7 @@ services:
       - "host.docker.internal:host-gateway"
     ports:
       - "8080:8080"
-      - "9100:9100"
+      - "127.0.0.1:9100:9100"
     depends_on:
       auth-service:
         condition: service_started
@@ -760,7 +759,7 @@ services:
       CLIENT_GRPC_ADDR: "client-service:50054"
       KAFKA_BROKERS: "kafka:9092"
       ADMIN_EMAIL: "${ADMIN_EMAIL:-admin+testadmin@admin.com}"
-      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-REMOVED_ADMIN_PASSWORD}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?run scripts/init-env.sh to create .env}"
       SEEDER_COOLDOWN: "10s"
     depends_on:
       kafka:
@@ -781,9 +780,9 @@ services:
       TZ: UTC
       POSTGRES_DB: interbankdb
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
     ports:
-      - "5443:5432"
+      - "127.0.0.1:5443:5432"
     volumes:
       - interbank-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -807,7 +806,7 @@ services:
       INTERBANK_DB_HOST: interbank-db
       INTERBANK_DB_PORT: "5432"
       INTERBANK_DB_USER: postgres
-      INTERBANK_DB_PASSWORD: postgres
+      INTERBANK_DB_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
       INTERBANK_DB_NAME: interbankdb
       INTERBANK_GRPC_ADDR: ":50062"
       INTERBANK_METRICS_PORT: "9112"
@@ -822,8 +821,8 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      - "50062:50062"
-      - "9112:9112"
+      - "127.0.0.1:50062:50062"
+      - "127.0.0.1:9112:9112"
     depends_on:
       interbank-db:
         condition: service_healthy

@@ -24,7 +24,7 @@
 //	CLIENT_GRPC_ADDR — client-service gRPC address  (default: client-service:50054)
 //	KAFKA_BROKERS    — comma-separated broker list  (default: kafka:9092)
 //	ADMIN_EMAIL      — admin email                  (default: admin+testadmin@admin.com)
-//	ADMIN_PASSWORD   — admin password               (default: Admin1234!)
+//	ADMIN_PASSWORD   — admin password               (required)
 package main
 
 import (
@@ -73,7 +73,10 @@ func main() {
 	clientAddr := getenv("CLIENT_GRPC_ADDR", "client-service:50054")
 	kafka := getenv("KAFKA_BROKERS", "kafka:9092")
 	email := getenv("ADMIN_EMAIL", "admin+testadmin@admin.com")
-	password := getenv("ADMIN_PASSWORD", "Admin1234!")
+	password := os.Getenv("ADMIN_PASSWORD")
+	if password == "" {
+		log.Fatal("seeder: ADMIN_PASSWORD must be set")
+	}
 
 	log.Printf("seeder: admin email=%s", email)
 	log.Printf("seeder: will also seed test agent + supervisor + 3 test clients (same password)")

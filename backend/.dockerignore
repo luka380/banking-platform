@@ -9,4 +9,5 @@ go.work
 go.work.sum
 .env
 .env.*
+**/.env
 **/bin/

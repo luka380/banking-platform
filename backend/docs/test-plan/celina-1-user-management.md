@@ -55,10 +55,10 @@ flag each conflict so graders/cohorts can reconcile.
 #### TC-C1-LOGIN-001 · Employee login success (POSITIVE)
 - **Feature:** Login — autentifikacija zaposlenog · **Spec:** Celina 1 §Login · **Existing test:** test-app/workflows/auth_test.go::TestAuth_LoginWithValidCredentials
 - **Actor:** employee (seed admin)
-- **Preconditions:** seed admin account active; password `REMOVED_ADMIN_PASSWORD`
+- **Preconditions:** seed admin account active; password `$ADMIN_PASSWORD`
 - **Request:** `POST /api/v3/auth/login`
   - Auth: none
-  - Body: `{"email":"admin@exbanka.com","password":"REMOVED_ADMIN_PASSWORD"}`
+  - Body: `{"email":"admin@exbanka.com","password":"$ADMIN_PASSWORD"}`
 - **Verification:** n/a
 - **Expected:** `200` · body `{access_token, refresh_token}` both non-empty · side-effects: a `LoginAttempt{success:true}` row recorded; a session row created (visible later via `GET /me/sessions`); access-token claims carry `principal_type:"employee"`, `system_type:"employee"`, populated `roles`/`permissions`, and `sid`.
 - **Negative siblings:** wrong password → TC-C1-LOGIN-010; unknown email → TC-C1-LOGIN-011.

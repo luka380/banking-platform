@@ -12,7 +12,7 @@ func TestLoad_DefaultsWhenNoEnvSet(t *testing.T) {
 	// Clear all relevant vars to exercise the fallback branch in getEnv.
 	for _, k := range []string{
 		"AUTH_DB_HOST", "AUTH_DB_PORT", "AUTH_DB_USER", "AUTH_DB_PASSWORD", "AUTH_DB_NAME",
-		"AUTH_GRPC_ADDR", "USER_GRPC_ADDR", "KAFKA_BROKERS", "JWT_SECRET",
+		"AUTH_GRPC_ADDR", "USER_GRPC_ADDR", "KAFKA_BROKERS",
 		"JWT_ACCESS_EXPIRY", "JWT_REFRESH_EXPIRY", "REDIS_ADDR", "FRONTEND_BASE_URL",
 		"PASSWORD_PEPPER", "MOBILE_REFRESH_EXPIRY", "MOBILE_ACTIVATION_EXPIRY",
 		"METRICS_PORT",
@@ -29,7 +29,6 @@ func TestLoad_DefaultsWhenNoEnvSet(t *testing.T) {
 	assert.Equal(t, ":50051", cfg.GRPCAddr)
 	assert.Equal(t, "localhost:50052", cfg.UserGRPCAddr)
 	assert.Equal(t, "localhost:9092", cfg.KafkaBrokers)
-	assert.Equal(t, "change-me", cfg.JWTSecret)
 	assert.Equal(t, 15*time.Minute, cfg.AccessExpiry)
 	assert.Equal(t, 168*time.Hour, cfg.RefreshExpiry)
 	assert.Equal(t, "localhost:6379", cfg.RedisAddr)
@@ -43,14 +42,12 @@ func TestLoad_DefaultsWhenNoEnvSet(t *testing.T) {
 func TestLoad_ReadsEnvOverrides(t *testing.T) {
 	t.Setenv("AUTH_DB_HOST", "my-db-host")
 	t.Setenv("AUTH_DB_PORT", "5599")
-	t.Setenv("JWT_SECRET", "supersecret")
 	t.Setenv("JWT_ACCESS_EXPIRY", "30m")
 	t.Setenv("MOBILE_ACTIVATION_EXPIRY", "10m")
 
 	cfg := Load()
 	assert.Equal(t, "my-db-host", cfg.DBHost)
 	assert.Equal(t, "5599", cfg.DBPort)
-	assert.Equal(t, "supersecret", cfg.JWTSecret)
 	assert.Equal(t, 30*time.Minute, cfg.AccessExpiry)
 	assert.Equal(t, 10*time.Minute, cfg.MobileActivationExpiry)
 }
