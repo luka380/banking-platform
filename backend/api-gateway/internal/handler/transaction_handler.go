@@ -1271,7 +1271,21 @@ func (h *TransactionHandler) PreviewTransfer(c *gin.Context) {
 		toCurrency = "RSD"
 	}
 
-	// Calculate fees
+	// Transfers in one currency are free and need no conversion.
+	if fromCurrency == toCurrency {
+		c.JSON(http.StatusOK, gin.H{
+			"from_currency":            fromCurrency,
+			"to_currency":              toCurrency,
+			"input_amount":             amountStr,
+			"total_fee":                "0.0000",
+			"fee_breakdown":            []*transactionpb.FeeBreakdown{},
+			"converted_amount":         amountStr,
+			"exchange_rate":            "1.0000",
+			"exchange_commission_rate": "0.0000",
+		})
+		return
+	}
+
 	feeResp, err := h.feeClient.CalculateFee(ctx, &transactionpb.CalculateFeeRequest{
 		Amount:          amountStr,
 		TransactionType: "transfer",
@@ -1282,35 +1296,28 @@ func (h *TransactionHandler) PreviewTransfer(c *gin.Context) {
 		return
 	}
 
-	result := gin.H{
-		"from_currency": fromCurrency,
-		"to_currency":   toCurrency,
-		"input_amount":  amountStr,
-		"total_fee":     feeResp.TotalFee,
-		"fee_breakdown": feeResp.AppliedFees,
+	// The same conversion the transfer itself uses. The exchange calculator would
+	// also deduct its own commission, which transfers do not pay.
+	exchangeResp, err := h.exchangeClient.Convert(ctx, &exchangepb.ConvertRequest{
+		FromCurrency: fromCurrency,
+		ToCurrency:   toCurrency,
+		Amount:       amountStr,
+	})
+	if err != nil {
+		handleGRPCError(c, err)
+		return
 	}
 
-	// If cross-currency, get exchange rate info
-	if fromCurrency != toCurrency {
-		exchangeResp, err := h.exchangeClient.Calculate(ctx, &exchangepb.CalculateRequest{
-			FromCurrency: fromCurrency,
-			ToCurrency:   toCurrency,
-			Amount:       amountStr,
-		})
-		if err != nil {
-			handleGRPCError(c, err)
-			return
-		}
-		result["converted_amount"] = exchangeResp.ConvertedAmount
-		result["exchange_rate"] = exchangeResp.EffectiveRate
-		result["exchange_commission_rate"] = exchangeResp.CommissionRate
-	} else {
-		result["converted_amount"] = amountStr
-		result["exchange_rate"] = "1.0000"
-		result["exchange_commission_rate"] = "0.0000"
-	}
-
-	c.JSON(http.StatusOK, result)
+	c.JSON(http.StatusOK, gin.H{
+		"from_currency":            fromCurrency,
+		"to_currency":              toCurrency,
+		"input_amount":             amountStr,
+		"total_fee":                feeResp.TotalFee,
+		"fee_breakdown":            feeResp.AppliedFees,
+		"converted_amount":         exchangeResp.ConvertedAmount,
+		"exchange_rate":            exchangeResp.EffectiveRate,
+		"exchange_commission_rate": "0.0000",
+	})
 }
 
 type previewPaymentRequest struct {

@@ -1965,11 +1965,11 @@ Initiate a currency transfer between accounts.
   ],
   "converted_amount": "42.5532",
   "exchange_rate": "117.4500",
-  "exchange_commission_rate": "0.0050"
+  "exchange_commission_rate": "0.0000"
 }
 ```
 
-For same-currency transfers, `converted_amount` equals `input_amount`, `exchange_rate` is `"1.0000"`, and `exchange_commission_rate` is `"0.0000"`.
+The fee is charged in the source currency, on top of `input_amount`. `converted_amount` is what the target account receives. Same-currency transfers are free: `total_fee` is `"0.0000"`, `converted_amount` equals `input_amount` and `exchange_rate` is `"1.0000"`.
 
 | Status | Code | Description |
 |---|---|---|

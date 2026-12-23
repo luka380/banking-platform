@@ -4,10 +4,12 @@ package workflows
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -64,7 +66,7 @@ func TestSITXConformance_OutboundNewTxIsSpecShaped(t *testing.T) {
 		mu       sync.Mutex
 		captured []capturedMsg
 	)
-	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mock, mockURL := newPeerServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/interbank" {
 			w.WriteHeader(http.StatusNotFound)
 			return
@@ -96,7 +98,7 @@ func TestSITXConformance_OutboundNewTxIsSpecShaped(t *testing.T) {
 		}
 	}))
 	defer mock.Close()
-	t.Logf("mock peer URL: %s", mock.URL)
+	t.Logf("mock peer URL: %s", mockURL)
 
 	// 2. Login as admin and register the mock as peer bank 222.
 	adminC := loginAsAdmin(t)
@@ -104,7 +106,7 @@ func TestSITXConformance_OutboundNewTxIsSpecShaped(t *testing.T) {
 	createResp, err := adminC.POST("/api/v3/peer-banks", map[string]interface{}{
 		"bank_code":      "222",
 		"routing_number": 222,
-		"base_url":       mock.URL, // mock listens on /interbank
+		"base_url":       mockURL, // mock listens on /interbank
 		"api_token":      "sitx-conformance-token",
 		"active":         true,
 	})
@@ -409,4 +411,24 @@ func assertCommitCorrelatesToNewTx(t *testing.T, raw json.RawMessage, newTxID, n
 	if strings.TrimSpace(commitTxID) != commitTxID {
 		t.Errorf("COMMIT_TX: transactionId.id has surrounding whitespace: %q", commitTxID)
 	}
+}
+
+// newPeerServer starts a mock peer bank that containers can reach. It listens on
+// all interfaces, because inside a container 127.0.0.1 is the container itself.
+// TEST_CALLBACK_HOST overrides the host name containers use for this machine.
+func newPeerServer(t *testing.T, h http.Handler) (*httptest.Server, string) {
+	t.Helper()
+	ln, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatalf("mock peer: listen: %v", err)
+	}
+	srv := httptest.NewUnstartedServer(h)
+	_ = srv.Listener.Close()
+	srv.Listener = ln
+	srv.Start()
+	host := os.Getenv("TEST_CALLBACK_HOST")
+	if host == "" {
+		host = "host.docker.internal"
+	}
+	return srv, fmt.Sprintf("http://%s:%d", host, ln.Addr().(*net.TCPAddr).Port)
 }

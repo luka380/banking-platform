@@ -52,7 +52,7 @@ func (r *ClientRepository) List(emailFilter, nameFilter string, page, pageSize i
 		query = query.Where("email ILIKE ?", "%"+emailFilter+"%")
 	}
 	if nameFilter != "" {
-		query = query.Where("first_name ILIKE ? OR last_name ILIKE ?", "%"+nameFilter+"%", "%"+nameFilter+"%")
+		query = query.Where("first_name || ' ' || last_name ILIKE ?", "%"+nameFilter+"%")
 	}
 	query.Count(&total)
 	offset := (page - 1) * pageSize

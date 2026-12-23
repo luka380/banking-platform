@@ -25,8 +25,8 @@ describe('TransferPreview', () => {
     renderWithProviders(<TransferPreview {...defaultProps} />)
     expect(screen.getByText('Petar Petrović')).toBeInTheDocument()
     expect(screen.getByText(/117.5/)).toBeInTheDocument()
-    expect(screen.getByText(/0.7/)).toBeInTheDocument()
-    expect(screen.getByText(/10.37/)).toBeInTheDocument()
+    expect(screen.getByText('0,70 RSD')).toBeInTheDocument()
+    expect(screen.getByText('10,37 EUR')).toBeInTheDocument()
   })
 
   it('calls onConfirm', async () => {

@@ -84,7 +84,7 @@ func TestSITX_PublicStockSellerIdAndOpaqueBuyerId(t *testing.T) {
 	}
 	defer cleanup()
 
-	// Seed a client with a holding, then make it public so /public-stock has a
+	// Seed a client with a holding, then list it so /public-stock has a
 	// row to advertise.
 	sellerID, _, sellerC, _ := setupActivatedClient(t, adminC)
 	sellerAcctID, _ := createClientAccount(t, adminC, sellerID, "RSD", 1_000_000)
@@ -108,32 +108,15 @@ func TestSITX_PublicStockSellerIdAndOpaqueBuyerId(t *testing.T) {
 		t.Skip("seed buy did not fill — skipping")
 	}
 
-	// Find the resulting holding id from the portfolio, then make it public.
-	portResp, err := sellerC.GET("/api/v3/me/portfolio")
-	if err != nil {
-		t.Fatalf("get portfolio: %v", err)
-	}
-	helpers.RequireStatus(t, portResp, 200)
-	pos := firstStockPosition(t, portResp.Body)
-	if pos == nil {
-		t.Skip("no stock position after fill — skipping")
-	}
-	var holdingID uint64
-	if f, ok := pos["holding_id"].(float64); ok {
-		holdingID = uint64(f)
-	}
-	if holdingID == 0 {
-		t.Skipf("could not resolve holding_id from position: %v", pos)
-	}
-
-	makePublicResp, err := sellerC.POST("/api/v3/me/otc/stocks", map[string]interface{}{
-		"direction": "sell", "holding_id": holdingID, "quantity": 2, "price_per_unit": "100.00",
+	// Put the shares up for OTC trading, which is what /public-stock advertises.
+	listResp, err := sellerC.POST("/api/v3/me/otc/options", map[string]interface{}{
+		"direction": "sell_initiated", "ticker": ticker, "quantity": "2", "account_id": sellerAcctID,
 	})
 	if err != nil {
-		t.Fatalf("make holding public: %v", err)
+		t.Fatalf("list shares: %v", err)
 	}
-	if makePublicResp.StatusCode != 201 {
-		t.Fatalf("make holding public: want 201, got %d body=%s", makePublicResp.StatusCode, string(makePublicResp.RawBody))
+	if listResp.StatusCode != 201 {
+		t.Fatalf("list shares: want 201, got %d body=%s", listResp.StatusCode, string(listResp.RawBody))
 	}
 
 	wantSellerID := "client-" + strconv.Itoa(sellerID)

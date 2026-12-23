@@ -14,6 +14,7 @@ import (
 
 	"github.com/exbanka/api-gateway/internal/handler"
 	accountpb "github.com/exbanka/contract/accountpb"
+	exchangepb "github.com/exbanka/contract/exchangepb"
 	transactionpb "github.com/exbanka/contract/transactionpb"
 )
 
@@ -951,6 +952,12 @@ func TestTx_PreviewTransfer_SameCurrency(t *testing.T) {
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
+
+	// The transfer itself is free, so the preview must not show the payment fee.
+	var got map[string]any
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))
+	require.Equal(t, "0.0000", got["total_fee"])
+	require.Equal(t, "1000.0000", got["converted_amount"])
 }
 
 func TestTx_PreviewTransfer_CrossCurrency(t *testing.T) {
@@ -968,7 +975,12 @@ func TestTx_PreviewTransfer_CrossCurrency(t *testing.T) {
 			return &transactionpb.CalculateFeeResponse{TotalFee: "5.0000"}, nil
 		},
 	}
-	h := newTxHandler(&stubTransactionClient{}, fee, acct, &stubExchangeClient{})
+	exchange := &stubExchangeClient{
+		convertFn: func(in *exchangepb.ConvertRequest) (*exchangepb.ConvertResponse, error) {
+			return &exchangepb.ConvertResponse{ConvertedAmount: "8.5000", EffectiveRate: "0.0085"}, nil
+		},
+	}
+	h := newTxHandler(&stubTransactionClient{}, fee, acct, exchange)
 	r := transactionRouter(h, "client", 7)
 	body := `{"from_account_number":"265-1-00","to_account_number":"265-EUR-00","amount":1000}`
 	req := httptest.NewRequest("POST", "/api/v2/transfers/preview", strings.NewReader(body))
@@ -976,6 +988,13 @@ func TestTx_PreviewTransfer_CrossCurrency(t *testing.T) {
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
+
+	// Same amounts as the executed transfer: the plain conversion plus the fee.
+	var got map[string]any
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))
+	require.Equal(t, "5.0000", got["total_fee"])
+	require.Equal(t, "8.5000", got["converted_amount"])
+	require.Equal(t, "0.0085", got["exchange_rate"])
 }
 
 func TestTx_PreviewTransfer_BadBody(t *testing.T) {

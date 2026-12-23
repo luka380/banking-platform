@@ -51,7 +51,7 @@ export function TransferPreview({
         <DetailRow label="To Account" value={formatAccountNumber(toAccount)} />
         <DetailRow label="Amount" value={formatCurrency(amount, fromCurrency)} />
         <DetailRow label="Rate" value={String(rate)} />
-        <DetailRow label="Commission" value={formatCurrency(commission, toCurrency)} />
+        <DetailRow label="Commission" value={formatCurrency(commission, fromCurrency)} />
         <DetailRow label="Final Amount" value={formatCurrency(finalAmount, toCurrency)} />
 
         <div className="flex gap-3 pt-4">

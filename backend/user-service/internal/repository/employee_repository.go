@@ -115,7 +115,7 @@ func (r *EmployeeRepository) List(emailFilter, nameFilter, positionFilter string
 		base = base.Where("email ILIKE ?", "%"+emailFilter+"%")
 	}
 	if nameFilter != "" {
-		base = base.Where("first_name ILIKE ? OR last_name ILIKE ?", "%"+nameFilter+"%", "%"+nameFilter+"%")
+		base = base.Where("first_name || ' ' || last_name ILIKE ?", "%"+nameFilter+"%")
 	}
 	if positionFilter != "" {
 		base = base.Where("position ILIKE ?", "%"+positionFilter+"%")
