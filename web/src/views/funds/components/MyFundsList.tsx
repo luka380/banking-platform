@@ -23,7 +23,9 @@ export function MyFundsList({ positions, onInvest, onRedeem }: MyFundsListProps)
         <Card key={position.fund_id} className="cursor-pointer hover:ring-1 hover:ring-accent-2">
           <CardHeader onClick={() => navigate(`/funds/${position.fund_id}`)}>
             <CardTitle>{position.fund_name}</CardTitle>
-            <p className="text-xs text-muted-foreground">Share: {formatShare(position.percentage_fund)}</p>
+            <p className="text-xs text-muted-foreground">
+              Share: {formatShare(position.percentage_fund)}
+            </p>
           </CardHeader>
           <CardContent className="space-y-2">
             <div className="flex justify-between text-sm">

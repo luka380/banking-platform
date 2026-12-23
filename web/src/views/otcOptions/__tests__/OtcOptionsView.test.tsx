@@ -671,3 +671,11 @@ describe('OtcOptionsView', () => {
     expect(otcOptionsApi.updateListing).not.toHaveBeenCalled()
   })
 })
+
+it('reaches the listings beyond the first page', async () => {
+  jest.mocked(otcOptionsApi.listAll).mockResolvedValue({ offers: [], total_count: 26 })
+  renderWithProviders(<OtcOptionsView />, { preloadedState: preloadedAuth })
+  await userEvent.click(await screen.findByRole('button', { name: 'Next page' }))
+  expect(screen.getByText('Page 2 of 3')).toBeInTheDocument()
+  expect(otcOptionsApi.listAll).toHaveBeenLastCalledWith({ page: 2, page_size: 10 })
+})

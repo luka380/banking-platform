@@ -19,7 +19,10 @@ import { useBidOrCounter } from '@/views/otcOptions/hooks/useBidOrCounter'
 import { resolveListingId } from '@/views/otcOptions/lib/listingId'
 import { useCreateOtcOption } from '@/views/otcOptions/hooks/useOtcOptionMutations'
 import type { OtcOptionRow, OtcOptionsMode, OtcOwnerType } from '@/views/otcOptions/types'
+import { PaginationControls } from '@/components/shared/PaginationControls'
 import { ViewShell, LoadingState, ErrorState, panelEnter } from '@/views/shared'
+
+const PAGE_SIZE = 10
 
 export function OtcOptionsView() {
   const user = useAppSelector(selectCurrentUser)
@@ -35,8 +38,10 @@ export function OtcOptionsView() {
   const [bidderOffer, setBidderOffer] = useState<OtcOptionRow | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
 
-  const allQ = useAllOtcOptions({})
-  const mineQ = useMyOtcOptions({})
+  const [page, setPage] = useState(1)
+
+  const allQ = useAllOtcOptions({ page: mode === 'all' ? page : 1, page_size: PAGE_SIZE })
+  const mineQ = useMyOtcOptions({ page: mode === 'my' ? page : 1, page_size: PAGE_SIZE })
   // Every chain the caller is a party to. Used to surface the caller's own
   // latest bid (the chain's current — i.e. newest-revision — strike/premium)
   // in the marketplace row instead of the owner's listing terms, for offers
@@ -62,6 +67,8 @@ export function OtcOptionsView() {
 
   const rows: OtcOptionRow[] =
     mode === 'all' ? (allQ.data?.offers ?? []) : (mineQ.data?.offers ?? [])
+  const total = (mode === 'all' ? allQ.data : mineQ.data)?.total_count ?? 0
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   const peersInfo = allQ.data
   const banner =
@@ -121,7 +128,10 @@ export function OtcOptionsView() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2">
           <CardTitle className="text-base">Marketplace</CardTitle>
-          <Tabs value={mode} onValueChange={(v) => setMode(v as OtcOptionsMode)}>
+          <Tabs value={mode} onValueChange={(v) => {
+              setMode(v as OtcOptionsMode)
+              setPage(1)
+            }}>
             <TabsList>
               <TabsTrigger value="all">All</TabsTrigger>
               <TabsTrigger value="my">My</TabsTrigger>
@@ -141,6 +151,9 @@ export function OtcOptionsView() {
               onActivity={(row) => setActivityOffer(row)}
               onRowOpen={handleRowOpen}
             />
+          )}
+          {totalPages > 1 && (
+            <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />
           )}
         </CardContent>
       </Card>
