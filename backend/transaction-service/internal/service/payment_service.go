@@ -43,7 +43,8 @@ type PaymentService struct {
 	feeSvc         *FeeService
 	producer       *kafka.Producer
 	notifier       notifier
-	bankRSDAccount string                        // account number of bank's RSD account
+	bankRSDAccount string // account number of bank's RSD account
+	bankAccounts   accountpb.BankAccountServiceClient
 	sagaRepo       *repository.SagaLogRepository // nil-safe: saga logging skipped when nil
 	retryConfig    shared.RetryConfig
 }
@@ -62,6 +63,26 @@ func NewPaymentService(paymentRepo PaymentRepo, accountClient accountpb.AccountS
 		s.notifier = producer
 	}
 	return s
+}
+
+// WithBankAccounts wires the lookup of the bank's accounts, needed to book the
+// commission of a payment that is not in RSD.
+func (s *PaymentService) WithBankAccounts(client accountpb.BankAccountServiceClient) *PaymentService {
+	s.bankAccounts = client
+	return s
+}
+
+// commissionAccount returns the bank account that receives the commission: the
+// bank's own account in the currency of the payment.
+func (s *PaymentService) commissionAccount(ctx context.Context, currency string) (string, error) {
+	if currency == "RSD" || s.bankAccounts == nil {
+		return s.bankRSDAccount, nil
+	}
+	resp, err := s.bankAccounts.ListBankAccounts(ctx, &accountpb.ListBankAccountsRequest{})
+	if err != nil {
+		return "", fmt.Errorf("list bank accounts: %w", err)
+	}
+	return findBankAccountByCurrency(resp.GetAccounts(), currency)
 }
 
 // publishPaymentFailed publishes a payment-failed Kafka event (best-effort; errors are only logged).
@@ -99,6 +120,23 @@ func (s *PaymentService) CreatePayment(ctx context.Context, payment *model.Payme
 		return fmt.Errorf("CreatePayment: amount must be positive, got %s: %w", payment.InitialAmount.StringFixed(4), ErrInvalidPayment)
 	}
 
+	// The payment is in the currency of the sender's account.
+	var fromAccount *accountpb.AccountResponse
+	if s.accountClient != nil {
+		if err := shared.Retry(ctx, s.retryConfig, func() error {
+			var e error
+			fromAccount, e = s.accountClient.GetAccountByNumber(ctx, &accountpb.GetAccountByNumberRequest{
+				AccountNumber: payment.FromAccountNumber,
+			})
+			return e
+		}); err != nil {
+			return fmt.Errorf("failed to fetch sender account %s: %w", payment.FromAccountNumber, err)
+		}
+		if payment.CurrencyCode == "" {
+			payment.CurrencyCode = fromAccount.GetCurrencyCode()
+		}
+	}
+
 	currency := payment.CurrencyCode
 	if currency == "" {
 		currency = "RSD"
@@ -117,16 +155,7 @@ func (s *PaymentService) CreatePayment(ctx context.Context, payment *model.Payme
 
 	// 3. Client ownership validation: payments must be between accounts of different clients
 	if s.accountClient != nil {
-		var fromAccount, toAccount *accountpb.AccountResponse
-		if err := shared.Retry(ctx, s.retryConfig, func() error {
-			var e error
-			fromAccount, e = s.accountClient.GetAccountByNumber(ctx, &accountpb.GetAccountByNumberRequest{
-				AccountNumber: payment.FromAccountNumber,
-			})
-			return e
-		}); err != nil {
-			return fmt.Errorf("failed to fetch sender account %s: %w", payment.FromAccountNumber, err)
-		}
+		var toAccount *accountpb.AccountResponse
 		if err := shared.Retry(ctx, s.retryConfig, func() error {
 			var e error
 			toAccount, e = s.accountClient.GetAccountByNumber(ctx, &accountpb.GetAccountByNumberRequest{
@@ -285,7 +314,15 @@ func (s *PaymentService) ExecutePayment(ctx context.Context, paymentID uint64) e
 		// debit_sender and credit_recipient have already executed.
 		if s.bankRSDAccount != "" && payment.Commission.IsPositive() {
 			commAmt := payment.Commission
-			bankAcct := s.bankRSDAccount
+			bankAcct, err := s.commissionAccount(ctx, currency)
+			if err != nil {
+				reason := fmt.Sprintf("no bank account for the %s commission: %v", currency, err)
+				_ = s.paymentRepo.UpdateStatusWithReason(payment.ID, "failed", reason)
+				payment.FailureReason = reason
+				s.publishPaymentFailed(ctx, payment, reason)
+				s.publishPaymentFailedNotification(ctx, payment)
+				return errors.New(reason)
+			}
 			steps = append(steps, sagaStep{
 				name:          sharedsaga.StepCreditBankCommission,
 				accountNumber: bankAcct,

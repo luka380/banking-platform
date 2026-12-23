@@ -79,6 +79,7 @@ type mockAccountClientForTransfer struct {
 	callCount         int
 	ownerOverrides    map[string]uint64 // optional: account number → owner ID
 	categoryOverrides map[string]string // optional: account number → account_category
+	currencyOverrides map[string]string // optional: account number → currency
 }
 
 func (m *mockAccountClientForTransfer) UpdateBalance(_ context.Context, req *accountpb.UpdateBalanceRequest, _ ...grpc.CallOption) (*accountpb.AccountResponse, error) {
@@ -99,6 +100,9 @@ func (m *mockAccountClientForTransfer) GetAccountByNumber(_ context.Context, req
 	currency := "RSD"
 	if req.AccountNumber == "TO-EUR-001" {
 		currency = "EUR"
+	}
+	if c, ok := m.currencyOverrides[req.AccountNumber]; ok {
+		currency = c
 	}
 	ownerID := uint64(1)
 	if m.ownerOverrides != nil {

@@ -699,11 +699,18 @@ func (s *TransferService) safeRecoveryTrigger() <-chan struct{} {
 	return nil // selecting on nil channel blocks forever — effectively disables this case
 }
 
+// isFundAccount reports whether a bank-owned account belongs to an investment
+// fund. It holds the investors' money, so the bank must not trade or book fees
+// through it.
+func isFundAccount(a *accountpb.AccountResponse) bool {
+	return a.GetAccountCategory() == "investment_fund"
+}
+
 // findBankAccountByCurrency returns the account number of the first bank account
 // matching the given currency from the provided list.
 func findBankAccountByCurrency(accounts []*accountpb.AccountResponse, currency string) (string, error) {
 	for _, a := range accounts {
-		if a.GetCurrencyCode() == currency {
+		if a.GetCurrencyCode() == currency && !isFundAccount(a) {
 			return a.GetAccountNumber(), nil
 		}
 	}
@@ -729,7 +736,7 @@ func findBankAccountByCurrency(accounts []*accountpb.AccountResponse, currency s
 func findBankAccountByCurrencyWithBalance(accounts []*accountpb.AccountResponse, currency string, need decimal.Decimal) (string, error) {
 	var firstMatch string
 	for _, a := range accounts {
-		if a.GetCurrencyCode() != currency {
+		if a.GetCurrencyCode() != currency || isFundAccount(a) {
 			continue
 		}
 		if firstMatch == "" {

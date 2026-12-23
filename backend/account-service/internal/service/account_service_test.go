@@ -713,6 +713,23 @@ func TestGetBankRSDAccount(t *testing.T) {
 	assert.True(t, rsd.IsBankAccount)
 }
 
+// Fund accounts are bank-owned RSD accounts as well. The bank's fees must never
+// be booked on one of them.
+func TestGetBankRSDAccount_IgnoresFundAccounts(t *testing.T) {
+	svc := newAccountService(t)
+	fund, err := svc.CreateBankAccount("RSD", "current", "Fund: Growth", decimal.Zero)
+	require.NoError(t, err)
+	require.NoError(t, svc.db.Model(fund).UpdateColumn("account_category", "investment_fund").Error)
+	_, err = svc.GetBankRSDAccount()
+	require.Error(t, err, "a fund account is not the bank's own account")
+
+	own, err := svc.CreateBankAccount("RSD", "current", "RSD Primary", decimal.NewFromInt(500))
+	require.NoError(t, err)
+	got, err := svc.GetBankRSDAccount()
+	require.NoError(t, err)
+	assert.Equal(t, own.AccountNumber, got.AccountNumber)
+}
+
 func TestGetBankRSDAccount_NoneExists(t *testing.T) {
 	svc := newAccountService(t)
 	_, err := svc.GetBankRSDAccount()

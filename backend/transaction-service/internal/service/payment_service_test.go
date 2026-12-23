@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	accountpb "github.com/exbanka/contract/accountpb"
 	kafkamsg "github.com/exbanka/contract/kafka"
 	shared "github.com/exbanka/contract/shared"
 	"github.com/exbanka/transaction-service/internal/model"
@@ -263,4 +264,28 @@ func TestPaymentService_ExecutePayment_FailedSagaEmitsFailedNotification(t *test
 	assert.Equal(t, p.ID, failed.RefID)
 	assert.NotEmpty(t, failed.Data["amount"], "PAYMENT_FAILED Data.amount must be set")
 	assert.NotEmpty(t, failed.Data["failure_reason"], "PAYMENT_FAILED Data.failure_reason must be set")
+}
+
+// The commission of a EUR payment is an amount in EUR, so it belongs on the
+// bank's EUR account, never on a fund's account or on the RSD account.
+func TestExecutePayment_CommissionBookedInPaymentCurrency(t *testing.T) {
+	ctx := context.Background()
+	accountClient := &mockAccountClientForTransfer{
+		ownerOverrides:    map[string]uint64{"FROM-EUR": 101, "TO-EUR": 202},
+		currencyOverrides: map[string]string{"FROM-EUR": "EUR", "TO-EUR": "EUR"},
+	}
+	accounts := append([]*accountpb.AccountResponse{
+		{AccountNumber: "FUND-EUR", CurrencyCode: "EUR", AccountCategory: "investment_fund"},
+	}, standardBankAccounts()...)
+	repo := newMockPaymentRepo()
+	svc := NewPaymentService(repo, accountClient, newTestFeeService(1000, 0.001), nil, "BANK-RSD-001", nil).
+		WithBankAccounts(&mockBankAccountClient{accounts: accounts})
+	svc.retryConfig = shared.RetryConfig{MaxAttempts: 1}
+
+	p := &model.Payment{IdempotencyKey: "eur-fee", FromAccountNumber: "FROM-EUR", ToAccountNumber: "TO-EUR", InitialAmount: decimal.NewFromInt(10000)}
+	require.NoError(t, svc.CreatePayment(ctx, p))
+	assert.Equal(t, "EUR", p.CurrencyCode)
+	require.NoError(t, svc.ExecutePayment(ctx, p.ID))
+	require.Len(t, accountClient.calls, 3)
+	assert.Equal(t, "BANK-EUR-001", accountClient.calls[2].accountNumber)
 }

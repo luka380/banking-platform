@@ -138,13 +138,18 @@ func (r *AccountRepository) UpdateStatus(id uint64, status string) error {
 
 func (r *AccountRepository) ListBankAccounts() ([]model.Account, error) {
 	var accounts []model.Account
-	err := r.db.Where("is_bank_account = ?", true).Find(&accounts).Error
+	err := r.db.Where("is_bank_account = ?", true).Order("id").Find(&accounts).Error
 	return accounts, err
 }
 
+// ListBankAccountsByCurrency returns the bank's own active accounts in a
+// currency, oldest first. Investment-fund accounts are bank-owned too, but hold
+// the investors' money, so they are left out.
 func (r *AccountRepository) ListBankAccountsByCurrency(currency string) ([]model.Account, error) {
 	var accounts []model.Account
-	err := r.db.Where("is_bank_account = ? AND currency_code = ? AND status = ?", true, currency, "active").Find(&accounts).Error
+	err := r.db.Where("is_bank_account = ? AND currency_code = ? AND status = ?", true, currency, "active").
+		Where("COALESCE(account_category, '') <> ?", "investment_fund").
+		Order("id").Find(&accounts).Error
 	return accounts, err
 }
 

@@ -56,7 +56,7 @@ func checkInvestorAccount(acct *accountpb.AccountResponse, ownerType model.Owner
 		want = *ownerID
 	}
 	if acct.GetOwnerId() != want {
-		return fmt.Errorf("account %d does not belong to the investor: %w", acct.GetId(), ErrFundAccountNotFound)
+		return ErrFundAccountNotFound
 	}
 	if acct.GetCurrencyCode() != currency {
 		return fmt.Errorf("account %d is in %s, not %s: %w", acct.GetId(), acct.GetCurrencyCode(), currency, ErrFundCurrencyMismatch)
