@@ -19,7 +19,8 @@ func TestWF_StockBuySellCycle(t *testing.T) {
 	enableTestingMode(t, adminC)
 
 	// Step 1: Create agent employee
-	_, agentC, _ := setupAgentEmployee(t, adminC)
+	agentID, agentC, _ := setupAgentEmployee(t, adminC)
+	skipOrderApproval(t, adminC, agentID)
 
 	// Step 2: Get a stock listing
 	_, listingID := getFirstStockListingID(t, agentC)

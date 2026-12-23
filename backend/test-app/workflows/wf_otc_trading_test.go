@@ -4,37 +4,29 @@ package workflows
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/exbanka/test-app/internal/helpers"
 )
 
-// TestWF_OTCTradingBetweenUsers exercises OTC (over-the-counter) stock trading
-// between two distinct clients via the Phase-3 buy-direction marketplace:
+// TestWF_OTCTradingBetweenUsers exercises an OTC (over-the-counter) stock trade
+// between two distinct clients:
 //
 //	client A (seller) market-buys a stock so it holds shares →
-//	client B (buyer) publishes a standing buy offer (cash reserved) →
-//	client A fills B's buy offer with its shares (POST /otc/stocks/:id/sell) →
+//	client A posts them as an OTC offer → client B (buyer) bids →
+//	client A accepts, client B exercises the contract →
 //	verify A's stock quantity decreased and B now holds the stock.
 //
-// Re-pointed (2026-05-29) off the removed make-public + /otc/offers/:id/buy
-// flow. The legacy sell-offer path is keyed by holding_id, which no read
-// endpoint exposes anymore (the unified /me/portfolio response groups holdings
-// under securities.positions[] with NO per-position id). The buy-direction
-// flow is the current way to drive an OTC trade between users entirely by
-// ticker/listing — the seller's holding is resolved server-side by
-// (owner, security_type, stock_id), never by a holding id. Two distinct
-// clients are used (not two bank-acting agents) so the self-fill guard
-// — which compares offer/filler owner identity — does not trip.
+// OTC trades go through option offers; the separate OTC stock marketplace
+// (/otc/stocks) was removed in v3.0.
 func TestWF_OTCTradingBetweenUsers(t *testing.T) {
 	adminC := loginAsAdmin(t)
 	enableTestingMode(t, adminC)
 
 	// Step 1: Two distinct clients. The seller gets an RSD account to fund
 	// the seed market-buy and a USD account to receive OTC sale proceeds;
-	// the buyer gets a USD account to back the buy offer. USD matches the
+	// the buyer gets a USD account to pay from. USD matches the
 	// seeded BAC listing's exchange currency (verified live: listing 1 = USD).
 	sellerID, _, sellerC, _ := setupActivatedClient(t, adminC)
 	buyerID, _, buyerC, _ := setupActivatedClient(t, adminC)
@@ -43,8 +35,8 @@ func TestWF_OTCTradingBetweenUsers(t *testing.T) {
 	sellerUSDAcctID, _ := createClientForeignAccount(t, adminC, sellerID, "USD", 100_000)
 	buyerUSDAcctID, _ := createClientForeignAccount(t, adminC, buyerID, "USD", 100_000)
 
-	// Pick a USD-denominated seeded stock so the buy offer's reserved-cash
-	// currency, the seller's proceeds account, and the listing all agree.
+	// Pick a USD-denominated seeded stock so both parties' accounts and
+	// the listing are in the same currency.
 	stockID, ticker, listingID := firstUSDStock(t, adminC)
 	if listingID == 0 {
 		t.Skip("WF-9: no USD stock listing seeded — skipping")
@@ -90,67 +82,56 @@ func TestWF_OTCTradingBetweenUsers(t *testing.T) {
 	}
 	t.Logf("WF-9: seller holds %.0f shares of %v before OTC sale", qtyBefore, beforePos["symbol"])
 
-	// Step 3: Buyer publishes a standing BUY offer (direction=buy). Cash is
-	// reserved on the buyer's USD account at create time.
-	createBuyResp, err := buyerC.POST("/api/v3/me/otc/stocks", map[string]interface{}{
-		"direction":        "buy",
-		"listing_id":       listingID,
-		"quantity":         2,
-		"price_per_unit":   "40",
-		"buyer_account_id": buyerUSDAcctID,
+	// Step 3: Seller posts the shares; the offer must be visible to the buyer.
+	offerResp, err := sellerC.POST("/api/v3/me/otc/options", map[string]interface{}{
+		"direction":  "sell_initiated",
+		"ticker":     ticker,
+		"quantity":   "2",
+		"account_id": sellerUSDAcctID,
 	})
 	if err != nil {
-		t.Fatalf("WF-9: buyer create OTC buy offer: %v", err)
+		t.Fatalf("WF-9: seller create OTC offer: %v", err)
 	}
-	if createBuyResp.StatusCode != 201 {
-		t.Fatalf("WF-9: expected 201 creating buy offer, got %d body=%v", createBuyResp.StatusCode, createBuyResp.Body)
-	}
-	offerID := int(helpers.GetNestedNumberField(t, createBuyResp, "offer", "id"))
-	t.Logf("WF-9: buyer created OTC buy offer id=%d", offerID)
+	helpers.RequireStatus(t, offerResp, 201)
+	offerID := int(helpers.GetNestedNumberField(t, offerResp, "offer", "id"))
+	t.Logf("WF-9: seller created OTC offer id=%d", offerID)
 
-	// The offer should be discoverable in the unified marketplace.
-	time.Sleep(1 * time.Second)
-	offersResp, err := buyerC.GET("/api/v3/otc/stocks?direction=buy")
+	visible, err := buyerC.GET(fmt.Sprintf("/api/v3/otc/options/%d", offerID))
 	if err != nil {
-		t.Fatalf("WF-9: list OTC stock offers: %v", err)
+		t.Fatalf("WF-9: buyer read OTC offer: %v", err)
 	}
-	helpers.RequireStatus(t, offersResp, 200)
-	if offers, ok := offersResp.Body["offers"].([]interface{}); ok {
-		t.Logf("WF-9: unified marketplace shows %d buy offer(s)", len(offers))
-	}
+	helpers.RequireStatus(t, visible, 200)
 
-	// Step 4: Seller fills the buyer's offer with 1 share via /sell.
+	// Step 4: Buyer bids for 1 share, seller accepts, buyer exercises.
 	sellQty := 1
-	sellResp, err := sellerC.POST(fmt.Sprintf("/api/v3/otc/stocks/%d/sell", offerID), map[string]interface{}{
-		"quantity":          sellQty,
-		"seller_account_id": sellerUSDAcctID,
+	bidResp, err := buyerC.POST(fmt.Sprintf("/api/v3/otc/options/%d/bid", offerID), map[string]interface{}{
+		"bidder_account_id": buyerUSDAcctID,
+		"quantity":          fmt.Sprintf("%d", sellQty),
+		"strike_price":      "40",
+		"premium":           "1",
+		"settlement_date":   futureSettlementDate(),
 	})
 	if err != nil {
-		t.Fatalf("WF-9: seller fill buy offer: %v", err)
+		t.Fatalf("WF-9: buyer bid: %v", err)
 	}
-	// Known stock-service backend bug (2026-05-29): the buy-direction /sell
-	// fill computes the account-service settlement idempotency key via
-	// computeSettleSeq, an FNV-1a hash returning the full uint64 range. That
-	// value is passed as order_transaction_id, whose account-service column is
-	// a signed bigint (int64). When the hash exceeds math.MaxInt64 pgx fails to
-	// encode it and the request 500s ("greater than maximum value for int64").
-	// It is non-deterministic (depends on a random saga UUID), so we detect and
-	// skip rather than letting the suite flake. Fix lives in
-	// stock-service/internal/service/otc_stock_service.go computeSettleSeq
-	// (mask to 63 bits, e.g. `& math.MaxInt64`). See the agent report for
-	// details. All assertions below remain meaningful once the backend is
-	// fixed.
-	if sellResp.StatusCode == 500 {
-		if e, ok := sellResp.Body["error"].(map[string]interface{}); ok {
-			if msg, _ := e["message"].(string); strings.Contains(msg, "maximum value for int64") {
-				t.Skipf("WF-9: blocked by known stock-service computeSettleSeq int64-overflow bug on /otc/stocks/:id/sell — body=%v", sellResp.Body)
-			}
-		}
+	helpers.RequireStatus(t, bidResp, 201)
+	negotiationID := int(helpers.GetNestedNumberField(t, bidResp, "negotiation", "id"))
+
+	acceptResp, err := sellerC.POST(fmt.Sprintf("/api/v3/me/otc/options/%d/negotiations/%d/accept", offerID, negotiationID), map[string]interface{}{
+		"acceptor_account_id": sellerUSDAcctID,
+	})
+	if err != nil {
+		t.Fatalf("WF-9: seller accept: %v", err)
 	}
-	if sellResp.StatusCode != 200 && sellResp.StatusCode != 201 {
-		t.Fatalf("WF-9: expected 200 or 201 on OTC sell, got %d body=%v", sellResp.StatusCode, sellResp.Body)
+	helpers.RequireStatus(t, acceptResp, 200)
+	contractID := int(helpers.GetNumberField(t, acceptResp, "contract_id"))
+
+	exerciseResp, err := buyerC.POST(fmt.Sprintf("/api/v3/otc/contracts/%d/exercise", contractID), map[string]interface{}{})
+	if err != nil {
+		t.Fatalf("WF-9: buyer exercise: %v", err)
 	}
-	t.Logf("WF-9: seller filled buy offer (status=%d)", sellResp.StatusCode)
+	helpers.RequireStatus(t, exerciseResp, 201)
+	t.Logf("WF-9: contract %d exercised", contractID)
 
 	// Step 5: Verify the seller's stock quantity decreased by the sold amount.
 	sellerPortAfter, err := sellerC.GET("/api/v3/me/portfolio?security_type=stock")

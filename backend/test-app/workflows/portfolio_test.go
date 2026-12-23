@@ -93,22 +93,19 @@ func TestPortfolio_GetSummary(t *testing.T) {
 	helpers.RequireField(t, resp, "tax_paid_this_year")
 }
 
-// TestPortfolio_MakePublic_InvalidQuantity verifies invalid-quantity rejection
-// on the current OTC-stock make-public surface.
-//
-// Phase 8 removed POST /api/v3/me/portfolio/:id/make-public. Publishing a
-// holding to the OTC stock marketplace is now POST /api/v3/me/otc/stocks with
-// direction=sell. The gateway validates quantity > 0 before any gRPC call, so a
-// zero quantity must return 400 validation_error.
+// TestPortfolio_MakePublic_InvalidQuantity verifies that a holding cannot be
+// offered to others with a zero quantity. Shares are made public by posting a
+// sell_initiated OTC offer.
 func TestPortfolio_MakePublic_InvalidQuantity(t *testing.T) {
 	t.Parallel()
 	adminC := loginAsAdmin(t)
 	_, agentC, _ := setupAgentEmployee(t, adminC)
 
-	resp, err := agentC.POST("/api/v3/me/otc/stocks", map[string]interface{}{
-		"direction":  "sell",
-		"quantity":   0,
-		"holding_id": 1,
+	resp, err := agentC.POST("/api/v3/me/otc/options", map[string]interface{}{
+		"direction":  "sell_initiated",
+		"ticker":     "BAC",
+		"quantity":   "0",
+		"account_id": getBankRSDAccountID(t, adminC),
 	})
 	if err != nil {
 		t.Fatalf("error: %v", err)

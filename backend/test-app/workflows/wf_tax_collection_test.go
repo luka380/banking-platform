@@ -15,9 +15,11 @@ import (
 //	supervisor triggers tax collection → verifies collection response.
 func TestWF_TaxCollectionCycle(t *testing.T) {
 	adminC := loginAsAdmin(t)
+	enableTestingMode(t, adminC)
 
 	// Step 1: Create agent and buy stock
-	_, agentC, _ := setupAgentEmployee(t, adminC)
+	agentID, agentC, _ := setupAgentEmployee(t, adminC)
+	skipOrderApproval(t, adminC, agentID)
 	_, listingID := getFirstStockListingID(t, agentC)
 	bankAcctID := getBankRSDAccountID(t, adminC)
 	t.Logf("WF-10: using listing_id=%d bank_rsd_account_id=%d", listingID, bankAcctID)

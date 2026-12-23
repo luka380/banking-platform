@@ -3,6 +3,7 @@
 package workflows
 
 import (
+	"fmt"
 	"strconv"
 	"testing"
 	"time"
@@ -95,6 +96,17 @@ func setupAgentEmployee(t *testing.T, adminC *client.APIClient) (empID int, agen
 	}
 	helpers.RequireStatus(t, loginResp, 200)
 	return empID, agentC, email
+}
+
+// skipOrderApproval turns off the approval flag every new agent starts with, so
+// the agent's orders go straight to execution instead of waiting for a supervisor.
+func skipOrderApproval(t *testing.T, adminC *client.APIClient, agentID int) {
+	t.Helper()
+	resp, err := adminC.POST(fmt.Sprintf("/api/v3/actuaries/%d/skip-approval", agentID), nil)
+	if err != nil {
+		t.Fatalf("skipOrderApproval: %v", err)
+	}
+	helpers.RequireStatus(t, resp, 200)
 }
 
 // setupSupervisorEmployee creates an employee with EmployeeSupervisor role.

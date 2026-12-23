@@ -10,10 +10,6 @@
 //
 // What it creates:
 //
-//	OTC stocks marketplace (§47.1):
-//	  - one direction=sell offer  (testclient publishes shares)
-//	  - one direction=buy  offer  (testclient2 reserves cash)
-//
 //	OTC options marketplace (§47.2 — Celina 4):
 //	  - sell_initiated parent listing (testclient is the seller)
 //	    + bid from testclient2  (chain 1, status open)
@@ -299,29 +295,8 @@ func main() {
 		readFirstHolding(cl)
 	}
 
-	// ── 4. OTC stocks marketplace ────────────────────────────────
-	step("Phase 4a — OTC stocks: one sell offer + one buy offer")
-	if h := findHoldingClient(clients, "testclient"); h != nil {
-		// Cap the public quantity at what the holding actually has —
-		// market simulator may have only partially filled the buy.
-		qty := int64(2)
-		if h.holdingQty < qty {
-			qty = h.holdingQty
-		}
-		createOTCStockSell(h, qty, "155.00")
-	} else {
-		warn("no client has holdings — skipping OTC sell offer")
-	}
-	// Buy offer: prefer testclient2 so on a 3-client instance the
-	// directions split across users; fall back to testclient on
-	// single-client hosted instances so the BUY direction is still
-	// represented for cross-bank discovery.
-	if buyer := pickOrFallback(clients, "testclient2", "testclient"); buyer != nil {
-		createOTCStockBuy(buyer, listingID, 1, "140.00")
-	}
-
-	// ── 5. OTC options marketplace ───────────────────────────────
-	step("Phase 4b — OTC options: sell_initiated listing + bids if available")
+	// ── 4. OTC options marketplace ───────────────────────────────
+	step("Phase 4a — OTC options: sell_initiated listing + bids if available")
 	seller := findHoldingClient(clients, "testclient")
 	if seller != nil {
 		sellListingID := createOTCOption(seller, "sell_initiated", ticker)
@@ -352,7 +327,7 @@ func main() {
 		}
 	}
 
-	step("Phase 4c — OTC options: buy_initiated listing + bid if available")
+	step("Phase 4b — OTC options: buy_initiated listing + bid if available")
 	buyer := pickOrFallback(clients, "testclient2", "testclient")
 	if buyer != nil {
 		buyListingID := createOTCOption(buyer, "buy_initiated", ticker)
@@ -368,7 +343,7 @@ func main() {
 		}
 	}
 
-	// ── 6. Celina 5 cross-bank instructions ──────────────────────
+	// ── 5. Celina 5 cross-bank instructions ──────────────────────
 	step("Done. Celina 5 (cross-bank) setup is manual — see below.")
 	printCelina5Notes()
 }
@@ -483,55 +458,16 @@ func readFirstHolding(cl *clientState) {
 		warn("%s: portfolio read failed", cl.label)
 		return
 	}
-	hs, _ := r.Body["holdings"].([]any)
+	securities, _ := r.Body["securities"].(map[string]any)
+	hs, _ := securities["positions"].([]any)
 	if len(hs) == 0 {
 		warn("%s: no holdings yet (matching engine inactive?)", cl.label)
 		return
 	}
 	first, _ := hs[0].(map[string]any)
-	cl.holdingID = uint64(nf(first["id"]))
+	cl.holdingID = uint64(nf(first["holding_id"]))
 	cl.holdingQty = int64(nf(first["quantity"]))
 	ok("%s: holding id=%d qty=%d", cl.label, cl.holdingID, cl.holdingQty)
-}
-
-// createOTCStockSell publishes shares from an existing holding at the
-// given asking price (Phase 11 — price_per_unit is now required for
-// sell direction).
-func createOTCStockSell(cl *clientState, qty int64, pricePerUnit string) {
-	if cl.holdingID == 0 {
-		warn("%s: cannot create OTC sell — no holding", cl.label)
-		return
-	}
-	r, err := cl.c.post("/api/v3/me/otc/stocks", map[string]any{
-		"direction":      "sell",
-		"holding_id":     cl.holdingID,
-		"quantity":       qty,
-		"price_per_unit": pricePerUnit,
-	})
-	if err != nil || r.Status != 201 {
-		warn("%s: OTC sell create failed status=%d body=%s", cl.label, r.Status, string(r.Raw))
-		return
-	}
-	ok("%s: OTC stock SELL offer created (qty=%d @ %s)", cl.label, qty, pricePerUnit)
-}
-
-func createOTCStockBuy(cl *clientState, listingID uint64, qty int64, pricePerUnit string) {
-	if cl.usdAcct == 0 {
-		warn("%s: cannot create OTC buy — no USD account", cl.label)
-		return
-	}
-	r, err := cl.c.post("/api/v3/me/otc/stocks", map[string]any{
-		"direction":        "buy",
-		"listing_id":       listingID,
-		"quantity":         qty,
-		"price_per_unit":   pricePerUnit,
-		"buyer_account_id": cl.usdAcct,
-	})
-	if err != nil || r.Status != 201 {
-		warn("%s: OTC buy create failed status=%d body=%s", cl.label, r.Status, string(r.Raw))
-		return
-	}
-	ok("%s: OTC stock BUY offer created (qty=%d @ %s)", cl.label, qty, pricePerUnit)
 }
 
 // createOTCOption posts an option listing (parent OTCOffer). Returns
@@ -725,10 +661,9 @@ func printCelina5Notes() {
 ─────────────────────────────────────────────────────────────────────
 Celina 5 (cross-bank) setup — manual steps:
 
-  1. Boot a second instance of this stack with a different
-     OWN_BANK_CODE (e.g. 222) using docker-compose.bank-b.yml:
-         docker compose --env-file .env.bank-b \
-           -f docker-compose.yml -f docker-compose.bank-b.yml up
+  1. Start the two-bank stacks instead of the single one:
+         docker compose -f backend/bank1/docker-compose.yml up -d
+         docker compose -f backend/bank2/docker-compose.yml up -d
 
   2. On EACH bank, register the OTHER bank as a peer via
      POST /api/v3/peer-banks. The base_url is the FULL SI-TX
