@@ -46,19 +46,6 @@ func peerTxDispatcherRouter(t *testing.T, tx *stubTransactionClient, peerTx tran
 	return r
 }
 
-// decodeAPIError unmarshals the standard apiError body into a struct.
-func decodeAPIError(t *testing.T, body []byte) (code, message string) {
-	t.Helper()
-	var resp struct {
-		Error struct {
-			Code    string `json:"code"`
-			Message string `json:"message"`
-		} `json:"error"`
-	}
-	require.NoError(t, json.Unmarshal(body, &resp))
-	return resp.Error.Code, resp.Error.Message
-}
-
 // TestPeerTxDispatcher_CreatePayment_ForeignFromNotOwned is the regression test
 // for the cross-bank ownership bypass: a client must NOT be able to create a
 // cross-bank payment debiting an account they don't own. The sender account's
