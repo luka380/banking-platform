@@ -50,9 +50,9 @@ func TestSimulatorSource_Name(t *testing.T) {
 
 func TestSimulatorSource_FetchStocks_PicksLowestExchangeID(t *testing.T) {
 	server := newSimulatorTestServer(t, map[string]string{
-		"/api/banks/me":                    `{"data":{"id":1}}`,
-		"/api/market/stocks?per_page=200":  `{"data":[{"id":1,"ticker":"AAPL","name":"Apple"}],"pagination":{"page":1,"per_page":20,"total":1}}`,
-		"/api/market/stocks/AAPL/listings": `{"data":[{"id":10,"exchange_id":5,"price":"180.00"},{"id":11,"exchange_id":2,"price":"179.95"},{"id":12,"exchange_id":9,"price":"180.10"}]}`,
+		"/api/banks/me":                   `{"data":{"id":1}}`,
+		"/api/market/stocks?per_page=200": `{"data":[{"id":1,"ticker":"AAPL","name":"Apple"}],"pagination":{"page":1,"per_page":20,"total":1}}`,
+		"/api/market/listings?security_type=stock&page=1&per_page=500": `{"data":[{"ticker":"AAPL","id":10,"exchange_id":5,"price":"180.00"},{"ticker":"AAPL","id":11,"exchange_id":2,"price":"179.95"},{"ticker":"AAPL","id":12,"exchange_id":9,"price":"180.10"}]}`,
 	})
 	defer server.Close()
 
@@ -82,10 +82,10 @@ func TestSimulatorSource_FetchExchanges(t *testing.T) {
 
 func TestSimulatorSource_FetchOptions_UsesSimulatorStockID(t *testing.T) {
 	server := newSimulatorTestServer(t, map[string]string{
-		"/api/banks/me":                                `{"data":{"id":1}}`,
-		"/api/market/stocks?per_page=200":              `{"data":[{"id":42,"ticker":"AAPL","name":"Apple"}],"pagination":{"page":1,"per_page":20,"total":1}}`,
-		"/api/market/stocks/AAPL/listings":             `{"data":[{"id":10,"exchange_id":2,"price":"180.00"}]}`,
-		"/api/market/options?stock_id=42&per_page=200": `{"data":[{"id":1,"ticker":"AAPL260116C00200000","name":"AAPL Call","stock_id":42,"option_type":"call","strike_price":"200.00","implied_volatility":"0.32","premium":"5.75","settlement_date":"2026-01-16T00:00:00Z"}]}`,
+		"/api/banks/me":                   `{"data":{"id":1}}`,
+		"/api/market/stocks?per_page=200": `{"data":[{"id":42,"ticker":"AAPL","name":"Apple"}],"pagination":{"page":1,"per_page":20,"total":1}}`,
+		"/api/market/listings?security_type=stock&page=1&per_page=500": `{"data":[{"ticker":"AAPL","id":10,"exchange_id":2,"price":"180.00"}]}`,
+		"/api/market/options?stock_id=42&per_page=200":                 `{"data":[{"id":1,"ticker":"AAPL260116C00200000","name":"AAPL Call","stock_id":42,"option_type":"call","strike_price":"200.00","implied_volatility":"0.32","premium":"5.75","settlement_date":"2026-01-16T00:00:00Z"}]}`,
 	})
 	defer server.Close()
 
@@ -100,4 +100,20 @@ func TestSimulatorSource_FetchOptions_UsesSimulatorStockID(t *testing.T) {
 	require.Len(t, opts, 1)
 	require.Equal(t, "AAPL260116C00200000", opts[0].Ticker)
 	require.Equal(t, "call", opts[0].OptionType)
+}
+
+func TestSimulatorSource_FetchStocks_ReadsAllListingPages(t *testing.T) {
+	server := newSimulatorTestServer(t, map[string]string{
+		"/api/banks/me":                   `{"data":{"id":1}}`,
+		"/api/market/stocks?per_page=200": `{"data":[{"id":1,"ticker":"AAPL","name":"Apple"},{"id":2,"ticker":"MSFT","name":"Microsoft"}]}`,
+		"/api/market/listings?security_type=stock&page=1&per_page=500": `{"data":[{"id":10,"ticker":"AAPL","exchange_id":5,"price":"180.00"}],"pagination":{"page":1,"per_page":500,"total":501}}`,
+		"/api/market/listings?security_type=stock&page=2&per_page=500": `{"data":[{"id":511,"ticker":"MSFT","exchange_id":3,"price":"410.00"}],"pagination":{"page":2,"per_page":500,"total":501}}`,
+	})
+	defer server.Close()
+
+	stocks, err := newClientAndSource(t, server).FetchStocks(context.Background())
+	require.NoError(t, err)
+	require.Len(t, stocks, 2)
+	require.Equal(t, "180", stocks[0].Price.String())
+	require.Equal(t, "410", stocks[1].Price.String())
 }

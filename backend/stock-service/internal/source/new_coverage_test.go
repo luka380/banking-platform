@@ -499,6 +499,7 @@ func TestSimulatorSource_FetchStocks_EmptyPagination(t *testing.T) {
 	routes := map[string]string{
 		"/api/banks/me":                   `{"data":{"id":1}}`,
 		"/api/market/stocks?per_page=200": `{"data":[],"pagination":{"page":1,"per_page":200,"total":0}}`,
+		"/api/market/listings":            `{"data":[],"pagination":{"page":1,"per_page":500,"total":0}}`,
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		key := r.URL.Path + "?" + r.URL.RawQuery
@@ -538,7 +539,7 @@ func TestSimulatorSource_FetchOptionsBySimulatorID_BadJSON(t *testing.T) {
 	routes := map[string]string{
 		"/api/banks/me":                   `{"data":{"id":1}}`,
 		"/api/market/stocks?per_page=200": `{"data":[{"id":1,"ticker":"BAD","name":"Bad"}],"pagination":{"page":1,"per_page":200,"total":1}}`,
-		"/api/market/stocks/BAD/listings": `{"data":[{"id":10,"exchange_id":1,"price":"100.00"}]}`,
+		"/api/market/listings?security_type=stock&page=1&per_page=500": `{"data":[{"ticker":"BAD","id":10,"exchange_id":1,"price":"100.00"}]}`,
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		key := r.URL.Path + "?" + r.URL.RawQuery
@@ -579,15 +580,14 @@ func TestSimulatorSource_FetchOptionsBySimulatorID_BadJSON(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// SimulatorSource.FetchStocks — listings-fetch error (non-fatal, stock skipped)
+// SimulatorSource.FetchStocks — listings error is returned
 // ---------------------------------------------------------------------------
 
-func TestSimulatorSource_FetchStocks_ListingsFetchError_SkipsStock(t *testing.T) {
+func TestSimulatorSource_FetchStocks_ListingsError_ReturnsError(t *testing.T) {
 	routes := map[string]string{
 		"/api/banks/me":                   `{"data":{"id":1}}`,
 		"/api/market/stocks?per_page=200": `{"data":[{"id":1,"ticker":"ERR","name":"Err"}],"pagination":{"page":1,"per_page":200,"total":1}}`,
-		// listings returns bad JSON → stock skipped
-		"/api/market/stocks/ERR/listings": `not-json`,
+		"/api/market/listings?security_type=stock&page=1&per_page=500": `not-json`,
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		key := r.URL.Path + "?" + r.URL.RawQuery
@@ -609,12 +609,8 @@ func TestSimulatorSource_FetchStocks_ListingsFetchError_SkipsStock(t *testing.T)
 		t.Fatalf("EnsureRegistered: %v", err)
 	}
 	s := NewSimulatorSource(c)
-	got, err := s.FetchStocks(context.Background())
-	if err != nil {
-		t.Fatalf("FetchStocks: %v", err)
-	}
-	if len(got) != 0 {
-		t.Errorf("expected skipped stock, got %d", len(got))
+	if _, err := s.FetchStocks(context.Background()); err == nil {
+		t.Fatal("expected an error, not prices that silently stop updating")
 	}
 }
 
@@ -625,9 +621,9 @@ func TestSimulatorSource_FetchStocks_ListingsFetchError_SkipsStock(t *testing.T)
 
 func TestSimulatorSource_FetchOptions_KnownTickerServerError(t *testing.T) {
 	routes := map[string]string{
-		"/api/banks/me":                    `{"data":{"id":1}}`,
-		"/api/market/stocks?per_page=200":  `{"data":[{"id":7,"ticker":"ERR2","name":"Err2"}],"pagination":{"page":1,"per_page":200,"total":1}}`,
-		"/api/market/stocks/ERR2/listings": `{"data":[{"id":10,"exchange_id":1,"price":"50.00"}]}`,
+		"/api/banks/me":                   `{"data":{"id":1}}`,
+		"/api/market/stocks?per_page=200": `{"data":[{"id":7,"ticker":"ERR2","name":"Err2"}],"pagination":{"page":1,"per_page":200,"total":1}}`,
+		"/api/market/listings?security_type=stock&page=1&per_page=500": `{"data":[{"ticker":"ERR2","id":10,"exchange_id":1,"price":"50.00"}]}`,
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		key := r.URL.Path + "?" + r.URL.RawQuery
@@ -671,9 +667,9 @@ func TestSimulatorSource_FetchOptions_KnownTickerServerError(t *testing.T) {
 
 func TestSimulatorSource_FetchStocks_EmptyListings_SkipsStock(t *testing.T) {
 	routes := map[string]string{
-		"/api/banks/me":                    `{"data":{"id":1}}`,
-		"/api/market/stocks?per_page=200":  `{"data":[{"id":1,"ticker":"SKIP","name":"Skip"}],"pagination":{"page":1,"per_page":200,"total":1}}`,
-		"/api/market/stocks/SKIP/listings": `{"data":[]}`, // empty → pickLowestExchangeID returns false
+		"/api/banks/me":                   `{"data":{"id":1}}`,
+		"/api/market/stocks?per_page=200": `{"data":[{"id":1,"ticker":"SKIP","name":"Skip"}],"pagination":{"page":1,"per_page":200,"total":1}}`,
+		"/api/market/listings?security_type=stock&page=1&per_page=500": `{"data":[]}`, // empty → pickLowestExchangeID returns false
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		key := r.URL.Path + "?" + r.URL.RawQuery
@@ -705,14 +701,14 @@ func TestSimulatorSource_FetchStocks_EmptyListings_SkipsStock(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// SimulatorSource.FetchFutures — listings error (non-fatal, futures skipped)
+// SimulatorSource.FetchFutures — listings error is returned
 // ---------------------------------------------------------------------------
 
-func TestSimulatorSource_FetchFutures_ListingsError_SkipsFutures(t *testing.T) {
+func TestSimulatorSource_FetchFutures_ListingsError_ReturnsError(t *testing.T) {
 	routes := map[string]string{
 		"/api/banks/me":                    `{"data":{"id":1}}`,
 		"/api/market/futures?per_page=200": `{"data":[{"id":1,"ticker":"CL1","name":"Crude","contract_size":1000,"settlement_date":"2026-12-01T00:00:00Z"}]}`,
-		"/api/market/futures/CL1/listings": `not-json`, // error → skip
+		"/api/market/listings?security_type=futures&page=1&per_page=500": `not-json`,
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		key := r.URL.Path + "?" + r.URL.RawQuery
@@ -734,24 +730,20 @@ func TestSimulatorSource_FetchFutures_ListingsError_SkipsFutures(t *testing.T) {
 		t.Fatalf("EnsureRegistered: %v", err)
 	}
 	s := NewSimulatorSource(c)
-	got, err := s.FetchFutures(context.Background())
-	if err != nil {
-		t.Fatalf("FetchFutures: %v", err)
-	}
-	if len(got) != 0 {
-		t.Errorf("expected empty, got %d", len(got))
+	if _, err := s.FetchFutures(context.Background()); err == nil {
+		t.Fatal("expected an error, not prices that silently stop updating")
 	}
 }
 
 // ---------------------------------------------------------------------------
-// SimulatorSource.FetchForex — listings error (non-fatal, forex skipped)
+// SimulatorSource.FetchForex — listings error is returned
 // ---------------------------------------------------------------------------
 
-func TestSimulatorSource_FetchForex_ListingsError_SkipsForex(t *testing.T) {
+func TestSimulatorSource_FetchForex_ListingsError_ReturnsError(t *testing.T) {
 	routes := map[string]string{
-		"/api/banks/me":                      `{"data":{"id":1}}`,
-		"/api/market/forex?per_page=200":     `{"data":[{"id":1,"ticker":"EUR/USD","base_currency":"EUR","quote_currency":"USD","rate":"1.08"}]}`,
-		"/api/market/forex/EUR/USD/listings": `not-json`, // error → skip
+		"/api/banks/me":                  `{"data":{"id":1}}`,
+		"/api/market/forex?per_page=200": `{"data":[{"id":1,"ticker":"EUR/USD","base_currency":"EUR","quote_currency":"USD"}]}`,
+		"/api/market/listings?security_type=forex&page=1&per_page=500": `not-json`,
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		key := r.URL.Path + "?" + r.URL.RawQuery
@@ -773,12 +765,8 @@ func TestSimulatorSource_FetchForex_ListingsError_SkipsForex(t *testing.T) {
 		t.Fatalf("EnsureRegistered: %v", err)
 	}
 	s := NewSimulatorSource(c)
-	got, err := s.FetchForex(context.Background())
-	if err != nil {
-		t.Fatalf("FetchForex: %v", err)
-	}
-	if len(got) != 0 {
-		t.Errorf("expected empty, got %d", len(got))
+	if _, err := s.FetchForex(context.Background()); err == nil {
+		t.Fatal("expected an error, not prices that silently stop updating")
 	}
 }
 

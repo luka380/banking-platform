@@ -3,13 +3,19 @@ package source
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 const settingKeyAPIKey = "market_simulator_api_key"
+
+// errKeyRejected means that the simulator does not know the stored API key.
+var errKeyRejected = errors.New("API key rejected")
 
 // SettingStore is a tiny interface over system_settings so tests can mock it.
 // stock-service's SystemSettingRepository will satisfy this via an adapter.
@@ -25,6 +31,7 @@ type SimulatorClient struct {
 	store    SettingStore
 	http     *http.Client
 	apiKey   string
+	adminKey string
 }
 
 // NewSimulatorClient creates a new SimulatorClient. EnsureRegistered must be
@@ -38,16 +45,29 @@ func NewSimulatorClient(baseURL, bankName string, store SettingStore) *Simulator
 	}
 }
 
+// WithAdminKey sets the simulator operator's key, which registering a bank
+// requires. It is sent only with the registration and must never be logged.
+func (c *SimulatorClient) WithAdminKey(key string) *SimulatorClient {
+	c.adminKey = key
+	return c
+}
+
 // EnsureRegistered either validates the stored API key or registers a new bank.
 // After a successful call, the client's apiKey field is populated and ready for use.
+//
+// The simulator shows a key only once, so a stored key is given up only when the
+// simulator rejects it, not when the check itself fails.
 func (c *SimulatorClient) EnsureRegistered() error {
-	existing, _ := c.store.Get(settingKeyAPIKey)
-	if existing != "" {
-		c.apiKey = existing
-		if err := c.validate(); err == nil {
-			return nil
-		}
-		// Fall through to re-register on validation failure.
+	existing, err := c.store.Get(settingKeyAPIKey)
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return fmt.Errorf("read stored API key: %w", err)
+	}
+	if existing == "" {
+		return c.register()
+	}
+	c.apiKey = existing
+	if err := c.validate(); !errors.Is(err, errKeyRejected) {
+		return err
 	}
 	return c.register()
 }
@@ -64,6 +84,9 @@ func (c *SimulatorClient) validate() error {
 		return err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusUnauthorized {
+		return fmt.Errorf("validate: %w", errKeyRejected)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("validate: status %d", resp.StatusCode)
 	}
@@ -79,12 +102,22 @@ func (c *SimulatorClient) register() error {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if c.adminKey != "" {
+		req.Header.Set("X-Admin-Key", c.adminKey)
+	}
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		hint := "MARKET_SIMULATOR_ADMIN_KEY is not set"
+		if c.adminKey != "" {
+			hint = "MARKET_SIMULATOR_ADMIN_KEY does not match the simulator's ADMIN_API_KEY"
+		}
+		return fmt.Errorf("register: refused by the simulator with status %d: %s", resp.StatusCode, hint)
+	}
 	if resp.StatusCode >= 400 {
 		return fmt.Errorf("register: status %d body %s", resp.StatusCode, string(b))
 	}
@@ -100,7 +133,10 @@ func (c *SimulatorClient) register() error {
 		return fmt.Errorf("register: empty api_key in response")
 	}
 	c.apiKey = parsed.Data.APIKey
-	return c.store.Set(settingKeyAPIKey, c.apiKey)
+	if err := c.store.Set(settingKeyAPIKey, c.apiKey); err != nil {
+		return fmt.Errorf("register: store API key: %w", err)
+	}
+	return nil
 }
 
 // Do performs an authenticated HTTP request against Market-Simulator.

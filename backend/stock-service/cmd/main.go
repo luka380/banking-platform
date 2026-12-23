@@ -125,8 +125,7 @@ func main() {
 		&model.OTCOfferRevision{},
 		// Per-bidder negotiation chains against parent OTCOffer listings.
 		// Many bidders can negotiate one listing in parallel; first to
-		// accept wins atomically (see plan
-		// docs/superpowers/plans/2026-05-16-otc-options-marketplace.md).
+		// accept wins atomically.
 		&model.OTCNegotiation{},
 		&model.OTCNegotiationRevision{},
 		&model.OptionContract{},
@@ -439,7 +438,7 @@ func main() {
 	// option premium is booked at exercise/expiry, not accept. Remove any
 	// accept-time buyer-premium rows still tied to ACTIVE contracts so they are
 	// not double-counted when those contracts resolve. Idempotent; no-op once
-	// clean. Spec docs/superpowers/specs/2026-06-04-options-premium-tax-design.md §6.
+	// clean.
 	if n, err := service.CleanupLegacyBuyerPremiumRows(db); err != nil {
 		log.Printf("WARN: legacy buyer-premium cleanup failed: %v", err)
 	} else if n > 0 {
@@ -550,7 +549,7 @@ func main() {
 				initialSource = newGeneratedSource()
 				log.Println("restored active stock source: generated")
 			case "simulator":
-				client := source.NewSimulatorClient(cfg.MarketSimulatorURL, cfg.BankName, settingRepo)
+				client := source.NewSimulatorClient(cfg.MarketSimulatorURL, cfg.BankName, settingRepo).WithAdminKey(cfg.MarketSimulatorAdminKey)
 				if err := client.EnsureRegistered(); err != nil {
 					log.Printf("WARN: simulator registration failed on boot, falling back to generated: %v", err)
 				} else {
@@ -1246,7 +1245,7 @@ func main() {
 						return ex.ID, nil
 					}), nil
 				case "simulator":
-					simClient := source.NewSimulatorClient(cfg.MarketSimulatorURL, cfg.BankName, settingRepo)
+					simClient := source.NewSimulatorClient(cfg.MarketSimulatorURL, cfg.BankName, settingRepo).WithAdminKey(cfg.MarketSimulatorAdminKey)
 					if err := simClient.EnsureRegistered(); err != nil {
 						return nil, fmt.Errorf("simulator registration: %w", err)
 					}

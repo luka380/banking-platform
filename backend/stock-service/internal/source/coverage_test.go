@@ -17,9 +17,9 @@ import (
 
 func TestSimulatorSource_FetchFutures_PicksLowestExchangeID(t *testing.T) {
 	server := newSimulatorTestServer(t, map[string]string{
-		"/api/banks/me":                      `{"data":{"id":1}}`,
-		"/api/market/futures?per_page=200":   `{"data":[{"id":1,"ticker":"CLJ26","name":"Crude Oil April 2026","contract_size":1000,"settlement_date":"2026-04-30T00:00:00Z"}]}`,
-		"/api/market/futures/CLJ26/listings": `{"data":[{"id":21,"exchange_id":7,"price":"82.50"},{"id":22,"exchange_id":3,"price":"82.55"}]}`,
+		"/api/banks/me":                    `{"data":{"id":1}}`,
+		"/api/market/futures?per_page=200": `{"data":[{"id":1,"ticker":"CLJ26","name":"Crude Oil April 2026","contract_size":1000,"settlement_date":"2026-04-30T00:00:00Z"}]}`,
+		"/api/market/listings?security_type=futures&page=1&per_page=500": `{"data":[{"ticker":"CLJ26","id":21,"exchange_id":7,"price":"82.50"},{"ticker":"CLJ26","id":22,"exchange_id":3,"price":"82.55"}]}`,
 	})
 	defer server.Close()
 
@@ -35,9 +35,9 @@ func TestSimulatorSource_FetchFutures_PicksLowestExchangeID(t *testing.T) {
 
 func TestSimulatorSource_FetchFutures_DefaultsContractSize(t *testing.T) {
 	server := newSimulatorTestServer(t, map[string]string{
-		"/api/banks/me":                      `{"data":{"id":1}}`,
-		"/api/market/futures?per_page=200":   `{"data":[{"id":1,"ticker":"GCJ26","name":"Gold","contract_size":0,"settlement_date":"2026-04-30T00:00:00Z"}]}`,
-		"/api/market/futures/GCJ26/listings": `{"data":[{"id":21,"exchange_id":7,"price":"2100.00"}]}`,
+		"/api/banks/me":                    `{"data":{"id":1}}`,
+		"/api/market/futures?per_page=200": `{"data":[{"id":1,"ticker":"GCJ26","name":"Gold","contract_size":0,"settlement_date":"2026-04-30T00:00:00Z"}]}`,
+		"/api/market/listings?security_type=futures&page=1&per_page=500": `{"data":[{"ticker":"GCJ26","id":21,"exchange_id":7,"price":"2100.00"}]}`,
 	})
 	defer server.Close()
 
@@ -52,7 +52,7 @@ func TestSimulatorSource_FetchFutures_SkipsWhenListingsEmpty(t *testing.T) {
 	server := newSimulatorTestServer(t, map[string]string{
 		"/api/banks/me":                    `{"data":{"id":1}}`,
 		"/api/market/futures?per_page=200": `{"data":[{"id":1,"ticker":"NQX","name":"NQX","contract_size":50,"settlement_date":"2026-04-30T00:00:00Z"}]}`,
-		"/api/market/futures/NQX/listings": `{"data":[]}`,
+		"/api/market/listings?security_type=futures&page=1&per_page=500": `{"data":[]}`,
 	})
 	defer server.Close()
 
@@ -64,9 +64,9 @@ func TestSimulatorSource_FetchFutures_SkipsWhenListingsEmpty(t *testing.T) {
 
 func TestSimulatorSource_FetchForex_PicksLowestExchangeID(t *testing.T) {
 	server := newSimulatorTestServer(t, map[string]string{
-		"/api/banks/me":                      `{"data":{"id":1}}`,
-		"/api/market/forex?per_page=200":     `{"data":[{"id":1,"ticker":"EUR/USD","base_currency":"EUR","quote_currency":"USD","rate":"1.085"}]}`,
-		"/api/market/forex/EUR/USD/listings": `{"data":[{"id":31,"exchange_id":9,"price":"1.0852"},{"id":32,"exchange_id":5,"price":"1.0851"}]}`,
+		"/api/banks/me":                  `{"data":{"id":1}}`,
+		"/api/market/forex?per_page=200": `{"data":[{"id":1,"ticker":"EUR/USD","base_currency":"EUR","quote_currency":"USD"}]}`,
+		"/api/market/listings?security_type=forex&page=1&per_page=500": `{"data":[{"ticker":"EUR/USD","id":31,"exchange_id":9,"price":"1.0852"},{"ticker":"EUR/USD","id":32,"exchange_id":5,"price":"1.0851"}]}`,
 	})
 	defer server.Close()
 
@@ -77,14 +77,14 @@ func TestSimulatorSource_FetchForex_PicksLowestExchangeID(t *testing.T) {
 	require.Equal(t, "EUR/USD", got[0].Forex.Ticker)
 	require.Equal(t, uint64(5), got[0].ExchangeID)
 	require.Equal(t, "1.0851", got[0].Price.String())
-	require.Equal(t, "1.085", got[0].Forex.ExchangeRate.String())
+	require.Equal(t, "1.0851", got[0].Forex.ExchangeRate.String(), "the simulator has the rate only as the listing price")
 }
 
 func TestSimulatorSource_FetchForex_SkipsWhenListingsEmpty(t *testing.T) {
 	server := newSimulatorTestServer(t, map[string]string{
-		"/api/banks/me":                      `{"data":{"id":1}}`,
-		"/api/market/forex?per_page=200":     `{"data":[{"id":1,"ticker":"USD/JPY","base_currency":"USD","quote_currency":"JPY","rate":"152.0"}]}`,
-		"/api/market/forex/USD/JPY/listings": `{"data":[]}`,
+		"/api/banks/me":                  `{"data":{"id":1}}`,
+		"/api/market/forex?per_page=200": `{"data":[{"id":1,"ticker":"USD/JPY","base_currency":"USD","quote_currency":"JPY"}]}`,
+		"/api/market/listings?security_type=forex&page=1&per_page=500": `{"data":[]}`,
 	})
 	defer server.Close()
 	s := newClientAndSource(t, server)

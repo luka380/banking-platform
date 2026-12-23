@@ -556,6 +556,8 @@ services:
       ALPACA_API_KEY: ${ALPACA_API_KEY:-}
       ALPACA_API_SECRET: ${ALPACA_API_SECRET:-}
       FINNHUB_API_KEY: ${FINNHUB_API_KEY:-}
+      MARKET_SIMULATOR_URL: ${MARKET_SIMULATOR_URL:-http://host.docker.internal:9090}
+      MARKET_SIMULATOR_ADMIN_KEY: ${MARKET_SIMULATOR_ADMIN_KEY:-}
       INFLUX_URL: http://influxdb:8086
       INFLUX_TOKEN: ${INFLUX_TOKEN:?run scripts/init-env.sh to create .env}
       INFLUX_ORG: exbanka
@@ -568,6 +570,8 @@ services:
       FUND_METRICS_MIN_MONTHLY_RETURNS: '2'
       INTERBANK_GRPC_ADDR: interbank-service:50062
       OWN_BANK_CODE: ${OWN_BANK_CODE:-111}
+    extra_hosts:
+    - host.docker.internal:host-gateway
     depends_on:
       stock-db:
         condition: service_healthy

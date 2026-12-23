@@ -76,6 +76,7 @@ type msStock struct {
 
 type msListing struct {
 	ID         uint64 `json:"id"`
+	Ticker     string `json:"ticker"`
 	ExchangeID uint64 `json:"exchange_id"`
 	Price      string `json:"price"`
 }
@@ -93,7 +94,6 @@ type msForex struct {
 	Ticker        string `json:"ticker"`
 	BaseCurrency  string `json:"base_currency"`
 	QuoteCurrency string `json:"quote_currency"`
-	Rate          string `json:"rate"`
 }
 
 type msOption struct {
@@ -118,6 +118,34 @@ func pickLowestExchangeID(listings []msListing) (msListing, bool) {
 		return listings[i].ExchangeID < listings[j].ExchangeID
 	})
 	return listings[0], true
+}
+
+// listingsPerPage is the most rows the simulator returns for one request.
+const listingsPerPage = 500
+
+// fetchListings returns all listings of one security type, grouped by ticker.
+// Asking for them together keeps the 3-second price refresh far below the
+// simulator's request limit, which one request per security would exceed.
+func (s *SimulatorSource) fetchListings(ctx context.Context, securityType string) (map[string][]msListing, error) {
+	byTicker := make(map[string][]msListing)
+	for page := 1; ; page++ {
+		var parsed struct {
+			Data       []msListing `json:"data"`
+			Pagination struct {
+				Total int `json:"total"`
+			} `json:"pagination"`
+		}
+		path := fmt.Sprintf("/api/market/listings?security_type=%s&page=%d&per_page=%d", securityType, page, listingsPerPage)
+		if err := s.getJSON(ctx, path, &parsed); err != nil {
+			return nil, err
+		}
+		for _, l := range parsed.Data {
+			byTicker[l.Ticker] = append(byTicker[l.Ticker], l)
+		}
+		if len(parsed.Data) == 0 || page*listingsPerPage >= parsed.Pagination.Total {
+			return byTicker, nil
+		}
+	}
 }
 
 // --- Source interface implementation ---
@@ -158,17 +186,14 @@ func (s *SimulatorSource) FetchStocks(ctx context.Context) ([]StockWithListing, 
 	if err := s.getJSON(ctx, "/api/market/stocks?per_page=200", &parsed); err != nil {
 		return nil, err
 	}
+	listings, err := s.fetchListings(ctx, "stock")
+	if err != nil {
+		return nil, err
+	}
 
 	out := make([]StockWithListing, 0, len(parsed.Data))
 	for _, st := range parsed.Data {
-		var listingsResp struct {
-			Data []msListing `json:"data"`
-		}
-		if err := s.getJSON(ctx, "/api/market/stocks/"+st.Ticker+"/listings", &listingsResp); err != nil {
-			// Skip stocks we can't resolve a listing for.
-			continue
-		}
-		chosen, ok := pickLowestExchangeID(listingsResp.Data)
+		chosen, ok := pickLowestExchangeID(listings[st.Ticker])
 		if !ok {
 			continue
 		}
@@ -206,16 +231,14 @@ func (s *SimulatorSource) FetchFutures(ctx context.Context) ([]FuturesWithListin
 	if err := s.getJSON(ctx, "/api/market/futures?per_page=200", &parsed); err != nil {
 		return nil, err
 	}
+	listings, err := s.fetchListings(ctx, "futures")
+	if err != nil {
+		return nil, err
+	}
 
 	out := make([]FuturesWithListing, 0, len(parsed.Data))
 	for _, f := range parsed.Data {
-		var listingsResp struct {
-			Data []msListing `json:"data"`
-		}
-		if err := s.getJSON(ctx, "/api/market/futures/"+f.Ticker+"/listings", &listingsResp); err != nil {
-			continue
-		}
-		chosen, ok := pickLowestExchangeID(listingsResp.Data)
+		chosen, ok := pickLowestExchangeID(listings[f.Ticker])
 		if !ok {
 			continue
 		}
@@ -257,21 +280,18 @@ func (s *SimulatorSource) FetchForex(ctx context.Context) ([]ForexWithListing, e
 	if err := s.getJSON(ctx, "/api/market/forex?per_page=200", &parsed); err != nil {
 		return nil, err
 	}
+	listings, err := s.fetchListings(ctx, "forex")
+	if err != nil {
+		return nil, err
+	}
 
 	out := make([]ForexWithListing, 0, len(parsed.Data))
 	for _, fx := range parsed.Data {
-		var listingsResp struct {
-			Data []msListing `json:"data"`
-		}
-		if err := s.getJSON(ctx, "/api/market/forex/"+fx.Ticker+"/listings", &listingsResp); err != nil {
-			continue
-		}
-		chosen, ok := pickLowestExchangeID(listingsResp.Data)
+		chosen, ok := pickLowestExchangeID(listings[fx.Ticker])
 		if !ok {
 			continue
 		}
 		price := parseDec(chosen.Price)
-		rate := parseDec(fx.Rate)
 
 		out = append(out, ForexWithListing{
 			Forex: model.ForexPair{
@@ -279,7 +299,7 @@ func (s *SimulatorSource) FetchForex(ctx context.Context) ([]ForexWithListing, e
 				Name:          fx.BaseCurrency + "/" + fx.QuoteCurrency,
 				BaseCurrency:  fx.BaseCurrency,
 				QuoteCurrency: fx.QuoteCurrency,
-				ExchangeRate:  rate,
+				ExchangeRate:  price,
 				Liquidity:     "medium",
 				High:          price,
 				Low:           price,

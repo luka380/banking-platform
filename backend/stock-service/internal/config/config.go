@@ -34,8 +34,9 @@ type Config struct {
 	RedisAddr       string
 	MetricsPort     string
 	// Market simulator
-	MarketSimulatorURL string
-	BankName           string
+	MarketSimulatorURL      string
+	MarketSimulatorAdminKey string // needed to register at the simulator; never log it
+	BankName                string
 	// InfluxDB (time-series)
 	InfluxURL    string
 	InfluxToken  string
@@ -95,7 +96,8 @@ func Load() *Config {
 		FinnhubAPIKey:                  getEnv("FINNHUB_API_KEY", ""),
 		RedisAddr:                      getEnv("REDIS_ADDR", "localhost:6379"),
 		MetricsPort:                    getEnv("METRICS_PORT", "9110"),
-		MarketSimulatorURL:             getEnv("MARKET_SIMULATOR_URL", "http://localhost:8090"),
+		MarketSimulatorURL:             getEnv("MARKET_SIMULATOR_URL", "http://localhost:9090"),
+		MarketSimulatorAdminKey:        getEnv("MARKET_SIMULATOR_ADMIN_KEY", ""),
 		BankName:                       getEnv("BANK_NAME", "ExBanka"),
 		InfluxURL:                      getEnv("INFLUX_URL", ""),
 		InfluxToken:                    getEnv("INFLUX_TOKEN", ""),

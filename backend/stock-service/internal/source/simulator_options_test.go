@@ -39,10 +39,10 @@ func TestSimulatorSource_FetchOptionsByTicker_NoCacheReturnsNil(t *testing.T) {
 // cache via FetchStocks then exercises FetchOptions.
 func TestSimulatorSource_FetchOptions_AfterFetchStocks(t *testing.T) {
 	server := newSimulatorTestServer(t, map[string]string{
-		"/api/banks/me":                                `{"data":{"id":1}}`,
-		"/api/market/stocks?per_page=200":              `{"data":[{"id":42,"ticker":"AAPL","name":"Apple"}]}`,
-		"/api/market/stocks/AAPL/listings":             `{"data":[{"id":10,"exchange_id":2,"price":"150.00"}]}`,
-		"/api/market/options?stock_id=42&per_page=200": `{"data":[]}`,
+		"/api/banks/me":                   `{"data":{"id":1}}`,
+		"/api/market/stocks?per_page=200": `{"data":[{"id":42,"ticker":"AAPL","name":"Apple"}]}`,
+		"/api/market/listings?security_type=stock&page=1&per_page=500": `{"data":[{"ticker":"AAPL","id":10,"exchange_id":2,"price":"150.00"}]}`,
+		"/api/market/options?stock_id=42&per_page=200":                 `{"data":[]}`,
 	})
 	defer server.Close()
 	s := newClientAndSource(t, server)

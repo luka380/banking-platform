@@ -82,6 +82,7 @@ any of them is missing. `.env` is ignored by git; keep it that way.
 | `JWT_EC_PRIVATE_KEY`, `JWT_EC_KID` | in production | Signs access tokens; without it, logins end on restart |
 | `SMTP_*` | for email | Outgoing mail server and account |
 | `ALPHAVANTAGE_API_KEY`, `EODHD_API_KEY`, `FINNHUB_API_KEY`, `ALPACA_API_*` | for live prices | Market data providers |
+| `MARKET_SIMULATOR_URL`, `MARKET_SIMULATOR_ADMIN_KEY` | for the `simulator` stock source | Address of the market simulator and its `ADMIN_API_KEY`, needed to register this bank there |
 | `OWN_BANK_CODE`, `OWN_BANK_NAME`, `OWN_BANK_DISPLAY_NAME` | no | This bank's identity towards other banks |
 
 To create a signing key:
