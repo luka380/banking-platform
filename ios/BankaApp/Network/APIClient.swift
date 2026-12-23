@@ -147,7 +147,29 @@ actor APIClient {
 
     // MARK: - Token refresh
 
+    /// A refresh token works once, while several requests can find out at the same
+    /// time that the access token has expired. All callers with the same refresh
+    /// token therefore share one request and its result.
+    private var refresh: (token: String, task: Task<MobileRefreshResponse, Error>)?
+
     func refreshTokens(
+        refreshToken: String,
+        deviceId: String
+    ) async throws -> MobileRefreshResponse {
+        if let refresh, refresh.token == refreshToken {
+            return try await refresh.task.value
+        }
+        let task = Task { try await requestNewTokens(refreshToken: refreshToken, deviceId: deviceId) }
+        refresh = (refreshToken, task)
+        do {
+            return try await task.value
+        } catch {
+            refresh = nil
+            throw error
+        }
+    }
+
+    private func requestNewTokens(
         refreshToken: String,
         deviceId: String
     ) async throws -> MobileRefreshResponse {
