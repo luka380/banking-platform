@@ -36,8 +36,9 @@ type TransferRepo interface {
 	GetByIdempotencyKey(key string) (*model.Transfer, error)
 	// Transition changes the status only if it still is from, and reports whether it did.
 	Transition(id uint64, from, to, reason string) (bool, error)
-	UpdateStatus(id uint64, status string) error
-	UpdateStatusWithReason(id uint64, status, reason string) error
+	// ListInterrupted and Reclaim find and take over executions that were cut off.
+	ListInterrupted(before time.Time, limit int) ([]model.Transfer, error)
+	Reclaim(id uint64, before time.Time) (bool, error)
 	ListByAccountNumbers(accountNumbers []string, page, pageSize int) ([]model.Transfer, int64, error)
 }
 
@@ -261,7 +262,6 @@ func (s *TransferService) ExecuteTransfer(ctx context.Context, transferID uint64
 	}
 	transfer.Status = "processing"
 
-	convertedAmount := transfer.FinalAmount
 	totalDebit := transfer.InitialAmount.Add(transfer.Commission)
 
 	// Re-check spending limits at execution time
@@ -282,23 +282,49 @@ func (s *TransferService) ExecuteTransfer(ctx context.Context, transferID uint64
 			if !dailyLimit.IsZero() && dailySpending.Add(totalDebit).GreaterThan(dailyLimit) {
 				reason := fmt.Sprintf("limit_exceeded: daily spending limit would be exceeded on account %s: current daily spending %s, attempted %s, daily limit %s",
 					transfer.FromAccountNumber, dailySpending.StringFixed(4), totalDebit.StringFixed(4), dailyLimit.StringFixed(4))
-				_ = s.transferRepo.UpdateStatusWithReason(transfer.ID, "failed", reason)
-				transfer.FailureReason = reason
-				s.publishTransferFailed(ctx, transfer, reason)
-				s.publishTransferFailedNotification(ctx, transfer)
-				return errors.New(reason)
+				return s.fail(ctx, transfer, errors.New(reason))
 			}
 			if !monthlyLimit.IsZero() && monthlySpending.Add(totalDebit).GreaterThan(monthlyLimit) {
 				reason := fmt.Sprintf("limit_exceeded: monthly spending limit would be exceeded on account %s: current monthly spending %s, attempted %s, monthly limit %s",
 					transfer.FromAccountNumber, monthlySpending.StringFixed(4), totalDebit.StringFixed(4), monthlyLimit.StringFixed(4))
-				_ = s.transferRepo.UpdateStatusWithReason(transfer.ID, "failed", reason)
-				transfer.FailureReason = reason
-				s.publishTransferFailed(ctx, transfer, reason)
-				s.publishTransferFailedNotification(ctx, transfer)
-				return errors.New(reason)
+				return s.fail(ctx, transfer, errors.New(reason))
 			}
 		}
 	}
+
+	if err := s.settle(ctx, transfer); err != nil {
+		if errors.Is(err, sharedsaga.ErrInterrupted) {
+			log.Printf("transfer %d: %v, will try again", transfer.ID, err)
+			return notFinished(err)
+		}
+		return err
+	}
+	TransactionProcessingDuration.WithLabelValues("transfer").Observe(time.Since(start).Seconds())
+	return nil
+}
+
+// fail marks the transfer as failed, tells the client and returns the reason.
+func (s *TransferService) fail(ctx context.Context, transfer *model.Transfer, reason error) error {
+	won, err := s.transferRepo.Transition(transfer.ID, "processing", "failed", reason.Error())
+	if err != nil {
+		return fmt.Errorf("%w: mark transfer %d as failed: %w", sharedsaga.ErrInterrupted, transfer.ID, err)
+	}
+	if won {
+		transfer.Status, transfer.FailureReason = "failed", reason.Error()
+		s.publishTransferFailed(ctx, transfer, transfer.FailureReason)
+		s.publishTransferFailedNotification(ctx, transfer)
+	}
+	return reason
+}
+
+// settle moves the money of a transfer that is marked as processing, and sets its
+// final status. After sharedsaga.ErrInterrupted the result is open and
+// FinishInterrupted calls it again.
+func (s *TransferService) settle(ctx context.Context, transfer *model.Transfer) error {
+	ctx, cancel := executionContext(ctx)
+	defer cancel()
+	convertedAmount := transfer.FinalAmount
+	totalDebit := transfer.InitialAmount.Add(transfer.Commission)
 
 	isCrossCurrency := transfer.FromCurrency != transfer.ToCurrency &&
 		transfer.FromCurrency != "" && transfer.ToCurrency != ""
@@ -313,11 +339,7 @@ func (s *TransferService) ExecuteTransfer(ctx context.Context, transferID uint64
 
 		if s.accountClient == nil || s.bankAccountClient == nil {
 			reason := "cross-currency transfer requires both accountClient and bankAccountClient"
-			_ = s.transferRepo.UpdateStatusWithReason(transfer.ID, "failed", reason)
-			transfer.FailureReason = reason
-			s.publishTransferFailed(ctx, transfer, reason)
-			s.publishTransferFailedNotification(ctx, transfer)
-			return errors.New(reason)
+			return s.fail(ctx, transfer, errors.New(reason))
 		}
 
 		steps, err := conversionSteps(ctx, s.accountClient, s.bankAccountClient, s.retryConfig, conversion{
@@ -326,20 +348,17 @@ func (s *TransferService) ExecuteTransfer(ctx context.Context, transferID uint64
 			to: transfer.ToAccountNumber, toCurrency: transfer.ToCurrency, received: convertedAmount,
 		})
 		if err != nil {
-			reason := err.Error()
-			_ = s.transferRepo.UpdateStatusWithReason(transfer.ID, "failed", reason)
-			transfer.FailureReason = reason
-			s.publishTransferFailed(ctx, transfer, reason)
-			s.publishTransferFailedNotification(ctx, transfer)
-			return errors.New(reason)
+			if sagaStarted(s.sagaRepo, "transfer", transfer.ID) {
+				return fmt.Errorf("%w: %w", sharedsaga.ErrInterrupted, err)
+			}
+			return s.fail(ctx, transfer, err)
 		}
 		if err := executeWithSaga(ctx, s.sagaRepo, s.accountClient, s.retryConfig, transfer.ID, "transfer", steps); err != nil {
-			reason := fmt.Sprintf("cross-currency transfer execution failed: %v", err)
-			_ = s.transferRepo.UpdateStatusWithReason(transfer.ID, "failed", reason)
-			transfer.FailureReason = reason
-			s.publishTransferFailed(ctx, transfer, reason)
-			s.publishTransferFailedNotification(ctx, transfer)
-			return err
+			if errors.Is(err, sharedsaga.ErrInterrupted) {
+				return err
+			}
+			reason := fmt.Errorf("cross-currency transfer execution failed: %w", err)
+			return s.fail(ctx, transfer, reason)
 		}
 
 	} else {
@@ -377,27 +396,26 @@ func (s *TransferService) ExecuteTransfer(ctx context.Context, transferID uint64
 				},
 			}
 			if err := executeWithSaga(ctx, s.sagaRepo, s.accountClient, s.retryConfig, transfer.ID, "transfer", steps); err != nil {
-				reason := fmt.Sprintf("same-currency transfer execution failed: %v", err)
-				_ = s.transferRepo.UpdateStatusWithReason(transfer.ID, "failed", reason)
-				transfer.FailureReason = reason
-				s.publishTransferFailed(ctx, transfer, reason)
-				s.publishTransferFailedNotification(ctx, transfer)
-				return err
+				if errors.Is(err, sharedsaga.ErrInterrupted) {
+					return err
+				}
+				reason := fmt.Errorf("same-currency transfer execution failed: %w", err)
+				return s.fail(ctx, transfer, reason)
 			}
 		}
 	}
 
-	// Mark transfer completed
-	now := time.Now()
-	transfer.CompletedAt = &now
-	if err := s.transferRepo.UpdateStatus(transfer.ID, "completed"); err != nil {
-		return err
+	won, err := s.transferRepo.Transition(transfer.ID, "processing", "completed", "")
+	if err != nil {
+		return fmt.Errorf("%w: mark transfer %d as completed: %w", sharedsaga.ErrInterrupted, transfer.ID, err)
 	}
 	transfer.Status = "completed"
+	if !won {
+		return nil // another attempt has told everybody
+	}
 
 	TransactionTotal.WithLabelValues("transfer", "completed").Inc()
 	TransactionAmountRSDSum.WithLabelValues("transfer").Add(transfer.FinalAmount.InexactFloat64())
-	TransactionProcessingDuration.WithLabelValues("transfer").Observe(time.Since(start).Seconds())
 
 	// Publish general notification for the account owner (best-effort, after DB commit)
 	s.publishTransferNotification(ctx, transfer)
@@ -534,19 +552,18 @@ func (s *TransferService) runRecoveryTick(ctx context.Context) {
 	for _, comp := range pending {
 		comp := comp
 		retryErr := shared.Retry(ctx, s.retryConfig, func() error {
-			// Per-compensation-row stable key — repeated retries collapse
-			// through the cache, and the account-side ledger
-			// idempotency_key index keeps double-execution out.
-			compKey := fmt.Sprintf("compensate-%d", comp.ID)
 			_, e := s.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
 				AccountNumber:   comp.AccountNumber,
 				Amount:          comp.Amount.StringFixed(4),
 				UpdateAvailable: true,
-				IdempotencyKey:  compKey,
+				IdempotencyKey:  compensationKey(comp.SagaID, comp.StepName),
 			})
 			return e
 		})
-		if retryErr != nil {
+		if retryErr != nil && sagaUncertain(retryErr) {
+			// account-service is away; that is no reason to give up on the money.
+			log.Printf("saga recovery: compensation %d for account %s: %v", comp.ID, comp.AccountNumber, retryErr)
+		} else if retryErr != nil {
 			if incErr := s.sagaRepo.IncrementRetryCount(comp.ID); incErr != nil {
 				log.Printf("saga recovery: failed to increment retry count for comp %d: %v — skipping dead-letter check", comp.ID, incErr)
 				continue

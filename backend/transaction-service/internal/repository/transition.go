@@ -28,3 +28,17 @@ func transition(db *gorm.DB, table any, id uint64, from, to, reason string) (boo
 	res := db.Model(table).Where("id = ? AND status = ?", id, from).UpdateColumns(changes)
 	return res.RowsAffected == 1, res.Error
 }
+
+// interrupted finds the payments or transfers that are being executed since before
+// the given time.
+func interrupted(db *gorm.DB, before time.Time) *gorm.DB {
+	return db.Where("status = ? AND (started_at IS NULL OR started_at < ?)", "processing", before)
+}
+
+// reclaim takes over the execution of an interrupted payment or transfer. Of several
+// callers only one succeeds, until started_at is that old again.
+func reclaim(db *gorm.DB, table any, id uint64, before time.Time) (bool, error) {
+	res := interrupted(db.Model(table), before).Where("id = ?", id).
+		UpdateColumns(map[string]any{"started_at": time.Now().UTC(), "version": gorm.Expr("version + 1")})
+	return res.RowsAffected == 1, res.Error
+}

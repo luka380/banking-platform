@@ -27,8 +27,9 @@ type PaymentRepo interface {
 	GetByIdempotencyKey(key string) (*model.Payment, error)
 	// Transition changes the status only if it still is from, and reports whether it did.
 	Transition(id uint64, from, to, reason string) (bool, error)
-	UpdateStatus(id uint64, status string) error
-	UpdateStatusWithReason(id uint64, status, reason string) error
+	// ListInterrupted and Reclaim find and take over executions that were cut off.
+	ListInterrupted(before time.Time, limit int) ([]model.Payment, error)
+	Reclaim(id uint64, before time.Time) (bool, error)
 	// ListProcessingPeer returns payments to other banks without a final status.
 	ListProcessingPeer(limit int) ([]model.Payment, error)
 	ListByAccount(accountNumber, dateFrom, dateTo, statusFilter string, amountMin, amountMax float64, page, pageSize int) ([]model.Payment, int64, error)
@@ -294,11 +295,6 @@ func (s *PaymentService) ExecutePayment(ctx context.Context, paymentID uint64) e
 	if payment.PeerTransactionID != "" {
 		return s.executePeer(ctx, payment)
 	}
-
-	currency := payment.CurrencyCode
-	if currency == "" {
-		currency = "RSD"
-	}
 	totalDebit := payment.FinalAmount
 
 	// Re-check spending limits at execution time
@@ -319,26 +315,61 @@ func (s *PaymentService) ExecutePayment(ctx context.Context, paymentID uint64) e
 			if !dailyLimit.IsZero() && dailySpending.Add(totalDebit).GreaterThan(dailyLimit) {
 				reason := fmt.Sprintf("limit_exceeded: daily spending limit would be exceeded on account %s: current daily spending %s, attempted %s, daily limit %s",
 					payment.FromAccountNumber, dailySpending.StringFixed(4), totalDebit.StringFixed(4), dailyLimit.StringFixed(4))
-				_ = s.paymentRepo.UpdateStatusWithReason(payment.ID, "failed", reason)
-				s.publishPaymentFailed(ctx, payment, reason)
-				return errors.New(reason)
+				return s.fail(ctx, payment, errors.New(reason))
 			}
 			if !monthlyLimit.IsZero() && monthlySpending.Add(totalDebit).GreaterThan(monthlyLimit) {
 				reason := fmt.Sprintf("limit_exceeded: monthly spending limit would be exceeded on account %s: current monthly spending %s, attempted %s, monthly limit %s",
 					payment.FromAccountNumber, monthlySpending.StringFixed(4), totalDebit.StringFixed(4), monthlyLimit.StringFixed(4))
-				_ = s.paymentRepo.UpdateStatusWithReason(payment.ID, "failed", reason)
-				s.publishPaymentFailed(ctx, payment, reason)
-				return errors.New(reason)
+				return s.fail(ctx, payment, errors.New(reason))
 			}
 		}
 	}
 
-	fail := func(reason string) {
-		_ = s.paymentRepo.UpdateStatusWithReason(payment.ID, "failed", reason)
-		payment.FailureReason = reason
-		s.publishPaymentFailed(ctx, payment, reason)
+	if err := s.settle(ctx, payment); err != nil {
+		if errors.Is(err, sharedsaga.ErrInterrupted) {
+			log.Printf("payment %d: %v, will try again", payment.ID, err)
+			return notFinished(err)
+		}
+		return err
+	}
+	TransactionProcessingDuration.WithLabelValues("payment").Observe(time.Since(start).Seconds())
+	return nil
+}
+
+// fail marks the payment as failed, tells the client and returns the reason.
+func (s *PaymentService) fail(ctx context.Context, payment *model.Payment, reason error) error {
+	won, err := s.paymentRepo.Transition(payment.ID, "processing", "failed", reason.Error())
+	if err != nil {
+		return fmt.Errorf("%w: mark payment %d as failed: %w", sharedsaga.ErrInterrupted, payment.ID, err)
+	}
+	if won {
+		payment.Status, payment.FailureReason = "failed", reason.Error()
+		s.publishPaymentFailed(ctx, payment, payment.FailureReason)
 		s.publishPaymentFailedNotification(ctx, payment)
 	}
+	return reason
+}
+
+// failUnlessStarted is fail for a problem from before the first step. When an earlier
+// attempt has already moved money, that has to be finished first.
+func (s *PaymentService) failUnlessStarted(ctx context.Context, payment *model.Payment, reason error) error {
+	if sagaStarted(s.sagaRepo, "payment", payment.ID) {
+		return fmt.Errorf("%w: %w", sharedsaga.ErrInterrupted, reason)
+	}
+	return s.fail(ctx, payment, reason)
+}
+
+// settle moves the money of a payment inside the bank that is marked as processing,
+// and sets its final status. After sharedsaga.ErrInterrupted the result is open and
+// FinishInterrupted calls it again.
+func (s *PaymentService) settle(ctx context.Context, payment *model.Payment) error {
+	ctx, cancel := executionContext(ctx)
+	defer cancel()
+	currency := payment.CurrencyCode
+	if currency == "" {
+		currency = "RSD"
+	}
+	totalDebit := payment.FinalAmount
 
 	// Debit sender, credit recipient, and (when commission applies) credit bank — all
 	// as saga-logged steps so compensation is automatic if any step fails.
@@ -389,16 +420,13 @@ func (s *PaymentService) ExecutePayment(ctx context.Context, paymentID uint64) e
 				})
 			}
 			if err != nil {
-				fail(err.Error())
-				return fmt.Errorf("payment %d: %w", payment.ID, err)
+				return s.failUnlessStarted(ctx, payment, fmt.Errorf("payment %d: %w", payment.ID, err))
 			}
 		} else if s.bankRSDAccount != "" && payment.Commission.IsPositive() {
 			commAmt := payment.Commission
 			bankAcct, err := s.commissionAccount(ctx, currency)
 			if err != nil {
-				reason := fmt.Sprintf("no bank account for the %s commission: %v", currency, err)
-				fail(reason)
-				return errors.New(reason)
+				return s.failUnlessStarted(ctx, payment, fmt.Errorf("no bank account for the %s commission: %w", currency, err))
 			}
 			steps = append(steps, sagaStep{
 				name:          sharedsaga.StepCreditBankCommission,
@@ -418,25 +446,25 @@ func (s *PaymentService) ExecutePayment(ctx context.Context, paymentID uint64) e
 			})
 		}
 		if err := executeWithSaga(ctx, s.sagaRepo, s.accountClient, s.retryConfig, payment.ID, "payment", steps); err != nil {
-			reason := fmt.Sprintf("payment execution failed for %s → %s amount %s %s: %v",
-				payment.FromAccountNumber, payment.ToAccountNumber, totalDebit.StringFixed(4), currency, err)
-			fail(reason)
-			return fmt.Errorf("payment %d execution failed: %w", payment.ID, err)
+			if errors.Is(err, sharedsaga.ErrInterrupted) {
+				return err
+			}
+			return s.fail(ctx, payment, fmt.Errorf("payment execution failed for %s → %s amount %s %s: %w",
+				payment.FromAccountNumber, payment.ToAccountNumber, totalDebit.StringFixed(4), currency, err))
 		}
 	}
 
-	// Mark payment completed
-	now := time.Now()
-	payment.CompletedAt = &now
-	if err := s.paymentRepo.UpdateStatus(payment.ID, "completed"); err != nil {
-		return fmt.Errorf("failed to mark payment %d as completed (from %s to %s): %w",
-			payment.ID, payment.FromAccountNumber, payment.ToAccountNumber, err)
+	won, err := s.paymentRepo.Transition(payment.ID, "processing", "completed", "")
+	if err != nil {
+		return fmt.Errorf("%w: mark payment %d as completed: %w", sharedsaga.ErrInterrupted, payment.ID, err)
 	}
 	payment.Status = "completed"
+	if !won {
+		return nil // another attempt has told everybody
+	}
 
 	TransactionTotal.WithLabelValues("payment", "completed").Inc()
 	TransactionAmountRSDSum.WithLabelValues("payment").Add(payment.FinalAmount.InexactFloat64())
-	TransactionProcessingDuration.WithLabelValues("payment").Observe(time.Since(start).Seconds())
 
 	// Publish general notifications for sender and receiver (best-effort, after DB commit)
 	s.publishPaymentNotifications(ctx, payment)

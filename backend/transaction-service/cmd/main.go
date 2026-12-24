@@ -193,6 +193,12 @@ func main() {
 	transferSvc := service.NewTransferService(transferRepo, exchangeClient, accountClient, bankClient, feeSvc, producer, sagaLogRepo).
 		WithCronRegistry(cronRegistry)
 	transferSvc.StartCompensationRecovery(ctx)
+	for name, finish := range map[string]func(context.Context) error{
+		"interrupted-payments":  paymentSvc.FinishInterrupted,
+		"interrupted-transfers": transferSvc.FinishInterrupted,
+	} {
+		shared.RunScheduled(ctx, shared.ScheduledJob{Name: name, Interval: 15 * time.Second, OnTick: finish, RunOnStart: true})
+	}
 	recipientSvc := service.NewPaymentRecipientService(recipientRepo)
 
 	verificationFailed := consumer.NewVerificationFailedConsumer(cfg.KafkaBrokers, paymentSvc, transferSvc)

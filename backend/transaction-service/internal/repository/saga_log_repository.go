@@ -151,3 +151,19 @@ func (r *SagaLogRepository) SetErrorMessage(id uint64, errMsg string) error {
 	return r.db.Model(&model.SagaLog{}).Where("id = ?", id).
 		Update("error_message", errMsg).Error
 }
+
+// ListByTransaction returns the steps recorded for one payment or transfer, oldest first.
+func (r *SagaLogRepository) ListByTransaction(txType string, id uint64) ([]model.SagaLog, error) {
+	var rows []model.SagaLog
+	err := r.db.Where("transaction_type = ? AND transaction_id = ?", txType, id).Order("id").Find(&rows).Error
+	return rows, err
+}
+
+// HasOpenCompensation reports whether an undo step of the payment or transfer still
+// has to be repeated.
+func (r *SagaLogRepository) HasOpenCompensation(txType string, id uint64) (bool, error) {
+	var n int64
+	err := r.db.Model(&model.SagaLog{}).
+		Where("transaction_type = ? AND transaction_id = ? AND status = ?", txType, id, "compensating").Count(&n).Error
+	return n > 0, err
+}

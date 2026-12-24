@@ -76,7 +76,7 @@ type takenRepo struct {
 }
 
 func (r takenRepo) Transition(id uint64, _, _, _ string) (bool, error) {
-	_ = r.UpdateStatus(id, r.result)
+	_, _ = r.mockPaymentRepo.Transition(id, "pending_verification", r.result, "")
 	return false, nil
 }
 

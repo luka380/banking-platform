@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	accountpb "github.com/exbanka/contract/accountpb"
 	kafkamsg "github.com/exbanka/contract/kafka"
@@ -57,19 +60,10 @@ func (r *mockTransferRepo) Transition(id uint64, from, to, reason string) (bool,
 	t.Status, t.FailureReason = to, reason
 	return true, nil
 }
-func (r *mockTransferRepo) UpdateStatus(id uint64, status string) error {
-	if t, ok := r.transfers[id]; ok {
-		t.Status = status
-	}
-	return nil
+func (r *mockTransferRepo) ListInterrupted(time.Time, int) ([]model.Transfer, error) {
+	return nil, nil
 }
-func (r *mockTransferRepo) UpdateStatusWithReason(id uint64, status, reason string) error {
-	if t, ok := r.transfers[id]; ok {
-		t.Status = status
-		t.FailureReason = reason
-	}
-	return nil
-}
+func (r *mockTransferRepo) Reclaim(uint64, time.Time) (bool, error) { return false, nil }
 func (r *mockTransferRepo) ListByAccountNumbers(_ []string, _, _ int) ([]model.Transfer, int64, error) {
 	return nil, 0, nil
 }
@@ -82,6 +76,7 @@ type balanceCall struct {
 }
 
 type mockAccountClientForTransfer struct {
+	accountpb.AccountServiceClient
 	calls             []balanceCall
 	failOnCall        int // 0 = never fail; N = fail on the Nth UpdateBalance call
 	callCount         int
@@ -94,7 +89,7 @@ func (m *mockAccountClientForTransfer) UpdateBalance(_ context.Context, req *acc
 	m.callCount++
 	m.calls = append(m.calls, balanceCall{req.AccountNumber, req.Amount})
 	if m.failOnCall > 0 && m.callCount == m.failOnCall {
-		return nil, errors.New("simulated UpdateBalance failure")
+		return nil, status.Error(codes.FailedPrecondition, "simulated UpdateBalance failure")
 	}
 	return &accountpb.AccountResponse{}, nil
 }

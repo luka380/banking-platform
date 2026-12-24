@@ -2,14 +2,18 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/shopspring/decimal"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	accountpb "github.com/exbanka/contract/accountpb"
 	shared "github.com/exbanka/contract/shared"
 	sharedsaga "github.com/exbanka/contract/shared/saga"
+	"github.com/exbanka/transaction-service/internal/model"
 	"github.com/exbanka/transaction-service/internal/repository"
 	tsaga "github.com/exbanka/transaction-service/internal/saga"
 )
@@ -25,14 +29,33 @@ type sagaStep struct {
 	execute       func(ctx context.Context) error
 }
 
-// executeWithSaga executes each step in order using the shared saga runner,
-// recording progress through the per-service Recorder adapter and rolling
-// back via accountClient.UpdateBalance on the negated amount when a later
-// step fails. Compensation entries that fail to execute are left in
-// "compensating" status for the recovery loop to retry.
+// sagaUncertain reports whether account-service may have done the work although it
+// answered with this error. Only an error that names a rule or a wrong request is a
+// clear no.
+func sagaUncertain(err error) bool {
+	switch status.Code(err) {
+	case codes.InvalidArgument, codes.NotFound, codes.AlreadyExists, codes.PermissionDenied,
+		codes.Unauthenticated, codes.FailedPrecondition, codes.ResourceExhausted, codes.OutOfRange, codes.Unimplemented:
+		return false
+	}
+	return true
+}
+
+// compensationKey is the idempotency key for undoing a step. The saga and the recovery
+// loop use the same one, so a step is never undone twice.
+func compensationKey(sagaID, step string) string {
+	return sharedsaga.IdempotencyKey(sagaID, sharedsaga.StepKind(step)) + ":compensate"
+}
+
+// executeWithSaga runs the balance changes of one payment or transfer. Every step is
+// written to the saga log, and when one is refused the earlier ones are undone.
 //
-// sagaRepo may be nil; if so, saga logging is skipped (tests that don't
-// inject a repo still get the correct compensation behaviour).
+// It can be called again for the same transaction after a crash: finished steps are
+// not repeated, and an undo that had started is completed. sharedsaga.ErrInterrupted
+// means that the result is not known yet and it must be called again. Any other error
+// means that the transaction failed and the money is back.
+//
+// sagaRepo is nil only in tests.
 func executeWithSaga(
 	ctx context.Context,
 	sagaRepo *repository.SagaLogRepository,
@@ -45,18 +68,34 @@ func executeWithSaga(
 	sagaID := fmt.Sprintf("%s-%d-%d", txType, transactionID, time.Now().UnixNano())
 
 	var recorder sharedsaga.Recorder = sharedsaga.NoopRecorder{}
+	var history sagaHistory
 	if sagaRepo != nil {
 		recorder = tsaga.NewRecorder(sagaRepo)
+		rows, err := sagaRepo.ListByTransaction(txType, transactionID)
+		if err != nil {
+			return fmt.Errorf("%w: read saga log: %w", sharedsaga.ErrInterrupted, err)
+		}
+		history = readSagaHistory(rows)
+		if history.sagaID != "" {
+			sagaID = history.sagaID
+		}
+	}
+	if history.failure != "" {
+		steps = history.toUndo(steps)
 	}
 
 	state := sharedsaga.NewState()
 	state.Set("transaction_id", transactionID)
 	state.Set("transaction_type", txType)
 
-	sg := sharedsaga.NewSagaWithID(sagaID, recorder)
+	sg := sharedsaga.NewSagaWithID(sagaID, recorder).WithInterrupt(sagaUncertain)
 
 	for _, step := range steps {
 		step := step
+		// A conversion may choose another account of the bank the second time.
+		if account, ok := history.accounts[string(step.name)]; ok {
+			step.accountNumber = account
+		}
 		// Pre-populate per-step audit metadata so the recorder can persist
 		// the right account/amount when sharedsaga.Saga writes the row.
 		state.Set("step:"+string(step.name)+":account_number", step.accountNumber)
@@ -71,16 +110,12 @@ func executeWithSaga(
 				if accountClient == nil {
 					return nil
 				}
-				compAmount := step.amount.Neg()
-				// Compensation key derived from the saga step — retries
-				// of the same compensation collapse through the cache.
-				compKey := sharedsaga.IdempotencyKey(sagaID, step.name) + ":compensate"
 				return shared.Retry(ctx, retryConfig, func() error {
 					_, e := accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
 						AccountNumber:   step.accountNumber,
-						Amount:          compAmount.StringFixed(4),
+						Amount:          step.amount.Neg().StringFixed(4),
 						UpdateAvailable: true,
-						IdempotencyKey:  compKey,
+						IdempotencyKey:  compensationKey(sagaID, string(step.name)),
 					})
 					return e
 				})
@@ -88,13 +123,76 @@ func executeWithSaga(
 		})
 	}
 
-	if err := sg.Execute(ctx, state); err != nil {
-		// Match legacy metric semantics: increment once when the saga as a
-		// whole fails (not once per compensation step). sg.Execute returns
-		// only after all rollback work is done, so a single increment here
-		// captures the saga-level failure.
-		TransactionSagaCompensationsTotal.Inc()
-		return err
+	var failure error
+	if history.failure != "" {
+		if err := sg.Compensate(ctx, state); err != nil {
+			return fmt.Errorf("%w: %w", sharedsaga.ErrInterrupted, err)
+		}
+		failure = errors.New(history.failure)
+	} else {
+		failure = sg.Execute(ctx, state)
+		if failure == nil || errors.Is(failure, sharedsaga.ErrInterrupted) {
+			return failure
+		}
 	}
-	return nil
+	// Count a failed transaction once, not once for every step undone.
+	if sagaRepo != nil {
+		open, err := sagaRepo.HasOpenCompensation(txType, transactionID)
+		if err != nil || open {
+			return fmt.Errorf("%w: the money is not back yet: %w", sharedsaga.ErrInterrupted, failure)
+		}
+	}
+	TransactionSagaCompensationsTotal.Inc()
+	return failure
+}
+
+// sagaStarted reports whether the saga log has steps of the transaction. When it cannot
+// be read the answer is yes.
+func sagaStarted(sagaRepo *repository.SagaLogRepository, txType string, id uint64) bool {
+	if sagaRepo == nil {
+		return false
+	}
+	rows, err := sagaRepo.ListByTransaction(txType, id)
+	return err != nil || len(rows) > 0
+}
+
+// sagaHistory is what an earlier attempt at the same transaction left in the saga log.
+type sagaHistory struct {
+	sagaID   string
+	accounts map[string]string // step name -> account
+	failure  string            // why the steps are being undone; "" while they are not
+	undone   map[string]bool   // steps whose undo has been recorded
+}
+
+func readSagaHistory(rows []model.SagaLog) sagaHistory {
+	h := sagaHistory{accounts: map[string]string{}, undone: map[string]bool{}}
+	for _, row := range rows {
+		h.sagaID = row.SagaID
+		h.accounts[row.StepName] = row.AccountNumber
+		switch {
+		case row.IsCompensation:
+			h.undone[row.StepName] = true
+			if h.failure == "" {
+				h.failure = "the transaction was interrupted while it was being undone"
+			}
+		case row.Status == string(sharedsaga.SagaStatusFailed):
+			h.failure = row.ErrorMessage
+			if h.failure == "" {
+				h.failure = "step " + row.StepName + " failed"
+			}
+		}
+	}
+	return h
+}
+
+// toUndo returns the steps whose undo has not been recorded. The others are finished,
+// or the recovery loop repeats them.
+func (h sagaHistory) toUndo(steps []sagaStep) []sagaStep {
+	var left []sagaStep
+	for _, step := range steps {
+		if !h.undone[string(step.name)] {
+			left = append(left, step)
+		}
+	}
+	return left
 }

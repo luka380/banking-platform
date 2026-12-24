@@ -59,17 +59,19 @@ func TestPaymentRepository_CRUD(t *testing.T) {
 	if _, err := r.GetByIdempotencyKey("missing"); err == nil {
 		t.Fatal("want err for missing")
 	}
-	if err := r.UpdateStatus(p.ID, "completed"); err != nil {
-		t.Fatalf("update status: %v", err)
+	for _, change := range []struct {
+		from, to, reason string
+		want             bool
+	}{{"pending", "processing", "", true}, {"pending", "failed", "too late", false}, {"processing", "failed", "reason", true}} {
+		if ok, err := r.Transition(p.ID, change.from, change.to, change.reason); err != nil || ok != change.want {
+			t.Fatalf("%+v: %v %v", change, ok, err)
+		}
 	}
-	if err := r.UpdateStatusWithReason(p.ID, "failed", "reason"); err != nil {
-		t.Fatalf("update status w/ reason: %v", err)
+	if got, _ := r.GetByID(p.ID); got.Status != "failed" || got.FailureReason != "reason" || got.StartedAt == nil {
+		t.Fatalf("after transitions: %+v", got)
 	}
-	if err := r.UpdateStatus(99999, "x"); err == nil {
-		t.Fatal("want err for missing id update")
-	}
-	if err := r.UpdateStatusWithReason(99999, "x", "y"); err == nil {
-		t.Fatal("want err for missing id update reason")
+	if ok, err := r.Transition(99999, "pending", "x", ""); err != nil || ok {
+		t.Fatalf("missing id: %v %v", ok, err)
 	}
 
 	// ListByAccount
@@ -156,17 +158,19 @@ func TestTransferRepository_CRUD(t *testing.T) {
 	if _, err := r.GetByIdempotencyKey("missing"); err == nil {
 		t.Fatal("want missing idem err")
 	}
-	if err := r.UpdateStatus(tr.ID, "completed"); err != nil {
-		t.Fatalf("update: %v", err)
+	for _, change := range []struct {
+		from, to, reason string
+		want             bool
+	}{{"pending", "processing", "", true}, {"pending", "failed", "too late", false}, {"processing", "failed", "reason", true}} {
+		if ok, err := r.Transition(tr.ID, change.from, change.to, change.reason); err != nil || ok != change.want {
+			t.Fatalf("%+v: %v %v", change, ok, err)
+		}
 	}
-	if err := r.UpdateStatusWithReason(tr.ID, "failed", "x"); err != nil {
-		t.Fatalf("update reason: %v", err)
+	if got, _ := r.GetByID(tr.ID); got.Status != "failed" || got.FailureReason != "reason" || got.StartedAt == nil {
+		t.Fatalf("after transitions: %+v", got)
 	}
-	if err := r.UpdateStatus(99999, "x"); err == nil {
-		t.Fatal("want missing update err")
-	}
-	if err := r.UpdateStatusWithReason(99999, "x", "y"); err == nil {
-		t.Fatal("want missing update reason err")
+	if ok, err := r.Transition(99999, "pending", "x", ""); err != nil || ok {
+		t.Fatalf("missing id: %v %v", ok, err)
 	}
 	list, total, err := r.ListByAccountNumbers([]string{"a1"}, 0, 0)
 	if err != nil || total != 1 || len(list) != 1 {

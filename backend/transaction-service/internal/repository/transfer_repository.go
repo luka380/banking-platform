@@ -1,9 +1,8 @@
 package repository
 
 import (
-	"fmt"
+	"time"
 
-	shared "github.com/exbanka/contract/shared"
 	"github.com/exbanka/transaction-service/internal/model"
 	"gorm.io/gorm"
 )
@@ -41,37 +40,17 @@ func (r *TransferRepository) Transition(id uint64, from, to, reason string) (boo
 	return transition(r.db, &model.Transfer{}, id, from, to, reason)
 }
 
-func (r *TransferRepository) UpdateStatus(id uint64, status string) error {
-	var transfer model.Transfer
-	if err := r.db.First(&transfer, id).Error; err != nil {
-		return err
-	}
-	transfer.Status = status
-	res := r.db.Save(&transfer)
-	if res.Error != nil {
-		return res.Error
-	}
-	if res.RowsAffected == 0 {
-		return fmt.Errorf("%w: transfer %d", shared.ErrOptimisticLock, id)
-	}
-	return nil
+// ListInterrupted returns transfers whose execution started before the given time and
+// has not ended, oldest first.
+func (r *TransferRepository) ListInterrupted(before time.Time, limit int) ([]model.Transfer, error) {
+	var transfers []model.Transfer
+	err := interrupted(r.db, before).Order("id").Limit(limit).Find(&transfers).Error
+	return transfers, err
 }
 
-func (r *TransferRepository) UpdateStatusWithReason(id uint64, status, reason string) error {
-	var transfer model.Transfer
-	if err := r.db.First(&transfer, id).Error; err != nil {
-		return err
-	}
-	transfer.Status = status
-	transfer.FailureReason = reason
-	res := r.db.Save(&transfer)
-	if res.Error != nil {
-		return res.Error
-	}
-	if res.RowsAffected == 0 {
-		return fmt.Errorf("%w: transfer %d", shared.ErrOptimisticLock, id)
-	}
-	return nil
+// Reclaim takes over the execution of an interrupted transfer. See reclaim.
+func (r *TransferRepository) Reclaim(id uint64, before time.Time) (bool, error) {
+	return reclaim(r.db, &model.Transfer{}, id, before)
 }
 
 func (r *TransferRepository) ListByAccountNumbers(accountNumbers []string, page, pageSize int) ([]model.Transfer, int64, error) {

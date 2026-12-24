@@ -1,11 +1,9 @@
 package repository
 
 import (
-	"fmt"
 	"strings"
 	"time"
 
-	shared "github.com/exbanka/contract/shared"
 	"github.com/exbanka/transaction-service/internal/model"
 	"gorm.io/gorm"
 )
@@ -72,6 +70,19 @@ func (r *PaymentRepository) Transition(id uint64, from, to, reason string) (bool
 	return transition(r.db, &model.Payment{}, id, from, to, reason)
 }
 
+// ListInterrupted returns payments inside the bank whose execution started before the
+// given time and has not ended, oldest first.
+func (r *PaymentRepository) ListInterrupted(before time.Time, limit int) ([]model.Payment, error) {
+	var payments []model.Payment
+	err := interrupted(r.db, before).Where("peer_transaction_id = ''").Order("id").Limit(limit).Find(&payments).Error
+	return payments, err
+}
+
+// Reclaim takes over the execution of an interrupted payment. See reclaim.
+func (r *PaymentRepository) Reclaim(id uint64, before time.Time) (bool, error) {
+	return reclaim(r.db, &model.Payment{}, id, before)
+}
+
 // ListProcessingPeer returns payments to other banks that have no final status yet,
 // oldest first.
 func (r *PaymentRepository) ListProcessingPeer(limit int) ([]model.Payment, error) {
@@ -79,39 +90,6 @@ func (r *PaymentRepository) ListProcessingPeer(limit int) ([]model.Payment, erro
 	err := r.db.Where("status = ? AND peer_transaction_id <> ''", "processing").
 		Order("id").Limit(limit).Find(&payments).Error
 	return payments, err
-}
-
-func (r *PaymentRepository) UpdateStatus(id uint64, status string) error {
-	var payment model.Payment
-	if err := r.db.First(&payment, id).Error; err != nil {
-		return err
-	}
-	payment.Status = status
-	res := r.db.Save(&payment)
-	if res.Error != nil {
-		return res.Error
-	}
-	if res.RowsAffected == 0 {
-		return fmt.Errorf("%w: payment %d", shared.ErrOptimisticLock, id)
-	}
-	return nil
-}
-
-func (r *PaymentRepository) UpdateStatusWithReason(id uint64, status, reason string) error {
-	var payment model.Payment
-	if err := r.db.First(&payment, id).Error; err != nil {
-		return err
-	}
-	payment.Status = status
-	payment.FailureReason = reason
-	res := r.db.Save(&payment)
-	if res.Error != nil {
-		return res.Error
-	}
-	if res.RowsAffected == 0 {
-		return fmt.Errorf("%w: payment %d", shared.ErrOptimisticLock, id)
-	}
-	return nil
 }
 
 // filterPayments adds the filter's conditions. A date that cannot be read is ignored.

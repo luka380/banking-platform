@@ -22,7 +22,7 @@ const (
 
 	// A payment that interbank-service does not know was interrupted before it was
 	// sent. It is started again, but only while its money is certainly still held:
-	// account-service releases a hold after ten minutes (OUTGOING_RESERVATION_TTL).
+	// interbank-service releases such a hold after ten minutes (OUTGOING_RESERVATION_TTL).
 	peerRestartAfter  = 30 * time.Second
 	peerRestartBefore = 5 * time.Minute
 

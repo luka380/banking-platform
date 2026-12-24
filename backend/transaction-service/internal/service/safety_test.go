@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
@@ -74,24 +75,9 @@ func (m *mockPaymentRepo) ListProcessingPeer(int) ([]model.Payment, error) {
 	return out, nil
 }
 
-func (m *mockPaymentRepo) UpdateStatus(id uint64, status string) error {
-	for _, p := range m.payments {
-		if p.ID == id {
-			p.Status = status
-		}
-	}
-	return nil
-}
+func (m *mockPaymentRepo) ListInterrupted(time.Time, int) ([]model.Payment, error) { return nil, nil }
 
-func (m *mockPaymentRepo) UpdateStatusWithReason(id uint64, status, reason string) error {
-	for _, p := range m.payments {
-		if p.ID == id {
-			p.Status = status
-			p.FailureReason = reason
-		}
-	}
-	return nil
-}
+func (m *mockPaymentRepo) Reclaim(uint64, time.Time) (bool, error) { return false, nil }
 
 func (m *mockPaymentRepo) ListByAccount(accountNumber, dateFrom, dateTo, statusFilter string, amountMin, amountMax float64, page, pageSize int) ([]model.Payment, int64, error) {
 	return nil, 0, nil

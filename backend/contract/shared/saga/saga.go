@@ -49,6 +49,11 @@ import (
 // fails because the seller already spent the credited funds).
 var ErrCompensationStuck = errors.New("saga: compensation incomplete; recovery required")
 
+// ErrInterrupted is returned by Execute of a saga with WithInterrupt when it stopped
+// without knowing the result of a step. Nothing was rolled back: running the saga
+// again with the same ID goes on from there.
+var ErrInterrupted = errors.New("saga: interrupted; run it again to finish")
+
 // SagaStatus is the typed lifecycle state of a saga step row. Stored as
 // a string column so adapters can persist it directly without conversion.
 type SagaStatus string
@@ -230,6 +235,7 @@ type Saga struct {
 	publisher LifecyclePublisher
 	retry     shared.RetryConfig // zero-value means "no retry"
 	logf      LogFunc
+	uncertain func(error) bool // see WithInterrupt
 }
 
 // NewSaga returns an empty saga whose ID is freshly minted by the runner.
@@ -280,6 +286,20 @@ func (s *Saga) NewSubSaga(kind string) *Saga {
 func (s *Saga) WithRetry(cfg shared.RetryConfig) *Saga {
 	s.retry = cfg
 	return s
+}
+
+// WithInterrupt makes Execute stop with ErrInterrupted, instead of rolling back, when
+// it cannot know whether a step took effect. A rollback would skip that step and
+// leave its effect behind. uncertain reports this for the error of a step. A
+// cancelled context and a failed write to the recorder count as uncertain as well.
+// The steps must be safe to repeat.
+func (s *Saga) WithInterrupt(uncertain func(error) bool) *Saga {
+	s.uncertain = uncertain
+	return s
+}
+
+func interrupted(step StepKind, err error) error {
+	return fmt.Errorf("%w: step %s: %w", ErrInterrupted, step, err)
 }
 
 // WithLogger overrides the default logger.
@@ -372,6 +392,9 @@ func (s *Saga) Execute(ctx context.Context, state *State) error {
 
 	for i, step := range s.steps {
 		if err := ctx.Err(); err != nil {
+			if s.uncertain != nil {
+				return interrupted(step.Name, err)
+			}
 			compensated, _ := s.rollback(ctx, state, done)
 			s.publisher.OnRolledBack(ctx, s.id, string(step.Name), err.Error(), compensated)
 			return err
@@ -382,6 +405,8 @@ func (s *Saga) Execute(ctx context.Context, state *State) error {
 		// step granularity.
 		if already, err := s.recorder.IsCompleted(ctx, s.id, step.Name); err == nil && already {
 			s.logf("saga=%s step=%s already completed, skipping", s.id, step.Name)
+			// It took effect, so a later failure must undo it too.
+			done = append(done, completedStep{step: step, number: i + 1})
 			continue
 		}
 
@@ -390,6 +415,9 @@ func (s *Saga) Execute(ctx context.Context, state *State) error {
 			// A failure to *record* the step is treated like a failure of
 			// the step itself: roll back what's already done so the saga
 			// doesn't sit half-applied with no audit trail.
+			if s.uncertain != nil {
+				return interrupted(step.Name, err)
+			}
 			s.logf("saga=%s step=%s record forward: %v", s.id, step.Name, err)
 			compensated, _ := s.rollback(ctx, state, done)
 			s.publisher.OnRolledBack(ctx, s.id, string(step.Name), err.Error(), compensated)
@@ -398,6 +426,9 @@ func (s *Saga) Execute(ctx context.Context, state *State) error {
 
 		fwdErr := s.runForward(ctx, step, state)
 		if fwdErr != nil {
+			if s.uncertain != nil && s.uncertain(fwdErr) {
+				return interrupted(step.Name, fwdErr)
+			}
 			if mErr := s.recorder.MarkFailed(ctx, handle, fwdErr.Error()); mErr != nil {
 				s.logf("saga=%s step=%s mark failed: %v", s.id, step.Name, mErr)
 			}
@@ -411,6 +442,9 @@ func (s *Saga) Execute(ctx context.Context, state *State) error {
 			// completion just leaves a stuck "pending" row for the recovery
 			// loop to reconcile. Log and continue.
 			s.logf("saga=%s step=%s mark completed: %v", s.id, step.Name, mErr)
+			if s.uncertain != nil {
+				return interrupted(step.Name, mErr)
+			}
 		}
 		done = append(done, completedStep{step: step, handle: handle, number: i + 1})
 
