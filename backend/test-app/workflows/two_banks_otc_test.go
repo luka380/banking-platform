@@ -43,7 +43,7 @@ func TestSP2a_RemotePeerOffer_RequiresTwoStacks(t *testing.T) {
 	o := offerShares(t, there.client(t), here)
 	viewer := here.client(t)
 
-	resp, err := o.seller.PUT(fmt.Sprintf("/api/v3/me/otc/options/%d", o.id), map[string]interface{}{"quantity": 3})
+	resp, err := o.seller.PUT(fmt.Sprintf("/api/v3/me/otc/options/%d", o.id), map[string]interface{}{"quantity": "3"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestSP2a_RemotePeerOffer_RequiresTwoStacks(t *testing.T) {
 		}
 		return fmt.Sprintf("the offer is still %v", item)
 	})
-	o.seller.call(t, "DELETE", fmt.Sprintf("/api/v3/me/otc/options/%d", o.id), nil, 200)
+	o.seller.call(t, "DELETE", fmt.Sprintf("/api/v3/me/otc/options/%d", o.id), nil, 204)
 	eventually(t, 30*time.Second, func() string {
 		if item := o.shownAt(t, viewer); item != nil {
 			return fmt.Sprintf("the withdrawn offer is still shown: %v", item)
@@ -75,7 +75,7 @@ func TestPublicStockBid_RemoteShellBid_RequiresTwoStacks(t *testing.T) {
 	first, second := here.client(t), here.client(t)
 	o.bid(t, first, "100", "500")
 
-	o.seller.call(t, "DELETE", fmt.Sprintf("/api/v3/me/otc/options/%d", o.id), nil, 200)
+	o.seller.call(t, "DELETE", fmt.Sprintf("/api/v3/me/otc/options/%d", o.id), nil, 204)
 	body := terms("100", "500")
 	body["bidder_account_id"] = second.accountID
 	resp, err := second.POST(fmt.Sprintf("/api/v3/otc/options/%d/bid", o.remote), body)
@@ -112,7 +112,7 @@ func TestSP2b_UnifiedRemoteBid_RequiresTwoStacks(t *testing.T) {
 	item := o.shownAt(t, buyer)
 	detail := buyer.call(t, "GET", fmt.Sprintf("/api/v3/otc/options/%d", o.remote), nil, 200)["offer"].(map[string]interface{})
 	for where, m := range map[string]map[string]interface{}{"list": item, "detail": detail} {
-		if jsonInt(m["my_negotiation_id"]) != c.atBuyer || m["premium"] != "700" {
+		if jsonInt(m["my_negotiation_id"]) != c.atBuyer || parseAmountAny(m["premium"]) != 700 {
 			t.Errorf("own negotiation in the %s: %v", where, m)
 		}
 	}
@@ -159,7 +159,7 @@ func TestSP2b_UnifiedRemoteCounterAccept_RequiresTwoStacks(t *testing.T) {
 	seller.call(t, "POST", no.path(false, "/reject"), nil, 200)
 	no.waitForEnd(t)
 	gone := o.bid(t, withdrawn, "1", "1")
-	withdrawn.call(t, "DELETE", gone.path(true, ""), nil, 200)
+	withdrawn.call(t, "DELETE", gone.path(true, ""), nil, 204)
 	gone.waitForEnd(t)
 
 	c := o.bid(t, buyer, "100", "500")
@@ -303,7 +303,7 @@ func TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks(t *testing.T) 
 	seller, buyer := there.client(t), here.self(t)
 	o := offerShares(t, seller, here)
 	gone := o.bid(t, buyer, "1", "1")
-	buyer.call(t, "DELETE", gone.path(true, ""), nil, 200)
+	buyer.call(t, "DELETE", gone.path(true, ""), nil, 204)
 	gone.waitForEnd(t)
 
 	before := moneyNow(t, buyer, seller)

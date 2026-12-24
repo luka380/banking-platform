@@ -650,6 +650,12 @@ func (r *OTCNegotiationRepository) UpdateRemoteNegOfferWithRevision(routing int6
 	})
 }
 
+// SetRemoteSellerAccount stores the account that our seller has given for the money.
+func (r *OTCNegotiationRepository) SetRemoteSellerAccount(id, accountID uint64) error {
+	return r.db.Session(&gorm.Session{SkipHooks: true}).Model(&model.OTCNegotiation{}).
+		Where("id = ? AND local = ?", id, false).Update("seller_account_id", accountID).Error
+}
+
 // CompareAndSetRemoteNegStatusWithRevision CASes status from→to and, only when the
 // CAS matched exactly one row (a real transition), appends rev. Returns whether it
 // transitioned. Idempotent: a second call matches 0 rows → no revision.

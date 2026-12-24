@@ -297,7 +297,7 @@ func (h *OTCOptionsHandler) counterRemoteNegotiation(
 // It relocates the gateway's AcceptPeerNegotiation → proxyPeerNegotiation(GET,
 // "/accept") + MarkNegotiationAccepted mirror + CascadeCancelSiblings.
 func (h *OTCOptionsHandler) acceptRemoteNegotiation(
-	ctx context.Context, rc *remoteNegContext,
+	ctx context.Context, rc *remoteNegContext, acceptorAccountID uint64,
 ) (*stockpb.OTCAcceptNegotiationResponse, error) {
 	// Anti-self-accept guard (mirrors the LOCAL path's "caller must be OPPOSITE
 	// to whoever proposed the current terms" rule). resolveRemoteNegAction has
@@ -396,6 +396,14 @@ func (h *OTCOptionsHandler) acceptRemoteNegotiation(
 	if !claimed {
 		return nil, status.Errorf(codes.FailedPrecondition,
 			"negotiation is not acceptable (already accepted/cancelled or an accept is in progress)")
+	}
+
+	// The buyer's bank asks us for the seller's account while it settles the premium.
+	if sellerRouting, _ := remoteSeller(rc.row); sellerRouting == h.ownRouting && acceptorAccountID != 0 {
+		if err := h.remoteNegOps.SetRemoteSellerAccount(rc.row.ID, acceptorAccountID); err != nil {
+			h.revertRemoteAcceptClaim(rc)
+			return nil, status.Errorf(codes.Internal, "store the seller's account: %v", err)
+		}
 	}
 
 	resp, code, err := h.peerDispatch.Proxy(ctx, rc.counterpartyCode, rc.rid, rc.foreignID, "GET", "/accept", nil)

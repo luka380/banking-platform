@@ -323,7 +323,7 @@ func (h *OTCOptionsHandler) AcceptNegotiationChain(ctx context.Context, in *stoc
 				return nil, rerr
 			}
 			if ok {
-				return h.acceptRemoteNegotiation(ctx, rc)
+				return h.acceptRemoteNegotiation(ctx, rc, in.GetAcceptorAccountId())
 			}
 		}
 		return nil, err

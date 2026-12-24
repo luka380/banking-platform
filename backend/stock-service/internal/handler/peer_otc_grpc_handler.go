@@ -1803,7 +1803,11 @@ func (h *PeerOTCGRPCHandler) ValidatePeerOptionMoneyLeg(ctx context.Context, req
 		} else if money.LessThanOrEqual(decimal.Zero) {
 			return deny("cross-currency premium must be positive")
 		}
-		return &stockpb.ValidatePeerOptionMoneyLegResponse{Ok: true}, nil
+		answer := &stockpb.ValidatePeerOptionMoneyLegResponse{Ok: true}
+		if req.GetDirection() == contractsitx.DirectionDebit && h.sellerAccountResolver != nil {
+			answer.SellerAccountNumber = h.sellerAccountResolver.ResolveSellerAccountNumber(ctx, neg, req.GetCurrency())
+		}
+		return answer, nil
 	}
 
 	contract, err := h.peerOptionRepo.GetRemoteContractByNegotiationAndDirection(req.GetNegotiationRouting(), req.GetNegotiationId(), req.GetDirection())
