@@ -467,8 +467,10 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 		orderOwnerType, orderOwnerID = model.OwnerBank, nil
 	}
 
+	var marginCovers []repository.MarginCover
 	if req.Margin {
-		if err := s.checkMargin(ctx, listing, req.Quantity, req.AccountID, orderOwnerType, orderOwnerID); err != nil {
+		marginCovers, err = s.marginCovers(ctx, listing, req.Quantity, req.AccountID, orderOwnerType, orderOwnerID)
+		if err != nil {
 			return nil, err
 		}
 	}
@@ -523,6 +525,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 	var result placementResult
 	sg, state := s.buildPlacementSaga(sagaID, placementParams{
 		order:            order,
+		marginCovers:     marginCovers,
 		listing:          listing,
 		orderOwnerType:   orderOwnerType,
 		orderOwnerID:     orderOwnerID,
@@ -586,6 +589,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 // identical saga.
 type placementParams struct {
 	order            *model.Order
+	marginCovers     []repository.MarginCover // only for an order that is not stored yet
 	listing          *model.Listing
 	orderOwnerType   model.OwnerType
 	orderOwnerID     *uint64
@@ -640,7 +644,7 @@ func (s *OrderService) buildPlacementSaga(sagaID string, p placementParams, out 
 					if existing, gerr := s.orderRepo.GetBySagaID(sagaID); gerr == nil && existing != nil {
 						*order = *existing
 					} else {
-						if err := s.orderRepo.Create(order); err != nil {
+						if err := s.createOrder(order, p.marginCovers); err != nil {
 							return err
 						}
 						StockOrderTotal.WithLabelValues(order.OrderType, "pending").Inc()

@@ -37,6 +37,11 @@ type Order struct {
 	AfterHours        bool             `gorm:"not null;default:false" json:"after_hours"`
 	AllOrNone         bool             `gorm:"not null;default:false" json:"all_or_none"`
 	Margin            bool             `gorm:"not null;default:false" json:"margin"`
+	// MarginCost is the initial margin cost of the whole order in the currency of its
+	// cover: the loan MarginLoanID, or the money on the account when that is nil. No other
+	// order can use this part of the cover while the order is open.
+	MarginCost   *decimal.Decimal `gorm:"type:numeric(18,4)" json:"margin_cost,omitempty"`
+	MarginLoanID *uint64          `gorm:"index" json:"margin_loan_id,omitempty"`
 	// ExchangeStatus is set only on a new order: "open", "after_hours" or "closed".
 	ExchangeStatus   string  `gorm:"-" json:"-"`
 	AccountID        uint64  `gorm:"not null" json:"account_id"`

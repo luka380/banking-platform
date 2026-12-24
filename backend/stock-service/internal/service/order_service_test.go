@@ -34,6 +34,7 @@ type mockOrderRepo struct {
 	// createErr, if non-nil, is returned from Create to simulate a DB failure
 	// during persist_order_pending.
 	createErr error
+	covers    []repository.MarginCover // of the last margin order
 }
 
 func newMockOrderRepo() *mockOrderRepo {
@@ -49,6 +50,15 @@ func (m *mockOrderRepo) Create(order *model.Order) error {
 	stored := *order
 	m.orders[order.ID] = &stored
 	return nil
+}
+
+func (m *mockOrderRepo) CreateWithMargin(order *model.Order, covers []repository.MarginCover) error {
+	m.covers = covers
+	if m.createErr != nil {
+		return m.createErr
+	}
+	order.MarginCost, order.MarginLoanID = &covers[0].Cost, covers[0].LoanID
+	return m.Create(order)
 }
 
 func (m *mockOrderRepo) GetByID(id uint64) (*model.Order, error) {
@@ -431,6 +441,7 @@ func (r *mockSagaRepo) GetByStepName(orderID uint64, stepName string) (*model.Sa
 // (just the two methods CreateOrder touches). Separate from the portfolio
 // service's mock to keep concerns scoped.
 type mockStubAccountClient struct {
+	accountpb.AccountServiceClient
 	// Per-account metadata consulted by GetAccount.
 	accountCcy map[uint64]string
 	// accountAvailable is the available balance, "" when not set.

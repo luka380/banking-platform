@@ -158,6 +158,8 @@ func (c *fakeRecoveryFillClient) ReleaseReservation(_ context.Context, _ uint64,
 // GetAccount, which returns a canned response so the credit/debit recovery
 // path can resolve an account ID to an account number.
 type fakeRecoveryAccountStub struct {
+	accountpb.AccountServiceClient
+
 	getReservationResp      *accountpb.GetReservationResponse
 	getReservationErr       error
 	getReservationCallCount int

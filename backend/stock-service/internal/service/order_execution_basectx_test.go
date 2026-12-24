@@ -15,7 +15,10 @@ import (
 
 // --- test doubles — define only what the baseCtx test needs ---
 
-type fakeBaseCtxOrderRepo struct{ order *model.Order }
+type fakeBaseCtxOrderRepo struct {
+	OrderRepo
+	order *model.Order
+}
 
 func (r *fakeBaseCtxOrderRepo) Create(_ *model.Order) error { return nil }
 func (r *fakeBaseCtxOrderRepo) GetByID(id uint64) (*model.Order, error) {

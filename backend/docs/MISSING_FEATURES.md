@@ -132,7 +132,7 @@ The following events create an in-app item but send **no email** (the requiremen
 ### 4.3 Margin trading prerequisites — ✅ **FIXED (2026-12-23)** · was P1
 - **Wants:** a **margin** order needs permission: an employee has it explicitly, a client gets it with an approved loan. The initial margin cost (= maintenance margin × 1.1) must be lower than a loan of the client, or lower than the money on the chosen account. (Celina 3 "Margin Order".)
 - **Was:** the `margin` flag was stored and nothing was checked.
-- **Fix:** employees need `orders.place.margin` (supervisor and admin by default; an existing database gets the grant at the first start of the new version). stock-service checks the loans of the client and the available balance of the account for the whole order. A paid-off, late or not disbursed loan does not count. Tests: `stock-service ... TestCreateOrder_Margin`, `api-gateway ... TestCreateOrder_MarginPermission`, integration `TestMarginOrder_NeedsLoanAndCover`.
+- **Fix:** employees need `orders.place.margin` (supervisor and admin by default; an existing database gets the grant at the first start of the new version). stock-service checks the loans of the client and the available balance of the account for the whole order. A paid-off, late or not disbursed loan does not count. Open margin orders of the same owner use up the loan or the balance, also when they are placed at the same time. Tests: `stock-service ... TestCreateOrder_Margin`, `TestMarginOrder_ParallelOrdersShareNoCover`, `api-gateway ... TestCreateOrder_MarginPermission`, integration `TestMarginOrder_NeedsLoanAndCover`.
 - **TC:** TC-C3-MGN-002/003.
 
 ### 4.4 Order-approval condition is a conjunction, not a disjunction — ✅ **FIXED (2026-06-07)** · was P1

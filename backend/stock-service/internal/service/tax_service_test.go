@@ -331,6 +331,8 @@ func (m *mockExchangeClient) Calculate(_ context.Context, _ *exchangepb.Calculat
 // ---------------------------------------------------------------------------
 
 type mockTaxAccountClient struct {
+	accountpb.AccountServiceClient
+
 	accounts            map[uint64]*accountpb.AccountResponse
 	updateBalErr        error
 	failOnAccountNumber string // when non-empty, UpdateBalance returns an error for this account number specifically

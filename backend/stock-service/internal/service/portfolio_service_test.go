@@ -363,6 +363,8 @@ func (m *mockOptionRepo) addOption(o *model.Option) {
 // mockAccountClient implements accountpb.AccountServiceClient.
 // It records calls and returns configurable responses.
 type mockAccountClient struct {
+	accountpb.AccountServiceClient
+
 	accounts              map[uint64]*accountpb.AccountResponse
 	updateBalErr          error
 	getAccountErr         error

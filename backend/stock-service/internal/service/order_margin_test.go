@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	creditpb "github.com/exbanka/contract/creditpb"
+	"github.com/exbanka/stock-service/internal/repository"
 )
 
 type stubMargins struct{ unit decimal.Decimal }
@@ -96,6 +98,42 @@ func TestCreateOrder_Margin(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+}
+
+// Every loan that is large enough and the money on the account are offered as cover, and an
+// order whose covers are all in use is refused without a trace.
+func TestCreateOrder_Margin_CoversOfOtherOrders(t *testing.T) {
+	fx := newOrderServiceFixture()
+	fx.listingRepo.addListing(defaultListing(1))
+	fx.accountClient.stub.accountCcy[77] = "USD"
+	fx.accountClient.stub.accountAvailable[77] = "9000"
+	fx.exchangeClient.setRate("USD", "RSD", decimal.NewFromInt(60000), decimal.NewFromInt(109))
+	large, small, foreign := loan("active", "5000", "USD"), loan("active", "500", "USD"), loan("active", "70000", "RSD")
+	large.Id, small.Id, foreign.Id = 1, 2, 3
+	svc := fx.svc.WithMarginChecks(stubMargins{decimal.NewFromInt(55)}, &stubLoans{loans: []*creditpb.LoanResponse{small, large, foreign}})
+	req := CreateOrderRequest{
+		UserID: 5, SystemType: "client", ListingID: 1, Direction: "buy",
+		OrderType: "limit", Quantity: 10, LimitValue: ptrDec(100), AccountID: 77, Margin: true,
+	}
+
+	order, err := svc.CreateOrder(context.Background(), req)
+	require.NoError(t, err)
+	require.Equal(t, uint64(1), *order.MarginLoanID)
+	var got []string
+	for _, c := range fx.orderRepo.covers {
+		id := uint64(0)
+		if c.LoanID != nil {
+			id = *c.LoanID
+		}
+		got = append(got, fmt.Sprintf("%d: %s of %s", id, c.Cost, c.Amount))
+	}
+	require.Equal(t, []string{"1: 550 of 5000", "3: 60000 of 70000", "0: 550 of 9000"}, got)
+
+	fx.orderRepo.createErr = repository.ErrMarginInUse
+	_, err = svc.CreateOrder(context.Background(), req)
+	require.Equal(t, codes.FailedPrecondition, status.Code(err), "%v", err)
+	require.Len(t, fx.orderRepo.orders, 1)
+	require.Len(t, fx.accountClient.reserveCalls, 1)
 }
 
 func TestCreateOrder_Margin_NotConfigured(t *testing.T) {
