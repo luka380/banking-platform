@@ -11,22 +11,23 @@ import (
 	"github.com/exbanka/stock-service/internal/repository"
 )
 
-// OTCRatingService wires the OTC trader-rating repo with the OTC offer
-// repo (used to verify the offer is ACCEPTED and the caller is a party
-// before recording a rating).
+// OTCRatingService stores what the two parties of an accepted offer think of each
+// other. The parties are who made the offer and whose bid was accepted.
 type OTCRatingService struct {
-	ratings *repository.OTCTraderRatingRepository
-	offers  *repository.OTCOfferRepository
+	ratings      *repository.OTCTraderRatingRepository
+	offers       *repository.OTCOfferRepository
+	negotiations *repository.OTCNegotiationRepository
 }
 
-func NewOTCRatingService(ratings *repository.OTCTraderRatingRepository, offers *repository.OTCOfferRepository) *OTCRatingService {
-	return &OTCRatingService{ratings: ratings, offers: offers}
+func NewOTCRatingService(ratings *repository.OTCTraderRatingRepository, offers *repository.OTCOfferRepository, negotiations *repository.OTCNegotiationRepository) *OTCRatingService {
+	return &OTCRatingService{ratings: ratings, offers: offers, negotiations: negotiations}
 }
 
 var (
 	ErrRatingOfferNotFound  = svcerr.New(codes.NotFound, "otc offer not found")
-	ErrRatingNotAccepted    = svcerr.New(codes.FailedPrecondition, "can only rate ACCEPTED offers")
+	ErrRatingNotAccepted    = svcerr.New(codes.FailedPrecondition, "no bid on this offer has been accepted")
 	ErrRatingNotParticipant = svcerr.New(codes.PermissionDenied, "rater must be a party to the offer")
+	ErrRatingOtherBank      = svcerr.New(codes.FailedPrecondition, "traders of other banks cannot be rated")
 	ErrRatingAlreadyExists  = svcerr.New(codes.AlreadyExists, "rating already submitted for this offer")
 )
 
@@ -40,8 +41,7 @@ type SubmitInput struct {
 	Comment        string
 }
 
-// Submit creates a new rating after verifying the offer is ACCEPTED and
-// the rater is one of the two parties.
+// Submit creates a new rating after verifying that the rater is one of the two parties.
 func (s *OTCRatingService) Submit(in SubmitInput) (*model.OTCTraderRating, error) {
 	offer, err := s.offers.GetByID(in.OfferID)
 	if err != nil {
@@ -50,23 +50,30 @@ func (s *OTCRatingService) Submit(in SubmitInput) (*model.OTCTraderRating, error
 		}
 		return nil, err
 	}
-	if offer.Status != model.OTCOfferStatusAccepted {
-		return nil, ErrRatingNotAccepted
+	if !offer.Local {
+		return nil, ErrRatingOtherBank
+	}
+	chains, err := s.negotiations.ListByParentOffer(offer.ID)
+	if err != nil {
+		return nil, err
+	}
+	var accepted *model.OTCNegotiation
+	for i := range chains {
+		if chains[i].Status == model.OTCNegotiationStatusAccepted {
+			accepted = &chains[i]
+		}
 	}
 
-	// Determine which side the rater is on; rated is the opposite side.
 	var ratedType model.OwnerType
 	var ratedID *uint64
 	switch {
 	case offer.InitiatorOwnerType == in.RaterOwnerType && ownerIDEqual(offer.InitiatorOwnerID, in.RaterOwnerID):
-		if offer.CounterpartyOwnerType == nil {
-			return nil, ErrRatingNotParticipant
+		if accepted == nil {
+			return nil, ErrRatingNotAccepted
 		}
-		ratedType = *offer.CounterpartyOwnerType
-		ratedID = offer.CounterpartyOwnerID
-	case offer.CounterpartyOwnerType != nil && *offer.CounterpartyOwnerType == in.RaterOwnerType && ownerIDEqual(offer.CounterpartyOwnerID, in.RaterOwnerID):
-		ratedType = offer.InitiatorOwnerType
-		ratedID = offer.InitiatorOwnerID
+		ratedType, ratedID = accepted.BidderOwnerType, accepted.BidderOwnerID
+	case accepted != nil && accepted.BidderOwnerType == in.RaterOwnerType && ownerIDEqual(accepted.BidderOwnerID, in.RaterOwnerID):
+		ratedType, ratedID = offer.InitiatorOwnerType, offer.InitiatorOwnerID
 	default:
 		return nil, ErrRatingNotParticipant
 	}

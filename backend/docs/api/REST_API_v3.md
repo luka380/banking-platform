@@ -7848,7 +7848,7 @@ List the caller's terminal OTC negotiations (local + remote).
 ```json
 {
   "offers": [
-    { "id": 42, "status": "ACCEPTED", "direction": "sell_initiated", "kind": "local",  "routing_number": 111, "bank_code": "111", "me_owner": true,  "...": "..." },
+    { "id": 42, "status": "consumed", "direction": "sell_initiated", "kind": "local",  "routing_number": 111, "bank_code": "111", "me_owner": true,  "...": "..." },
     { "id": 55, "status": "accepted", "stock_ticker": "ACME",        "kind": "remote", "routing_number": 222, "bank_code": "222", "me_owner": false, "...": "..." }
   ],
   "total": 1
@@ -7864,7 +7864,7 @@ Each item carries provenance + ownership fields:
 | `me_owner` | bool | `true` only when the caller **posted/originated** the offer (initiator side) — a history row where the caller was the bidder/counterparty is `false`. For `remote`: `true` iff WE host the **seller/poster** side (`SellerRoutingNumber == ownRouting`). |
 
 **Local vs remote behavior:**
-- **LOCAL** items are the caller's terminal `OTCOffer` rows (statuses `ACCEPTED` / `REJECTED` / `EXPIRED` / `FAILED`), sorted by `updated_at` descending; item shape mirrors `/api/v3/me/otc/options`.
+- **LOCAL** items are the caller's terminal `OTCOffer` rows, posted by the caller or with a bid of the caller, sorted by `updated_at` descending; item shape and status names mirror `/api/v3/me/otc/options`: an accepted offer is `consumed` and a withdrawn one `cancelled` (the filter names them `ACCEPTED` and `REJECTED`).
 - **REMOTE** items are the caller's cross-bank peer negotiation chains in a *terminal* peer status. Only client principals receive remote items (a bank/employee caller has no cross-bank identity and gets local-only). The request `status` filter is mapped onto the peer status vocabulary: `ACCEPTED→accepted`, `REJECTED→{rejected,declined,cancelled}`, `EXPIRED→expired`, `FAILED→(none)`. Remote chain statuses are surfaced in the peer's lowercase vocabulary.
 - **Paging:** `page` / `page_size` apply to the LOCAL set only; remote terminal rows are **appended in full** after the local page (never silently truncated). `total` reflects the local total only, so the `offers` array length may exceed `total` by the remote count. Unified cross-source paging is out of scope for SP-1.
 
@@ -7884,7 +7884,7 @@ After a terminally-accepted OTC offer, either party may rate the other on a 1..5
 
 ### POST /api/v3/me/otc/ratings
 
-Submit a 1..5 rating + optional comment for the counterparty of an ACCEPTED offer.
+Submit a 1..5 rating + optional comment for the other party of an offer whose bid was accepted. The parties are who made the offer and whose bid was accepted.
 
 **Authentication:** Any JWT
 
@@ -7914,8 +7914,7 @@ Submit a 1..5 rating + optional comment for the counterparty of an ACCEPTED offe
 
 **Response 400:** `score` out of range, `comment` too long, missing `offer_id`.
 **Response 403:** Caller is not a party to the referenced offer.
-**Response 409:** The caller has already rated this offer.
-**Response 412:** Offer is not in `ACCEPTED` status.
+**Response 409:** The caller has already rated this offer, no bid was accepted yet, or the offer is of another bank.
 
 **Use cases:**
 - Show a "Rate this counterparty" prompt to the user right after their OTC accept settles.

@@ -63,6 +63,16 @@ func TestOTCContract_PaidInTheCurrencyOfTheStock(t *testing.T) {
 		t.Errorf("the contract is in %v and %v, want USD", contract["strike_currency"], contract["premium_currency"])
 	}
 	moved("premium", 40.50, contractID)
+	seller.call(t, "POST", "/api/v3/me/otc/ratings", map[string]interface{}{"offer_id": offerID, "score": 5}, 201)
+	buyer.call(t, "POST", "/api/v3/me/otc/ratings", map[string]interface{}{"offer_id": offerID, "score": 4}, 201)
+	for name, tr := range map[string]*trader{"seller": seller, "buyer": buyer} {
+		if past := objects(tr.call(t, "GET", "/api/v3/me/otc/history?status=ACCEPTED", nil, 200)["offers"]); len(past) != 1 || jsonInt(past[0]["id"]) != offerID {
+			t.Errorf("the history of the %s: %v", name, past)
+		}
+	}
+	if got := buyer.call(t, "GET", fmt.Sprintf("/api/v3/otc/traders/client/%d/rating", sellerID), nil, 200); jsonInt(got["count"]) != 1 {
+		t.Errorf("the rating of the seller: %v", got)
+	}
 	if got := dbQuery(t, "stock-db", "stockdb", fmt.Sprintf(
 		"SELECT total_gain::float || ' ' || currency FROM capital_gains WHERE owner_type = 'client' AND owner_id = %d AND security_type = 'option'", sellerID)); got != "40.5 USD" {
 		t.Errorf("taxable premium of the seller: %q, want 40.5 USD", got)

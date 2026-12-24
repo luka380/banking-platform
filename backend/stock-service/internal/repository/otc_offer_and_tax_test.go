@@ -17,7 +17,7 @@ func newOTCOfferDB(t *testing.T) (*OTCOfferRepository, *OTCOfferRevisionReposito
 	t.Helper()
 	db := newTestDB(t)
 	if err := db.AutoMigrate(
-		&model.OTCOffer{}, &model.OTCOfferRevision{}, &model.OTCOfferReadReceipt{},
+		&model.OTCOffer{}, &model.OTCNegotiation{}, &model.OTCOfferRevision{}, &model.OTCOfferReadReceipt{},
 		&model.OptionContract{},
 	); err != nil {
 		t.Fatalf("migrate: %v", err)

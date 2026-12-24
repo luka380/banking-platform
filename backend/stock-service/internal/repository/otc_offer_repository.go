@@ -2,6 +2,7 @@ package repository
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -497,27 +498,35 @@ func (r *OTCOfferRepository) ListNegotiationHistory(ownerType model.OwnerType, o
 	// scope to local rows (parity with the other local-only queries).
 	q := r.db.Model(&model.OTCOffer{}).Where("local = ?", true)
 
-	// Caller is one of the two parties — match either side.
-	if ownerID == nil {
-		q = q.Where("(initiator_owner_type = ? AND initiator_owner_id IS NULL) OR (counterparty_owner_type = ? AND counterparty_owner_id IS NULL)",
-			ownerType, ownerType)
+	// The other party is who made the accepted bid, or the one a directed offer names. A
+	// refused bid belongs to the history when the whole offer has ended without a contract.
+	const (
+		bid = `EXISTS (SELECT 1 FROM otc_negotiations n WHERE n.parent_offer_id = otc_offers.id AND n.local = true
+			AND (otc_offers.status <> 'consumed' OR n.status = 'accepted') AND `
+		posted = "(initiator_owner_type = ? AND COALESCE(initiator_owner_id, 0) = ?)"
+		joined = "((counterparty_owner_type = ? AND COALESCE(counterparty_owner_id, 0) = ?) OR " + bid + "n.bidder_owner_type = ? AND COALESCE(n.bidder_owner_id, 0) = ?))"
+	)
+	id := derefOr0(ownerID)
+	if f.CounterpartyID == nil {
+		q = q.Where("("+posted+" OR "+joined+")", ownerType, id, ownerType, id, ownerType, id)
 	} else {
-		q = q.Where("(initiator_owner_type = ? AND initiator_owner_id = ?) OR (counterparty_owner_type = ? AND counterparty_owner_id = ?)",
-			ownerType, *ownerID, ownerType, *ownerID)
+		other := *f.CounterpartyID
+		q = q.Where("(("+posted+" AND (counterparty_owner_id = ? OR "+bid+"n.bidder_owner_id = ?))) OR ("+joined+" AND initiator_owner_id = ?))",
+			ownerType, id, other, other, ownerType, id, ownerType, id, other)
 	}
 
-	// Default to the terminal set so "history" never accidentally
-	// surfaces pending offers.
-	statuses := f.Statuses
-	if len(statuses) == 0 {
-		// Terminal set per the OTCOfferStatus enum (cancellation isn't
-		// modelled — withdrawn offers become REJECTED). FAILED is included
-		// so an aborted accept-saga remains discoverable in history.
-		statuses = []string{
-			model.OTCOfferStatusAccepted,
-			model.OTCOfferStatusRejected,
-			model.OTCOfferStatusExpired,
-			model.OTCOfferStatusFailed,
+	// The terminal states, so that history never shows an open offer. An offer that was
+	// accepted is stored as consumed, and a withdrawn one as cancelled.
+	stored := map[string][]string{
+		model.OTCOfferStatusAccepted: {model.OTCOfferStatusAccepted, model.OTCOfferStatusConsumed},
+		model.OTCOfferStatusRejected: {model.OTCOfferStatusRejected, model.OTCOfferStatusCancelled},
+		model.OTCOfferStatusExpired:  {model.OTCOfferStatusExpired},
+		model.OTCOfferStatusFailed:   {model.OTCOfferStatusFailed},
+	}
+	var statuses []string
+	for status, names := range stored {
+		if len(f.Statuses) == 0 || slices.Contains(f.Statuses, status) {
+			statuses = append(statuses, names...)
 		}
 	}
 	q = q.Where("status IN ?", statuses)
@@ -528,16 +537,6 @@ func (r *OTCOfferRepository) ListNegotiationHistory(ownerType model.OwnerType, o
 	if f.Until != nil {
 		q = q.Where("updated_at <= ?", *f.Until)
 	}
-	if f.CounterpartyID != nil {
-		cpID := *f.CounterpartyID
-		// Match counterparty on the side OPPOSITE the caller.
-		q = q.Where(
-			"(initiator_owner_type = ? AND initiator_owner_id = ? AND counterparty_owner_id = ?) OR (counterparty_owner_type = ? AND counterparty_owner_id = ? AND initiator_owner_id = ?)",
-			ownerType, derefOr0(ownerID), cpID,
-			ownerType, derefOr0(ownerID), cpID,
-		)
-	}
-
 	var total int64
 	if err := q.Count(&total).Error; err != nil {
 		return nil, 0, err

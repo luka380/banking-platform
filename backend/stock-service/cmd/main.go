@@ -1066,7 +1066,7 @@ func main() {
 	go staleScan.Run(ctx)
 
 	ratingRepo := repository.NewOTCTraderRatingRepository(db)
-	ratingSvc := service.NewOTCRatingService(ratingRepo, otcOfferRepo)
+	ratingSvc := service.NewOTCRatingService(ratingRepo, otcOfferRepo, otcNegRepo)
 
 	// Phase 2: parallel-negotiation-chains service. Wired into the
 	// OTCOptionsHandler so its Open/Counter/AcceptChain/Reject/Cancel

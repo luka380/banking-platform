@@ -17,36 +17,36 @@ import (
 
 func newRatingsHandler(t *testing.T) (*OTCOptionsHandler, *gorm.DB) {
 	t.Helper()
-	db := testutil.SetupTestDB(t, &model.OTCOffer{}, &model.OTCTraderRating{})
+	db := testutil.SetupTestDB(t, &model.OTCOffer{}, &model.OTCNegotiation{}, &model.OTCTraderRating{})
 	ratingSvc := service.NewOTCRatingService(
 		repository.NewOTCTraderRatingRepository(db),
 		repository.NewOTCOfferRepository(db),
+		repository.NewOTCNegotiationRepository(db),
 	)
 	h := NewOTCOptionsHandler(nil, nil).WithRatings(ratingSvc)
 	return h, db
 }
 
-// seedAcceptedOffer inserts an offer row directly (hooks skipped) so the test
-// controls the exact owner pair + status the rating service reads.
-func seedOffer(t *testing.T, db *gorm.DB, id uint64, status string, cptType model.OwnerType, cptID uint64) {
+// seedOffer stores an offer of client 7 with one bid.
+func seedOffer(t *testing.T, db *gorm.DB, id uint64, bidStatus string, bidderType model.OwnerType, bidderID uint64) {
 	t.Helper()
-	cp := cptType
-	cpID := cptID
 	initID := uint64(7)
 	o := &model.OTCOffer{
-		ID: id, Local: true, Status: status, Direction: "buy_initiated",
+		ID: id, Local: true, Status: model.OTCOfferStatusOpen, Direction: "buy_initiated",
 		StockID: 1, Quantity: decimal.NewFromInt(10),
 		InitiatorOwnerType: model.OwnerClient, InitiatorOwnerID: &initID,
-		CounterpartyOwnerType: &cp, CounterpartyOwnerID: &cpID,
 	}
 	if err := db.Session(&gorm.Session{SkipHooks: true}).Create(o).Error; err != nil {
 		t.Fatalf("seed offer: %v", err)
+	}
+	if err := db.Create(&model.OTCNegotiation{ParentOfferID: id, BidderOwnerType: bidderType, BidderOwnerID: &bidderID, Status: bidStatus}).Error; err != nil {
+		t.Fatalf("seed bid: %v", err)
 	}
 }
 
 func TestOTCRatings_SubmitGetList_Success(t *testing.T) {
 	h, db := newRatingsHandler(t)
-	seedOffer(t, db, 1, model.OTCOfferStatusAccepted, model.OwnerClient, 8)
+	seedOffer(t, db, 1, model.OTCNegotiationStatusAccepted, model.OwnerClient, 8)
 	ctx := context.Background()
 
 	// Initiator (client 7) rates the counterparty (client 8).
@@ -105,12 +105,12 @@ func TestOTCRatings_Submit_Errors(t *testing.T) {
 	testutil.RequireGRPCCode(t, err, codes.NotFound)
 
 	// Offer not accepted → FailedPrecondition.
-	seedOffer(t, db, 2, model.OTCOfferStatusOpen, model.OwnerClient, 8)
+	seedOffer(t, db, 2, model.OTCNegotiationStatusOpen, model.OwnerClient, 8)
 	_, err = h.SubmitRating(ctx, &stockpb.SubmitOTCRatingRequest{OfferId: 2, RaterOwnerType: "client", RaterOwnerId: 7, Score: 5})
 	testutil.RequireGRPCCode(t, err, codes.FailedPrecondition)
 
 	// Rater not a participant → PermissionDenied.
-	seedOffer(t, db, 3, model.OTCOfferStatusAccepted, model.OwnerClient, 8)
+	seedOffer(t, db, 3, model.OTCNegotiationStatusAccepted, model.OwnerClient, 8)
 	_, err = h.SubmitRating(ctx, &stockpb.SubmitOTCRatingRequest{OfferId: 3, RaterOwnerType: "client", RaterOwnerId: 4242, Score: 5})
 	testutil.RequireGRPCCode(t, err, codes.PermissionDenied)
 }

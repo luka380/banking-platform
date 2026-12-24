@@ -67,6 +67,7 @@ var ownedRoutes = map[string]thing{
 	"POST /me/cards/requests":             {body: map[string]any{"account_number": "{number}", "card_brand": "visa"}},
 	"GET /me/cards/requests/{id}":         {path: "card request", own: true},
 	"GET /me/cards/{id}":                  {path: "card", own: true},
+	"GET /me/cards/{id}/number":           {path: "card", own: true},
 	"POST /me/cards/{id}/pin":             {path: "card", body: map[string]any{"pin": "4321"}},
 	"POST /me/cards/{id}/verify-pin":      {path: "card", body: map[string]any{"pin": "4321"}},
 	"POST /me/cards/{id}/temporary-block": {path: "card", body: map[string]any{"duration_hours": 1}},
@@ -110,7 +111,7 @@ var ownedRoutes = map[string]thing{
 	"POST /me/otc/options/{id}/negotiations/{nid}/accept":  {path: "offer,negotiation", body: map[string]any{"acceptor_account_id": "{account}"}},
 	"POST /me/otc/options/{id}/negotiations/{nid}/reject":  {path: "offer,negotiation"},
 	"DELETE /me/otc/options/{id}/negotiations/{nid}":       {path: "offer,negotiation"},
-	"POST /me/otc/ratings":                                 {body: map[string]any{"offer_id": "{negotiation}", "score": 5}},
+	"POST /me/otc/ratings":                                 {body: map[string]any{"offer_id": "{sold}", "score": 5}},
 	"GET /otc/contracts/{id}":                              {path: "contract", own: true},
 	"POST /otc/contracts/{id}/exercise":                    {path: "contract", body: map[string]any{}},
 }
