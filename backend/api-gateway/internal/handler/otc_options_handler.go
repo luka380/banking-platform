@@ -3,6 +3,7 @@ package handler
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -178,11 +179,13 @@ func (h *OTCOptionsHandler) UpdateMyOption(c *gin.Context) {
 func (h *OTCOptionsHandler) ListNegotiationHistory(c *gin.Context) {
 	identity := c.MustGet("identity").(*middleware.ResolvedIdentity)
 	statuses := c.QueryArray("status")
-	for _, s := range statuses {
-		if _, err := oneOf("status", s, "ACCEPTED", "REJECTED", "EXPIRED", "FAILED"); err != nil {
+	for i, s := range statuses {
+		status, err := oneOf("status", s, "accepted", "rejected", "expired", "failed")
+		if err != nil {
 			apiError(c, http.StatusBadRequest, ErrValidation, err.Error())
 			return
 		}
+		statuses[i] = strings.ToUpper(status)
 	}
 	var sinceUnix, untilUnix int64
 	if v := c.Query("since"); v != "" {

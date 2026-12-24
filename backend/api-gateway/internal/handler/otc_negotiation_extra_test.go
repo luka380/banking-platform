@@ -199,8 +199,6 @@ func TestOTCHistory_Success(t *testing.T) {
 		return &stockpb.ListMyOTCOffersResponse{Total: 0}, nil
 	}}
 	r := otcNegRouter(otcHandler(cl))
-	// NOTE: the status filter currently rejects every value (see
-	// TestOTCHistory_StatusFilterAlwaysRejected) so the success path omits it.
 	rec := negDo(r, "GET", "/api/v3/me/otc/history?since=2026-01-01&until=2026-06-01&counterparty_id=5&page=2&page_size=10", "")
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Equal(t, uint64(5), captured.CounterpartyId)
@@ -210,14 +208,15 @@ func TestOTCHistory_Success(t *testing.T) {
 	require.Contains(t, rec.Body.String(), `"offers"`)
 }
 
-// TestOTCHistory_StatusFilterAlwaysRejected documents that the status filter is
-// currently unusable: oneOf() lowercases the input before comparing it against
-// the uppercase allowed set, so even a valid uppercase status yields 400.
-func TestOTCHistory_StatusFilterAlwaysRejected(t *testing.T) {
-	r := otcNegRouter(otcHandler(&stubOTCOptionsClient{}))
-	rec := negDo(r, "GET", "/api/v3/me/otc/history?status=ACCEPTED", "")
-	require.Equal(t, http.StatusBadRequest, rec.Code)
-	require.Contains(t, rec.Body.String(), "status must be one of")
+func TestOTCHistory_StatusFilter(t *testing.T) {
+	var got []string
+	r := otcNegRouter(otcHandler(&stubOTCOptionsClient{listNegotiationHistoryFn: func(in *stockpb.ListNegotiationHistoryRequest) (*stockpb.ListMyOTCOffersResponse, error) {
+		got = in.Statuses
+		return &stockpb.ListMyOTCOffersResponse{}, nil
+	}}))
+	rec := negDo(r, "GET", "/api/v3/me/otc/history?status=ACCEPTED&status=failed", "")
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, []string{"ACCEPTED", "FAILED"}, got)
 }
 
 func TestOTCHistory_BadStatus(t *testing.T) {

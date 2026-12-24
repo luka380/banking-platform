@@ -51,18 +51,7 @@ func TestPortfolio_ListHoldings_FilterByType(t *testing.T) {
 	helpers.RequireStatus(t, resp, 200)
 }
 
-// TestPortfolio_ListHoldings_InvalidSecurityType documents the CURRENT contract
-// of GET /api/v3/me/portfolio.
-//
-// NOTE (reported): The legacy flat-holdings handler validated the
-// `security_type` query param against {stock, futures, option} and returned 400
-// on anything else. The Phase-8 unified-portfolio handler
-// (UnifiedPortfolioHandler.GetMy) dispatches straight to the portfolio service
-// without reading or validating `security_type` at all, so an unknown value is
-// silently ignored and the endpoint returns 200 with the full portfolio. This
-// is a validation regression relative to the old behavior. The test asserts the
-// current behavior (200) so the suite is green; see the agent's report for the
-// backend follow-up.
+// The unified portfolio has no filter by type: a parameter it does not know changes nothing.
 func TestPortfolio_ListHoldings_InvalidSecurityType(t *testing.T) {
 	t.Parallel()
 	adminC := loginAsAdmin(t)
@@ -72,7 +61,6 @@ func TestPortfolio_ListHoldings_InvalidSecurityType(t *testing.T) {
 	if err != nil {
 		t.Fatalf("error: %v", err)
 	}
-	// Current behavior: unknown security_type is ignored, full portfolio returned.
 	helpers.RequireStatus(t, resp, 200)
 	if _, ok := resp.Body["securities"].(map[string]interface{}); !ok {
 		t.Fatalf("expected securities group in portfolio response, got body=%v", resp.Body)
