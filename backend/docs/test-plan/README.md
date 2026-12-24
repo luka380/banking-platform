@@ -1,11 +1,11 @@
 # EXBanka — Comprehensive Requirements-Driven Test Plan
 
-This directory is a complete, **agent-consumable test plan** that maps every feature,
+This directory is a complete **test plan** that maps every feature,
 sub-feature, and option in the five requirements documents (Celina 1–5), cross-referenced
 with the two test/defense documents, to concrete, executable test cases. Each test case
 carries the literal HTTP request (method, path, auth role, body), the expected outcome
-(status, response fields, side-effects), and its negative siblings — so any agent or
-human can run it immediately against a live local stack. Coverage is exhaustive by
+(status, response fields, side-effects), and its negative siblings — so anyone
+can run it immediately against a live local stack. Coverage is exhaustive by
 construction: **every feature, every feature-inside-a-feature, every specified option,
 each with at least one positive and one negative outcome.** Ordinary request/response
 objects are tested for equivalent functionality; cross-bank **SI-TX protocol** objects

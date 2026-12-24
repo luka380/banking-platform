@@ -1,6 +1,6 @@
 # EXBanka Backend - System Specification
 
-> **Purpose:** This file is the single source of truth for Claude agents implementing new features. Read this instead of scanning the entire codebase. It describes every pattern, convention, entity, API route, and integration point needed to add functionality correctly.
+> **Purpose:** This file describes how the backend is built, for developers who add or change a feature. It covers every pattern, convention, entity, API route, and integration point needed to add functionality correctly.
 
 ---
 
@@ -2621,7 +2621,7 @@ Keep these synchronized across API Gateway validation, protobuf definitions, and
     - **On expiry:** the daily `OTCExpiryCron.expireContract` writes the buyer's `−premium` loss row in the expiry month (idempotent on `expire-contract-<id>-buyer-premium-loss`, written before the status flip). The seller adds nothing (already taxed at accept).
   - **Buyer's cost basis steps up to market on exercise.** `otc_exercise_saga.go` sets the credited `Holding.AveragePrice` to the snapshotted **market** price (was strike). This prevents double taxation: since `(market − strike)` is taxed at exercise, a later sale at market produces zero stock gain. Equivalence: `((market−strike)×qty − premium)` [exercise] `+ (S−market)×qty` [sale] `= (S−strike)×qty − premium`. Falls back to strike basis when the market price is unknown.
 - **Bank (Profit Banke) exemption.** `TaxCollectionRepository.ListOwnersWithGains` filters to `owner_type='client'`, so bank-owned capital gains (actuary trading on behalf of the bank — option premiums, exercise gains, dividends, stock) are never collected; the profit stays with the bank. Same rule as dividends.
-- **Cross-bank OTC buyer taxation is deferred** (`docs/Bugs.txt` §"Cohort-dependent TODOs" item 5): the frozen SI-TX exercise flow carries neither premium nor market price, so `(market−strike)×qty − premium` is uncomputable on the buyer's bank. Cross-bank **sellers** are still taxed (the strike-gain write in `PeerOTCGRPCHandler.recordOptionExercise` DEBIT branch is unchanged); cross-bank buyers are taxed via their eventual stock sale (shares credited at strike basis), as before.
+- **Cross-bank OTC buyer taxation is deferred**: the frozen SI-TX exercise flow carries neither premium nor market price, so `(market−strike)×qty − premium` is uncomputable on the buyer's bank. Cross-bank **sellers** are still taxed (the strike-gain write in `PeerOTCGRPCHandler.recordOptionExercise` DEBIT branch is unchanged); cross-bank buyers are taxed via their eventual stock sale (shares credited at strike basis), as before.
 - **Total P/L = sum of all CG rows regardless of `SecurityType`.** `CapitalGainRepository.SumByOwner*` methods do NOT filter on `security_type`, so portfolio-summary totals already cover stock and option realisations together. Future per-security-type breakdown fields (e.g. `realized_profit_stock_rsd`, `realized_profit_options_rsd`) can be added on top without changing the totals.
 
 ### 21.1 gRPC Error Sentinels

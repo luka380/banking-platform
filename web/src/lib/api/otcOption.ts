@@ -11,7 +11,7 @@ import type {
 // The backend ships contract rows with flat `buyer_owner_type` /
 // `buyer_owner_id` (+ seller equivalents) fields, a `ticker` (the
 // human-readable stock symbol), and `premium_paid` (instead of `premium`)
-// per REST_API_v3.md §7874. Downstream consumers (OtcContractsTable, the
+// per REST_API_v3.md §30. Downstream consumers (OtcContractsTable, the
 // Exercise dialog, the contract detail page, etc.) expect nested
 // `buyer` / `seller` OtcParty objects and a `premium` field, so we normalise
 // on the way out. Mirrors `normalizeNegotiation` in

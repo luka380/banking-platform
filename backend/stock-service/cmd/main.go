@@ -624,7 +624,7 @@ func main() {
 
 	// Long-lived ctx for background goroutines (seed, sync, crons, order execution).
 	// Must be created BEFORE NewOrderExecutionEngine so the engine's baseCtx is
-	// decoupled from any gRPC request ctx. See bug #3 in docs/Bugs.txt.
+	// decoupled from any gRPC request ctx.
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 

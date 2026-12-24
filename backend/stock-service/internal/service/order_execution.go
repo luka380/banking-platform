@@ -63,8 +63,7 @@ type OrderExecutionEngine struct {
 // NewOrderExecutionEngine constructs the engine. baseCtx MUST be a long-lived
 // context (typically the one created in cmd/main.go from context.Background()).
 // It is used as the parent of every order-execution goroutine, decoupling fill
-// execution from the lifetime of the gRPC request that triggered it. Fixes
-// bug #3 in docs/Bugs.txt.
+// execution from the lifetime of the gRPC request that triggered it.
 func NewOrderExecutionEngine(
 	baseCtx context.Context,
 	orderRepo OrderRepo,
@@ -153,7 +152,7 @@ func (e *OrderExecutionEngine) Start(_ context.Context) {
 // StartOrderExecution launches a background goroutine for a single order.
 // The ctx parameter is ignored for the goroutine's lifetime; the goroutine
 // always uses a context derived from the engine's baseCtx so it is not
-// cancelled when the calling gRPC request ends. Fixes bug #3 in docs/Bugs.txt.
+// cancelled when the calling gRPC request ends.
 func (e *OrderExecutionEngine) StartOrderExecution(_ context.Context, orderID uint64) {
 	e.mu.Lock()
 	if _, exists := e.activeJobs[orderID]; exists {
@@ -326,8 +325,7 @@ func (e *OrderExecutionEngine) executeOrder(ctx context.Context, orderID uint64)
 		// Process fill: update holdings and account balance. If the fill saga
 		// returns an error we do NOT publish order_filled and do NOT advance the
 		// order row — the saga layer handles retries/compensations internally,
-		// so the next loop iteration will attempt the fill again. Fixes bug #4h
-		// in docs/Bugs.txt.
+		// so the next loop iteration will attempt the fill again.
 		if e.fillHandler != nil {
 			var fillErr error
 			if order.Direction == "buy" {

@@ -1,5 +1,5 @@
 // Self-contained types for the Notification Templates view module.
-// All shapes mirror the §15 contract in docs/REST_API_v3.md.
+// All shapes mirror the §15 contract in backend/docs/api/REST_API_v3.md.
 
 export type NotificationChannel = 'email' | 'push'
 
