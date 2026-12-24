@@ -11,8 +11,8 @@ beforeEach(() => {
 
 describe('own accounts', () => {
   it('renames an account through the route for clients', async () => {
-    await updateAccountName(3, { name: 'Holiday' })
-    expect(apiClient.put).toHaveBeenCalledWith('/me/accounts/3/name', { name: 'Holiday' })
+    await updateAccountName(3, { new_name: 'Holiday' })
+    expect(apiClient.put).toHaveBeenCalledWith('/me/accounts/3/name', { new_name: 'Holiday' })
   })
 
   it('changes the limits through the route for clients', async () => {
@@ -23,7 +23,11 @@ describe('own accounts', () => {
       challenge_id: 9,
     }
     await updateAccountLimits(3, payload)
-    expect(apiClient.put).toHaveBeenCalledWith('/me/accounts/3/limits', payload)
+    expect(apiClient.put).toHaveBeenCalledWith('/me/accounts/3/limits', {
+      ...payload,
+      daily_limit: 100.5,
+      monthly_limit: 2000,
+    })
   })
 })
 

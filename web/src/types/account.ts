@@ -60,7 +60,7 @@ export interface CreateAccountRequest {
 }
 
 export interface UpdateAccountNameRequest {
-  name: string
+  new_name: string
 }
 
 export interface UpdateAccountLimitsRequest {

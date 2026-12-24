@@ -40,7 +40,7 @@ export function AccountDetailsView() {
   }
 
   const handleRename = (name: string) => {
-    updateAccountName.mutate({ name }, { onSuccess: () => setRenameOpen(false) })
+    updateAccountName.mutate({ new_name: name }, { onSuccess: () => setRenameOpen(false) })
   }
 
   return (

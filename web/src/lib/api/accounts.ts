@@ -60,7 +60,11 @@ export async function updateAccountLimits(
   id: number,
   payload: UpdateAccountLimitsRequest
 ): Promise<Account> {
-  const response = await apiClient.put<Account>(`/me/accounts/${id}/limits`, payload)
+  const response = await apiClient.put<Account>(`/me/accounts/${id}/limits`, {
+    ...payload,
+    daily_limit: toJsonNumber(payload.daily_limit),
+    monthly_limit: toJsonNumber(payload.monthly_limit),
+  })
   return response.data
 }
 
