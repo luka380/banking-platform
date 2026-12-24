@@ -19,11 +19,12 @@ import (
 type stubActuaryServiceClient struct {
 	userpb.ActuaryServiceClient
 
-	getReq    *userpb.GetActuaryInfoRequest
-	getResp   *userpb.ActuaryInfo
-	getErr    error
-	updateReq *userpb.UpdateUsedLimitRequest
-	updateErr error
+	getReq     *userpb.GetActuaryInfoRequest
+	getResp    *userpb.ActuaryInfo
+	getErr     error
+	updateReq  *userpb.UpdateUsedLimitRequest
+	updateResp *userpb.ActuaryInfo
+	updateErr  error
 }
 
 func (s *stubActuaryServiceClient) GetActuaryInfo(_ context.Context, in *userpb.GetActuaryInfoRequest, _ ...gogrpc.CallOption) (*userpb.ActuaryInfo, error) {
@@ -39,7 +40,7 @@ func (s *stubActuaryServiceClient) UpdateUsedLimit(_ context.Context, in *userpb
 	if s.updateErr != nil {
 		return nil, s.updateErr
 	}
-	return &userpb.ActuaryInfo{}, nil
+	return s.updateResp, nil
 }
 
 func TestActuaryLimitInfo_Remaining_Positive(t *testing.T) {
@@ -125,71 +126,22 @@ func TestActuaryClient_GetActuaryLimit_NonStatusErrorPropagates(t *testing.T) {
 	}
 }
 
-func TestActuaryClient_IncrementUsedLimit_PositiveAmount(t *testing.T) {
-	stub := &stubActuaryServiceClient{}
+func TestActuaryClient_CountOrder(t *testing.T) {
+	stub := &stubActuaryServiceClient{updateResp: &userpb.ActuaryInfo{OrderCounted: true}}
 	c := NewActuaryClient(stub)
-	if err := c.IncrementUsedLimit(context.Background(), 99, decimal.NewFromInt(123)); err != nil {
-		t.Fatalf("err: %v", err)
+	counted, err := c.CountOrder(context.Background(), 99, 7, decimal.NewFromInt(123), true)
+	if err != nil || !counted {
+		t.Fatalf("got %v, %v", counted, err)
 	}
 	req := stub.updateReq
-	if req == nil {
-		t.Fatal("UpdateUsedLimit not called")
-	}
-	if req.Id != 99 || req.Amount != "123" || req.Currency != "RSD" {
+	if req.Id != 99 || req.OrderId != 7 || req.Amount != "123" || req.Currency != "RSD" || !req.WithinLimit {
 		t.Errorf("req mismatch: %+v", req)
 	}
-}
 
-func TestActuaryClient_IncrementUsedLimit_RejectsNonPositive(t *testing.T) {
-	stub := &stubActuaryServiceClient{}
-	c := NewActuaryClient(stub)
-	if err := c.IncrementUsedLimit(context.Background(), 1, decimal.Zero); err == nil {
-		t.Error("expected error for zero amount")
-	}
-	if err := c.IncrementUsedLimit(context.Background(), 1, decimal.NewFromInt(-1)); err == nil {
-		t.Error("expected error for negative amount")
-	}
-	if stub.updateReq != nil {
-		t.Error("UpdateUsedLimit must not be called")
-	}
-}
-
-func TestActuaryClient_IncrementUsedLimit_PropagatesErr(t *testing.T) {
 	sentinel := errors.New("svc down")
-	stub := &stubActuaryServiceClient{updateErr: sentinel}
-	c := NewActuaryClient(stub)
-	err := c.IncrementUsedLimit(context.Background(), 1, decimal.NewFromInt(1))
-	if !errors.Is(err, sentinel) {
-		t.Errorf("expected sentinel: got %v", err)
-	}
-}
-
-func TestActuaryClient_DecrementUsedLimit_PositiveBecomesNegative(t *testing.T) {
-	stub := &stubActuaryServiceClient{}
-	c := NewActuaryClient(stub)
-	if err := c.DecrementUsedLimit(context.Background(), 99, decimal.NewFromInt(50)); err != nil {
-		t.Fatalf("err: %v", err)
-	}
-	req := stub.updateReq
-	if req == nil {
-		t.Fatal("UpdateUsedLimit not called")
-	}
-	if req.Amount != "-50" {
-		t.Errorf("got amount %q want -50", req.Amount)
-	}
-}
-
-func TestActuaryClient_DecrementUsedLimit_RejectsNonPositive(t *testing.T) {
-	stub := &stubActuaryServiceClient{}
-	c := NewActuaryClient(stub)
-	if err := c.DecrementUsedLimit(context.Background(), 1, decimal.Zero); err == nil {
-		t.Error("expected error for zero amount")
-	}
-	if err := c.DecrementUsedLimit(context.Background(), 1, decimal.NewFromInt(-1)); err == nil {
-		t.Error("expected error for negative amount")
-	}
-	if stub.updateReq != nil {
-		t.Error("UpdateUsedLimit must not be called")
+	c = NewActuaryClient(&stubActuaryServiceClient{updateErr: sentinel})
+	if counted, err := c.CountOrder(context.Background(), 1, 7, decimal.Zero, false); counted || !errors.Is(err, sentinel) {
+		t.Errorf("expected sentinel: got %v, %v", counted, err)
 	}
 }
 

@@ -62,6 +62,20 @@ func (m *mockActuaryRepo) Save(limit *model.ActuaryLimit) error {
 	return nil
 }
 
+func (m *mockActuaryRepo) Change(id int64, change func(*model.ActuaryLimit)) (*model.ActuaryLimit, error) {
+	limit, err := m.GetByID(id)
+	if err != nil {
+		return nil, err
+	}
+	changed := *limit
+	change(&changed)
+	return &changed, m.Save(&changed)
+}
+
+func (m *mockActuaryRepo) CountOrder(int64, uint64, decimal.Decimal, bool) (*model.ActuaryLimit, bool, error) {
+	panic("tested with the real repository")
+}
+
 func (m *mockActuaryRepo) ListActuaries(search, position string, page, pageSize int) ([]model.ActuaryRow, int64, error) {
 	return nil, 0, nil
 }

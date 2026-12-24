@@ -2360,6 +2360,7 @@ type ActuaryInfo struct {
 	Limit         string                 `protobuf:"bytes,7,opt,name=limit,proto3" json:"limit,omitempty"`
 	UsedLimit     string                 `protobuf:"bytes,8,opt,name=used_limit,json=usedLimit,proto3" json:"used_limit,omitempty"`
 	NeedApproval  bool                   `protobuf:"varint,9,opt,name=need_approval,json=needApproval,proto3" json:"need_approval,omitempty"`
+	OrderCounted  bool                   `protobuf:"varint,10,opt,name=order_counted,json=orderCounted,proto3" json:"order_counted,omitempty"` // only in the answer of UpdateUsedLimit
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2453,6 +2454,13 @@ func (x *ActuaryInfo) GetUsedLimit() string {
 func (x *ActuaryInfo) GetNeedApproval() bool {
 	if x != nil {
 		return x.NeedApproval
+	}
+	return false
+}
+
+func (x *ActuaryInfo) GetOrderCounted() bool {
+	if x != nil {
+		return x.OrderCounted
 	}
 	return false
 }
@@ -2770,10 +2778,16 @@ func (x *SetNeedApprovalRequest) GetNeedApproval() bool {
 }
 
 type UpdateUsedLimitRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Amount        string                 `protobuf:"bytes,2,opt,name=amount,proto3" json:"amount,omitempty"`
-	Currency      string                 `protobuf:"bytes,3,opt,name=currency,proto3" json:"currency,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Id       uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Amount   string                 `protobuf:"bytes,2,opt,name=amount,proto3" json:"amount,omitempty"`
+	Currency string                 `protobuf:"bytes,3,opt,name=currency,proto3" json:"currency,omitempty"`
+	// The order that the amount is for. With it, amount is what the order uses of the limit
+	// from now on, and a repeated call changes nothing. Without it, amount is added.
+	OrderId uint64 `protobuf:"varint,4,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	// Count the order only when it needs no approval and still fits in the limit. The answer
+	// is in order_counted.
+	WithinLimit   bool `protobuf:"varint,5,opt,name=within_limit,json=withinLimit,proto3" json:"within_limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2827,6 +2841,20 @@ func (x *UpdateUsedLimitRequest) GetCurrency() string {
 		return x.Currency
 	}
 	return ""
+}
+
+func (x *UpdateUsedLimitRequest) GetOrderId() uint64 {
+	if x != nil {
+		return x.OrderId
+	}
+	return 0
+}
+
+func (x *UpdateUsedLimitRequest) GetWithinLimit() bool {
+	if x != nil {
+		return x.WithinLimit
+	}
+	return false
 }
 
 type CreateBlueprintRequest struct {
@@ -3569,7 +3597,7 @@ const file_user_user_proto_rawDesc = "" +
 	"\x16max_single_transaction\x18\x05 \x01(\tR\x14maxSingleTransaction\x122\n" +
 	"\x15max_daily_transaction\x18\x06 \x01(\tR\x13maxDailyTransaction\x123\n" +
 	"\x16max_client_daily_limit\x18\a \x01(\tR\x13maxClientDailyLimit\x127\n" +
-	"\x18max_client_monthly_limit\x18\b \x01(\tR\x15maxClientMonthlyLimit\"\xfe\x01\n" +
+	"\x18max_client_monthly_limit\x18\b \x01(\tR\x15maxClientMonthlyLimit\"\xa3\x02\n" +
 	"\vActuaryInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1f\n" +
 	"\vemployee_id\x18\x02 \x01(\x04R\n" +
@@ -3582,7 +3610,9 @@ const file_user_user_proto_rawDesc = "" +
 	"\x05limit\x18\a \x01(\tR\x05limit\x12\x1d\n" +
 	"\n" +
 	"used_limit\x18\b \x01(\tR\tusedLimit\x12#\n" +
-	"\rneed_approval\x18\t \x01(\bR\fneedApproval\"{\n" +
+	"\rneed_approval\x18\t \x01(\bR\fneedApproval\x12#\n" +
+	"\rorder_counted\x18\n" +
+	" \x01(\bR\forderCounted\"{\n" +
 	"\x14ListActuariesRequest\x12\x16\n" +
 	"\x06search\x18\x01 \x01(\tR\x06search\x12\x1a\n" +
 	"\bposition\x18\x02 \x01(\tR\bposition\x12\x12\n" +
@@ -3602,11 +3632,13 @@ const file_user_user_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\"M\n" +
 	"\x16SetNeedApprovalRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12#\n" +
-	"\rneed_approval\x18\x02 \x01(\bR\fneedApproval\"\\\n" +
+	"\rneed_approval\x18\x02 \x01(\bR\fneedApproval\"\x9a\x01\n" +
 	"\x16UpdateUsedLimitRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x16\n" +
 	"\x06amount\x18\x02 \x01(\tR\x06amount\x12\x1a\n" +
-	"\bcurrency\x18\x03 \x01(\tR\bcurrency\"\x83\x01\n" +
+	"\bcurrency\x18\x03 \x01(\tR\bcurrency\x12\x19\n" +
+	"\border_id\x18\x04 \x01(\x04R\aorderId\x12!\n" +
+	"\fwithin_limit\x18\x05 \x01(\bR\vwithinLimit\"\x83\x01\n" +
 	"\x16CreateBlueprintRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x12\n" +

@@ -61,7 +61,11 @@ type OrderExecutionEngine struct {
 	// goroutines wake immediately and re-evaluate (used when testing mode is
 	// enabled so existing orders fill at once instead of finishing their wait).
 	wakeCh chan struct{}
+	limits ActuaryClientAPI
 }
+
+// SetLimits lets the engine finish the counting of orders in the limits of employees.
+func (e *OrderExecutionEngine) SetLimits(client ActuaryClientAPI) { e.limits = client }
 
 // NewOrderExecutionEngine constructs the engine. baseCtx MUST be a long-lived
 // context (typically the one created in cmd/main.go from context.Background()).
@@ -200,6 +204,10 @@ func (e *OrderExecutionEngine) executeOrder(ctx context.Context, orderID uint64)
 		if err != nil {
 			log.Printf("WARN: order engine: order %d not found: %v", orderID, err)
 			return
+		}
+
+		if order.LimitPending {
+			syncLimit(e.orderRepo, e.limits, orderID)
 		}
 
 		// An unfinished transaction comes first, also when the order was cancelled
@@ -353,6 +361,9 @@ func (e *OrderExecutionEngine) executeOrder(ctx context.Context, orderID uint64)
 
 		if order.IsDone {
 			e.releaseClosed(order)
+			if order.LimitPending {
+				syncLimit(e.orderRepo, e.limits, orderID)
+			}
 			return
 		}
 	}
@@ -651,6 +662,7 @@ func (e *OrderExecutionEngine) abortOrder(order *model.Order) {
 		return
 	}
 	e.releaseClosed(order)
+	syncLimit(e.orderRepo, e.limits, order.ID)
 }
 
 // decStringPtr returns a string encoding of a nullable decimal pointer. Empty

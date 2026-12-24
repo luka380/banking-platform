@@ -15856,9 +15856,6 @@ const docTemplate = `{
                 "currency_code": {
                     "type": "string"
                 },
-                "employee_id": {
-                    "type": "integer"
-                },
                 "initial_balance": {
                     "type": "number"
                 },

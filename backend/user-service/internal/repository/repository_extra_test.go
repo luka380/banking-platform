@@ -514,7 +514,7 @@ func TestRoleRepository_CRUDAndPermissions(t *testing.T) {
 // -----------------------------------------------------------------------------
 
 func TestActuaryRepository_CRUDAndUpsert(t *testing.T) {
-	db := testutil.SetupTestDB(t, &model.ActuaryLimit{})
+	db := testutil.SetupTestDB(t, &model.ActuaryLimit{}, &model.ActuaryUsage{})
 	repo := NewActuaryRepository(db)
 
 	limit := &model.ActuaryLimit{EmployeeID: 11, Limit: decimal.NewFromInt(1000), Version: 1}

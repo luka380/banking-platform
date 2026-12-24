@@ -47,6 +47,7 @@ func main() {
 		&model.EmployeeLimit{},
 		&model.LimitTemplate{},
 		&model.ActuaryLimit{},
+		&model.ActuaryUsage{},
 		&model.LimitBlueprint{},
 		&model.Changelog{},
 		&model.OutboxEvent{},

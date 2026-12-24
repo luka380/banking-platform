@@ -115,6 +115,7 @@ type OrderRepo interface {
 	ListUnfinished() ([]uint64, error)
 	FinishFill(txn *model.OrderTransaction) (*model.Order, error)
 	MarkReleased(id uint64) error
+	SyncLimit(id uint64, report func(*model.Order) error) error
 }
 
 type OrderTransactionRepo interface {

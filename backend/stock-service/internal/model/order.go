@@ -60,15 +60,20 @@ type Order struct {
 	// orders.
 	PlacementRate *decimal.Decimal `gorm:"type:numeric(18,8)" json:"placement_rate,omitempty"`
 	// SagaID links this order to its placement-saga rows in saga_logs.
-	SagaID string `gorm:"size:36;index" json:"saga_id,omitempty"`
+	SagaID string `gorm:"size:36;uniqueIndex:ux_orders_saga,where:saga_id <> ''" json:"saga_id,omitempty"`
 	// LimitAmountRSD is the RSD-equivalent of the reservation at placement
-	// time, used for actuary limit tracking (UpdateUsedLimit on approve /
-	// pro-rata refund on cancel). Nil for client orders and for employee
-	// orders whose employee has no actuary limit row.
+	// time: what the whole order uses of the limit of the employee. Nil for client
+	// orders and for employee orders whose employee has no actuary limit row.
 	LimitAmountRSD *decimal.Decimal `gorm:"type:numeric(18,4)" json:"limit_amount_rsd,omitempty"`
-	// LimitActuaryID is the actuary_limits.id to UpdateUsedLimit against on
-	// approve/cancel. Nil when LimitAmountRSD is nil.
+	// LimitActuaryID is the limit that counts the order. Nil when LimitAmountRSD is nil.
 	LimitActuaryID *uint64 `json:"limit_actuary_id,omitempty"`
+	// LimitPending is set until user-service knows what the order uses of the limit now.
+	LimitPending bool `gorm:"not null;default:false;index" json:"-"`
+	// NeedsApproval is set when the order did not fit in the limit.
+	NeedsApproval bool `gorm:"not null;default:false" json:"-"`
+	// Placing is set until the money or the shares are reserved. Nobody can approve,
+	// decline or cancel the order before.
+	Placing bool `gorm:"not null;default:false" json:"-"`
 	// ReleasePending is set on a closed order until the rest of the money or the shares
 	// it holds is released.
 	ReleasePending   bool      `gorm:"not null;default:false;index" json:"-"`
@@ -83,7 +88,20 @@ func (o *Order) Close(status string) {
 	o.Status = status
 	o.IsDone = true
 	o.ReleasePending = true
+	o.LimitPending = o.LimitActuaryID != nil
 	o.LastModification = time.Now()
+}
+
+// LimitUsage is what the order uses of the limit of the employee: all of it while it is
+// approved, and only the filled part when it was cancelled.
+func (o *Order) LimitUsage() decimal.Decimal {
+	if o.LimitAmountRSD == nil || o.Quantity == 0 {
+		return decimal.Zero
+	}
+	if o.Status == "approved" {
+		return *o.LimitAmountRSD
+	}
+	return o.LimitAmountRSD.Mul(decimal.NewFromInt(o.Quantity-o.RemainingPortions)).DivRound(decimal.NewFromInt(o.Quantity), 4)
 }
 
 func (o *Order) BeforeSave(tx *gorm.DB) error {

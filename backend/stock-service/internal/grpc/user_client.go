@@ -77,37 +77,18 @@ func (c *ActuaryClient) GetActuaryLimit(ctx context.Context, employeeID uint64) 
 	}, nil
 }
 
-// IncrementUsedLimit bumps an actuary's used_limit by the given positive RSD
-// amount. Used after an order is auto-approved (or after a supervisor
-// approves a pending order) so future placements count against the same
-// budget window until the daily reset.
-func (c *ActuaryClient) IncrementUsedLimit(ctx context.Context, actuaryID uint64, amountRSD decimal.Decimal) error {
-	if amountRSD.Sign() <= 0 {
-		return errors.New("amount must be > 0")
-	}
-	_, err := c.stub.UpdateUsedLimit(ctx, &userpb.UpdateUsedLimitRequest{
-		Id:       actuaryID,
-		Amount:   amountRSD.String(),
-		Currency: "RSD",
+// CountOrder sets what an order uses of the limit, in RSD. With withinLimit the order is only
+// counted when it needs no approval and still fits; the answer tells whether it is counted.
+// A repeated call for the same order changes nothing.
+func (c *ActuaryClient) CountOrder(ctx context.Context, limitID, orderID uint64, amountRSD decimal.Decimal, withinLimit bool) (bool, error) {
+	resp, err := c.stub.UpdateUsedLimit(ctx, &userpb.UpdateUsedLimitRequest{
+		Id:          limitID,
+		Amount:      amountRSD.String(),
+		Currency:    "RSD",
+		OrderId:     orderID,
+		WithinLimit: withinLimit,
 	})
-	return err
-}
-
-// DecrementUsedLimit reduces an actuary's used_limit by the given positive
-// RSD amount. Called on cancel of an approved order to refund the unfilled
-// portion back into the actuary's available budget. The user-service clamps
-// the resulting used_limit at zero so double-refunds cannot drive it below
-// zero.
-func (c *ActuaryClient) DecrementUsedLimit(ctx context.Context, actuaryID uint64, amountRSD decimal.Decimal) error {
-	if amountRSD.Sign() <= 0 {
-		return errors.New("amount must be > 0")
-	}
-	_, err := c.stub.UpdateUsedLimit(ctx, &userpb.UpdateUsedLimitRequest{
-		Id:       actuaryID,
-		Amount:   amountRSD.Neg().String(),
-		Currency: "RSD",
-	})
-	return err
+	return resp.GetOrderCounted(), err
 }
 
 // Stub exposes the underlying generated client for call sites that need

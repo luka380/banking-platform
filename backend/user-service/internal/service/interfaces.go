@@ -7,6 +7,7 @@ import (
 	"github.com/exbanka/contract/changelog"
 	kafkamsg "github.com/exbanka/contract/kafka"
 	"github.com/exbanka/user-service/internal/model"
+	"github.com/shopspring/decimal"
 )
 
 // ChangelogRepo is the interface for changelog persistence.
@@ -97,6 +98,8 @@ type ActuaryRepo interface {
 	GetByID(id int64) (*model.ActuaryLimit, error)
 	GetByEmployeeID(employeeID int64) (*model.ActuaryLimit, error)
 	Save(limit *model.ActuaryLimit) error
+	Change(id int64, change func(*model.ActuaryLimit)) (*model.ActuaryLimit, error)
+	CountOrder(id int64, orderID uint64, amount decimal.Decimal, withinLimit bool) (*model.ActuaryLimit, bool, error)
 	ListActuaries(search, position string, page, pageSize int) ([]model.ActuaryRow, int64, error)
 	Upsert(limit *model.ActuaryLimit) error
 }

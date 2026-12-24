@@ -166,6 +166,18 @@ func (m *mockOrderRepo) FinishFill(txn *model.OrderTransaction) (*model.Order, e
 	return &copy, nil
 }
 
+func (m *mockOrderRepo) SyncLimit(id uint64, report func(*model.Order) error) error {
+	o, ok := m.orders[id]
+	if !ok || !o.LimitPending {
+		return nil
+	}
+	if err := report(o); err != nil {
+		return err
+	}
+	o.LimitPending = false
+	return nil
+}
+
 func (m *mockOrderRepo) MarkReleased(id uint64) error {
 	if o, ok := m.orders[id]; ok {
 		o.ReleasePending = false
@@ -784,8 +796,8 @@ type fakeActuaryClient struct {
 	getErr         error
 	incrementCalls []limitCall
 	decrementCalls []limitCall
-	incrementErr   error
-	decrementErr   error
+	countErr       error
+	usage          map[uint64]decimal.Decimal
 }
 
 type limitCall struct {
@@ -819,35 +831,37 @@ func (f *fakeActuaryClient) GetActuaryLimit(_ context.Context, employeeID uint64
 	return &copy, nil
 }
 
-func (f *fakeActuaryClient) IncrementUsedLimit(_ context.Context, actuaryID uint64, amountRSD decimal.Decimal) error {
-	if f.incrementErr != nil {
-		return f.incrementErr
+// CountOrder keeps what each order uses, like user-service, and notes every change of the used
+// limit as an increment or a decrement.
+func (f *fakeActuaryClient) CountOrder(_ context.Context, limitID, orderID uint64, amountRSD decimal.Decimal, withinLimit bool) (bool, error) {
+	if f.countErr != nil {
+		return false, f.countErr
 	}
-	f.incrementCalls = append(f.incrementCalls, limitCall{ActuaryID: actuaryID, Amount: amountRSD})
-	// Apply the delta to every tracked info whose ID matches so subsequent
-	// GetActuaryLimit calls see the new used_limit.
 	for _, info := range f.infos {
-		if info.ID == actuaryID {
-			info.UsedLimit = info.UsedLimit.Add(amountRSD)
+		if info.ID != limitID {
+			continue
+		}
+		used, counted := f.usage[orderID]
+		if withinLimit && counted {
+			return true, nil
+		}
+		if withinLimit && (info.NeedApproval || info.Limit.IsPositive() && info.UsedLimit.Add(amountRSD).GreaterThan(info.Limit)) {
+			return false, nil
+		}
+		if f.usage == nil {
+			f.usage = map[uint64]decimal.Decimal{}
+		}
+		f.usage[orderID] = amountRSD
+		change := amountRSD.Sub(used)
+		info.UsedLimit = decimal.Max(info.UsedLimit.Add(change), decimal.Zero)
+		if change.IsPositive() {
+			f.incrementCalls = append(f.incrementCalls, limitCall{ActuaryID: limitID, Amount: change})
+		}
+		if change.IsNegative() {
+			f.decrementCalls = append(f.decrementCalls, limitCall{ActuaryID: limitID, Amount: change.Neg()})
 		}
 	}
-	return nil
-}
-
-func (f *fakeActuaryClient) DecrementUsedLimit(_ context.Context, actuaryID uint64, amountRSD decimal.Decimal) error {
-	if f.decrementErr != nil {
-		return f.decrementErr
-	}
-	f.decrementCalls = append(f.decrementCalls, limitCall{ActuaryID: actuaryID, Amount: amountRSD})
-	for _, info := range f.infos {
-		if info.ID == actuaryID {
-			info.UsedLimit = info.UsedLimit.Sub(amountRSD)
-			if info.UsedLimit.IsNegative() {
-				info.UsedLimit = decimal.Zero
-			}
-		}
-	}
-	return nil
+	return true, nil
 }
 
 // fakeOrderSettings returns deterministic slippage so the

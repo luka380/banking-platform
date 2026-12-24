@@ -151,7 +151,7 @@ func TestOutboxRelay_Start_AdminTriggerDrains(t *testing.T) {
 func TestActuaryCronService_AdminTriggerResetsUsedLimits(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	require.NoError(t, err)
-	require.NoError(t, db.AutoMigrate(&model.ActuaryLimit{}))
+	require.NoError(t, db.AutoMigrate(&model.ActuaryLimit{}, &model.ActuaryUsage{}))
 	repo := repository.NewActuaryRepository(db)
 	require.NoError(t, repo.Create(&model.ActuaryLimit{EmployeeID: 1, Limit: decimal.NewFromInt(1000), UsedLimit: decimal.NewFromInt(250)}))
 

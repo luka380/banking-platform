@@ -91,8 +91,8 @@ func (s *ActuaryService) SetActuaryLimit(ctx context.Context, employeeID int64, 
 	if err != nil {
 		return nil, err
 	}
-	limit.Limit = limitAmount
-	if err := s.actuaryRepo.Save(limit); err != nil {
+	limit, err = s.actuaryRepo.Change(limit.ID, func(l *model.ActuaryLimit) { l.Limit = limitAmount })
+	if err != nil {
 		return nil, err
 	}
 	s.publishActuaryEvent(ctx, limit.EmployeeID, "limit_set")
@@ -109,8 +109,8 @@ func (s *ActuaryService) ResetUsedLimit(ctx context.Context, employeeID int64, c
 	if err != nil {
 		return nil, err
 	}
-	limit.UsedLimit = decimal.NewFromInt(0)
-	if err := s.actuaryRepo.Save(limit); err != nil {
+	limit, err = s.actuaryRepo.Change(limit.ID, func(l *model.ActuaryLimit) { l.UsedLimit = decimal.Zero })
+	if err != nil {
 		return nil, err
 	}
 	s.publishActuaryEvent(ctx, limit.EmployeeID, "used_limit_reset")
@@ -127,34 +127,40 @@ func (s *ActuaryService) SetNeedApproval(ctx context.Context, employeeID int64, 
 	if err != nil {
 		return nil, err
 	}
-	limit.NeedApproval = needApproval
-	if err := s.actuaryRepo.Save(limit); err != nil {
+	limit, err = s.actuaryRepo.Change(limit.ID, func(l *model.ActuaryLimit) { l.NeedApproval = needApproval })
+	if err != nil {
 		return nil, err
 	}
 	s.publishActuaryEvent(ctx, limit.EmployeeID, "need_approval_changed")
 	return limit, nil
 }
 
-// UpdateUsedLimit atomically adjusts the actuary's used_limit by the signed
-// RSD amount. Positive values increment (e.g., on successful order placement
-// or supervisor approval); negative values decrement (e.g., on order
-// cancellation). The floor is clamped at zero to guard against double-refunds.
-// Called by stock-service as part of the actuary limit enforcement flow.
+// UpdateUsedLimit adds the signed RSD amount to the used limit, which never falls below zero.
 func (s *ActuaryService) UpdateUsedLimit(ctx context.Context, id int64, amountRSD decimal.Decimal) (*model.ActuaryLimit, error) {
-	limit, err := s.actuaryRepo.GetByID(id)
+	limit, err := s.actuaryRepo.Change(id, func(l *model.ActuaryLimit) {
+		l.UsedLimit = decimal.Max(l.UsedLimit.Add(amountRSD), decimal.Zero)
+	})
 	if err != nil {
-		return nil, err
-	}
-	next := limit.UsedLimit.Add(amountRSD)
-	if next.IsNegative() {
-		next = decimal.NewFromInt(0)
-	}
-	limit.UsedLimit = next
-	if err := s.actuaryRepo.Save(limit); err != nil {
 		return nil, err
 	}
 	s.publishActuaryEvent(ctx, limit.EmployeeID, "used_limit_updated")
 	return limit, nil
+}
+
+// CountOrder sets what an order of stock-service uses of the limit. With withinLimit it is
+// the check of a new order: counted is false when a supervisor has to approve it.
+func (s *ActuaryService) CountOrder(ctx context.Context, id int64, orderID uint64, amountRSD decimal.Decimal, withinLimit bool) (*model.ActuaryLimit, bool, error) {
+	if amountRSD.IsNegative() {
+		return nil, false, ErrInvalidActuaryLimit
+	}
+	limit, counted, err := s.actuaryRepo.CountOrder(id, orderID, amountRSD, withinLimit)
+	if err != nil {
+		return nil, false, err
+	}
+	if counted {
+		s.publishActuaryEvent(ctx, limit.EmployeeID, "used_limit_updated")
+	}
+	return limit, counted, nil
 }
 
 func (s *ActuaryService) publishActuaryEvent(ctx context.Context, employeeID int64, action string) {

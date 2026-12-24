@@ -60,6 +60,9 @@ func (m *mockActuarySvc) SetNeedApproval(ctx context.Context, employeeID int64, 
 	return &model.ActuaryLimit{EmployeeID: employeeID, NeedApproval: needApproval}, nil
 }
 
+func (m *mockActuarySvc) CountOrder(context.Context, int64, uint64, decimal.Decimal, bool) (*model.ActuaryLimit, bool, error) {
+	return &model.ActuaryLimit{ID: 11}, true, nil
+}
 func (m *mockActuarySvc) UpdateUsedLimit(ctx context.Context, id int64, amount decimal.Decimal) (*model.ActuaryLimit, error) {
 	if m.updateUsedLimitFn != nil {
 		return m.updateUsedLimitFn(ctx, id, amount)

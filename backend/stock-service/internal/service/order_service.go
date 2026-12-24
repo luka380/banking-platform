@@ -85,8 +85,7 @@ type HoldingReservationAPI interface {
 // without a real gRPC stub.
 type ActuaryClientAPI interface {
 	GetActuaryLimit(ctx context.Context, employeeID uint64) (*stockgrpc.ActuaryLimitInfo, error)
-	IncrementUsedLimit(ctx context.Context, actuaryID uint64, amountRSD decimal.Decimal) error
-	DecrementUsedLimit(ctx context.Context, actuaryID uint64, amountRSD decimal.Decimal) error
+	CountOrder(ctx context.Context, limitID, orderID uint64, amountRSD decimal.Decimal, withinLimit bool) (counted bool, err error)
 }
 
 type OrderService struct {
@@ -544,9 +543,13 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 		FundID:            fundOrderID,
 		PlacementRate:     placementRate,
 		SagaID:            sagaID,
+		Placing:           true,
 		LastModification:  time.Now(),
 	}
 	if req.Direction == "buy" {
+		if order.LimitActuaryID, order.LimitAmountRSD, err = s.limitOf(ctx, req, reserveAmount, reserveCurrency); err != nil {
+			return nil, err
+		}
 		amt := reserveAmount
 		order.ReservationAmount = &amt
 		order.ReservationCurrency = reserveCurrency
@@ -557,34 +560,32 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 	// saga.Saga drives the side-effecting steps. Each step's Backward
 	// undoes its forward effect; on any failure saga.Saga walks
 	// completed steps in reverse and runs them automatically.
-	//
-	// The actuary-limit gate is computed inside the finalize step so the
-	// needsApproval branch can choose between status="pending" and
-	// status="approved" without splitting the saga in two.
-	var result placementResult
 	sg, state := s.buildPlacementSaga(sagaID, placementParams{
-		order:            order,
-		marginCovers:     marginCovers,
-		listing:          listing,
-		orderOwnerType:   orderOwnerType,
-		orderOwnerID:     orderOwnerID,
-		direction:        req.Direction,
-		quantity:         req.Quantity,
-		accountID:        req.AccountID,
-		reserveAmount:    reserveAmount,
-		reserveCurrency:  reserveCurrency,
-		actingEmployeeID: req.ActingEmployeeID,
-		systemType:       req.SystemType,
-		userID:           req.UserID,
-	}, &result)
-	if err := sg.Execute(ctx, state); err != nil {
+		order:           order,
+		marginCovers:    marginCovers,
+		listing:         listing,
+		orderOwnerType:  orderOwnerType,
+		orderOwnerID:    orderOwnerID,
+		direction:       req.Direction,
+		quantity:        req.Quantity,
+		accountID:       req.AccountID,
+		reserveAmount:   reserveAmount,
+		reserveCurrency: reserveCurrency,
+		systemType:      req.SystemType,
+	})
+	err = sg.Execute(ctx, state)
+	if errors.Is(err, saga.ErrInterrupted) && order.ID != 0 {
+		// RecoverPlacementSaga goes on. Until then the order waits like one that needs
+		// approval.
+		log.Printf("WARN: placing order %d is not finished: %v", order.ID, err)
+		order.Status = "pending"
+		return order, nil
+	}
+	if err != nil {
 		return nil, err
 	}
-	needsApproval := result.needsApproval
-	actuaryLimitID := result.actuaryLimitID
-	limitAmountRSD := result.limitAmountRSD
 
-	if needsApproval {
+	if order.Status == "pending" {
 		// Order sits in "pending" until a supervisor calls ApproveOrder.
 		// Publish the order-created event with status=pending.
 		if s.producer != nil {
@@ -598,16 +599,6 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 		return order, nil
 	}
 	StockOrderTotal.WithLabelValues(req.OrderType, "approved").Inc()
-
-	// Bump the actuary's used_limit for auto-approved employee orders. This
-	// is best-effort: a failure here doesn't unwind the saga — the order is
-	// already approved and funds are already reserved. The order stamps the
-	// amount/actuary-id so a human can reconcile if the call failed.
-	if actuaryLimitID != 0 && limitAmountRSD.Sign() > 0 {
-		if err := s.actuaryClient.IncrementUsedLimit(ctx, actuaryLimitID, limitAmountRSD); err != nil {
-			log.Printf("WARN: IncrementUsedLimit on order %d failed: %v", order.ID, err)
-		}
-	}
 
 	// Publish Kafka event after the saga commits (Phase-2 invariant: no Kafka
 	// inside the saga transaction).
@@ -627,37 +618,25 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 // request) and RecoverPlacementSaga (from the persisted order) build the
 // identical saga.
 type placementParams struct {
-	order            *model.Order
-	marginCovers     []repository.MarginCover // only for an order that is not stored yet
-	listing          *model.Listing
-	orderOwnerType   model.OwnerType
-	orderOwnerID     *uint64
-	direction        string
-	quantity         int64
-	accountID        uint64
-	reserveAmount    decimal.Decimal
-	reserveCurrency  string
-	actingEmployeeID uint64
-	systemType       string
-	userID           uint64
-}
-
-// placementResult carries the finalize-step's actuary-gate outputs back to the
-// caller (read after Execute): whether the order needs supervisor approval and,
-// if an actuary limit applied, its id + the RSD amount to bump used_limit by.
-type placementResult struct {
-	needsApproval  bool
-	limitAmountRSD decimal.Decimal
-	actuaryLimitID uint64
+	order           *model.Order
+	marginCovers    []repository.MarginCover // only for an order that is not stored yet
+	listing         *model.Listing
+	orderOwnerType  model.OwnerType
+	orderOwnerID    *uint64
+	direction       string
+	quantity        int64
+	accountID       uint64
+	reserveAmount   decimal.Decimal
+	reserveCurrency string
+	systemType      string
 }
 
 // buildPlacementSaga assembles the order-placement saga under sagaID. Pure
-// assembly: step closures read p and write actuary-gate outputs into out, so
-// crash recovery can rebuild the identical saga from just the persisted order
+// assembly: everything is in p, so crash recovery can rebuild the identical saga from just the persisted order
 // (RecoverPlacementSaga). persist_order_pending is an idempotent mint (reuses
 // the order matched by sagaID), and the money step is idempotency-keyed, so a
 // forward-resume replays safely.
-func (s *OrderService) buildPlacementSaga(sagaID string, p placementParams, out *placementResult) (*saga.Saga, *saga.State) {
+func (s *OrderService) buildPlacementSaga(sagaID string, p placementParams) (*saga.Saga, *saga.State) {
 	order := p.order
 	listing := p.listing
 	orderOwnerType, orderOwnerID := p.orderOwnerType, p.orderOwnerID
@@ -672,6 +651,7 @@ func (s *OrderService) buildPlacementSaga(sagaID string, p placementParams, out 
 	}
 
 	sg := saga.NewSagaWithID(sagaID, stocksaga.NewRecorder(s.sagaRepo)).
+		WithInterrupt(saga.Uncertain).
 		Add(saga.Step{
 			Name: saga.StepPersistOrderPending,
 			Forward: func(ctx context.Context, st *saga.State) error {
@@ -682,6 +662,8 @@ func (s *OrderService) buildPlacementSaga(sagaID string, p placementParams, out 
 				if order.ID == 0 {
 					if existing, gerr := s.orderRepo.GetBySagaID(sagaID); gerr == nil && existing != nil {
 						*order = *existing
+					} else if gerr != nil && !errors.Is(gerr, gorm.ErrRecordNotFound) {
+						return gerr
 					} else {
 						if err := s.createOrder(order, p.marginCovers); err != nil {
 							return err
@@ -738,56 +720,39 @@ func (s *OrderService) buildPlacementSaga(sagaID string, p placementParams, out 
 				return rerr
 			},
 		}).
+		AddIf(order.LimitActuaryID != nil, saga.Step{
+			Name: saga.StepClaimLimit,
+			Forward: func(ctx context.Context, _ *saga.State) error {
+				counted, err := s.actuaryClient.CountOrder(ctx, *order.LimitActuaryID, order.ID, *order.LimitAmountRSD, true)
+				if err != nil || counted {
+					return err
+				}
+				order.NeedsApproval = true
+				return s.orderRepo.Update(order)
+			},
+			Backward: func(ctx context.Context, _ *saga.State) error {
+				_, err := s.actuaryClient.CountOrder(ctx, *order.LimitActuaryID, order.ID, decimal.Zero, false)
+				return err
+			},
+		}).
 		Add(saga.Step{
 			Name: saga.StepFinalizeOrder,
 			Forward: func(ctx context.Context, _ *saga.State) error {
-				// Per-actuary EmployeeLimit gate. Fires whenever an employee
-				// is the acting party — regardless of whether the resulting
-				// order's system_type is "employee" (legacy direct), "bank"
-				// (Phase 3 employee→bank), or "client" (employee on-behalf).
-				// The lookup keys on ActingEmployeeID when set, falling back
-				// to UserID for the legacy system_type=="employee" path that
-				// pre-dates ActingEmployeeID.
-				actingForLimit := p.actingEmployeeID
-				if actingForLimit == 0 && p.systemType == "employee" {
-					actingForLimit = p.userID
+				if !order.Placing {
+					return nil // done before; the order may be cancelled by now
 				}
-				if actingForLimit != 0 && s.actuaryClient != nil && p.direction == "buy" {
-					info, aerr := s.actuaryClient.GetActuaryLimit(ctx, actingForLimit)
-					switch {
-					case aerr == nil:
-						rsdAmt, cerr := s.convertToRSD(ctx, reserveAmount, reserveCurrency)
-						if cerr != nil {
-							return cerr
-						}
-						out.limitAmountRSD = rsdAmt
-						out.actuaryLimitID = info.ID
-						if decideNeedsApproval(info.NeedApproval, info.Limit, info.UsedLimit, rsdAmt) {
-							out.needsApproval = true
-						}
-					case errors.Is(aerr, stockgrpc.ErrActuaryNotFound):
-						// Non-actuary employee — fall through with auto-approve.
-					default:
-						return status.Errorf(codes.Internal, "actuary limit lookup failed: %v", aerr)
-					}
+				placed := *order
+				placed.Placing = false
+				placed.LastModification = time.Now()
+				if !placed.NeedsApproval {
+					placed.Status = "approved"
+					placed.ApprovedBy = approvalActor(p.systemType)
 				}
-
-				if out.actuaryLimitID != 0 {
-					amt := out.limitAmountRSD
-					order.LimitAmountRSD = &amt
-					aid := out.actuaryLimitID
-					order.LimitActuaryID = &aid
+				if err := s.orderRepo.Update(&placed); err != nil {
+					return err
 				}
-
-				if out.needsApproval {
-					// Status stays "pending"; supervisor will approve later.
-					order.LastModification = time.Now()
-				} else {
-					order.Status = "approved"
-					order.ApprovedBy = approvalActor(p.systemType)
-					order.LastModification = time.Now()
-				}
-				return s.orderRepo.Update(order)
+				*order = placed
+				return nil
 			},
 			// No Backward needed: if this step fails, the saga walks back
 			// to reserve_funds/reserve_holding/persist_order_pending and
@@ -795,6 +760,52 @@ func (s *OrderService) buildPlacementSaga(sagaID string, p placementParams, out 
 		})
 
 	return sg, state
+}
+
+// limitOf returns the limit of the employee behind a buy order and what the order uses of
+// it in RSD, or nil when nobody's limit applies. It counts for every order that an employee
+// places: for the bank, for a fund and for a client.
+func (s *OrderService) limitOf(ctx context.Context, req CreateOrderRequest, amount decimal.Decimal, currency string) (*uint64, *decimal.Decimal, error) {
+	employee := req.ActingEmployeeID
+	if employee == 0 && req.SystemType == "employee" {
+		employee = req.UserID
+	}
+	if employee == 0 || s.actuaryClient == nil {
+		return nil, nil, nil
+	}
+	info, err := s.actuaryClient.GetActuaryLimit(ctx, employee)
+	if errors.Is(err, stockgrpc.ErrActuaryNotFound) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, status.Errorf(codes.Internal, "actuary limit lookup failed: %v", err)
+	}
+	rsd, err := s.convertToRSD(ctx, amount, currency)
+	if err != nil {
+		return nil, nil, err
+	}
+	rsd = rsd.Round(4)
+	return &info.ID, &rsd, nil
+}
+
+// syncLimit tells user-service what an order uses of the limit of its employee now. When
+// that fails, the execution engine repeats it.
+func syncLimit(orders OrderRepo, client ActuaryClientAPI, orderID uint64) {
+	if client == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	err := orders.SyncLimit(orderID, func(o *model.Order) error {
+		_, err := client.CountOrder(ctx, *o.LimitActuaryID, o.ID, o.LimitUsage(), false)
+		if status.Code(err) == codes.NotFound {
+			return nil // the employee is gone
+		}
+		return err
+	})
+	if err != nil {
+		log.Printf("WARN: order %d is counted in the limit later: %v", orderID, err)
+	}
 }
 
 // convertToRSD returns the RSD-equivalent of `amount` denominated in
@@ -839,6 +850,9 @@ func (s *OrderService) ApproveOrder(orderID uint64, supervisorID uint64, supervi
 		}
 		return nil, err
 	}
+	if order.Placing {
+		return nil, ErrOrderBeingPlaced
+	}
 	if order.Status != "pending" {
 		return nil, fmt.Errorf("order is not pending: %w", ErrOrderNotPending)
 	}
@@ -854,6 +868,7 @@ func (s *OrderService) ApproveOrder(orderID uint64, supervisorID uint64, supervi
 
 	order.Status = "approved"
 	order.ApprovedBy = supervisorName
+	order.LimitPending = order.LimitActuaryID != nil
 	order.LastModification = time.Now()
 
 	if err := s.orderRepo.Update(order); err != nil {
@@ -861,14 +876,7 @@ func (s *OrderService) ApproveOrder(orderID uint64, supervisorID uint64, supervi
 	}
 	StockOrderTotal.WithLabelValues(order.OrderType, "approved").Inc()
 
-	// Bump the actuary's used_limit now that the pending order is approved.
-	// Best-effort (warn on error) — the order is already persisted as
-	// approved so execution can start regardless.
-	if s.actuaryClient != nil && order.LimitActuaryID != nil && order.LimitAmountRSD != nil && order.LimitAmountRSD.Sign() > 0 {
-		if err := s.actuaryClient.IncrementUsedLimit(context.Background(), *order.LimitActuaryID, *order.LimitAmountRSD); err != nil {
-			log.Printf("WARN: IncrementUsedLimit on approve(order=%d) failed: %v", order.ID, err)
-		}
-	}
+	syncLimit(s.orderRepo, s.actuaryClient, order.ID)
 
 	if s.producer != nil {
 		go func() { _ = s.producer.PublishOrderApproved(context.Background(), buildOrderEvent(order)) }()
@@ -888,6 +896,9 @@ func (s *OrderService) DeclineOrder(orderID uint64, supervisorID uint64, supervi
 			return nil, fmt.Errorf("order not found: %w", ErrOrderNotFound)
 		}
 		return nil, err
+	}
+	if order.Placing {
+		return nil, ErrOrderBeingPlaced
 	}
 	if order.Status != "pending" {
 		return nil, fmt.Errorf("order is not pending: %w", ErrOrderNotPending)
@@ -930,6 +941,7 @@ func (s *OrderService) closeOrder(order *model.Order, status string) error {
 	if err != nil {
 		log.Printf("WARN: order %d is %s, its reservation is released later: %v", order.ID, status, err)
 	}
+	syncLimit(s.orderRepo, s.actuaryClient, order.ID)
 	return nil
 }
 
@@ -944,6 +956,9 @@ func (s *OrderService) CancelOrder(orderID uint64, ownerType model.OwnerType, ow
 		}
 		return nil, err
 	}
+	if order.Placing {
+		return nil, ErrOrderBeingPlaced
+	}
 	if order.IsDone {
 		return nil, fmt.Errorf("order is already completed: %w", ErrOrderAlreadyCompleted)
 	}
@@ -951,33 +966,8 @@ func (s *OrderService) CancelOrder(orderID uint64, ownerType model.OwnerType, ow
 		return nil, fmt.Errorf("order is already declined/cancelled: %w", ErrOrderAlreadyClosed)
 	}
 
-	// Capture whether this order ever counted against the actuary's
-	// used_limit. Pending orders never incremented (they were stopped at the
-	// limit gate); approved orders did (either at placement or supervisor
-	// approve). Only approved-and-not-yet-fully-filled orders deserve a
-	// partial refund.
-	wasApproved := order.Status == "approved"
-
 	if err := s.closeOrder(order, "cancelled"); err != nil {
 		return nil, err
-	}
-
-	// Refund the unfilled portion of the actuary's used_limit when an
-	// approved order is cancelled. Prorata = remaining / total.
-	// Pending-order cancellations never entered the used_limit so nothing to
-	// refund there. Best-effort — a gRPC failure here doesn't roll back the
-	// cancel because the order is already cancelled and funds already
-	// released.
-	if wasApproved && s.actuaryClient != nil && order.LimitActuaryID != nil &&
-		order.LimitAmountRSD != nil && order.LimitAmountRSD.Sign() > 0 &&
-		order.Quantity > 0 {
-		unfilledRatio := decimal.NewFromInt(order.RemainingPortions).Div(decimal.NewFromInt(order.Quantity))
-		refund := order.LimitAmountRSD.Mul(unfilledRatio)
-		if refund.Sign() > 0 {
-			if err := s.actuaryClient.DecrementUsedLimit(context.Background(), *order.LimitActuaryID, refund); err != nil {
-				log.Printf("WARN: DecrementUsedLimit on cancel(order=%d) failed: %v", order.ID, err)
-			}
-		}
 	}
 
 	if s.producer != nil {
@@ -1033,8 +1023,12 @@ func (s *OrderService) computeNativeReservation(req CreateOrderRequest, listing 
 		}
 		unit = *req.LimitValue
 	case "market", "stop":
-		// Worst-case ask — listing.High is already updated during sync.
+		// Worst-case ask — listing.High is already updated during sync. A stop order
+		// is filled only after the price has reached the stop value.
 		unit = listing.High
+		if req.StopValue != nil {
+			unit = decimal.Max(unit, *req.StopValue)
+		}
 		if unit.IsZero() {
 			// Fallback to Price when High isn't populated (e.g., brand-new
 			// listing that hasn't received a daily snapshot yet).
@@ -1092,23 +1086,6 @@ func (s *OrderService) lookupForexPair(listing *model.Listing) (*model.ForexPair
 		return nil, status.Errorf(codes.Internal, "forex pair lookup failed: %v", err)
 	}
 	return fp, nil
-}
-
-// decideNeedsApproval implements the Celina 3 agent-approval rule. An agent's
-// BUY order requires supervisor approval if ANY of:
-//  1. the agent's needApproval flag is set (forces approval even under-limit);
-//  2. the agent has used up their daily limit (used >= limit);
-//  3. the order would push used+amount over the daily limit.
-//
-// Conditions 2 and 3 collapse to used+amount > limit (amount is always > 0).
-// This is a DISJUNCTION: the flag alone forces approval, and an over-limit
-// order forces approval even when the flag is unset — closing the money-control
-// hole where a no-flag agent could auto-approve an over-limit order.
-func decideNeedsApproval(needApproval bool, limit, usedLimit, amount decimal.Decimal) bool {
-	if needApproval {
-		return true
-	}
-	return limit.Sign() > 0 && usedLimit.Add(amount).GreaterThan(limit)
 }
 
 // approvalActor returns the value to store in Order.ApprovedBy at the end of

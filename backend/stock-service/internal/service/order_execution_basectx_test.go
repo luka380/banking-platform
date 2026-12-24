@@ -59,7 +59,8 @@ func (r *fakeBaseCtxOrderRepo) ListByOwner(_ model.OwnerType, _ *uint64, _ repos
 func (r *fakeBaseCtxOrderRepo) ListAll(_ repository.OrderFilter) ([]model.Order, int64, error) {
 	return nil, 0, nil
 }
-func (r *fakeBaseCtxOrderRepo) ListUnfinished() ([]uint64, error) { return nil, nil }
+func (r *fakeBaseCtxOrderRepo) SyncLimit(uint64, func(*model.Order) error) error { return nil }
+func (r *fakeBaseCtxOrderRepo) ListUnfinished() ([]uint64, error)                { return nil, nil }
 func (r *fakeBaseCtxOrderRepo) FinishFill(txn *model.OrderTransaction) (*model.Order, error) {
 	finishFill(r.order, txn)
 	return r.order, nil

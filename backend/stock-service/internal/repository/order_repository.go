@@ -118,12 +118,12 @@ func (r *OrderRepository) ListAll(filter OrderFilter) ([]model.Order, int64, err
 }
 
 // ListUnfinished returns the ids of the orders the execution engine has work with:
-// approved ones, ones with an unfinished transaction, and closed ones that still
-// hold money or shares.
+// approved ones, ones with an unfinished transaction, closed ones that still hold money
+// or shares, and ones that user-service has to count.
 func (r *OrderRepository) ListUnfinished() ([]uint64, error) {
 	var ids []uint64
 	err := r.db.Model(&model.Order{}).
-		Where("(status = 'approved' AND NOT is_done) OR release_pending").
+		Where("(status = 'approved' AND NOT is_done) OR release_pending OR limit_pending").
 		Or("id IN (?)", r.db.Model(&model.OrderTransaction{}).Select("order_id").Where("pending")).
 		Order("id").Pluck("id", &ids).Error
 	return ids, err
@@ -146,6 +146,7 @@ func (r *OrderRepository) FinishFill(txn *model.OrderTransaction) (*model.Order,
 		if order.RemainingPortions <= 0 && !order.IsDone {
 			order.Close(order.Status)
 		}
+		order.LimitPending = order.LimitActuaryID != nil && order.IsDone
 		return tx.Omit("Listing").Save(&order).Error
 	})
 	if err != nil {
@@ -158,6 +159,24 @@ func (r *OrderRepository) FinishFill(txn *model.OrderTransaction) (*model.Order,
 // MarkReleased records that nothing is held for a closed order any more.
 func (r *OrderRepository) MarkReleased(id uint64) error {
 	return r.db.Model(&model.Order{}).Where("id = ?", id).UpdateColumn("release_pending", false).Error
+}
+
+// SyncLimit calls report with the order and records that user-service knows what the order
+// uses of the limit. The order cannot change meanwhile, so an old answer never comes last.
+func (r *OrderRepository) SyncLimit(id uint64, report func(*model.Order) error) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		var order model.Order
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&order, id).Error; err != nil {
+			return err
+		}
+		if !order.LimitPending {
+			return nil
+		}
+		if err := report(&order); err != nil {
+			return err
+		}
+		return tx.Model(&model.Order{}).Where("id = ?", id).UpdateColumn("limit_pending", false).Error
+	})
 }
 
 func applyOrderFilters(q *gorm.DB, filter OrderFilter) *gorm.DB {

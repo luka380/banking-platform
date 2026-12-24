@@ -369,6 +369,7 @@ func (r *SagaRecovery) reconcileStep(ctx context.Context, step model.SagaLog) er
 	case saga.StepPersistOrderPending,
 		saga.StepReserveFunds,
 		saga.StepReserveHolding,
+		saga.StepClaimLimit,
 		saga.StepFinalizeOrder:
 		return r.reconcilePlacement(ctx, step)
 

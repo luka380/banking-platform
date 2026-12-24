@@ -723,6 +723,7 @@ func main() {
 	// testing mode OR within trading hours) so orders never fill while the FE
 	// reports the exchange closed.
 	execEngine.SetExchangeChecker(exchangeSvc)
+	execEngine.SetLimits(stockActuaryClient)
 
 	// --- Seed securities ---
 

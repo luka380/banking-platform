@@ -1,7 +1,10 @@
 package repository
 
 import (
+	"errors"
+
 	"github.com/exbanka/user-service/internal/model"
+	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -14,8 +17,71 @@ func NewActuaryRepository(db *gorm.DB) *ActuaryRepository {
 	return &ActuaryRepository{db: db}
 }
 
+// Create stores the first limit of an employee. When two requests do so at the same moment,
+// both get the row that was stored.
 func (r *ActuaryRepository) Create(limit *model.ActuaryLimit) error {
-	return r.db.Create(limit).Error
+	result := r.db.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "employee_id"}}, DoNothing: true}).Create(limit)
+	if result.Error != nil || result.RowsAffected > 0 {
+		return result.Error
+	}
+	stored, err := r.GetByEmployeeID(limit.EmployeeID)
+	if err == nil {
+		*limit = *stored
+	}
+	return err
+}
+
+// Change locks the limit and saves what change makes of it, so that no other request comes in
+// between. When change sets the used limit back to zero, the orders counted so far do not
+// change it any more.
+func (r *ActuaryRepository) Change(id int64, change func(*model.ActuaryLimit)) (*model.ActuaryLimit, error) {
+	var limit model.ActuaryLimit
+	err := r.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&limit, id).Error; err != nil {
+			return err
+		}
+		change(&limit)
+		if limit.UsedLimit.IsZero() {
+			if err := tx.Model(&model.ActuaryUsage{}).Where("actuary_limit_id = ? AND NOT closed", id).Update("closed", true).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Save(&limit).Error
+	})
+	return &limit, err
+}
+
+// CountOrder sets what an order uses of the limit. With withinLimit the order is counted only
+// when it needs no approval and fits; counted tells whether it is.
+func (r *ActuaryRepository) CountOrder(id int64, orderID uint64, amount decimal.Decimal, withinLimit bool) (limit *model.ActuaryLimit, counted bool, err error) {
+	limit = &model.ActuaryLimit{}
+	err = r.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(limit, id).Error; err != nil {
+			return err
+		}
+		usage := model.ActuaryUsage{OrderID: orderID, ActuaryLimitID: id}
+		err := tx.First(&usage, "order_id = ?", orderID).Error
+		found := err == nil
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		if found && (withinLimit || usage.Closed) {
+			counted = true
+			return nil
+		}
+		used := limit.UsedLimit.Add(amount).Sub(usage.Amount)
+		if withinLimit && (limit.NeedApproval || limit.Limit.IsPositive() && used.GreaterThan(limit.Limit)) {
+			return nil
+		}
+		counted = true
+		limit.UsedLimit = decimal.Max(used, decimal.Zero)
+		usage.Amount = amount
+		if err := tx.Save(&usage).Error; err != nil {
+			return err
+		}
+		return tx.Save(limit).Error
+	})
+	return limit, counted, err
 }
 
 func (r *ActuaryRepository) GetByID(id int64) (*model.ActuaryLimit, error) {
@@ -100,8 +166,13 @@ func (r *ActuaryRepository) ListActuaries(search, position string, page, pageSiz
 // ResetAllUsedLimits resets used_limit to 0 for all actuary limits.
 // Used by the daily cron job. Skips optimistic locking.
 func (r *ActuaryRepository) ResetAllUsedLimits() error {
-	return r.db.Session(&gorm.Session{SkipHooks: true}).
-		Model(&model.ActuaryLimit{}).
-		Where("used_limit > 0").
-		Update("used_limit", 0).Error
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Session(&gorm.Session{SkipHooks: true}).
+			Model(&model.ActuaryLimit{}).
+			Where("used_limit > 0").
+			Update("used_limit", 0).Error; err != nil {
+			return err
+		}
+		return tx.Model(&model.ActuaryUsage{}).Where("NOT closed").Update("closed", true).Error
+	})
 }

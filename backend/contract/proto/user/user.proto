@@ -277,6 +277,7 @@ message ActuaryInfo {
   string limit = 7;
   string used_limit = 8;
   bool need_approval = 9;
+  bool order_counted = 10; // only in the answer of UpdateUsedLimit
 }
 
 message ListActuariesRequest {
@@ -313,6 +314,12 @@ message UpdateUsedLimitRequest {
   uint64 id = 1;
   string amount = 2;
   string currency = 3;
+  // The order that the amount is for. With it, amount is what the order uses of the limit
+  // from now on, and a repeated call changes nothing. Without it, amount is added.
+  uint64 order_id = 4;
+  // Count the order only when it needs no approval and still fits in the limit. The answer
+  // is in order_counted.
+  bool within_limit = 5;
 }
 
 // ==================== Blueprints ====================

@@ -21,6 +21,7 @@ type actuaryServiceFacade interface {
 	ResetUsedLimit(ctx context.Context, employeeID int64, changedBy int64) (*model.ActuaryLimit, error)
 	SetNeedApproval(ctx context.Context, employeeID int64, needApproval bool, changedBy int64) (*model.ActuaryLimit, error)
 	UpdateUsedLimit(ctx context.Context, id int64, amount decimal.Decimal) (*model.ActuaryLimit, error)
+	CountOrder(ctx context.Context, id int64, orderID uint64, amount decimal.Decimal, withinLimit bool) (*model.ActuaryLimit, bool, error)
 }
 
 type ActuaryGRPCHandler struct {
@@ -125,6 +126,15 @@ func (h *ActuaryGRPCHandler) UpdateUsedLimit(ctx context.Context, req *pb.Update
 	amount, err := decimal.NewFromString(req.Amount)
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid amount: %v", err)
+	}
+	if req.OrderId != 0 {
+		limit, counted, err := h.svc.CountOrder(ctx, int64(req.Id), req.OrderId, amount, req.WithinLimit)
+		if err != nil {
+			return nil, err
+		}
+		info := toActuaryInfoFromLimit(limit)
+		info.OrderCounted = counted
+		return info, nil
 	}
 	result, err := h.svc.UpdateUsedLimit(ctx, int64(req.Id), amount)
 	if err != nil {
