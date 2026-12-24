@@ -4,9 +4,11 @@ package workflows
 
 import (
 	"fmt"
+	"strconv"
 	"testing"
 	"time"
 
+	"github.com/exbanka/test-app/internal/client"
 	"github.com/exbanka/test-app/internal/helpers"
 )
 
@@ -84,20 +86,8 @@ func TestWF_MultiAssetOrderTypes(t *testing.T) {
 
 	// Step 5: If futures are available, place a market buy
 	t.Run("FuturesMarketBuy", func(t *testing.T) {
-		futuresID := getFirstFuturesID(t, supervisorC) // calls t.Skip if none
+		futuresID, futuresListingID := cheapestFutures(t, supervisorC)
 		t.Logf("WF-7: using futures_id=%d", futuresID)
-
-		// Futures use listing ID — fetch the listing for this futures contract
-		futuresResp, err := supervisorC.GET(fmt.Sprintf("/api/v3/securities/futures?page=1&page_size=1"))
-		if err != nil {
-			t.Fatalf("WF-7: get futures: %v", err)
-		}
-		helpers.RequireStatus(t, futuresResp, 200)
-
-		futuresList := futuresResp.Body["futures"].([]interface{})
-		futuresObj := futuresList[0].(map[string]interface{})
-		futuresListing := futuresObj["listing"].(map[string]interface{})
-		futuresListingID := uint64(futuresListing["id"].(float64))
 
 		buyResp, err := supervisorC.POST("/api/v3/me/orders", map[string]interface{}{
 			"listing_id":  futuresListingID,
@@ -129,4 +119,30 @@ func TestWF_MultiAssetOrderTypes(t *testing.T) {
 		}
 		t.Logf("WF-7: portfolio has %d securities position(s) after futures buy", len(positions))
 	})
+}
+
+// cheapestFutures returns the contract that costs least, because the loans of earlier
+// tests leave the bank with less money than some contracts cost.
+func cheapestFutures(t *testing.T, c *client.APIClient) (id, listingID uint64) {
+	t.Helper()
+	resp, err := c.GET("/api/v3/securities/futures?page=1&page_size=100")
+	if err != nil {
+		t.Fatal(err)
+	}
+	helpers.RequireStatus(t, resp, 200)
+	best := 0.0
+	for _, f := range objects(resp.Body["futures"]) {
+		listing := f["listing"].(map[string]interface{})
+		price, err := strconv.ParseFloat(fmt.Sprint(listing["price"]), 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cost := price * f["contract_size"].(float64); id == 0 || cost < best {
+			id, listingID, best = uint64(f["id"].(float64)), uint64(listing["id"].(float64)), cost
+		}
+	}
+	if id == 0 {
+		t.Fatal("no futures contracts")
+	}
+	return id, listingID
 }

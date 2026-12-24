@@ -124,6 +124,14 @@ func (r *AccountReservationRepository) ListSettlements(reservationID uint64) ([]
 	return out, nil
 }
 
+// HasSettlement reports whether a transaction was already booked against a reservation.
+func (r *AccountReservationRepository) HasSettlement(reservationID, orderTransactionID uint64) (bool, error) {
+	var n int64
+	err := r.db.Model(&model.AccountReservationSettlement{}).
+		Where("reservation_id = ? AND order_transaction_id = ?", reservationID, orderTransactionID).Count(&n).Error
+	return n > 0, err
+}
+
 // SumSettlements returns the total amount already settled against a
 // reservation. Used to compute remaining balance before partial-settle.
 func (r *AccountReservationRepository) SumSettlements(reservationID uint64) (decimal.Decimal, error) {

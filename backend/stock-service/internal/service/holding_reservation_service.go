@@ -134,6 +134,11 @@ func (s *HoldingReservationService) Reserve(
 		}
 		available := holding.Quantity - holding.ReservedQuantity
 		if available < qty {
+			// A repeat of a stored hold, which has taken these shares itself.
+			if held, err := s.resRepo.WithTx(tx).GetByOrderID(orderID); err == nil && held.Status == model.HoldingReservationStatusActive {
+				out = &ReserveHoldingResult{ReservationID: held.ID, ReservedQuantity: holding.ReservedQuantity, AvailableQuantity: available}
+				return nil
+			}
 			return status.Errorf(codes.FailedPrecondition,
 				"insufficient available quantity: have %d, need %d", available, qty)
 		}
@@ -536,6 +541,11 @@ func (s *HoldingReservationService) ReserveForPeerOptionContract(
 		}
 		available := holding.Quantity - holding.ReservedQuantity
 		if available < qty {
+			// A repeat of a stored hold, which has taken these shares itself.
+			if held, err := s.resRepo.WithTx(tx).GetByPeerOptionContractID(peerOptionContractID); err == nil && held.Status == model.HoldingReservationStatusActive {
+				out = &ReserveHoldingResult{ReservationID: held.ID, ReservedQuantity: holding.ReservedQuantity, AvailableQuantity: available}
+				return nil
+			}
 			return status.Errorf(codes.FailedPrecondition,
 				"insufficient available quantity: have %d, need %d", available, qty)
 		}
@@ -630,6 +640,11 @@ func (s *HoldingReservationService) ReserveForOTCContract(
 		}
 		available := holding.Quantity - holding.ReservedQuantity
 		if available < qty {
+			// A repeat of a stored hold, which has taken these shares itself.
+			if held, err := s.resRepo.WithTx(tx).GetByOTCContractID(otcContractID); err == nil && held.Status == model.HoldingReservationStatusActive {
+				out = &ReserveHoldingResult{ReservationID: held.ID, ReservedQuantity: holding.ReservedQuantity, AvailableQuantity: available}
+				return nil
+			}
 			return status.Errorf(codes.FailedPrecondition,
 				"insufficient available quantity: have %d, need %d", available, qty)
 		}
@@ -764,7 +779,13 @@ func (s *HoldingReservationService) ConsumeForOTCContract(
 			}
 			return err
 		}
-		if res.Status != model.HoldingReservationStatusActive {
+		// A repeat of a stored step has used up the reservation itself.
+		var earlier int64
+		if err := tx.Model(&model.HoldingReservationSettlement{}).
+			Where("order_transaction_id = ? AND quantity = ?", syntheticTxnID, qty).Count(&earlier).Error; err != nil {
+			return err
+		}
+		if earlier == 0 && res.Status != model.HoldingReservationStatusActive {
 			return status.Errorf(codes.FailedPrecondition, "reservation status=%s", res.Status)
 		}
 		var holding model.Holding
@@ -775,7 +796,7 @@ func (s *HoldingReservationService) ConsumeForOTCContract(
 		if err != nil {
 			return err
 		}
-		if settled+qty > res.Quantity {
+		if earlier == 0 && settled+qty > res.Quantity {
 			return status.Errorf(codes.FailedPrecondition,
 				"settlement %d would exceed reservation %d", settled+qty, res.Quantity)
 		}
@@ -924,7 +945,13 @@ func (s *HoldingReservationService) ConsumeForPeerOptionContract(
 			}
 			return err
 		}
-		if res.Status != model.HoldingReservationStatusActive {
+		// A repeat of a stored step has used up the reservation itself.
+		var earlier int64
+		if err := tx.Model(&model.HoldingReservationSettlement{}).
+			Where("order_transaction_id = ? AND quantity = ?", syntheticTxnID, qty).Count(&earlier).Error; err != nil {
+			return err
+		}
+		if earlier == 0 && res.Status != model.HoldingReservationStatusActive {
 			return status.Errorf(codes.FailedPrecondition, "reservation status=%s", res.Status)
 		}
 		var holding model.Holding
@@ -935,7 +962,7 @@ func (s *HoldingReservationService) ConsumeForPeerOptionContract(
 		if err != nil {
 			return err
 		}
-		if settled+qty > res.Quantity {
+		if earlier == 0 && settled+qty > res.Quantity {
 			return status.Errorf(codes.FailedPrecondition,
 				"settlement %d would exceed reservation %d", settled+qty, res.Quantity)
 		}
@@ -1099,6 +1126,11 @@ func (s *HoldingReservationService) ReserveForCrossBankNewTx(
 		}
 		available := holding.Quantity - holding.ReservedQuantity
 		if available < qty {
+			// A repeat of a stored hold, which has taken these shares itself.
+			if held, err := s.resRepo.WithTx(tx).GetByCrossbankTxID(crossbankTxID); err == nil && held.Status == model.HoldingReservationStatusActive {
+				out = &ReserveHoldingResult{ReservationID: held.ID, ReservedQuantity: holding.ReservedQuantity, AvailableQuantity: available}
+				return nil
+			}
 			return status.Errorf(codes.FailedPrecondition,
 				"insufficient available quantity: have %d, need %d", available, qty)
 		}

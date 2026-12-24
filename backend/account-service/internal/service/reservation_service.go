@@ -118,6 +118,13 @@ func (s *ReservationService) ReserveFunds(ctx context.Context, orderID, accountI
 			return err
 		}
 		accNumber = acc.AccountNumber
+		// A repeat of a stored hold: it may have taken the money that the checks below want.
+		if existing, err := s.resRepo.WithTx(tx).GetByOrderID(orderID, orderKind); err == nil && existing.Status == model.ReservationStatusActive {
+			out = &ReserveFundsResult{ReservationID: existing.ID, ReservedBalance: acc.ReservedBalance, AvailableBalance: acc.AvailableBalance}
+			return nil
+		} else if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
 		if err := acc.CheckUsable(ctx); err != nil {
 			return err
 		}
@@ -303,9 +310,6 @@ func (s *ReservationService) PartialSettleReservation(ctx context.Context, order
 			}
 			return err
 		}
-		if res.Status != model.ReservationStatusActive {
-			return status.Errorf(codes.FailedPrecondition, "reservation status=%s", res.Status)
-		}
 
 		var acc model.Account
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&acc, res.AccountID).Error; err != nil {
@@ -313,6 +317,18 @@ func (s *ReservationService) PartialSettleReservation(ctx context.Context, order
 		}
 		accID = acc.ID
 		accNumber = acc.AccountNumber
+
+		// A repeat of a stored booking. This comes before the checks, because the booking
+		// itself may have used up the hold.
+		if done, err := s.resRepo.WithTx(tx).HasSettlement(res.ID, orderTransactionID); err != nil {
+			return err
+		} else if done {
+			out = &PartialSettleResult{SettledAmount: amount, RemainingReserved: acc.ReservedBalance, BalanceAfter: acc.Balance}
+			return nil
+		}
+		if res.Status != model.ReservationStatusActive {
+			return status.Errorf(codes.FailedPrecondition, "reservation status=%s", res.Status)
+		}
 
 		settled, err := s.resRepo.WithTx(tx).SumSettlements(res.ID)
 		if err != nil {

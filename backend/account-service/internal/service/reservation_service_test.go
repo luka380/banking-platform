@@ -340,3 +340,32 @@ func TestGetReservation_ReturnsSettledTxnIDs(t *testing.T) {
 		t.Errorf("expected 2 settled txn ids, got %d", len(txnIDs))
 	}
 }
+
+// The service can die after a booking was stored and before it answered. The caller then
+// sends the same request again, also when nothing is left of the hold or of the balance.
+func TestReservation_RepeatAfterTheAnswerWasLost(t *testing.T) {
+	svc, accountRepo, _, accountID, _ := newReservationFixture(t)
+	ctx := context.Background()
+	for i := 0; i < 2; i++ {
+		if _, err := svc.ReserveFunds(ctx, 800, accountID, decimal.NewFromInt(900), "RSD", ""); err != nil {
+			t.Fatalf("hold %d: %v", i, err)
+		}
+	}
+	for i := 0; i < 2; i++ {
+		if _, err := svc.PartialSettleReservation(ctx, 800, 8001, decimal.NewFromInt(600), "part", ""); err != nil {
+			t.Fatalf("part %d: %v", i, err)
+		}
+	}
+	for i := 0; i < 2; i++ {
+		if _, err := svc.PartialSettleReservation(ctx, 800, 8002, decimal.NewFromInt(300), "rest", ""); err != nil {
+			t.Fatalf("rest %d: %v", i, err)
+		}
+	}
+	acc, _ := accountRepo.GetByID(accountID)
+	if hundred := decimal.NewFromInt(100); !acc.Balance.Equal(hundred) || !acc.AvailableBalance.Equal(hundred) || !acc.ReservedBalance.IsZero() {
+		t.Errorf("balance %s, available %s, reserved %s, want 100, 100, 0", acc.Balance, acc.AvailableBalance, acc.ReservedBalance)
+	}
+	if _, err := svc.PartialSettleReservation(ctx, 800, 8003, decimal.NewFromInt(1), "too much", ""); err == nil {
+		t.Error("more than the hold was booked")
+	}
+}
