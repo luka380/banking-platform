@@ -1022,7 +1022,7 @@ func main() {
 	// Cross-bank option discovery: the peer /public-stock catalog serves
 	// our open, sell-initiated, public, local OTC option offers.
 	peerOtcHandler = peerOtcHandler.WithOTCOfferReader(otcOfferRepo)
-	peerOtcHandler = peerOtcHandler.WithCapitalGain(capitalGainRepo)
+	peerOtcHandler = peerOtcHandler.WithCapitalGain(capitalGainRepo, accountClient)
 	// Phantom-seller guard: reject inbound cross-bank negotiations whose
 	// client-<n> seller does not resolve to a real local client (closes the
 	// resource-pollution loophole found in the live adversarial sweep).

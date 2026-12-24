@@ -142,7 +142,7 @@ func TestReleaseSellerSharesForNewTx(t *testing.T) {
 
 func TestPeerOTCHandler_WithCapitalGain(t *testing.T) {
 	h, _, _, _ := newPeerOtcHandler(t)
-	if got := h.WithCapitalGain(nil); got == nil {
+	if got := h.WithCapitalGain(nil, nil); got == nil {
 		t.Fatal("WithCapitalGain returned nil")
 	}
 }

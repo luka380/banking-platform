@@ -12,10 +12,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"gorm.io/gorm"
 
+	accountpb "github.com/exbanka/contract/accountpb"
 	contractkafka "github.com/exbanka/contract/kafka"
 	contractsitx "github.com/exbanka/contract/sitx"
 	stockpb "github.com/exbanka/contract/stockpb"
@@ -180,6 +182,7 @@ type PeerOTCGRPCHandler struct {
 	// pre-fix degraded mode where no CG is written. Wired via
 	// WithCapitalGain.
 	capitalGainRepo PeerCapitalGainRepo
+	sellerAccounts  SellerAccounts
 
 	// sellerValidator gates inbound CreateNegotiation on the seller actually
 	// existing locally (client-<n> only). Optional — nil disables the check
@@ -206,11 +209,58 @@ type PeerCapitalGainRepo interface {
 	Create(gain *model.CapitalGain) error
 }
 
-// WithCapitalGain wires the repository that records seller-side P/L on
-// cross-bank exercise. Returns the handler for chaining.
-func (h *PeerOTCGRPCHandler) WithCapitalGain(repo PeerCapitalGainRepo) *PeerOTCGRPCHandler {
+// SellerAccounts finds the account in which a seller has received money.
+type SellerAccounts interface {
+	GetAccountByNumber(ctx context.Context, in *accountpb.GetAccountByNumberRequest, opts ...grpc.CallOption) (*accountpb.AccountResponse, error)
+	ListAccountsByClient(ctx context.Context, in *accountpb.ListAccountsByClientRequest, opts ...grpc.CallOption) (*accountpb.ListAccountsResponse, error)
+}
+
+// WithCapitalGain sets where the gains of our sellers are recorded, and how the account
+// is found from which the tax on them is taken.
+func (h *PeerOTCGRPCHandler) WithCapitalGain(repo PeerCapitalGainRepo, accounts SellerAccounts) *PeerOTCGRPCHandler {
 	h.capitalGainRepo = repo
+	h.sellerAccounts = accounts
 	return h
+}
+
+// recordSellerGain records a gain of the seller of a contract with another bank. The key
+// of the gain keeps a repeated message from recording it twice.
+func (h *PeerOTCGRPCHandler) recordSellerGain(ctx context.Context, c *model.OptionContract, gain *model.CapitalGain) error {
+	ownerType, ownerID, err := parseSellerOwner(remoteContractSellerID(c))
+	if err != nil {
+		return err
+	}
+	gain.OwnerType, gain.OwnerID = ownerType, ownerID
+	if gain.AccountID, err = h.sellerAccountID(ctx, c, gain); err != nil {
+		return err
+	}
+	return h.capitalGainRepo.Create(gain)
+}
+
+// sellerAccountID returns the account that has received the money of a contract: the one
+// that the seller has chosen, or else the first active one in the currency.
+func (h *PeerOTCGRPCHandler) sellerAccountID(ctx context.Context, c *model.OptionContract, gain *model.CapitalGain) (uint64, error) {
+	if h.sellerAccounts == nil {
+		return 0, errors.New("account-service is not wired")
+	}
+	if number := remoteContractSellerAccountNumber(c); number != "" {
+		account, err := h.sellerAccounts.GetAccountByNumber(ctx, &accountpb.GetAccountByNumberRequest{AccountNumber: number})
+		return account.GetId(), err
+	}
+	owner := bankOwnerSentinel
+	if gain.OwnerID != nil {
+		owner = *gain.OwnerID
+	}
+	list, err := h.sellerAccounts.ListAccountsByClient(ctx, &accountpb.ListAccountsByClientRequest{ClientId: owner, Page: 1, PageSize: 100})
+	if err != nil {
+		return 0, err
+	}
+	for _, account := range list.GetAccounts() {
+		if account.GetCurrencyCode() == gain.Currency && account.GetStatus() == "active" {
+			return account.GetId(), nil
+		}
+	}
+	return 0, fmt.Errorf("the seller has no active account in %s", gain.Currency)
 }
 
 // WithSellerValidator wires the local-seller existence check consulted by
@@ -1695,6 +1745,14 @@ func (h *PeerOTCGRPCHandler) RecordOptionContract(ctx context.Context, req *stoc
 		}
 	}
 
+	if req.GetDirection() == contractsitx.DirectionDebit && h.capitalGainRepo != nil && row.PremiumPaid.IsPositive() && rowQuantity > 0 {
+		gain := service.PremiumGain("", nil, row.Ticker, decimal.NewFromInt(rowQuantity), row.PremiumPaid, row.PremiumCurrency,
+			time.Now().UTC(), fmt.Sprintf("peer-option-%d-seller-premium", row.ID))
+		if err := h.recordSellerGain(ctx, row, gain); err != nil {
+			return nil, status.Errorf(codes.Internal, "peer-option contract %d: record the premium of the seller: %v", row.ID, err)
+		}
+	}
+
 	return &stockpb.RecordOptionContractResponse{ContractId: row.ID}, nil
 }
 
@@ -2049,9 +2107,7 @@ func (h *PeerOTCGRPCHandler) recordOptionExercise(ctx context.Context, req *stoc
 		return nil, status.Errorf(codes.Internal, "lookup contract: %v", err)
 	}
 	contractQty := remoteContractQuantityInt(contract)
-	contractSellerID := remoteContractSellerID(contract)
 	contractBuyerID := remoteContractBuyerID(contract)
-	contractCurrency := contract.StrikeCurrency
 	// Idempotent: if already exercised, just return the existing id.
 	if contract.Status == "exercised" {
 		return &stockpb.RecordOptionContractResponse{ContractId: contract.ID}, nil
@@ -2075,33 +2131,23 @@ func (h *PeerOTCGRPCHandler) recordOptionExercise(ctx context.Context, req *stoc
 		if err != nil {
 			return nil, status.Errorf(codes.Internal, "consume seller reservation: %v", err)
 		}
-		// Skip the capital-gain write on a replayed consume — the
-		// settlement already existed, so no shares moved this time and a
-		// second CapitalGain row would double-count the realised P/L
-		// (CapitalGain.Create is not idempotent).
-		if !settle.AlreadySettled && h.capitalGainRepo != nil {
-			sellerType, sellerID, parseErr := parseSellerOwner(contractSellerID)
-			if parseErr != nil {
-				log.Printf("WARN: peer-option contract %d exercise: seller_id %q not parseable; capital gain not recorded: %v", contract.ID, contractSellerID, parseErr)
-			} else {
-				gain := contract.StrikePrice.Sub(settle.AveragePriceBefore).Mul(decimal.NewFromInt(contractQty))
-				cg := &model.CapitalGain{
-					OwnerType:        sellerType,
-					OwnerID:          sellerID,
-					OTC:              true,
-					SecurityType:     "stock",
-					Ticker:           contract.Ticker,
-					Quantity:         contractQty,
-					BuyPricePerUnit:  settle.AveragePriceBefore,
-					SellPricePerUnit: contract.StrikePrice,
-					TotalGain:        gain,
-					Currency:         contractCurrency,
-					TaxYear:          time.Now().Year(),
-					TaxMonth:         int(time.Now().Month()),
-				}
-				if cgErr := h.capitalGainRepo.Create(cg); cgErr != nil {
-					log.Printf("WARN: peer-option contract %d exercise: seller capital gain create failed (money/shares already moved): %v", contract.ID, cgErr)
-				}
+		if h.capitalGainRepo != nil {
+			now := time.Now()
+			key := fmt.Sprintf("peer-option-%d-seller-strike", contract.ID)
+			if err := h.recordSellerGain(ctx, contract, &model.CapitalGain{
+				OTC:              true,
+				SecurityType:     "stock",
+				Ticker:           contract.Ticker,
+				Quantity:         contractQty,
+				BuyPricePerUnit:  settle.AveragePriceBefore,
+				SellPricePerUnit: contract.StrikePrice,
+				TotalGain:        contract.StrikePrice.Sub(settle.AveragePriceBefore).Mul(decimal.NewFromInt(contractQty)),
+				Currency:         contract.StrikeCurrency,
+				TaxYear:          now.Year(),
+				TaxMonth:         int(now.Month()),
+				IdempotencyKey:   &key,
+			}); err != nil {
+				return nil, status.Errorf(codes.Internal, "peer-option contract %d: record the gain of the seller: %v", contract.ID, err)
 			}
 		}
 	case contractsitx.DirectionCredit:

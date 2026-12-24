@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/shopspring/decimal"
 
@@ -121,24 +122,9 @@ func (s *OTCOfferService) recordPremiumIncome(contract *model.OptionContract) sa
 			if s.capitalGainRepo == nil || contract.PremiumPaid.IsZero() {
 				return nil
 			}
-			qty := contract.Quantity.IntPart()
-			idem := key()
-			return s.capitalGainRepo.Create(&model.CapitalGain{
-				OwnerType:        contract.SellerOwnerType,
-				OwnerID:          contract.SellerOwnerID,
-				OTC:              true,
-				SecurityType:     "option",
-				Ticker:           contract.Ticker,
-				Quantity:         qty,
-				BuyPricePerUnit:  decimal.Zero,
-				SellPricePerUnit: contract.PremiumPaid.Div(contract.Quantity),
-				TotalGain:        contract.PremiumPaid,
-				Currency:         contract.PremiumCurrency,
-				AccountID:        contract.SellerAccountID,
-				TaxYear:          contract.PremiumPaidAt.Year(),
-				TaxMonth:         int(contract.PremiumPaidAt.Month()),
-				IdempotencyKey:   &idem,
-			})
+			gain := PremiumGain(contract.SellerOwnerType, contract.SellerOwnerID, contract.Ticker, contract.Quantity, contract.PremiumPaid, contract.PremiumCurrency, contract.PremiumPaidAt, key())
+			gain.AccountID = contract.SellerAccountID
+			return s.capitalGainRepo.Create(gain)
 		},
 		Backward: func(context.Context, *saga.State) error {
 			if s.capitalGainRepo == nil {
@@ -146,5 +132,25 @@ func (s *OTCOfferService) recordPremiumIncome(contract *model.OptionContract) sa
 			}
 			return s.capitalGainRepo.DeleteByIdempotencyKey(key())
 		},
+	}
+}
+
+// PremiumGain is the gain of the seller of an option: the whole premium, on the day it was
+// received. The key keeps it from being booked twice.
+func PremiumGain(ownerType model.OwnerType, ownerID *uint64, ticker string, quantity, premium decimal.Decimal, currency string, at time.Time, key string) *model.CapitalGain {
+	return &model.CapitalGain{
+		OwnerType:        ownerType,
+		OwnerID:          ownerID,
+		OTC:              true,
+		SecurityType:     "option",
+		Ticker:           ticker,
+		Quantity:         quantity.IntPart(),
+		BuyPricePerUnit:  decimal.Zero,
+		SellPricePerUnit: premium.Div(quantity),
+		TotalGain:        premium,
+		Currency:         currency,
+		TaxYear:          at.Year(),
+		TaxMonth:         int(at.Month()),
+		IdempotencyKey:   &key,
 	}
 }
