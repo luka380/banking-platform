@@ -43,6 +43,7 @@ type stubHoldingChecker struct {
 	lastValidate  *stockpb.ValidatePeerOptionMoneyLegRequest
 	validateDeny  bool
 	validateErr   error
+	sellerAccount string // the account that our seller has chosen
 	// OPTION pseudo-account exercise-leg ownership lookup (design §3.3.1). When
 	// lookupResp is nil the checker reports found=false (this bank doesn't hold
 	// the seller side). lookupErr forces a transport error.
@@ -95,7 +96,7 @@ func (s *stubHoldingChecker) ValidatePeerOptionMoneyLeg(ctx context.Context, in 
 	if s.validateErr != nil {
 		return nil, s.validateErr
 	}
-	return &stockpb.ValidatePeerOptionMoneyLegResponse{Ok: !s.validateDeny}, nil
+	return &stockpb.ValidatePeerOptionMoneyLegResponse{Ok: !s.validateDeny, SellerAccountNumber: s.sellerAccount}, nil
 }
 
 // TestPostingExecutor_NoSuchAccount_PostingIndex is the Task 9 regression:
@@ -243,6 +244,33 @@ func TestPostingExecutor_OptionItem_NoChecker_AlwaysIncluded(t *testing.T) {
 	}
 	if res.OptionItems[0].Seller.RoutingNumber != 222 || res.OptionItems[0].Seller.ID != "client-7" {
 		t.Errorf("seller not populated: %+v", res.OptionItems[0].Seller)
+	}
+}
+
+// The premium goes to the account that our seller has chosen, not to the first one.
+func TestPostingExecutor_PremiumGoesToTheChosenAccount(t *testing.T) {
+	const chosen = "111000000000000888"
+	var credited string
+	stub := &stubAccountClient{
+		getAccountFn: func(_ context.Context, in *accountpb.GetAccountByNumberRequest, _ ...grpc.CallOption) (*accountpb.AccountResponse, error) {
+			return &accountpb.AccountResponse{AccountNumber: in.AccountNumber, CurrencyCode: "RSD", Status: "active"}, nil
+		},
+		reserveFn: func(_ context.Context, in *accountpb.ReserveIncomingRequest, _ ...grpc.CallOption) (*accountpb.ReserveIncomingResponse, error) {
+			credited = in.AccountNumber
+			return &accountpb.ReserveIncomingResponse{ReservationKey: in.ReservationKey}, nil
+		},
+	}
+	exec := sitx.NewPostingExecutor(stub, 111)
+	exec.SetHoldingChecker(&stubHoldingChecker{sellerAccount: chosen})
+	optDesc := `{"negotiationId":{"routingNumber":222,"id":"neg-3"},"stock":{"ticker":"AAPL"},"pricePerUnit":{"amount":10,"currency":"RSD"},"settlementDate":"2026-12-31","amount":1}`
+	res := exec.Reserve(context.Background(), []contractsitx.InternalPosting{
+		money(222, "222-pay", "RSD", 100, contractsitx.DirectionDebit),
+		money(111, "client-7", "RSD", 100, contractsitx.DirectionCredit),
+		option(111, "client-7", optDesc, 1, contractsitx.DirectionDebit),
+		option(222, "client-3", optDesc, 1, contractsitx.DirectionCredit),
+	}, "222", "idem-P")
+	if res.Vote.Type != contractsitx.VoteYes || credited != chosen {
+		t.Errorf("vote %+v, credited %q", res.Vote, credited)
 	}
 }
 

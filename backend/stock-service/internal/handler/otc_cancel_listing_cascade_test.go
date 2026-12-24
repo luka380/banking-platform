@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -51,15 +52,20 @@ func TestCancelListing_CascadesToRemoteChildren(t *testing.T) {
 	}
 	offerJSON, _ := json.Marshal(offer)
 	pr := int64(111)
-	row := buildRemoteNeg(
-		222, "neg-child", offer, string(offerJSON),
-		222, "client-3", // buyer on peer
-		111, "client-9", // seller hosted by us
-		&pr, &parentNative, "ongoing",
-	)
 	repo := repository.NewOTCNegotiationRepository(db)
-	if err := repo.UpsertRemoteNeg(row); err != nil {
-		t.Fatalf("seed child: %v", err)
+	h = h.WithPeerNegotiations(repo)
+	// One bid names the listing by its id, the other like the public list does.
+	shell := "ps:111:client-9:AAPL"
+	for native, parentID := range map[string]string{"neg-child": parentNative, "neg-shell": shell} {
+		row := buildRemoteNeg(
+			222, native, offer, string(offerJSON),
+			222, "client-3", // buyer on peer
+			111, "client-9", // seller hosted by us
+			&pr, &parentID, "ongoing",
+		)
+		if err := repo.UpsertRemoteNeg(row); err != nil {
+			t.Fatalf("seed child: %v", err)
+		}
 	}
 
 	// Cancel the listing as the poster (client-9).
@@ -74,22 +80,19 @@ func TestCancelListing_CascadesToRemoteChildren(t *testing.T) {
 		t.Fatalf("CancelListing: %v", err)
 	}
 
-	// The remote child must now be cancelled.
-	child, gerr := repo.GetRemoteNegByRoutingAndNative(222, "neg-child")
-	if gerr != nil {
-		t.Fatalf("read child: %v", gerr)
-	}
-	if child.Status != "cancelled" {
-		t.Errorf("remote child status: got %q, want cancelled", child.Status)
-	}
-	// A DELETE must have been dispatched to the bidder's bank (222).
-	var sawDelete bool
-	for _, pc := range dispatcher.proxyCalls {
-		if pc.method == "DELETE" && pc.foreignID == "neg-child" && pc.peerBankCode == "222" {
-			sawDelete = true
+	for _, native := range []string{"neg-child", "neg-shell"} {
+		child, gerr := repo.GetRemoteNegByRoutingAndNative(222, native)
+		if gerr != nil {
+			t.Fatalf("read child: %v", gerr)
 		}
-	}
-	if !sawDelete {
-		t.Errorf("expected DELETE to bidder bank 222 for neg-child; calls: %+v", dispatcher.proxyCalls)
+		if child.Status != "cancelled" {
+			t.Errorf("%s: got %q, want cancelled", native, child.Status)
+		}
+		// A DELETE must have been dispatched to the bidder's bank (222).
+		if !slices.ContainsFunc(dispatcher.proxyCalls, func(pc proxyCall) bool {
+			return pc.method == "DELETE" && pc.foreignID == native && pc.peerBankCode == "222"
+		}) {
+			t.Errorf("expected DELETE to bidder bank 222 for %s; calls: %+v", native, dispatcher.proxyCalls)
+		}
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -323,7 +324,7 @@ func (h *OTCOptionsHandler) AcceptNegotiationChain(ctx context.Context, in *stoc
 				return nil, rerr
 			}
 			if ok {
-				return h.acceptRemoteNegotiation(ctx, rc)
+				return h.acceptRemoteNegotiation(ctx, rc, in.GetAcceptorAccountId())
 			}
 		}
 		return nil, err
@@ -451,7 +452,7 @@ func (h *OTCOptionsHandler) CancelListing(ctx context.Context, in *stockpb.Cance
 	// thing stopping a contract from forming on a dead listing — this makes the
 	// chain terminal too (verified live 2026-06-05). Best-effort: a cascade
 	// failure must not undo the listing cancel (which already committed).
-	remoteCancelled := h.cascadeCancelRemoteChildrenOfListing(ctx, in.GetOfferId())
+	remoteCancelled := h.cascadeCancelRemoteChildrenOfListing(ctx, res.Offer)
 	out = append(out, remoteCancelled...)
 	return &stockpb.CancelListingResponse{
 		OfferId:         res.Offer.ID,
@@ -461,21 +462,30 @@ func (h *OTCOptionsHandler) CancelListing(ctx context.Context, in *stockpb.Cance
 }
 
 // cascadeCancelRemoteChildrenOfListing flips every ongoing REMOTE child chain
-// grouped under the just-cancelled LOCAL listing (parent routing == ours, native
-// id == the local offer id) to cancelled and DELETEs to each bidder's bank.
+// on the just-cancelled LOCAL listing to cancelled and DELETEs to each bidder's bank.
+// Bids from other banks do not carry the id of the listing, so they are found by its
+// seller and ticker as well.
 // Returns the cancelled children projected onto the wire shape. No-op (and nil)
 // when the cross-bank ops/dispatch aren't wired.
 func (h *OTCOptionsHandler) cascadeCancelRemoteChildrenOfListing(
-	ctx context.Context, offerID uint64,
+	ctx context.Context, offer *model.OTCOffer,
 ) []*stockpb.OTCNegotiationResponse {
 	cancelled := []*stockpb.OTCNegotiationResponse{}
 	if h.remoteNegOps == nil || h.peerDispatch == nil {
 		return cancelled
 	}
-	parentNative := strconv.FormatUint(offerID, 10)
-	children, err := h.remoteNegOps.ListRemoteNegByParent(h.ownRouting, parentNative)
+	children, err := h.remoteNegOps.ListRemoteNegByParent(h.ownRouting, strconv.FormatUint(offer.ID, 10))
 	if err != nil {
-		return cancelled // best-effort
+		log.Printf("WARN: bids of other banks on offer %d: %v", offer.ID, err)
+	}
+	bids, err := h.remoteBidderChainsOnLocalListing(offer)
+	if err != nil {
+		log.Printf("WARN: bids of other banks on offer %d: %v", offer.ID, err)
+	}
+	for _, bid := range bids {
+		if bid.Status == "ongoing" && !slices.ContainsFunc(children, func(c model.OTCNegotiation) bool { return c.ID == bid.ID }) {
+			children = append(children, bid)
+		}
 	}
 	for i := range children {
 		ch := &children[i]

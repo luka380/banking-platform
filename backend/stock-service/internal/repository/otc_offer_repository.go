@@ -125,6 +125,14 @@ func (r *OTCOfferRepository) CountOpenByOwnerTickerDirection(ownerType model.Own
 	return n, q.Count(&n).Error
 }
 
+// NewestSellOffer returns the last offer of the seller for a ticker, open or not.
+func (r *OTCOfferRepository) NewestSellOffer(ownerType model.OwnerType, ownerID *uint64, ticker string) (*model.OTCOffer, error) {
+	q := r.db.Where("local = ? AND ticker = ? AND direction = ? AND initiator_owner_type = ?", true, ticker, model.OTCDirectionSellInitiated, ownerType)
+	var o model.OTCOffer
+	err := scopeOwner(q, "initiator_owner_type", "initiator_owner_id", ownerType, ownerID).Order("id DESC").First(&o).Error
+	return &o, err
+}
+
 // ConsumeOpenByOwnerTickerDirection flips this bank's OPEN LOCAL offer for the
 // (owner, ticker, direction) triple to consumed. It matches the same
 // IsOpenListing status set ('open','PENDING','COUNTERED') as the partial unique

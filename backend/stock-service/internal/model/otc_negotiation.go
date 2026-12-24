@@ -75,6 +75,10 @@ type OTCNegotiation struct {
 	// it pays/receives the premium on accept depending on parent.direction.
 	BidderAccountID uint64 `gorm:"not null;default:0" json:"bidder_account_id"`
 
+	// SellerAccountID is the account that our seller has given when accepting the
+	// bid of a REMOTE chain. It receives the premium, and later the strike.
+	SellerAccountID uint64 `gorm:"not null;default:0" json:"seller_account_id"`
+
 	// Current terms (snapshot of the latest revision for fast lookup).
 	// History lives in OTCNegotiationRevision rows.
 	Quantity       decimal.Decimal `gorm:"type:numeric(20,8);not null" json:"quantity"`

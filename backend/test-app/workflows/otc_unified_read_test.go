@@ -7,9 +7,8 @@ package workflows
 // These tests cover the SP-1 guarantee: every OTC option read (offers,
 // negotiations, contracts) returns items with the provenance fields
 // kind / routing_number / bank_code and the me_owner flag, computed in
-// the stock-service.  All tests below are runnable WITHOUT a second live
-// bank.  Tests that require a cross-bank peer are guarded with t.Skip so
-// the suite stays green in a single-stack setup.
+// the stock-service.  The tests that need a second bank are in
+// two_banks_otc_test.go.
 
 import (
 	"fmt"

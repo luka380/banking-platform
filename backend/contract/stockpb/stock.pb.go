@@ -14351,11 +14351,13 @@ func (x *ValidatePeerOptionMoneyLegRequest) GetPeerBankCode() string {
 }
 
 type ValidatePeerOptionMoneyLegResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Ok            bool                   `protobuf:"varint,1,opt,name=ok,proto3" json:"ok,omitempty"`        // false → receiver votes NO (UNACCEPTABLE_ASSET)
-	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"` // human-readable mismatch detail for logs
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Ok     bool                   `protobuf:"varint,1,opt,name=ok,proto3" json:"ok,omitempty"`        // false → receiver votes NO (UNACCEPTABLE_ASSET)
+	Reason string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"` // human-readable mismatch detail for logs
+	// The account that the seller has chosen for the premium; only for the seller's leg on accept.
+	SellerAccountNumber string `protobuf:"bytes,3,opt,name=seller_account_number,json=sellerAccountNumber,proto3" json:"seller_account_number,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ValidatePeerOptionMoneyLegResponse) Reset() {
@@ -14398,6 +14400,13 @@ func (x *ValidatePeerOptionMoneyLegResponse) GetOk() bool {
 func (x *ValidatePeerOptionMoneyLegResponse) GetReason() string {
 	if x != nil {
 		return x.Reason
+	}
+	return ""
+}
+
+func (x *ValidatePeerOptionMoneyLegResponse) GetSellerAccountNumber() string {
+	if x != nil {
+		return x.SellerAccountNumber
 	}
 	return ""
 }
@@ -18853,10 +18862,11 @@ const file_stock_stock_proto_rawDesc = "" +
 	"\fmoney_amount\x18\b \x01(\tR\vmoneyAmount\x12\x1a\n" +
 	"\bcurrency\x18\t \x01(\tR\bcurrency\x12$\n" +
 	"\x0epeer_bank_code\x18\n" +
-	" \x01(\tR\fpeerBankCode\"L\n" +
+	" \x01(\tR\fpeerBankCode\"\x80\x01\n" +
 	"\"ValidatePeerOptionMoneyLegResponse\x12\x0e\n" +
 	"\x02ok\x18\x01 \x01(\bR\x02ok\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"D\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x122\n" +
+	"\x15seller_account_number\x18\x03 \x01(\tR\x13sellerAccountNumber\"D\n" +
 	"\x1aReleaseSellerSharesRequest\x12&\n" +
 	"\x0fcrossbank_tx_id\x18\x01 \x01(\tR\rcrossbankTxId\"J\n" +
 	"\x1bReleaseSellerSharesResponse\x12+\n" +

@@ -2079,6 +2079,8 @@ message ValidatePeerOptionMoneyLegRequest {
 message ValidatePeerOptionMoneyLegResponse {
   bool ok = 1;        // false → receiver votes NO (UNACCEPTABLE_ASSET)
   string reason = 2;  // human-readable mismatch detail for logs
+  // The account that the seller has chosen for the premium; only for the seller's leg on accept.
+  string seller_account_number = 3;
 }
 
 message ReleaseSellerSharesRequest {

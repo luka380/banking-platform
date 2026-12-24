@@ -540,6 +540,29 @@ func TestGetContract_Remote_ParticipantCheck(t *testing.T) {
 }
 
 // Neither a local nor a remote contract exists → NotFound.
+// The bank opens the contract that one of its employees made with another bank, also as
+// another employee. A client with the number of this employee does not.
+func TestGetContract_Remote_OfTheBank(t *testing.T) {
+	h, fx := newUnifiedContractFixture(t, 111, "111")
+	seedPeerContract(t, fx, &peerContractSeed{
+		ID: 801, CrossbankTxID: "tx-801", NegotiationID: "neg-801",
+		BuyerRoutingNumber: 111, BuyerID: "employee-4",
+		SellerRoutingNumber: 222, SellerID: "client-3",
+		Ticker: "ACME", Quantity: 5, StrikePrice: decimal.NewFromInt(200), Currency: "USD",
+		SettlementDate: "2030-01-01", Direction: "CREDIT", Status: "active", CreatedAt: time.Now(),
+	})
+	get := func(kind string, id int64) codes.Code {
+		_, err := h.GetContract(context.Background(), &stockpb.GetContractRequest{ContractId: 801, ActorUserId: id, ActorSystemType: kind})
+		return status.Code(err)
+	}
+	if got := get("employee", 1_000_000_000); got != codes.OK {
+		t.Errorf("the bank: %v", got)
+	}
+	if got := get("client", 4); got != codes.NotFound {
+		t.Errorf("client 4: %v", got)
+	}
+}
+
 func TestGetContract_RemoteMiss_NotFound(t *testing.T) {
 	const ownRouting int64 = 111
 	h, _ := newUnifiedContractFixture(t, ownRouting, "111")

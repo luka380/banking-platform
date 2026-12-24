@@ -50,6 +50,19 @@ The uniform **test-case template** every file uses is defined verbatim in
 
 ---
 
+## Two banks
+
+Tests with a second bank are in `test-app/workflows/two_banks*_test.go`. They are skipped unless both banks
+run (see `backend/README.md`) and these variables are set, next to the ones for the first bank:
+
+| Variable | Meaning |
+|---|---|
+| `TEST_PEER_GATEWAY_URL` | Address of the second bank, e.g. `http://localhost:8081` |
+| `TEST_PEER_ADMIN_PASSWORD` | Password of its administrator |
+| `TEST_COMPOSE_PROJECT`, `TEST_PEER_COMPOSE_PROJECT` | Names of the two compose projects. The tests read the databases, and some stop a service to see that nothing is lost |
+
+---
+
 ## How an agent uses this
 
 1. **Read [`00-setup-and-conventions.md`](./00-setup-and-conventions.md) first.** Bring
@@ -86,14 +99,14 @@ feature / sub-feature / option).
 
 | Source file | Features | Covered | Partial | NO-ENDPOINT |
 |---|---:|---:|---:|---:|
-| C1 — User Management | 55 | 38 | 15 | 2 |
-| C2 — Core Banking | 83 | 47 | 31 | 5 |
-| C3 — Securities | 82 | 69 | 6 | 7 |
-| C4 — OTC & Funds | 69 | 62 | 4 | 3 |
-| C5 — Cross-Bank | 71 | 50 | 15 | 6 |
-| Cross-cutting — Verification | 32 | 22 | 7 | 3 |
-| TODO_final — Notifications & Mobile | 43 | 20 | 17 | 6 |
-| **Grand total** | **435** | **308** | **95** | **32** |
+| C1 — User Management | 55 | 39 | 15 | 1 |
+| C2 — Core Banking | 83 | 50 | 31 | 2 |
+| C3 — Securities | 82 | 72 | 6 | 4 |
+| C4 — OTC & Funds | 69 | 62 | 5 | 2 |
+| C5 — Cross-Bank | 71 | 54 | 11 | 6 |
+| Cross-cutting — Verification | 32 | 24 | 6 | 2 |
+| TODO_final — Notifications & Mobile | 43 | 21 | 17 | 5 |
+| **Grand total** | **435** | **322** | **91** | **22** |
 
 See [`coverage-matrix.md`](./coverage-matrix.md) for the full row-by-row matrix and the
 gap list (every `partial` / `NO-ENDPOINT` row with a one-line note on what is missing).

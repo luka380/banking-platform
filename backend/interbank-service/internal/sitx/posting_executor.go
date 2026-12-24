@@ -639,6 +639,9 @@ func (e *PostingExecutor) Reserve(ctx context.Context, postings []contractsitx.I
 		}
 	}
 
+	// The account that our seller has chosen for the premium, by the seller's id.
+	sellerAccounts := map[string]string{}
+
 	// Forged-money validation pre-pass: validate every option leg on our routing
 	// against THIS bank's own stored terms BEFORE placing any reservation, so a
 	// forged-money envelope is rejected up-front and never leaves partial holds
@@ -672,6 +675,9 @@ func (e *PostingExecutor) Reserve(ctx context.Context, postings []contractsitx.I
 			})
 			if verr != nil || vresp == nil || !vresp.GetOk() {
 				return noVote(contractsitx.NoVoteReasonUnacceptableAsset, i)
+			}
+			if p.Direction == contractsitx.DirectionDebit && vresp.GetSellerAccountNumber() != "" {
+				sellerAccounts[p.AccountID] = vresp.GetSellerAccountNumber()
 			}
 		}
 	}
@@ -809,7 +815,11 @@ func (e *PostingExecutor) Reserve(ctx context.Context, postings []contractsitx.I
 			// Shared with the exercise pseudo-account MONAS-credit path so the
 			// resolve/lookup/active/currency/reserve gate-reason mappings can't
 			// diverge between the two sites.
-			key, reason, ok := e.reserveIncomingCredit(ctx, p.AccountID, currency, amountStr, peerBankCode, locallyGeneratedKey)
+			account := p.AccountID
+			if chosen := sellerAccounts[account]; chosen != "" {
+				account = chosen
+			}
+			key, reason, ok := e.reserveIncomingCredit(ctx, account, currency, amountStr, peerBankCode, locallyGeneratedKey)
 			if !ok {
 				return noVote(reason, i)
 			}

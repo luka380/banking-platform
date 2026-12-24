@@ -24,6 +24,15 @@ func (f *fakeOfferReader) GetByID(id uint64) (*model.OTCOffer, error) {
 	return nil, errors.New("not found")
 }
 
+func (f *fakeOfferReader) NewestSellOffer(ownerType model.OwnerType, ownerID *uint64, ticker string) (*model.OTCOffer, error) {
+	for _, o := range f.offers {
+		if o.InitiatorOwnerType == ownerType && o.InitiatorOwnerID != nil && ownerID != nil && *o.InitiatorOwnerID == *ownerID && o.Ticker == ticker {
+			return o, nil
+		}
+	}
+	return nil, errors.New("not found")
+}
+
 // fakeAcctClient stubs handler.OTCAccountClient for the resolver tests.
 type fakeAcctClient struct {
 	byID map[uint64]*accountpb.AccountResponse
@@ -126,5 +135,32 @@ func TestSellerAccountResolver_EmptyWhenUnbound(t *testing.T) {
 
 	if got := r.ResolveSellerAccountNumber(context.Background(), negWithParent(111, strconv.Itoa(5), "client-9"), "USD"); got != "" {
 		t.Errorf("expected empty (unbound account), got %q", got)
+	}
+}
+
+// TestSellerAccountResolver_BidWithoutOffer: a bid from another bank does not name the
+// offer. The account given when accepting counts, or else the one of the seller's offer
+// for this stock.
+func TestSellerAccountResolver_BidWithoutOffer(t *testing.T) {
+	model.SetOwnRouting("111")
+	seller, own, sellerID := uint64(9), int64(111), "client-9"
+	terms := `{"ticker":"AAPL"}`
+	offers := &fakeOfferReader{offers: map[uint64]*model.OTCOffer{
+		5: {ID: 5, Direction: model.OTCDirectionSellInitiated, InitiatorOwnerType: model.OwnerClient, InitiatorOwnerID: &seller, Ticker: "AAPL", InitiatorAccountID: 42},
+	}}
+	accts := &fakeAcctClient{byID: map[uint64]*accountpb.AccountResponse{
+		42: {Id: 42, AccountNumber: "111000000000000777", Status: "active", CurrencyCode: "RSD"},
+		43: {Id: 43, AccountNumber: "111000000000000888", Status: "active", CurrencyCode: "RSD"},
+	}}
+	r := handler.NewSellerAccountResolver(offers, accts, 111)
+	shell := "ps:111:client-9:AAPL"
+	neg := &model.OTCNegotiation{RemoteSellerRouting: &own, RemoteSellerID: &sellerID, RemoteOfferJSON: &terms, RemoteParentRouting: &own, RemoteParentNativeID: &shell}
+
+	if got := r.ResolveSellerAccountNumber(context.Background(), neg, "RSD"); got != "111000000000000777" {
+		t.Errorf("account of the offer: got %q", got)
+	}
+	neg.SellerAccountID = 43
+	if got := r.ResolveSellerAccountNumber(context.Background(), neg, "RSD"); got != "111000000000000888" {
+		t.Errorf("account given when accepting: got %q", got)
 	}
 }

@@ -8364,7 +8364,7 @@ Accept the current terms on a chain. Caller must be the party **opposite** to wh
 
 | Field | Type | Description |
 |---|---|---|
-| `acceptor_account_id` | int | Caller's account — pays the premium if accepter is the buyer (parent direction = `sell_initiated`); receives the premium if accepter is the seller (parent direction = `buy_initiated`). Currency must match the seller's account currency or a cross-currency FX conversion is performed via exchange-service. |
+| `acceptor_account_id` | int | Caller's account — pays the premium if accepter is the buyer (parent direction = `sell_initiated`); receives the premium if accepter is the seller (parent direction = `buy_initiated`, or a bid from another bank). Currency must match the seller's account currency or a cross-currency FX conversion is performed via exchange-service. |
 | `on_behalf_of_fund_id` | int | *Optional.* When non-zero, places this accept on behalf of an investment fund (E2, Plan E). `acceptor_account_id` **must** equal the fund's RSD account. Caller must be the fund's manager (`acting_employee_id` = `fund.manager_employee_id`). The resulting `OptionContract` records `on_behalf_of_fund_id` so that exercise credits `fund_holdings`. |
 
 **Stage 1 — negotiation state TX (first-accept-wins):**

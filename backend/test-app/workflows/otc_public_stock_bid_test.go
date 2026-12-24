@@ -29,7 +29,7 @@ package workflows
 //     view and the per-offer detail view with empty (viewer-contextual) term
 //     fields, since no negotiation chain exists yet.
 //
-// Two-stack coverage (documented t.Skip — requires a registered peer bank):
+// Coverage with a second bank, in two_banks_otc_test.go:
 //   - A remote shell synthesised from /public-stock surfaces in the list view
 //     with kind="remote" and empty viewer-contextual terms (the buyer proposes
 //     their own strike/premium on bid).
