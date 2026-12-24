@@ -59,6 +59,8 @@ The gateway applies Redis-backed fixed-window rate limits (per client IP):
   (`RATE_LIMIT_LOGIN_PER_5MIN`, default **20 per 5 min**).
 - **`POST /api/v3/auth/password/reset-request`** — strict per-IP bucket
   (`RATE_LIMIT_RESET_PER_5MIN`, default **5 per 5 min**).
+- **`POST /api/v3/mobile/auth/activate`** and **`.../request-activation`** — strict per-IP
+  buckets of their own, with the numbers of the login and of the password reset.
 
 Exceeding any bucket returns **HTTP 429** with body
 `{"error":{"code":"rate_limited","message":"too many requests, slow down"}}` and a
@@ -4553,7 +4555,8 @@ Activate a mobile device with the emailed code. Returns device credentials.
 | 200 | Device activated |
 | 400 | Invalid code format or missing fields |
 | 404 | Email not found |
-| 409 | Code invalid, expired, or max attempts exceeded |
+| 400, 409 | Code invalid or expired |
+| 429 | The third wrong code, and every later try with this code, also the right one. A new code is needed |
 
 ---
 
@@ -4640,7 +4643,7 @@ Deactivate the current mobile device. The device will need to go through activat
 
 ### POST /api/v3/mobile/device/transfer
 
-Deactivate the current device and send a new activation code to the specified email.
+Deactivate the current device and send a new activation code to the email of the own account.
 
 **Authentication:** Mobile JWT + `X-Device-ID` header
 
@@ -4648,7 +4651,7 @@ Deactivate the current device and send a new activation code to the specified em
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `email` | string | Yes | Email to send the new activation code to |
+| `email` | string | Yes | Email of the own account; another one is answered with 403 and changes nothing |
 
 **Example Request:**
 ```json

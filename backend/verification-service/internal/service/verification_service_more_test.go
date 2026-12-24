@@ -18,6 +18,7 @@ import (
 	"gorm.io/gorm/logger"
 
 	authpb "github.com/exbanka/contract/authpb"
+	"github.com/exbanka/contract/identity"
 	kafkamsg "github.com/exbanka/contract/kafka"
 	"github.com/exbanka/verification-service/internal/model"
 	"github.com/exbanka/verification-service/internal/repository"
@@ -894,4 +895,22 @@ func TestCheckResponse_NumberMatch_TargetWrongType(t *testing.T) {
 		ChallengeData: datatypes.JSON(data),
 	}
 	assert.False(t, svc.checkResponse(vc, "5"))
+}
+
+// Client 7 and employee 7 are two people.
+func TestVerifyByBiometric_SameNumberOtherKindOfUser(t *testing.T) {
+	auth := &stubAuthClient{enabled: true}
+	svc, db := newServiceWithStubs(t, &stubProducer{}, auth)
+	vc := seedChallenge(t, db, &model.VerificationChallenge{
+		UserID: 7, UserType: identity.PrincipalClient, SourceService: "payment", SourceID: 1,
+		Method: "code_pull", Code: "111222", ChallengeData: datatypes.JSON([]byte("{}")),
+		Status: "pending", ExpiresAt: time.Now().Add(5 * time.Minute), Version: 1,
+	})
+	employee := as(identity.PrincipalEmployee, 7)
+
+	require.ErrorIs(t, svc.VerifyByBiometric(employee, vc.ID, 7, "device-Z"), ErrChallengeNotFound)
+	_, err := svc.GetPendingChallenge(employee, 7)
+	require.Error(t, err)
+
+	require.NoError(t, svc.VerifyByBiometric(as(identity.PrincipalClient, 7), vc.ID, 7, "device-Z"))
 }

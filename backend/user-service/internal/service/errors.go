@@ -48,7 +48,7 @@ var (
 	ErrHierarchyDenied = svcerr.New(codes.PermissionDenied, "hierarchy denies modification of higher rank")
 
 	// ErrInvalidActuaryLimit — actuary limit value is invalid (e.g., negative).
-	ErrInvalidActuaryLimit = svcerr.New(codes.InvalidArgument, "invalid actuary limit")
+	ErrInvalidActuaryLimit = svcerr.New(codes.InvalidArgument, "the limit of an agent must not be negative")
 
 	// ErrNotActuary — employee does not hold an actuary-eligible role.
 	ErrNotActuary = svcerr.New(codes.FailedPrecondition, "employee is not an actuary")

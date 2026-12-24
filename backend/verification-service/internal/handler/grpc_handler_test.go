@@ -41,7 +41,7 @@ func (s *stubService) CreateChallenge(ctx context.Context, userID uint64, src st
 func (s *stubService) GetChallengeStatus(_ context.Context, challengeID uint64) (*model.VerificationChallenge, error) {
 	return s.statusFn(challengeID)
 }
-func (s *stubService) GetPendingChallenge(userID uint64) (*model.VerificationChallenge, error) {
+func (s *stubService) GetPendingChallenge(_ context.Context, userID uint64) (*model.VerificationChallenge, error) {
 	return s.pendingFn(userID)
 }
 func (s *stubService) SubmitVerification(ctx context.Context, challengeID uint64, deviceID string, response string) (bool, int, string, error) {

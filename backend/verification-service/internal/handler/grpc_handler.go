@@ -17,7 +17,7 @@ import (
 type verificationService interface {
 	CreateChallenge(ctx context.Context, userID uint64, sourceService string, sourceID uint64, method string, deviceID string) (*model.VerificationChallenge, error)
 	GetChallengeStatus(ctx context.Context, challengeID uint64) (*model.VerificationChallenge, error)
-	GetPendingChallenge(userID uint64) (*model.VerificationChallenge, error)
+	GetPendingChallenge(ctx context.Context, userID uint64) (*model.VerificationChallenge, error)
 	SubmitVerification(ctx context.Context, challengeID uint64, deviceID string, response string) (bool, int, string, error)
 	SubmitCode(ctx context.Context, challengeID uint64, code string) (bool, int, error)
 	VerifyByBiometric(ctx context.Context, challengeID uint64, userID uint64, deviceID string) error
@@ -94,7 +94,7 @@ func (h *VerificationGRPCHandler) GetChallengeStatus(ctx context.Context, req *p
 }
 
 func (h *VerificationGRPCHandler) GetPendingChallenge(ctx context.Context, req *pb.GetPendingChallengeRequest) (*pb.GetPendingChallengeResponse, error) {
-	vc, err := h.svc.GetPendingChallenge(req.GetUserId())
+	vc, err := h.svc.GetPendingChallenge(ctx, req.GetUserId())
 	if err != nil {
 		// Not found is a valid state for polling — return found=false
 		return &pb.GetPendingChallengeResponse{Found: false}, nil

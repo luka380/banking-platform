@@ -2,6 +2,7 @@ package svcerr
 
 import (
 	"regexp"
+	"strings"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -29,7 +30,29 @@ func (e *SentinelError) GRPCStatus() *status.Status {
 	return status.New(e.code, e.msg)
 }
 
-var grpcPrefix = regexp.MustCompile(`rpc error: code = \w+ desc = `)
+var (
+	grpcPrefix = regexp.MustCompile(`rpc error: code = \w+ desc = `)
+	// funcPrefix is the function a text starts with, for example "CreateCard: " or
+	// "SetActuaryLimit(employee=2, amount=-5): ".
+	funcPrefix = regexp.MustCompile(`^(?:[A-Z][a-z]+(?:[A-Z][A-Za-z]*)+(?:\([^)]*\))?(?: [a-z ]+)?|[A-Z][a-z]+\([^)]*\)|Login[^:]*): `)
+	forTheLog  = regexp.MustCompile(`^lookup |\w+=\S`)
+)
 
-// Plain returns an error text without what gRPC adds to it, for a person to read.
-func Plain(text string) string { return grpcPrefix.ReplaceAllString(text, "") }
+// Plain returns an error text for a person to read: without what gRPC, the database
+// and the services add to it for the log.
+func Plain(text string) string {
+	text = grpcPrefix.ReplaceAllString(text, "")
+	rest := funcPrefix.ReplaceAllString(text, "")
+	parts := strings.Split(rest, ": ")
+	var plain []string
+	for i, part := range parts {
+		last := i == len(parts)-1
+		if !last && (part == "record not found" || rest != text && forTheLog.MatchString(part)) {
+			continue
+		}
+		if n := len(plain); n == 0 || plain[n-1] != part {
+			plain = append(plain, part)
+		}
+	}
+	return strings.Join(plain, ": ")
+}

@@ -86,7 +86,7 @@ func TestGetPendingByUser(t *testing.T) {
 	pending := newChallenge(200, "dev-1", "pending", future)
 	require.NoError(t, repo.Create(pending))
 
-	got, err := repo.GetPendingByUser(200)
+	got, err := repo.GetPendingByUser(200, "")
 	require.NoError(t, err)
 	assert.Equal(t, pending.ID, got.ID)
 	assert.Equal(t, "pending", got.Status)
@@ -100,7 +100,7 @@ func TestGetPendingByUser_ExpiredNotReturned(t *testing.T) {
 	expired := newChallenge(300, "dev-2", "pending", past)
 	require.NoError(t, repo.Create(expired))
 
-	_, err := repo.GetPendingByUser(300)
+	_, err := repo.GetPendingByUser(300, "")
 	require.Error(t, err)
 	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
 }

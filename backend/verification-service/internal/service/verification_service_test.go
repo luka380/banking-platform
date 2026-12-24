@@ -329,7 +329,7 @@ func TestGetPendingChallenge_ReturnsPendingForUser(t *testing.T) {
 		Version:       1,
 	})
 
-	vc, err := svc.GetPendingChallenge(20)
+	vc, err := svc.GetPendingChallenge(context.Background(), 20)
 	require.NoError(t, err)
 	assert.Equal(t, created.ID, vc.ID)
 	assert.Equal(t, "pending", vc.Status)
@@ -338,6 +338,6 @@ func TestGetPendingChallenge_ReturnsPendingForUser(t *testing.T) {
 func TestGetPendingChallenge_NotFoundWhenNoPending(t *testing.T) {
 	svc, _ := setupTestVerificationService(t)
 
-	_, err := svc.GetPendingChallenge(99999)
+	_, err := svc.GetPendingChallenge(context.Background(), 99999)
 	require.Error(t, err)
 }

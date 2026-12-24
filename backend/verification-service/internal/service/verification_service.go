@@ -186,8 +186,15 @@ func (s *VerificationService) GetChallengeStatus(ctx context.Context, challengeI
 }
 
 // GetPendingChallenge returns the most recent pending challenge for a user.
-func (s *VerificationService) GetPendingChallenge(userID uint64) (*model.VerificationChallenge, error) {
-	return s.repo.GetPendingByUser(userID)
+func (s *VerificationService) GetPendingChallenge(ctx context.Context, userID uint64) (*model.VerificationChallenge, error) {
+	vc, err := s.repo.GetPendingByUser(userID, identity.FromIncoming(ctx).PrincipalType)
+	if err != nil {
+		return nil, err
+	}
+	if !ownedBy(ctx, vc) {
+		return nil, ErrChallengeNotFound
+	}
+	return vc, nil
 }
 
 // SubmitVerification handles mobile-submitted responses (qr_scan, number_match, code_pull with biometric).
@@ -356,6 +363,9 @@ func (s *VerificationService) VerifyByBiometric(ctx context.Context, challengeID
 		vc, err := s.repo.GetByIDForUpdate(tx, challengeID)
 		if err != nil {
 			return fmt.Errorf("challenge not found: %v: %w", err, ErrChallengeNotFound)
+		}
+		if !ownedBy(ctx, vc) {
+			return ErrChallengeNotFound
 		}
 
 		// Validate challenge state

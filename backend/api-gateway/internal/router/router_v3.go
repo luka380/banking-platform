@@ -82,8 +82,8 @@ func SetupV3(r *gin.Engine, h *Handlers) {
 	v3.Use(middleware.FaultHeaderForwarder())
 
 	// ── Public auth routes (no middleware) ───────────────────────
-	// login + password reset-request carry strict per-IP buckets (brute-force
-	// surface); the rest are covered by the global ceiling only.
+	// login + password reset-request (and the phone codes below) carry strict per-IP
+	// buckets (brute-force surface); the rest are covered by the global ceiling only.
 	auth := v3.Group("/auth")
 	{
 		auth.POST("/login", append(h.strictLimiter("login", h.RateLimit.LoginPer5Min), h.Auth.Login)...)
@@ -392,8 +392,9 @@ func SetupV3(r *gin.Engine, h *Handlers) {
 	// ── Mobile auth (public) ────────────────────────────────────
 	mobileAuth := v3.Group("/mobile/auth")
 	{
-		mobileAuth.POST("/request-activation", h.MobileAuth.RequestActivation)
-		mobileAuth.POST("/activate", h.MobileAuth.ActivateDevice)
+		// Every new code brings new tries, so both steps are limited per address.
+		mobileAuth.POST("/request-activation", append(h.strictLimiter("mobile-code", h.RateLimit.ResetPer5Min), h.MobileAuth.RequestActivation)...)
+		mobileAuth.POST("/activate", append(h.strictLimiter("mobile-activate", h.RateLimit.LoginPer5Min), h.MobileAuth.ActivateDevice)...)
 		mobileAuth.POST("/refresh", h.MobileAuth.RefreshMobileToken)
 	}
 

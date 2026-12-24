@@ -72,6 +72,9 @@ var (
 	// the authenticated user (or the refresh token).
 	ErrDeviceMismatch = svcerr.New(codes.PermissionDenied, "device id mismatch")
 
+	// ErrForeignEmail — a phone can be moved only within the account of the caller.
+	ErrForeignEmail = svcerr.New(codes.PermissionDenied, "this is not the email address of your account")
+
 	// ErrDeviceInactive covers attempts to use a device that is not in active status.
 	ErrDeviceInactive = svcerr.New(codes.FailedPrecondition, "device is not active")
 
@@ -85,10 +88,10 @@ var (
 	ErrActivationCodeExpired = svcerr.New(codes.FailedPrecondition, "activation code expired")
 
 	// ErrActivationCodeMaxAttempts covers exceeding the per-code attempt cap.
-	ErrActivationCodeMaxAttempts = svcerr.New(codes.ResourceExhausted, "max attempts exceeded for activation code")
+	ErrActivationCodeMaxAttempts = svcerr.New(codes.ResourceExhausted, "too many wrong codes, please request a new one")
 
 	// ErrActivationCodeInvalid covers a wrong (non-matching) activation code.
-	ErrActivationCodeInvalid = svcerr.New(codes.InvalidArgument, "invalid activation code")
+	ErrActivationCodeInvalid = svcerr.New(codes.InvalidArgument, "the activation code is not right")
 
 	// ErrInvalidSignature covers HMAC validation failures on mobile-signed requests.
 	ErrInvalidSignature = svcerr.New(codes.Unauthenticated, "invalid request signature")

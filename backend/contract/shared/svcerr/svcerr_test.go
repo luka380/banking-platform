@@ -52,3 +52,22 @@ func TestPlain(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestPlain_WithoutNamesOfFunctions(t *testing.T) {
+	for text, want := range map[string]string{
+		"Login: invalid credentials":                                              "invalid credentials",
+		"Login locked after 5 failed attempts: account locked":                    "account locked",
+		"ResetPassword: lookup token: record not found: invalid token":            "invalid token",
+		"SetActuaryLimit(employee=2, amount=-5): invalid actuary limit":           "invalid actuary limit",
+		"UpdateTier(id=3): fixed_rate must not be negative: invalid rate":         "fixed_rate must not be negative: invalid rate",
+		"DeactivateDevice: device \"x\" owner=1 caller=2: device of another user": "device of another user",
+		"CreateRequest: invalid card brand: visas: invalid card":                  "invalid card brand: visas: invalid card",
+		"challenge not found: record not found: challenge not found":              "challenge not found",
+		"Payment refused: the account is closed":                                  "Payment refused: the account is closed",
+		"record not found":                                                        "record not found",
+	} {
+		if got := svcerr.Plain(text); got != want {
+			t.Errorf("Plain(%q) = %q, want %q", text, got, want)
+		}
+	}
+}

@@ -77,10 +77,11 @@ func (r *VerificationChallengeRepository) SaveInTx(tx *gorm.DB, vc *model.Verifi
 }
 
 // GetPendingByUser returns the most recent pending, non-expired challenge for a user.
-func (r *VerificationChallengeRepository) GetPendingByUser(userID uint64) (*model.VerificationChallenge, error) {
+// A client and an employee can have the same number; an empty userType means any.
+func (r *VerificationChallengeRepository) GetPendingByUser(userID uint64, userType string) (*model.VerificationChallenge, error) {
 	var vc model.VerificationChallenge
-	err := r.db.Where("user_id = ? AND status = ? AND expires_at > ?",
-		userID, "pending", time.Now()).
+	err := r.db.Where("user_id = ? AND (? = '' OR user_type = ?) AND status = ? AND expires_at > ?",
+		userID, userType, userType, "pending", time.Now()).
 		Order("created_at DESC").
 		First(&vc).Error
 	if err != nil {

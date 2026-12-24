@@ -356,3 +356,43 @@ func TestUpdateLastSeen_ActiveDevice(t *testing.T) {
 	require.NoError(t, db.First(&got, d.ID).Error)
 	assert.True(t, got.LastSeenAt.After(earlier), "LastSeenAt should advance")
 }
+
+// A client must not be able to log out somebody else with their address.
+func TestTransferDevice_ForeignEmailChangesNothing(t *testing.T) {
+	db := setupMobileTestDB(t)
+	caller := seedActiveAccount(t, db, "a@test.com", "client", 100)
+	other := seedActiveAccount(t, db, "b@test.com", "client", 200)
+	deviceID := generateDeviceID()
+	seedActiveDevice(t, db, caller.PrincipalID, deviceID, generateDeviceSecret())
+	require.NoError(t, db.Create(&model.RefreshToken{AccountID: other.ID, Token: "other", ExpiresAt: time.Now().Add(time.Hour), SystemType: "client"}).Error)
+	svc, _ := newMobileSvcWithStubs(t, db)
+
+	require.ErrorIs(t, svc.TransferDevice(context.Background(), caller.User(), "b@test.com"), ErrForeignEmail)
+
+	var token model.RefreshToken
+	require.NoError(t, db.Where("token = ?", "other").First(&token).Error)
+	assert.False(t, token.Revoked)
+	var device model.MobileDevice
+	require.NoError(t, db.Where("device_id = ?", deviceID).First(&device).Error)
+	assert.Equal(t, "active", device.Status)
+	var codes int64
+	require.NoError(t, db.Model(&model.MobileActivationCode{}).Count(&codes).Error)
+	assert.Zero(t, codes)
+}
+
+// The wrong tries have to be stored although the call ends with an error.
+func TestActivateDevice_CodeDiesAfterThreeWrongTries(t *testing.T) {
+	db := setupMobileTestDB(t)
+	seedActiveAccount(t, db, "user@test.com", "client", 100)
+	svc, _ := newMobileSvcWithStubs(t, db)
+	require.NoError(t, db.Create(&model.MobileActivationCode{
+		Email: "user@test.com", Code: "123456", ExpiresAt: time.Now().Add(10 * time.Minute),
+	}).Error)
+
+	for _, want := range []error{ErrActivationCodeInvalid, ErrActivationCodeInvalid, ErrActivationCodeMaxAttempts} {
+		_, _, _, _, err := svc.ActivateDevice(context.Background(), "user@test.com", "000000", "phone")
+		require.ErrorIs(t, err, want)
+	}
+	_, _, _, _, err := svc.ActivateDevice(context.Background(), "user@test.com", "123456", "phone")
+	require.ErrorIs(t, err, ErrActivationCodeMaxAttempts)
+}

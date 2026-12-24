@@ -151,6 +151,7 @@ func (s *MobileDeviceService) ActivateDevice(ctx context.Context, email, code, d
 
 	// Wrap code validation + device creation in a single transaction
 	db := s.activationRepo.DB()
+	var wrongCode error // returned after the commit, or the count of wrong codes would be undone
 	err = db.Transaction(func(tx *gorm.DB) error {
 		// SELECT FOR UPDATE on activation code — prevents concurrent validation
 		activationCode, err := s.activationRepo.GetLatestByEmailForUpdate(tx, email)
@@ -175,9 +176,11 @@ func (s *MobileDeviceService) ActivateDevice(ctx context.Context, email, code, d
 		if activationCode.Code != code {
 			remaining := 2 - activationCode.Attempts
 			if remaining <= 0 {
-				return fmt.Errorf("ActivateDevice: activation code id=%d max attempts exhausted: %w", activationCode.ID, ErrActivationCodeMaxAttempts)
+				wrongCode = fmt.Errorf("ActivateDevice: activation code id=%d max attempts exhausted: %w", activationCode.ID, ErrActivationCodeMaxAttempts)
+			} else {
+				wrongCode = fmt.Errorf("ActivateDevice: invalid activation code id=%d, %d attempts remaining: %w", activationCode.ID, remaining, ErrActivationCodeInvalid)
 			}
-			return fmt.Errorf("ActivateDevice: invalid activation code id=%d, %d attempts remaining: %w", activationCode.ID, remaining, ErrActivationCodeInvalid)
+			return nil
 		}
 
 		// Mark code as used within the same transaction
@@ -208,6 +211,9 @@ func (s *MobileDeviceService) ActivateDevice(ctx context.Context, email, code, d
 
 		return nil
 	})
+	if err == nil {
+		err = wrongCode
+	}
 	if err != nil {
 		return "", "", "", "", err
 	}
@@ -342,13 +348,22 @@ func (s *MobileDeviceService) DeactivateDevice(user identity.Caller, deviceID st
 
 // TransferDevice deactivates the current device and sends a new activation code.
 func (s *MobileDeviceService) TransferDevice(ctx context.Context, user identity.Caller, email string) error {
+	account, err := s.accountRepo.GetByPrincipal(user.PrincipalType, user.PrincipalID)
+	if err != nil {
+		return fmt.Errorf("TransferDevice: lookup account: %v: %w", err, ErrAccountNotFound)
+	}
+	if account.Email != email {
+		return ErrForeignEmail
+	}
+
 	// Deactivate all existing devices
-	_ = s.deviceRepo.DeactivateAllForUser(user)
+	if err := s.deviceRepo.DeactivateAllForUser(user); err != nil {
+		return fmt.Errorf("TransferDevice: deactivate devices: %w", err)
+	}
 
 	// Revoke refresh tokens
-	account, err := s.accountRepo.GetByEmail(email)
-	if err == nil {
-		_ = s.tokenRepo.RevokeAllForAccount(account.ID)
+	if err := s.tokenRepo.RevokeAllForAccount(account.ID); err != nil {
+		return fmt.Errorf("TransferDevice: revoke refresh tokens: %w", err)
 	}
 
 	// Send new activation code

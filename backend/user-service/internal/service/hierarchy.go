@@ -1,8 +1,11 @@
 package service
 
 import (
+	"errors"
+
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"gorm.io/gorm"
 
 	"github.com/exbanka/user-service/internal/model"
 )
@@ -50,6 +53,9 @@ func checkHierarchy(empRepo HierarchyEmpRepo, callerID, targetEmployeeID int64) 
 	}
 
 	target, err := empRepo.GetByIDWithRoles(targetEmployeeID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return ErrEmployeeNotFound
+	}
 	if err != nil {
 		return status.Error(codes.Internal, "failed to load target employee")
 	}
