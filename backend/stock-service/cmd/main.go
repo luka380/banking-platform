@@ -21,7 +21,6 @@ import (
 	"github.com/shopspring/decimal"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -353,8 +352,7 @@ func main() {
 	// --- gRPC Client Connections ---
 
 	// Account service client (for debit/credit)
-	accountConn, err := grpc.NewClient(cfg.AccountGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	accountConn, err := shared.DialService(cfg.AccountGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if err != nil {
@@ -364,8 +362,7 @@ func main() {
 	accountClient := accountpb.NewAccountServiceClient(accountConn)
 
 	// Exchange service client (for currency conversion)
-	exchangeConn, err := grpc.NewClient(cfg.ExchangeGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	exchangeConn, err := shared.DialService(cfg.ExchangeGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if err != nil {
@@ -375,8 +372,7 @@ func main() {
 	exchangeClient := exchangepb.NewExchangeServiceClient(exchangeConn)
 
 	// User service client (for name resolution + actuary limit enforcement)
-	userConn, err := grpc.NewClient(cfg.UserGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	userConn, err := shared.DialService(cfg.UserGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if err != nil {
@@ -388,8 +384,7 @@ func main() {
 	stockActuaryClient := stockgrpc.NewActuaryClient(actuaryStub)
 
 	// Client service client (for name resolution)
-	clientConn, err := grpc.NewClient(cfg.ClientGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	clientConn, err := shared.DialService(cfg.ClientGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if err != nil {
@@ -399,8 +394,7 @@ func main() {
 	clientClient := clientpb.NewClientServiceClient(clientConn)
 
 	// Credit service client (loans that cover margin orders)
-	creditConn, err := grpc.NewClient(cfg.CreditGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	creditConn, err := shared.DialService(cfg.CreditGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if err != nil {
@@ -416,8 +410,7 @@ func main() {
 	//   - PeerBankAdminService.ListPeerBanks — the otccache discovery poll;
 	//   - PeerEgressService.ProxyToPeer — outbound /negotiations + /public-stock
 	//     + /public-option-offers HTTP (peer resolution + signing happen there).
-	interbankConn, err := grpc.NewClient(cfg.InterbankGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	interbankConn, err := shared.DialService(cfg.InterbankGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if err != nil {

@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
@@ -67,8 +66,7 @@ func main() {
 	ownRouting, _ := strconv.ParseInt(cfg.OwnBankCode, 10, 64)
 
 	// account-service (money legs) — required.
-	accountConn, err := grpc.NewClient(cfg.AccountGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	accountConn, err := shared.DialService(cfg.AccountGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if err != nil {
@@ -79,8 +77,7 @@ func main() {
 
 	// stock-service (option legs) — optional; degrades to COMMIT-time best-effort.
 	var optionRecorder handler.PeerOptionRecorder
-	stockConn, stockErr := grpc.NewClient(cfg.StockGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	stockConn, stockErr := shared.DialService(cfg.StockGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if stockErr != nil {
@@ -93,8 +90,7 @@ func main() {
 	// client-service + user-service — used by the /user friendly-name resolver
 	// (inbound /cross-bank-protocol/user). Lazy dials; missing connection just
 	// means /user resolution errors at call time.
-	clientConn, clientErr := grpc.NewClient(cfg.ClientGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	clientConn, clientErr := shared.DialService(cfg.ClientGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if clientErr != nil {
@@ -102,8 +98,7 @@ func main() {
 	} else {
 		defer func() { _ = clientConn.Close() }()
 	}
-	userConn, userErr := grpc.NewClient(cfg.UserGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	userConn, userErr := shared.DialService(cfg.UserGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if userErr != nil {
@@ -117,8 +112,7 @@ func main() {
 	// NO_SUCH_ACCOUNT. Lazy dial; a missing connection just disables FX (the
 	// executor then fails closed exactly as before for cross-currency credits).
 	var exchangeClient exchangepb.ExchangeServiceClient
-	exchangeConn, exchangeErr := grpc.NewClient(cfg.ExchangeGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	exchangeConn, exchangeErr := shared.DialService(cfg.ExchangeGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if exchangeErr != nil {

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
@@ -70,8 +69,7 @@ func main() {
 	)
 
 	// Connect to account-service
-	accountConn, err := grpc.NewClient(cfg.AccountGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	accountConn, err := shared.DialService(cfg.AccountGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if err != nil {
@@ -82,8 +80,7 @@ func main() {
 	bankAccountClient := accountpb.NewBankAccountServiceClient(accountConn)
 
 	// Connect to client-service
-	clientConn, err := grpc.NewClient(cfg.ClientGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	clientConn, err := shared.DialService(cfg.ClientGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if err != nil {
@@ -93,8 +90,7 @@ func main() {
 	clientClient := clientpb.NewClientServiceClient(clientConn)
 
 	// Connect to user-service for employee limit checks
-	userConn, err := grpc.NewClient(cfg.UserGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	userConn, err := shared.DialService(cfg.UserGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if err != nil {

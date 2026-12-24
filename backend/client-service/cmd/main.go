@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
@@ -72,8 +71,7 @@ func main() {
 
 	// Connect to user-service for employee limit enforcement
 	var userLimitClient userpb.EmployeeLimitServiceClient
-	userConn, userErr := grpc.NewClient(cfg.UserGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	userConn, userErr := shared.DialService(cfg.UserGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if userErr != nil {

@@ -8,7 +8,6 @@ import (
 
 	"github.com/exbanka/contract/logger"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
@@ -61,8 +60,7 @@ func main() {
 	defer producer.Close()
 
 	// Connect to auth-service for biometrics checks
-	authConn, err := grpc.NewClient(cfg.AuthGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	authConn, err := shared.DialService(cfg.AuthGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if err != nil {

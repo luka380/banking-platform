@@ -8,7 +8,6 @@ import (
 
 	"github.com/shopspring/decimal"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
@@ -92,8 +91,7 @@ func main() {
 	)
 
 	// Connect to account-service
-	accountConn, err := grpc.NewClient(cfg.AccountGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	accountConn, err := shared.DialService(cfg.AccountGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if err != nil {
@@ -103,8 +101,7 @@ func main() {
 	accountClient := accountpb.NewAccountServiceClient(accountConn)
 
 	// Connect to exchange-service
-	exchangeConn, err := grpc.NewClient(cfg.ExchangeGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	exchangeConn, err := shared.DialService(cfg.ExchangeGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if err != nil {
@@ -115,8 +112,7 @@ func main() {
 	exchangeClient := service.NewGRPCExchangeClient(exchangeGRPCClient)
 
 	// Connect to verification-service
-	verificationConn, err := grpc.NewClient(cfg.VerificationGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	verificationConn, err := shared.DialService(cfg.VerificationGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if err != nil {
@@ -126,8 +122,7 @@ func main() {
 	verificationClient := verificationpb.NewVerificationGRPCServiceClient(verificationConn)
 
 	// Connect to interbank-service: payments to other banks
-	interbankConn, err := grpc.NewClient(cfg.InterbankGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	interbankConn, err := shared.DialService(cfg.InterbankGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if err != nil {

@@ -28,7 +28,6 @@ import (
 	shared "github.com/exbanka/contract/shared"
 	"github.com/exbanka/contract/shared/grpcmw"
 	"github.com/exbanka/contract/verificationpb"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 func main() {
@@ -99,8 +98,7 @@ func main() {
 	}
 
 	// Connect to client-service for email lookup on account creation.
-	clientConn, clientConnErr := grpc.NewClient(cfg.ClientGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	clientConn, clientConnErr := shared.DialService(cfg.ClientGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if clientConnErr != nil {
@@ -113,8 +111,7 @@ func main() {
 	}
 
 	// A client approves a change of the limits, like a payment.
-	verificationConn, err := grpc.NewClient(cfg.VerificationGRPCAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	verificationConn, err := shared.DialService(cfg.VerificationGRPCAddr,
 		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
 	)
 	if err != nil {

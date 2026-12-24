@@ -51,6 +51,25 @@ func DialGRPC(addr string, extra ...grpc.DialOption) (*grpc.ClientConn, error) {
 	return grpc.NewClient("passthrough:///"+addr, opts...)
 }
 
+// DialService connects a service to another one. A service that was away is used again as
+// soon as it is back, and a call waits at most two seconds for that. No call is repeated:
+// the caller knows what to do about an unknown result.
+func DialService(addr string, extra ...grpc.DialOption) (*grpc.ClientConn, error) {
+	const limit = 2 * time.Second
+	opts := []grpc.DialOption{
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithConnectParams(grpc.ConnectParams{
+			Backoff:           backoff.Config{BaseDelay: 200 * time.Millisecond, Multiplier: 1.6, Jitter: 0.2, MaxDelay: limit},
+			MinConnectTimeout: limit,
+		}),
+		grpc.WithChainUnaryInterceptor(func(ctx context.Context, method string, req, reply any, conn *grpc.ClientConn, invoke grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+			waitForConnection(ctx, conn, limit)
+			return invoke(ctx, method, req, reply, conn, opts...)
+		}),
+	}
+	return grpc.NewClient("passthrough:///"+addr, append(opts, extra...)...)
+}
+
 // MustDialGRPC is like DialGRPC but logs and continues on error
 // (the connection will retry in the background). Extra DialOption values
 // are forwarded to DialGRPC.
@@ -74,7 +93,7 @@ var readMethod = regexp.MustCompile(`/(Get|List|Check|Validate|Calculate|Convert
 // order or payment would be a second one. Such a call waits for a connection first.
 func repeatReads(ctx context.Context, method string, req, reply any, conn *grpc.ClientConn, invoke grpc.UnaryInvoker, opts ...grpc.CallOption) error {
 	if !readMethod.MatchString(method) {
-		waitForConnection(ctx, conn)
+		waitForConnection(ctx, conn, readyWithin)
 		return invoke(ctx, method, req, reply, conn, opts...)
 	}
 	for attempt, pause := 1, 500*time.Millisecond; ; attempt, pause = attempt+1, 2*pause {
@@ -90,8 +109,8 @@ func repeatReads(ctx context.Context, method string, req, reply any, conn *grpc.
 	}
 }
 
-func waitForConnection(ctx context.Context, conn *grpc.ClientConn) {
-	ctx, cancel := context.WithTimeout(ctx, readyWithin)
+func waitForConnection(ctx context.Context, conn *grpc.ClientConn, limit time.Duration) {
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	if conn.GetState() == connectivity.TransientFailure {
 		conn.ResetConnectBackoff() // do not sit out the pause between two attempts
