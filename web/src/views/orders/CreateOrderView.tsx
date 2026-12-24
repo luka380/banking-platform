@@ -21,7 +21,6 @@ import type { RecurringOrderInterval } from '@/types/recurringOrder'
 import type { CreateOptionOrderPayload } from '@/types/security'
 import type { Client } from '@/types/client'
 import type { Account } from '@/types/account'
-import { usePiggy } from '@/hooks/usePiggy'
 import { CreateOrderForm } from '@/views/orders/components/CreateOrderForm'
 import { ViewShell } from '@/views/shared'
 
@@ -56,7 +55,6 @@ export function CreateOrderView() {
   const createOrderOnBehalfFundMutation = useCreateOrderOnBehalfFund()
   const createOptionOrderMutation = useCreateOptionOrder()
   const createRecurringOrderMutation = useCreateRecurringOrder()
-  const { triggerPiggy } = usePiggy()
   const { data: clientAccountsData } = useClientAccounts()
   const { data: bankAccountsData } = useBankAccounts(isEmployee)
   const { data: clientSpecificData } = useAccountsByClient(selectedClient?.id ?? 0)
@@ -135,7 +133,6 @@ export function CreateOrderView() {
     const onSuccess = (order?: Order) => {
       const status = order?.exchange_status
       if (status === 'closed' || status === 'after_hours') notifyInfo(EXCHANGE_NOTICE[status])
-      triggerPiggy(payload.direction === 'sell' ? 'fill' : 'break')
       if (frequency) {
         scheduleRecurring(payload, frequency, () => navigate('/orders'))
       } else {

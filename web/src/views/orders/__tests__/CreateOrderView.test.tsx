@@ -5,7 +5,6 @@ import * as useAccountsHook from '@/hooks/useAccounts'
 import * as useOrdersHook from '@/hooks/useOrders'
 import * as useSecuritiesHook from '@/hooks/useSecurities'
 import * as useFundsHook from '@/hooks/useFunds'
-import * as usePiggyHook from '@/hooks/usePiggy'
 import * as useRecurringOrdersHook from '@/hooks/useRecurringOrders'
 import * as errors from '@/lib/errors'
 
@@ -22,7 +21,6 @@ jest.mock('@/hooks/useAccounts')
 jest.mock('@/hooks/useOrders')
 jest.mock('@/hooks/useSecurities')
 jest.mock('@/hooks/useFunds')
-jest.mock('@/hooks/usePiggy')
 jest.mock('@/hooks/useRecurringOrders')
 jest.mock('@/lib/errors', () => ({
   ...jest.requireActual('@/lib/errors'),
@@ -46,7 +44,6 @@ beforeEach(() => {
   jest.mocked(useSecuritiesHook.useCreateOptionOrder).mockReturnValue(noopMutation as any)
   jest.mocked(useSecuritiesHook.useListingsForSell).mockReturnValue([] as any)
   jest.mocked(useFundsHook.useFunds).mockReturnValue(emptyFunds as any)
-  jest.mocked(usePiggyHook.usePiggy).mockReturnValue({ triggerPiggy: jest.fn() } as any)
   jest.mocked(useRecurringOrdersHook.useCreateRecurringOrder).mockReturnValue(noopMutation as any)
 })
 

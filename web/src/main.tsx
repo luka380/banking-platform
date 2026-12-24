@@ -8,8 +8,6 @@ import App from '@/App'
 import { ThemeProvider } from '@/contexts/ThemeContext'
 import { Toaster } from '@/components/ui/sonner'
 import { AppErrorBoundary } from '@/components/shared/AppErrorBoundary'
-import { PiggyProvider } from '@/contexts/PiggyContext'
-import { CapybaraProvider } from '@/contexts/CapybaraContext'
 import { createQueryClient } from '@/lib/queryClient'
 import './index.css'
 
@@ -22,11 +20,7 @@ createRoot(document.getElementById('root')!).render(
         <QueryClientProvider client={queryClient}>
           <BrowserRouter>
             <AppErrorBoundary>
-              <PiggyProvider>
-                <CapybaraProvider>
-                  <App />
-                </CapybaraProvider>
-              </PiggyProvider>
+              <App />
             </AppErrorBoundary>
           </BrowserRouter>
           <Toaster richColors position="top-right" />

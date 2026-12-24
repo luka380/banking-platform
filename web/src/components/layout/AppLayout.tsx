@@ -2,10 +2,8 @@ import { Outlet } from 'react-router-dom'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { NotificationBell } from '@/components/notifications/NotificationBell'
 import { TopProgressBar } from '@/components/shared/TopProgressBar'
-import { useNotificationSound } from '@/hooks/useNotificationSound'
 
 export function AppLayout() {
-  useNotificationSound()
   return (
     <div className="h-screen flex overflow-hidden">
       <TopProgressBar />

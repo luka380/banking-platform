@@ -43,8 +43,6 @@ import {
   selectUserType,
 } from '@/store/selectors/authSelectors'
 import { useTheme } from '@/contexts/ThemeContext'
-import { useCapybara } from '@/hooks/useCapybara'
-import { MenuStolenOverlay } from '@/components/animations/MenuStolenOverlay'
 
 const navLinkClass =
   'group relative flex items-center gap-2 pl-4 pr-3 py-2 rounded-md text-sm text-sidebar-foreground/85 ' +
@@ -282,7 +280,6 @@ export function Sidebar() {
   const canReadBankFundPositions = useAppSelector((state) =>
     selectHasPermission(state, 'funds.read.all')
   )
-  const { stolen } = useCapybara()
 
   const handleLogout = () => {
     queryClient.clear()
@@ -342,7 +339,6 @@ export function Sidebar() {
           Log Out
         </Button>
       </div>
-      {stolen && <MenuStolenOverlay onDismiss={() => {}} />}
     </aside>
   )
 }

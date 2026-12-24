@@ -42,9 +42,7 @@ export function EmployeeEditForm({
     resolver: zodResolver(updateEmployeeSchema),
     defaultValues: {
       last_name: employee.last_name,
-      gender: (GENDERS as readonly string[]).includes(employee.gender ?? '')
-        ? employee.gender
-        : 'Misha',
+      gender: employee.gender || undefined,
       phone: employee.phone,
       address: employee.address,
       position: employee.position,

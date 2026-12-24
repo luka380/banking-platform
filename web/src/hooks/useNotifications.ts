@@ -18,7 +18,7 @@ export function useUnreadNotificationCount() {
   return useQuery({
     queryKey: ['notifications', 'unread-count'],
     queryFn: () => getUnreadCount(),
-    refetchInterval: 60_000,
+    refetchInterval: 10_000,
     refetchIntervalInBackground: false,
   })
 }
