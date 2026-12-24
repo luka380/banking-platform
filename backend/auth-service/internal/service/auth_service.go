@@ -179,6 +179,9 @@ func (s *AuthService) Disable2FA(ctx context.Context, userID int64, code string)
 	return true, s.totpRepo.Delete(userID)
 }
 
+// unknownAccountHash is compared when an address has no account.
+var unknownAccountHash, _ = bcrypt.GenerateFromPassword([]byte("no account"), bcrypt.DefaultCost)
+
 // Login authenticates both employees and bank clients using the unified Account table.
 //
 // Failure modes are mapped to typed sentinels (see errors.go) so the gRPC
@@ -211,8 +214,10 @@ func (s *AuthService) Login(ctx context.Context, email, password, ipAddress, use
 		if locked {
 			return "", "", fmt.Errorf("Login locked after %d failed attempts: %w", maxFailedAttempts, ErrAccountLocked)
 		}
-		// Email-not-found COLLAPSES to invalid-credentials to prevent enumeration.
-		return "", "", fmt.Errorf("Login account not found: %w", ErrInvalidCredentials)
+		// The same answer after the same work as for a wrong password, so that nobody
+		// learns which addresses exist.
+		_ = bcrypt.CompareHashAndPassword(unknownAccountHash, []byte(PepperPassword(s.pepper, password)))
+		return "", "", fmt.Errorf("Login: %w", ErrInvalidCredentials)
 	}
 
 	// Check account status
@@ -223,14 +228,6 @@ func (s *AuthService) Login(ctx context.Context, email, password, ipAddress, use
 			return "", "", fmt.Errorf("Login locked after %d failed attempts: %w", maxFailedAttempts, ErrAccountLocked)
 		}
 		return "", "", fmt.Errorf("Login account not yet activated: %w", ErrAccountPending)
-	}
-	if account.Status != model.AccountStatusActive {
-		AuthLoginTotal.WithLabelValues("failure", "unknown").Inc()
-		locked, _, _, _ := s.loginAttemptRepo.RecordFailureAndCheckLock(email, ipAddress, userAgent, deviceType, maxFailedAttempts, lockoutWindow, lockoutDuration)
-		if locked {
-			return "", "", fmt.Errorf("Login locked after %d failed attempts: %w", maxFailedAttempts, ErrAccountLocked)
-		}
-		return "", "", fmt.Errorf("Login account disabled: %w", ErrAccountDisabled)
 	}
 
 	// Verify password
@@ -245,8 +242,12 @@ func (s *AuthService) Login(ctx context.Context, email, password, ipAddress, use
 		if locked {
 			return "", "", fmt.Errorf("Login locked after %d failed attempts: %w", maxFailedAttempts, ErrAccountLocked)
 		}
-		// Wrong-password COLLAPSES to invalid-credentials to prevent enumeration.
-		return "", "", fmt.Errorf("Login bcrypt mismatch: %w", ErrInvalidCredentials)
+		return "", "", fmt.Errorf("Login: %w", ErrInvalidCredentials)
+	}
+	// Only who knows the password learns that the account is disabled.
+	if account.Status != model.AccountStatusActive {
+		AuthLoginTotal.WithLabelValues("failure", "unknown").Inc()
+		return "", "", fmt.Errorf("Login account disabled: %w", ErrAccountDisabled)
 	}
 
 	_ = s.loginAttemptRepo.RecordAttempt(email, ipAddress, userAgent, deviceType, true)

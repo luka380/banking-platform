@@ -102,13 +102,8 @@ func TestLogin_AccountPending_Sentinel(t *testing.T) {
 
 func TestLogin_AccountDisabled_Sentinel(t *testing.T) {
 	f := newAuthFlowFixture(t)
-	require.NoError(t, f.db.Create(&model.Account{
-		Email:         "dan@example.com",
-		PasswordHash:  "any",
-		Status:        model.AccountStatusDisabled,
-		PrincipalType: model.PrincipalTypeEmployee,
-		PrincipalID:   4,
-	}).Error)
+	acct := f.seedActiveAccountWithPassword(t, "dan@example.com", "AnyPass1!", model.PrincipalTypeEmployee, 4)
+	require.NoError(t, f.db.Model(acct).Update("status", model.AccountStatusDisabled).Error)
 
 	_, _, err := f.svc.Login(context.Background(), "dan@example.com", "AnyPass1!", "1.2.3.4", "")
 	mustBeSentinel(t, err, ErrAccountDisabled, codes.FailedPrecondition)

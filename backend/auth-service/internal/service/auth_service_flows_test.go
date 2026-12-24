@@ -302,20 +302,23 @@ func TestAuthLogin_PendingAccount(t *testing.T) {
 	assert.ErrorIs(t, err, ErrAccountPending)
 }
 
-func TestAuthLogin_DisabledAccount(t *testing.T) {
+// Whoever does not know the password gets one answer, whether the address exists or not.
+func TestAuthLogin_AnswerDoesNotTellWhichAddressesExist(t *testing.T) {
 	f := newAuthFlowFixture(t)
-	acct := &model.Account{
-		Email:         "disabled@test.com",
-		PasswordHash:  "hash",
-		Status:        model.AccountStatusDisabled,
-		PrincipalType: model.PrincipalTypeEmployee,
-		PrincipalID:   1,
-	}
-	require.NoError(t, f.db.Create(acct).Error)
+	f.seedActiveAccountWithPassword(t, "emp@test.com", "Abcdef12", model.PrincipalTypeEmployee, 1)
+	disabled := f.seedActiveAccountWithPassword(t, "disabled@test.com", "Abcdef12", model.PrincipalTypeEmployee, 2)
+	require.NoError(t, f.db.Model(disabled).Update("status", model.AccountStatusDisabled).Error)
 
-	_, _, err := f.svc.Login(context.Background(), "disabled@test.com", "Abcdef12", "1.2.3.4", "")
-	require.Error(t, err)
-	assert.ErrorIs(t, err, ErrAccountDisabled)
+	login := func(email, password string) error {
+		_, _, err := f.svc.Login(context.Background(), email, password, "1.2.3.4", "")
+		require.Error(t, err)
+		return err
+	}
+	unknown := login("nobody@test.com", "Wrong12345")
+	assert.ErrorIs(t, unknown, ErrInvalidCredentials)
+	assert.EqualError(t, login("emp@test.com", "Wrong12345"), unknown.Error())
+	assert.EqualError(t, login("disabled@test.com", "Wrong12345"), unknown.Error())
+	assert.ErrorIs(t, login("disabled@test.com", "Abcdef12"), ErrAccountDisabled)
 }
 
 func TestAuthLogin_AccountLocked(t *testing.T) {
@@ -1175,4 +1178,23 @@ func TestLogin_LockingSendsOneEmailWithAResetLink(t *testing.T) {
 		require.Error(t, login("nobody@test.com", "wrong"))
 	}
 	assert.Equal(t, 1, f.producer.emailCount(), "an address without an account gets no email")
+}
+
+func TestResetPassword_OnlyTheNewestLinkWorks(t *testing.T) {
+	f := newAuthFlowFixture(t)
+	f.seedActiveAccountWithPassword(t, "emp@test.com", "Abcdef12", model.PrincipalTypeEmployee, 1)
+	f.seedActiveAccountWithPassword(t, "other@test.com", "Abcdef12", model.PrincipalTypeEmployee, 2)
+	var tokens []string
+	for _, email := range []string{"other@test.com", "emp@test.com", "emp@test.com"} {
+		require.NoError(t, f.svc.RequestPasswordReset(context.Background(), email))
+		link := f.producer.emails[len(f.producer.emails)-1].Data["link"]
+		tokens = append(tokens, link[strings.Index(link, "token=")+len("token="):])
+	}
+	reset := func(token string) error {
+		return f.svc.ResetPassword(context.Background(), token, "NewPass12", "NewPass12")
+	}
+	assert.ErrorIs(t, reset(tokens[1]), ErrInvalidToken, "the older link")
+	require.NoError(t, reset(tokens[2]))
+	assert.ErrorIs(t, reset(tokens[2]), ErrInvalidToken, "the used link")
+	require.NoError(t, reset(tokens[0]), "the link of somebody else")
 }

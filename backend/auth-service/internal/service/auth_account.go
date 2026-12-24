@@ -206,6 +206,10 @@ func (s *AccountService) passwordResetLink(accountID int64) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// Only the newest link works.
+	if err := s.tokenRepo.CancelPasswordResets(accountID); err != nil {
+		return "", err
+	}
 	if err := s.tokenRepo.CreatePasswordResetToken(&model.PasswordResetToken{
 		AccountID: accountID,
 		Token:     token,

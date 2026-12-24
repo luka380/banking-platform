@@ -59,6 +59,11 @@ func (r *TokenRepository) MarkPasswordResetUsed(token string) error {
 	return r.db.Model(&model.PasswordResetToken{}).Where("token = ?", token).Update("used", true).Error
 }
 
+// CancelPasswordResets makes every open reset link of an account useless.
+func (r *TokenRepository) CancelPasswordResets(accountID int64) error {
+	return r.db.Model(&model.PasswordResetToken{}).Where("account_id = ? AND used = false", accountID).Update("used", true).Error
+}
+
 // GetRefreshTokenIncludingRevoked returns a refresh token regardless of revoked status.
 // Used by logout to find the session association.
 func (r *TokenRepository) GetRefreshTokenIncludingRevoked(token string) (*model.RefreshToken, error) {
