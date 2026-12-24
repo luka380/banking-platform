@@ -1,0 +1,2498 @@
+{
+  "/me/notifications/unread-count": {
+    "unread_count": 0
+  },
+  "/accounts": {
+    "accounts": [
+      {
+        "account_category": "",
+        "account_kind": "foreign",
+        "account_name": "EX Banka CHF Account",
+        "account_number": "111000171635563121",
+        "account_type": "bank",
+        "available_balance": "10000000.0000",
+        "balance": "10000000.0000",
+        "company_id": null,
+        "created_at": "2026-12-24T02:14:14Z",
+        "currency_code": "CHF",
+        "daily_limit": "1000000.0000",
+        "daily_spending": "0.0000",
+        "employee_id": 0,
+        "expires_at": "2076-12-24T02:14:14Z",
+        "id": 3,
+        "maintenance_fee": "0.0000",
+        "monthly_limit": "10000000.0000",
+        "monthly_spending": "0.0000",
+        "owner_id": 1000000000,
+        "owner_name": "EX Banka",
+        "reserved_balance": "0.0000",
+        "status": "active"
+      },
+      {
+        "account_category": "",
+        "account_kind": "foreign",
+        "account_name": "EX Banka GBP Account",
+        "account_number": "111000139868307421",
+        "account_type": "bank",
+        "available_balance": "10000000.0000",
+        "balance": "10000000.0000",
+        "company_id": null,
+        "created_at": "2026-12-24T02:14:14Z",
+        "currency_code": "GBP",
+        "daily_limit": "1000000.0000",
+        "daily_spending": "0.0000",
+        "employee_id": 0,
+        "expires_at": "2076-12-24T02:14:14Z",
+        "id": 5,
+        "maintenance_fee": "0.0000",
+        "monthly_limit": "10000000.0000",
+        "monthly_spending": "0.0000",
+        "owner_id": 1000000000,
+        "owner_name": "EX Banka",
+        "reserved_balance": "0.0000",
+        "status": "active"
+      },
+      {
+        "account_category": "",
+        "account_kind": "foreign",
+        "account_name": "EX Banka JPY Account",
+        "account_number": "111000160785295621",
+        "account_type": "bank",
+        "available_balance": "10000000.0000",
+        "balance": "10000000.0000",
+        "company_id": null,
+        "created_at": "2026-12-24T02:14:14Z",
+        "currency_code": "JPY",
+        "daily_limit": "1000000.0000",
+        "daily_spending": "0.0000",
+        "employee_id": 0,
+        "expires_at": "2076-12-24T02:14:14Z",
+        "id": 6,
+        "maintenance_fee": "0.0000",
+        "monthly_limit": "10000000.0000",
+        "monthly_spending": "0.0000",
+        "owner_id": 1000000000,
+        "owner_name": "EX Banka",
+        "reserved_balance": "0.0000",
+        "status": "active"
+      },
+      {
+        "account_category": "",
+        "account_kind": "foreign",
+        "account_name": "EX Banka CAD Account",
+        "account_number": "111000163881589021",
+        "account_type": "bank",
+        "available_balance": "10000000.0000",
+        "balance": "10000000.0000",
+        "company_id": null,
+        "created_at": "2026-12-24T02:14:14Z",
+        "currency_code": "CAD",
+        "daily_limit": "1000000.0000",
+        "daily_spending": "0.0000",
+        "employee_id": 0,
+        "expires_at": "2076-12-24T02:14:14Z",
+        "id": 7,
+        "maintenance_fee": "0.0000",
+        "monthly_limit": "10000000.0000",
+        "monthly_spending": "0.0000",
+        "owner_id": 1000000000,
+        "owner_name": "EX Banka",
+        "reserved_balance": "0.0000",
+        "status": "active"
+      }
+    ],
+    "total": 17
+  },
+  "/clients": {
+    "clients": [
+      {
+        "active": true,
+        "address": "Test Client Address",
+        "created_at": "2026-12-24T02:15:09Z",
+        "date_of_birth": 803174400,
+        "email": "test.client@example.com",
+        "first_name": "Test",
+        "gender": "other",
+        "id": 1,
+        "jmbg": "1506995000001",
+        "last_name": "Client",
+        "phone": "+381601112223"
+      },
+      {
+        "active": true,
+        "address": "Test Client Address",
+        "created_at": "2026-12-24T02:15:40Z",
+        "date_of_birth": 803174400,
+        "email": "test.client3@example.com",
+        "first_name": "Test",
+        "gender": "other",
+        "id": 3,
+        "jmbg": "1506995000021",
+        "last_name": "ClientThree",
+        "phone": "+381000000021"
+      },
+      {
+        "active": true,
+        "address": "Test Client Address",
+        "created_at": "2026-12-24T02:15:25Z",
+        "date_of_birth": 803174400,
+        "email": "test.client2@example.com",
+        "first_name": "Test",
+        "gender": "other",
+        "id": 2,
+        "jmbg": "1506995000011",
+        "last_name": "ClientTwo",
+        "phone": "+381000000011"
+      }
+    ],
+    "total": 3
+  },
+  "/clients/1": {
+    "active": true,
+    "address": "Test Client Address",
+    "created_at": "2026-12-24T02:15:09Z",
+    "date_of_birth": 803174400,
+    "email": "test.client@example.com",
+    "first_name": "Test",
+    "gender": "other",
+    "id": 1,
+    "jmbg": "1506995000001",
+    "last_name": "Client",
+    "phone": "+381601112223"
+  },
+  "/stock-exchanges": {
+    "exchanges": [
+      {
+        "id": 10,
+        "name": "Australian Securities Exchange",
+        "acronym": "ASX",
+        "mic_code": "XASX",
+        "polity": "Australia",
+        "currency": "AUD",
+        "time_zone": "Australia/Sydney",
+        "open_time": "07:00",
+        "close_time": "16:00",
+        "is_open": true
+      },
+      {
+        "id": 13,
+        "name": "B3 Brazil",
+        "acronym": "BVMF",
+        "mic_code": "BVMF",
+        "polity": "Brazil",
+        "currency": "USD",
+        "time_zone": "America/Sao_Paulo",
+        "open_time": "10:00",
+        "close_time": "21:00",
+        "is_open": false
+      },
+      {
+        "id": 15,
+        "name": "Bolsas y Mercados Espanoles",
+        "acronym": "BME",
+        "mic_code": "XMAD",
+        "polity": "Spain",
+        "currency": "EUR",
+        "time_zone": "Europe/Madrid",
+        "open_time": "09:00",
+        "close_time": "17:30",
+        "is_open": false
+      },
+      {
+        "id": 9,
+        "name": "Bombay Stock Exchange",
+        "acronym": "BSE",
+        "mic_code": "XBOM",
+        "polity": "India",
+        "currency": "USD",
+        "time_zone": "Asia/Kolkata",
+        "open_time": "09:15",
+        "close_time": "15:30",
+        "is_open": false
+      }
+    ],
+    "total_count": 20
+  },
+  "/bank-accounts/4/activity": {
+    "entries": [
+      {
+        "amount": "100.5000",
+        "balance_after": "10000100.5000",
+        "balance_before": "10000000.0000",
+        "currency": "USD",
+        "description": "Balance update",
+        "entry_type": "credit",
+        "id": 8,
+        "occurred_at": 1798079441,
+        "reference_id": "",
+        "reference_type": ""
+      }
+    ],
+    "total_count": 1
+  },
+  "/securities/forex/40": {
+    "id": 40,
+    "ticker": "JPY/GBP",
+    "name": "Japanese Yen to British Pound",
+    "base_currency": "JPY",
+    "quote_currency": "GBP",
+    "exchange_rate": "0.00520000",
+    "liquidity": "high",
+    "contract_size": 1000,
+    "maintenance_margin": "0.52",
+    "listing": {
+      "id": 41,
+      "exchange_id": 11,
+      "exchange_acronym": "JSE",
+      "price": "0.0052",
+      "high": "0.0052",
+      "low": "0.0052",
+      "change": "0.0000",
+      "change_percent": "0.00",
+      "volume": 7249353884,
+      "initial_margin_cost": "0.57",
+      "last_refresh": "2026-04-13T12:00:00Z",
+      "currency": "USD"
+    }
+  },
+  "/securities/forex/40/history": {
+    "history": [
+      {
+        "date": "2026-12-24T02:00:00Z",
+        "price": "0.0052",
+        "high": "0.0052",
+        "low": "0.0052",
+        "change": "0.0000",
+        "volume": 1104925898
+      },
+      {
+        "date": "2026-12-24T00:00:00Z",
+        "price": "0.0052",
+        "high": "0.0052",
+        "low": "0.0051",
+        "change": "0.0000",
+        "volume": 16302857067
+      },
+      {
+        "date": "2026-12-23T22:00:00Z",
+        "price": "0.0052",
+        "high": "0.0052",
+        "low": "0.0051",
+        "change": "0.0000",
+        "volume": 8865017767
+      },
+      {
+        "date": "2026-12-23T20:00:00Z",
+        "price": "0.0052",
+        "high": "0.0052",
+        "low": "0.0052",
+        "change": "0.0000",
+        "volume": 8730569904
+      }
+    ],
+    "total_count": 42
+  },
+  "/securities/options/4841": {
+    "id": 4841,
+    "ticker": "BAC261230C00002900",
+    "name": "Bank of America Corp. Call Dec 2026 $29",
+    "stock_ticker": "BAC",
+    "stock_listing_id": 16,
+    "option_type": "call",
+    "strike_price": "29.0000",
+    "implied_volatility": "1.000000",
+    "premium": "5.37",
+    "settlement_date": "2026-12-30",
+    "contract_size": 100,
+    "maintenance_margin": "1710.00",
+    "initial_margin_cost": "1881.00",
+    "listing_id": 4937
+  },
+  "/securities/forex": {
+    "forex_pairs": [
+      {
+        "id": 40,
+        "ticker": "JPY/GBP",
+        "name": "Japanese Yen to British Pound",
+        "base_currency": "JPY",
+        "quote_currency": "GBP",
+        "exchange_rate": "0.00520000",
+        "liquidity": "high",
+        "contract_size": 1000,
+        "listing": {
+          "id": 41,
+          "exchange_id": 11,
+          "exchange_acronym": "JSE",
+          "price": "0.0052",
+          "high": "0.0052",
+          "low": "0.0052",
+          "change": "0.0000",
+          "change_percent": "0.00",
+          "volume": 7249353884,
+          "initial_margin_cost": "0.57",
+          "last_refresh": "2026-04-13T12:00:00Z",
+          "currency": "USD"
+        }
+      },
+      {
+        "id": 38,
+        "ticker": "JPY/CHF",
+        "name": "Japanese Yen to Swiss Franc",
+        "base_currency": "JPY",
+        "quote_currency": "CHF",
+        "exchange_rate": "0.00596000",
+        "liquidity": "medium",
+        "contract_size": 1000,
+        "listing": {
+          "id": 42,
+          "exchange_id": 11,
+          "exchange_acronym": "JSE",
+          "price": "0.0060",
+          "high": "0.0060",
+          "low": "0.0060",
+          "change": "0.0000",
+          "change_percent": "0.00",
+          "volume": 1014882699,
+          "initial_margin_cost": "0.66",
+          "last_refresh": "2026-04-13T12:00:00Z",
+          "currency": "USD"
+        }
+      },
+      {
+        "id": 37,
+        "ticker": "JPY/EUR",
+        "name": "Japanese Yen to Euro",
+        "base_currency": "JPY",
+        "quote_currency": "EUR",
+        "exchange_rate": "0.00610000",
+        "liquidity": "high",
+        "contract_size": 1000,
+        "listing": {
+          "id": 43,
+          "exchange_id": 2,
+          "exchange_acronym": "NASDAQ",
+          "price": "0.0061",
+          "high": "0.0061",
+          "low": "0.0061",
+          "change": "0.0000",
+          "change_percent": "0.00",
+          "volume": 5666446695,
+          "initial_margin_cost": "0.67",
+          "last_refresh": "2026-04-13T12:00:00Z",
+          "currency": "USD"
+        }
+      },
+      {
+        "id": 39,
+        "ticker": "JPY/USD",
+        "name": "Japanese Yen to US Dollar",
+        "base_currency": "JPY",
+        "quote_currency": "USD",
+        "exchange_rate": "0.00658000",
+        "liquidity": "high",
+        "contract_size": 1000,
+        "listing": {
+          "id": 44,
+          "exchange_id": 10,
+          "exchange_acronym": "ASX",
+          "price": "0.0066",
+          "high": "0.0066",
+          "low": "0.0066",
+          "change": "0.0000",
+          "change_percent": "0.00",
+          "volume": 5567771264,
+          "initial_margin_cost": "0.72",
+          "last_refresh": "2026-04-13T12:00:00Z",
+          "currency": "AUD"
+        }
+      }
+    ],
+    "total_count": 56
+  },
+  "/me/watchlists/2/items": {
+    "items": null
+  },
+  "/securities/options": {
+    "options": [
+      {
+        "id": 143,
+        "ticker": "BAC270324C00003800",
+        "name": "Bank of America Corp. Call Mar 2027 $38",
+        "stock_ticker": "BAC",
+        "stock_listing_id": 16,
+        "option_type": "call",
+        "strike_price": "38.0000",
+        "implied_volatility": "1.000000",
+        "premium": "0.21",
+        "settlement_date": "2027-03-24",
+        "contract_size": 100,
+        "initial_margin_cost": "1881.00",
+        "listing_id": 239
+      },
+      {
+        "id": 209,
+        "ticker": "BAC270622C00003800",
+        "name": "Bank of America Corp. Call Jun 2027 $38",
+        "stock_ticker": "BAC",
+        "stock_listing_id": 16,
+        "option_type": "call",
+        "strike_price": "38.0000",
+        "implied_volatility": "1.000000",
+        "premium": "0.26",
+        "settlement_date": "2027-06-22",
+        "contract_size": 100,
+        "initial_margin_cost": "1881.00",
+        "listing_id": 305
+      },
+      {
+        "id": 77,
+        "ticker": "BAC270117C00003800",
+        "name": "Bank of America Corp. Call Jan 2027 $38",
+        "stock_ticker": "BAC",
+        "stock_listing_id": 16,
+        "option_type": "call",
+        "strike_price": "38.0000",
+        "implied_volatility": "1.000000",
+        "premium": "0.18",
+        "settlement_date": "2027-01-17",
+        "contract_size": 100,
+        "initial_margin_cost": "1881.00",
+        "listing_id": 173
+      },
+      {
+        "id": 121,
+        "ticker": "BAC270222C00003800",
+        "name": "Bank of America Corp. Call Feb 2027 $38",
+        "stock_ticker": "BAC",
+        "stock_listing_id": 16,
+        "option_type": "call",
+        "strike_price": "38.0000",
+        "implied_volatility": "1.000000",
+        "premium": "0.20",
+        "settlement_date": "2027-02-22",
+        "contract_size": 100,
+        "initial_margin_cost": "1881.00",
+        "listing_id": 217
+      }
+    ],
+    "total_count": 418
+  },
+  "/securities/stocks/16": {
+    "id": 16,
+    "ticker": "BAC",
+    "name": "Bank of America Corp.",
+    "dividend_yield": "0.000000",
+    "market_cap": "0.00",
+    "listing": {
+      "id": 1,
+      "exchange_id": 14,
+      "exchange_acronym": "KRX",
+      "price": "34.2000",
+      "high": "38.0000",
+      "low": "34.2000",
+      "change": "-3.8000",
+      "change_percent": "-10.00",
+      "volume": 24767799,
+      "initial_margin_cost": "18.81",
+      "last_refresh": "2026-04-13T12:00:00Z",
+      "currency": "USD"
+    },
+    "options": [
+      {
+        "id": 4865,
+        "ticker": "BAC270117C00002900",
+        "name": "Bank of America Corp. Call Jan 2027 $29",
+        "stock_ticker": "BAC",
+        "stock_listing_id": 16,
+        "option_type": "call",
+        "strike_price": "29.0000",
+        "implied_volatility": "1.000000",
+        "premium": "5.38",
+        "settlement_date": "2027-01-17",
+        "contract_size": 100,
+        "initial_margin_cost": "1881.00",
+        "listing_id": 4961
+      },
+      {
+        "id": 4913,
+        "ticker": "BAC270622C00002900",
+        "name": "Bank of America Corp. Call Jun 2027 $29",
+        "stock_ticker": "BAC",
+        "stock_listing_id": 16,
+        "option_type": "call",
+        "strike_price": "29.0000",
+        "implied_volatility": "1.000000",
+        "premium": "5.46",
+        "settlement_date": "2027-06-22",
+        "contract_size": 100,
+        "initial_margin_cost": "1881.00",
+        "listing_id": 5009
+      },
+      {
+        "id": 4857,
+        "ticker": "BAC270111C00002900",
+        "name": "Bank of America Corp. Call Jan 2027 $29",
+        "stock_ticker": "BAC",
+        "stock_listing_id": 16,
+        "option_type": "call",
+        "strike_price": "29.0000",
+        "implied_volatility": "1.000000",
+        "premium": "5.38",
+        "settlement_date": "2027-01-11",
+        "contract_size": 100,
+        "initial_margin_cost": "1881.00",
+        "listing_id": 4953
+      },
+      {
+        "id": 4849,
+        "ticker": "BAC270105C00002900",
+        "name": "Bank of America Corp. Call Jan 2027 $29",
+        "stock_ticker": "BAC",
+        "stock_listing_id": 16,
+        "option_type": "call",
+        "strike_price": "29.0000",
+        "implied_volatility": "1.000000",
+        "premium": "5.38",
+        "settlement_date": "2027-01-05",
+        "contract_size": 100,
+        "initial_margin_cost": "1881.00",
+        "listing_id": 4945
+      }
+    ]
+  },
+  "/bank-accounts": {
+    "accounts": [
+      {
+        "id": 1,
+        "account_number": "111000166757023211",
+        "account_name": "EX Banka RSD Account",
+        "owner_id": 1000000000,
+        "owner_name": "EX Banka",
+        "balance": "9712640.0953",
+        "available_balance": "9712640.0953",
+        "created_at": "2026-12-24T02:14:14Z",
+        "expires_at": "2076-12-24T02:14:14Z",
+        "currency_code": "RSD",
+        "status": "active",
+        "account_kind": "current",
+        "account_type": "bank",
+        "maintenance_fee": "0.0000",
+        "daily_limit": "1000000.0000",
+        "monthly_limit": "10000000.0000",
+        "daily_spending": "0.0000",
+        "monthly_spending": "0.0000",
+        "reserved_balance": "0.0000"
+      },
+      {
+        "id": 2,
+        "account_number": "111000175461599221",
+        "account_name": "EX Banka EUR Account",
+        "owner_id": 1000000000,
+        "owner_name": "EX Banka",
+        "balance": "9999805.1474",
+        "available_balance": "9999805.1474",
+        "created_at": "2026-12-24T02:14:14Z",
+        "expires_at": "2076-12-24T02:14:14Z",
+        "currency_code": "EUR",
+        "status": "active",
+        "account_kind": "foreign",
+        "account_type": "bank",
+        "maintenance_fee": "0.0000",
+        "daily_limit": "1000000.0000",
+        "monthly_limit": "10000000.0000",
+        "daily_spending": "0.0000",
+        "monthly_spending": "0.0000",
+        "reserved_balance": "0.0000"
+      },
+      {
+        "id": 3,
+        "account_number": "111000171635563121",
+        "account_name": "EX Banka CHF Account",
+        "owner_id": 1000000000,
+        "owner_name": "EX Banka",
+        "balance": "10000000.0000",
+        "available_balance": "10000000.0000",
+        "created_at": "2026-12-24T02:14:14Z",
+        "expires_at": "2076-12-24T02:14:14Z",
+        "currency_code": "CHF",
+        "status": "active",
+        "account_kind": "foreign",
+        "account_type": "bank",
+        "maintenance_fee": "0.0000",
+        "daily_limit": "1000000.0000",
+        "monthly_limit": "10000000.0000",
+        "daily_spending": "0.0000",
+        "monthly_spending": "0.0000",
+        "reserved_balance": "0.0000"
+      },
+      {
+        "id": 4,
+        "account_number": "111000190110490221",
+        "account_name": "EX Banka USD Account",
+        "owner_id": 1000000000,
+        "owner_name": "EX Banka",
+        "balance": "10000100.5000",
+        "available_balance": "9999880.5014",
+        "created_at": "2026-12-24T02:14:14Z",
+        "expires_at": "2076-12-24T02:14:14Z",
+        "currency_code": "USD",
+        "status": "active",
+        "account_kind": "foreign",
+        "account_type": "bank",
+        "maintenance_fee": "0.0000",
+        "daily_limit": "1000000.0000",
+        "monthly_limit": "10000000.0000",
+        "daily_spending": "0.0000",
+        "monthly_spending": "0.0000",
+        "reserved_balance": "219.9986"
+      }
+    ]
+  },
+  "/me/investment-funds": {
+    "positions": null
+  },
+  "/stock-exchanges/testing-mode": {
+    "testing_mode": false
+  },
+  "/loan-requests": {
+    "requests": [
+      {
+        "account_number": "111000116264818211",
+        "amount": "150000.5000",
+        "client_id": 1,
+        "created_at": "2026-12-24T02:30:41Z",
+        "currency_code": "RSD",
+        "employment_period": 0,
+        "employment_status": "permanent",
+        "id": 2,
+        "interest_type": "fixed",
+        "loan_type": "cash",
+        "monthly_salary": "120000.0000",
+        "phone": "",
+        "purpose": "Car",
+        "repayment_period": 24,
+        "status": "pending"
+      }
+    ],
+    "total": 1
+  },
+  "/cards/requests": {
+    "requests": [
+      {
+        "account_number": "111000116264818211",
+        "approved_by": 0,
+        "card_brand": "visa",
+        "card_name": "",
+        "card_type": "debit",
+        "client_id": 1,
+        "created_at": "2026-12-24T02:30:41Z",
+        "id": 1,
+        "reason": "",
+        "status": "pending",
+        "updated_at": "2026-12-24T02:30:41Z"
+      }
+    ],
+    "total": 1
+  },
+  "/loans": {
+    "loans": [
+      {
+        "account_number": "111000116264818211",
+        "amount": "300000.0000",
+        "client_id": 1,
+        "contract_date": "2026-12-24T02:30:41Z",
+        "created_at": "2026-12-24T02:30:41Z",
+        "currency_code": "RSD",
+        "effective_interest_rate": "8.3000",
+        "id": 1,
+        "interest_type": "fixed",
+        "loan_number": "LN4939930040",
+        "loan_type": "cash",
+        "maturity_date": "2028-12-24T02:30:41Z",
+        "next_installment_amount": "13568.1874",
+        "next_installment_date": "2027-01-24T02:30:41Z",
+        "nominal_interest_rate": "8.0000",
+        "remaining_debt": "300000.0000",
+        "repayment_period": 24,
+        "status": "active"
+      }
+    ],
+    "total": 1
+  },
+  "/actuaries": {
+    "actuaries": [
+      {
+        "id": 1,
+        "employee_id": 2,
+        "first_name": "Test",
+        "last_name": "Agent",
+        "email": "test.agent@example.com",
+        "role": "agent",
+        "limit": "5000000",
+        "used_limit": "0",
+        "need_approval": true
+      },
+      {
+        "employee_id": 3,
+        "first_name": "Test",
+        "last_name": "Supervisor",
+        "email": "test.supervisor@example.com",
+        "role": "agent",
+        "limit": "0",
+        "used_limit": "0"
+      }
+    ],
+    "total_count": 2
+  },
+  "/orders": {
+    "orders": [
+      {
+        "id": 4,
+        "user_id": 1,
+        "listing_id": 1,
+        "security_type": "stock",
+        "ticker": "BAC",
+        "direction": "buy",
+        "order_type": "market",
+        "quantity": 2,
+        "contract_size": 1,
+        "price_per_unit": "41.8000",
+        "approximate_price": "83.6000",
+        "commission": "7.00",
+        "status": "approved",
+        "approved_by": "no need for approval",
+        "is_done": true,
+        "account_id": 10,
+        "last_modification": "2026-12-24T03:03:02Z",
+        "created_at": "2026-12-24T03:03:01Z",
+        "state": "filled",
+        "filled_quantity": 2
+      },
+      {
+        "id": 3,
+        "listing_id": 1,
+        "security_type": "stock",
+        "ticker": "BAC",
+        "direction": "buy",
+        "order_type": "market",
+        "quantity": 5,
+        "contract_size": 1,
+        "price_per_unit": "41.8000",
+        "approximate_price": "209.0000",
+        "commission": "7.00",
+        "status": "pending",
+        "remaining_portions": 5,
+        "account_id": 4,
+        "last_modification": "2026-12-24T02:30:52Z",
+        "created_at": "2026-12-24T02:30:52Z",
+        "acting_employee_id": 2,
+        "state": "pending"
+      },
+      {
+        "id": 2,
+        "user_id": 1,
+        "listing_id": 1,
+        "security_type": "stock",
+        "ticker": "BAC",
+        "direction": "buy",
+        "order_type": "limit",
+        "quantity": 2,
+        "contract_size": 1,
+        "price_per_unit": "20.5000",
+        "approximate_price": "41.0000",
+        "commission": "9.84",
+        "status": "approved",
+        "approved_by": "no need for approval",
+        "remaining_portions": 2,
+        "account_id": 12,
+        "last_modification": "2026-12-24T02:30:52Z",
+        "created_at": "2026-12-24T02:30:52Z",
+        "limit_value": "20.5000",
+        "state": "approved"
+      },
+      {
+        "id": 1,
+        "user_id": 1,
+        "listing_id": 1,
+        "security_type": "stock",
+        "ticker": "BAC",
+        "direction": "buy",
+        "order_type": "market",
+        "quantity": 3,
+        "contract_size": 1,
+        "price_per_unit": "41.8000",
+        "approximate_price": "125.4000",
+        "commission": "7.00",
+        "status": "approved",
+        "approved_by": "no need for approval",
+        "is_done": true,
+        "account_id": 12,
+        "last_modification": "2026-12-24T02:30:54Z",
+        "created_at": "2026-12-24T02:30:52Z",
+        "state": "filled",
+        "filled_quantity": 3
+      }
+    ],
+    "total_count": 4
+  },
+  "/tax": {
+    "tax_records": [
+      {
+        "user_id": 1,
+        "user_type": "client",
+        "first_name": "Test",
+        "last_name": "Client",
+        "total_debt_rsd": "0.00"
+      },
+      {
+        "user_id": 2,
+        "user_type": "client",
+        "total_debt_rsd": "0.00"
+      }
+    ],
+    "total_count": 2
+  },
+  "/actuaries/performance": {
+    "actuaries": [
+      {
+        "employee_id": 2,
+        "first_name": "Test",
+        "last_name": "Agent",
+        "position": "agent",
+        "realised_profit_rsd": "125000.5000",
+        "trade_count": 42
+      }
+    ]
+  },
+  "/investment-funds/positions": {
+    "positions": [
+      {
+        "fund_id": 1,
+        "fund_name": "Balkan Growth",
+        "manager_employee_id": 3,
+        "contribution_rsd": "500000.0000",
+        "current_value_rsd": "540000.0000",
+        "percentage_fund": "0.2",
+        "profit_rsd": "40000.0000"
+      }
+    ]
+  },
+  "/employees": {
+    "employees": [
+      {
+        "active": true,
+        "address": "Seeded Account",
+        "date_of_birth": 631152000,
+        "department": "IT",
+        "email": "test.admin@example.com",
+        "first_name": "System",
+        "gender": "other",
+        "id": 1,
+        "jmbg": "0101990000000",
+        "last_name": "Admin",
+        "permissions": [],
+        "phone": "+381000000000",
+        "position": "System Administrator",
+        "role": "",
+        "roles": null,
+        "username": "testadmin"
+      },
+      {
+        "active": true,
+        "address": "Seeded Account",
+        "date_of_birth": 631152000,
+        "department": "IT",
+        "email": "test.agent@example.com",
+        "first_name": "Test",
+        "gender": "other",
+        "id": 2,
+        "jmbg": "0101990000002",
+        "last_name": "Agent",
+        "permissions": [],
+        "phone": "+381000000002",
+        "position": "Customer Service Agent",
+        "role": "",
+        "roles": null,
+        "username": "testagent"
+      },
+      {
+        "active": true,
+        "address": "Seeded Account",
+        "date_of_birth": 631152000,
+        "department": "IT",
+        "email": "test.supervisor@example.com",
+        "first_name": "Test",
+        "gender": "other",
+        "id": 3,
+        "jmbg": "0101990000003",
+        "last_name": "Supervisor",
+        "permissions": [],
+        "phone": "+381000000003",
+        "position": "Supervisor",
+        "role": "",
+        "roles": null,
+        "username": "testsupervisor"
+      }
+    ],
+    "total_count": 3
+  },
+  "/employees/2": {
+    "active": true,
+    "address": "Seeded Account",
+    "date_of_birth": 631152000,
+    "department": "IT",
+    "email": "test.agent@example.com",
+    "first_name": "Test",
+    "gender": "other",
+    "id": 2,
+    "jmbg": "0101990000002",
+    "last_name": "Agent",
+    "permissions": [
+      "clients.create.any",
+      "clients.read.assigned",
+      "clients.update.profile",
+      "clients.update.contact"
+    ],
+    "phone": "+381000000002",
+    "position": "Customer Service Agent",
+    "role": "EmployeeAgent",
+    "roles": [
+      "EmployeeAgent"
+    ],
+    "username": "testagent"
+  },
+  "/admin/audit/clients-changelog": {
+    "entries": [
+      {
+        "id": 1,
+        "entity_type": "client",
+        "entity_id": 1,
+        "action": "update",
+        "field_name": "phone",
+        "old_value": "\"+381000000001\"",
+        "new_value": "\"+381601112223\"",
+        "actor_id": 1,
+        "timestamp": "2026-12-24T03:09:25Z",
+        "reason": ""
+      }
+    ],
+    "page": 1,
+    "page_size": 50,
+    "total": 1
+  },
+  "/notification-templates": {
+    "templates": [
+      {
+        "channel": "email",
+        "current_body": "<h2>Welcome, {{first_name}}!</h2>\n<p>Your account has been created. Click the button below to activate your account and set your password:</p>\n<p><a href=\"{{link}}\" style=\"display:inline-block;padding:12px 24px;background:#1a73e8;color:#fff;text-decoration:none;border-radius:4px;\">Activate Account</a></p>\n<p>Or copy this link into your browser:</p>\n<p>{{link}}</p>\n<p>If you are asked for it separately, your activation token is:</p>\n<p style=\"font-family:monospace;font-size:16px;font-weight:bold;letter-spacing:1px;\">{{token}}</p>\n<p>This link (and token) expires in 24 hours.</p>",
+        "current_subject": "Activate Your EXBanka Account",
+        "default_body": "<h2>Welcome, {{first_name}}!</h2>\n<p>Your account has been created. Click the button below to activate your account and set your password:</p>\n<p><a href=\"{{link}}\" style=\"display:inline-block;padding:12px 24px;background:#1a73e8;color:#fff;text-decoration:none;border-radius:4px;\">Activate Account</a></p>\n<p>Or copy this link into your browser:</p>\n<p>{{link}}</p>\n<p>If you are asked for it separately, your activation token is:</p>\n<p style=\"font-family:monospace;font-size:16px;font-weight:bold;letter-spacing:1px;\">{{token}}</p>\n<p>This link (and token) expires in 24 hours.</p>",
+        "default_subject": "Activate Your EXBanka Account",
+        "description": "Sent when an employee or client account is created — carries the activation link and the activation token shown separately.",
+        "is_customized": false,
+        "type": "ACTIVATION",
+        "variables": [
+          {
+            "description": "Recipient's first name",
+            "example": "Ana",
+            "name": "first_name"
+          },
+          {
+            "description": "Account activation URL",
+            "example": "https://app.exbanka.rs/activate?token=...",
+            "name": "link"
+          },
+          {
+            "description": "Account activation token (also embedded in the link)",
+            "example": "a1b2c3d4e5f6...",
+            "name": "token"
+          }
+        ]
+      },
+      {
+        "channel": "email",
+        "current_body": "<h2>Password Reset</h2>\n<p>Click the link below to reset your password:</p>\n<p><a href=\"{{link}}\" style=\"display:inline-block;padding:12px 24px;background:#1a73e8;color:#fff;text-decoration:none;border-radius:4px;\">Reset Password</a></p>\n<p>Or copy this link into your browser:</p>\n<p>{{link}}</p>\n<p>This link expires in 1 hour. If you did not request this, ignore this email.</p>",
+        "current_subject": "Password Reset Request",
+        "default_body": "<h2>Password Reset</h2>\n<p>Click the link below to reset your password:</p>\n<p><a href=\"{{link}}\" style=\"display:inline-block;padding:12px 24px;background:#1a73e8;color:#fff;text-decoration:none;border-radius:4px;\">Reset Password</a></p>\n<p>Or copy this link into your browser:</p>\n<p>{{link}}</p>\n<p>This link expires in 1 hour. If you did not request this, ignore this email.</p>",
+        "default_subject": "Password Reset Request",
+        "description": "Sent when a password reset is requested.",
+        "is_customized": false,
+        "type": "PASSWORD_RESET",
+        "variables": [
+          {
+            "description": "Password reset URL",
+            "example": "https://app.exbanka.rs/reset?token=...",
+            "name": "link"
+          }
+        ]
+      }
+    ]
+  },
+  "/fees": {
+    "fees": [
+      {
+        "id": 1,
+        "name": "Standard Payment Fee",
+        "fee_type": "percentage",
+        "fee_value": "0.1000",
+        "min_amount": "1000.0000",
+        "max_fee": "0.0000",
+        "transaction_type": "all",
+        "active": true
+      },
+      {
+        "id": 2,
+        "name": "Default Commission",
+        "fee_type": "percentage",
+        "fee_value": "5.0000",
+        "min_amount": "5000.0000",
+        "max_fee": "0.0000",
+        "transaction_type": "all",
+        "active": true
+      }
+    ]
+  },
+  "/peer-banks": {
+    "peer_banks": [
+      {
+        "active": false,
+        "api_token_preview": "…oken",
+        "bank_code": "999",
+        "base_url": "http://localhost:9/api/v3",
+        "created_at": 1798081318,
+        "hmac_enabled": false,
+        "id": 1,
+        "routing_number": 999,
+        "updated_at": 1798081318
+      }
+    ]
+  },
+  "/permissions": {
+    "permissions": [
+      {
+        "category": "accounts",
+        "code": "accounts.create.current",
+        "description": "accounts.create.current",
+        "id": 8
+      },
+      {
+        "category": "accounts",
+        "code": "accounts.create.foreign",
+        "description": "accounts.create.foreign",
+        "id": 9
+      },
+      {
+        "category": "accounts",
+        "code": "accounts.deactivate.any",
+        "description": "accounts.deactivate.any",
+        "id": 14
+      },
+      {
+        "category": "accounts",
+        "code": "accounts.read.all",
+        "description": "accounts.read.all",
+        "id": 10
+      }
+    ]
+  },
+  "/roles": {
+    "roles": [
+      {
+        "description": "EmployeeAdmin default role",
+        "id": 1,
+        "name": "EmployeeAdmin",
+        "permissions": [
+          "clients.create.any",
+          "clients.read.all",
+          "clients.read.assigned",
+          "clients.read.own"
+        ]
+      },
+      {
+        "description": "EmployeeAgent default role",
+        "id": 2,
+        "name": "EmployeeAgent",
+        "permissions": [
+          "clients.create.any",
+          "clients.read.assigned",
+          "clients.update.profile",
+          "clients.update.contact"
+        ]
+      },
+      {
+        "description": "EmployeeBasic default role",
+        "id": 3,
+        "name": "EmployeeBasic",
+        "permissions": [
+          "clients.read.assigned",
+          "accounts.read.own",
+          "cards.create.virtual",
+          "cards.read.own"
+        ]
+      },
+      {
+        "description": "EmployeeSupervisor default role",
+        "id": 4,
+        "name": "EmployeeSupervisor",
+        "permissions": [
+          "clients.create.any",
+          "clients.read.all",
+          "clients.read.assigned",
+          "clients.update.profile"
+        ]
+      }
+    ]
+  },
+  "/bank-margins": {
+    "margins": [
+      {
+        "active": true,
+        "created_at": "2026-12-24T02:14:14Z",
+        "id": 3,
+        "loan_type": "auto",
+        "margin": "1.2500",
+        "updated_at": "2026-12-24T02:14:14Z"
+      },
+      {
+        "active": true,
+        "created_at": "2026-12-24T02:14:14Z",
+        "id": 1,
+        "loan_type": "cash",
+        "margin": "1.7500",
+        "updated_at": "2026-12-24T02:14:14Z"
+      },
+      {
+        "active": true,
+        "created_at": "2026-12-24T02:14:14Z",
+        "id": 2,
+        "loan_type": "housing",
+        "margin": "1.5000",
+        "updated_at": "2026-12-24T02:14:14Z"
+      },
+      {
+        "active": true,
+        "created_at": "2026-12-24T02:14:14Z",
+        "id": 4,
+        "loan_type": "refinancing",
+        "margin": "1.0000",
+        "updated_at": "2026-12-24T02:14:14Z"
+      }
+    ]
+  },
+  "/interest-rate-tiers": {
+    "tiers": [
+      {
+        "active": true,
+        "amount_from": "0.0000",
+        "amount_to": "500000.0000",
+        "created_at": "2026-12-24T02:14:14Z",
+        "fixed_rate": "6.2500",
+        "id": 1,
+        "updated_at": "2026-12-24T02:14:14Z",
+        "variable_base": "6.2500"
+      },
+      {
+        "active": true,
+        "amount_from": "500000.0000",
+        "amount_to": "1000000.0000",
+        "created_at": "2026-12-24T02:14:14Z",
+        "fixed_rate": "6.0000",
+        "id": 2,
+        "updated_at": "2026-12-24T02:14:14Z",
+        "variable_base": "6.0000"
+      },
+      {
+        "active": true,
+        "amount_from": "1000000.0000",
+        "amount_to": "2000000.0000",
+        "created_at": "2026-12-24T02:14:14Z",
+        "fixed_rate": "5.7500",
+        "id": 3,
+        "updated_at": "2026-12-24T02:14:14Z",
+        "variable_base": "5.7500"
+      },
+      {
+        "active": true,
+        "amount_from": "2000000.0000",
+        "amount_to": "5000000.0000",
+        "created_at": "2026-12-24T02:14:14Z",
+        "fixed_rate": "5.5000",
+        "id": 4,
+        "updated_at": "2026-12-24T02:14:14Z",
+        "variable_base": "5.5000"
+      }
+    ]
+  },
+  "/accounts/10": {
+    "account_category": "personal",
+    "account_kind": "current",
+    "account_name": "",
+    "account_number": "111000116264818211",
+    "account_type": "standard",
+    "available_balance": "769260.2482",
+    "balance": "769260.2482",
+    "company_id": null,
+    "created_at": "2026-12-24T02:30:40Z",
+    "currency_code": "RSD",
+    "daily_limit": "1000000.0000",
+    "daily_spending": "22716.9036",
+    "employee_id": 0,
+    "expires_at": "2031-12-24T02:30:40Z",
+    "id": 10,
+    "maintenance_fee": "220.0000",
+    "monthly_limit": "10000000.0000",
+    "monthly_spending": "22716.9036",
+    "owner_id": 1,
+    "owner_name": "Test Client",
+    "reserved_balance": "0.0000",
+    "status": "active"
+  },
+  "/accounts/10/cards": {
+    "cards": [
+      {
+        "account_number": "111000116264818211",
+        "card_brand": "visa",
+        "card_limit": "5000.5000",
+        "card_name": "",
+        "card_number": "4946********0367",
+        "card_type": "debit",
+        "created_at": "2026-12-24T03:01:58Z",
+        "cvv": "",
+        "expires_at": "2027-02-24T03:01:58Z",
+        "id": 2,
+        "owner_id": 1,
+        "owner_type": "client",
+        "status": "active"
+      }
+    ]
+  },
+  "/me": {
+    "active": true,
+    "address": "Test Client Address",
+    "created_at": "2026-12-24T02:15:09Z",
+    "date_of_birth": 803174400,
+    "email": "test.client@example.com",
+    "first_name": "Test",
+    "gender": "other",
+    "id": 1,
+    "jmbg": "1506995000001",
+    "last_name": "Client",
+    "phone": "+381601112223"
+  },
+  "/me/payment-recipients": {
+    "recipients": [
+      {
+        "account_number": "111000173853062411",
+        "client_id": 1,
+        "created_at": "2026-12-24T02:30:41Z",
+        "id": 1,
+        "recipient_name": "Test ClientTwo"
+      }
+    ]
+  },
+  "/me/accounts": {
+    "accounts": [
+      {
+        "account_category": "personal",
+        "account_kind": "current",
+        "account_name": "",
+        "account_number": "111000116264818211",
+        "account_type": "standard",
+        "available_balance": "769260.2482",
+        "balance": "769260.2482",
+        "company_id": null,
+        "created_at": "2026-12-24T02:30:40Z",
+        "currency_code": "RSD",
+        "daily_limit": "1000000.0000",
+        "daily_spending": "22716.9036",
+        "employee_id": 0,
+        "expires_at": "2031-12-24T02:30:40Z",
+        "id": 10,
+        "maintenance_fee": "220.0000",
+        "monthly_limit": "10000000.0000",
+        "monthly_spending": "22716.9036",
+        "owner_id": 1,
+        "owner_name": "Test Client",
+        "reserved_balance": "0.0000",
+        "status": "active"
+      },
+      {
+        "account_category": "personal",
+        "account_kind": "foreign",
+        "account_name": "",
+        "account_number": "111000136347652121",
+        "account_type": "standard",
+        "available_balance": "3193.9026",
+        "balance": "3193.9026",
+        "company_id": null,
+        "created_at": "2026-12-24T02:30:40Z",
+        "currency_code": "EUR",
+        "daily_limit": "1000000.0000",
+        "daily_spending": "0.0000",
+        "employee_id": 0,
+        "expires_at": "2031-12-24T02:30:40Z",
+        "id": 11,
+        "maintenance_fee": "0.0000",
+        "monthly_limit": "10000000.0000",
+        "monthly_spending": "0.0000",
+        "owner_id": 1,
+        "owner_name": "Test Client",
+        "reserved_balance": "0.0000",
+        "status": "active"
+      },
+      {
+        "account_category": "personal",
+        "account_kind": "foreign",
+        "account_name": "",
+        "account_number": "111000154403035221",
+        "account_type": "standard",
+        "available_balance": "59833.1840",
+        "balance": "59874.2865",
+        "company_id": null,
+        "created_at": "2026-12-24T02:30:40Z",
+        "currency_code": "USD",
+        "daily_limit": "1000000.0000",
+        "daily_spending": "0.0000",
+        "employee_id": 0,
+        "expires_at": "2031-12-24T02:30:40Z",
+        "id": 12,
+        "maintenance_fee": "0.0000",
+        "monthly_limit": "10000000.0000",
+        "monthly_spending": "0.0000",
+        "owner_id": 1,
+        "owner_name": "Test Client",
+        "reserved_balance": "41.1025",
+        "status": "active"
+      },
+      {
+        "account_category": "personal",
+        "account_kind": "current",
+        "account_name": "",
+        "account_number": "111000171230398511",
+        "account_type": "standard",
+        "available_balance": "12042.7500",
+        "balance": "12042.7500",
+        "company_id": null,
+        "created_at": "2026-12-24T02:30:40Z",
+        "currency_code": "RSD",
+        "daily_limit": "1000000.0000",
+        "daily_spending": "0.0000",
+        "employee_id": 0,
+        "expires_at": "2031-12-24T02:30:40Z",
+        "id": 13,
+        "maintenance_fee": "220.0000",
+        "monthly_limit": "10000000.0000",
+        "monthly_spending": "0.0000",
+        "owner_id": 1,
+        "owner_name": "Test Client",
+        "reserved_balance": "0.0000",
+        "status": "active"
+      }
+    ],
+    "total": 4
+  },
+  "/me/payments": {
+    "payments": [
+      {
+        "client_id": 1,
+        "commission": "0.0000",
+        "currency_code": "RSD",
+        "exchange_rate": "1",
+        "final_amount": "100.5000",
+        "from_account_number": "111000116264818211",
+        "id": 5,
+        "initial_amount": "100.5000",
+        "payment_code": "289",
+        "payment_purpose": "",
+        "received_amount": "100.5000",
+        "recipient_currency": "RSD",
+        "recipient_name": "Test ClientTwo",
+        "reference_number": "",
+        "status": "completed",
+        "timestamp": "2026-12-24T03:02:39Z",
+        "to_account_number": "111000173853062411"
+      },
+      {
+        "client_id": 2,
+        "commission": "0.0000",
+        "currency_code": "USD",
+        "exchange_rate": "0.942301",
+        "final_amount": "100.5000",
+        "from_account_number": "111000120131413021",
+        "id": 4,
+        "initial_amount": "100.5000",
+        "payment_code": "289",
+        "payment_purpose": "Rent",
+        "received_amount": "94.7013",
+        "recipient_currency": "EUR",
+        "recipient_name": "Test ClientTwo",
+        "reference_number": "",
+        "status": "completed",
+        "timestamp": "2026-12-24T02:30:41Z",
+        "to_account_number": "111000136347652121"
+      },
+      {
+        "client_id": 1,
+        "commission": "0.0000",
+        "currency_code": "RSD",
+        "exchange_rate": "1",
+        "final_amount": "99.9900",
+        "from_account_number": "111000116264818211",
+        "id": 3,
+        "initial_amount": "99.9900",
+        "payment_code": "289",
+        "payment_purpose": "Rent",
+        "received_amount": "99.9900",
+        "recipient_currency": "RSD",
+        "recipient_name": "Test ClientTwo",
+        "reference_number": "",
+        "status": "pending_verification",
+        "timestamp": "2026-12-24T02:30:41Z",
+        "to_account_number": "111000173853062411"
+      },
+      {
+        "client_id": 2,
+        "commission": "1.2508",
+        "currency_code": "RSD",
+        "exchange_rate": "1",
+        "final_amount": "1252.0008",
+        "from_account_number": "111000173853062411",
+        "id": 2,
+        "initial_amount": "1250.7500",
+        "payment_code": "289",
+        "payment_purpose": "Rent",
+        "received_amount": "1250.7500",
+        "recipient_currency": "RSD",
+        "recipient_name": "Test ClientTwo",
+        "reference_number": "",
+        "status": "completed",
+        "timestamp": "2026-12-24T02:30:41Z",
+        "to_account_number": "111000116264818211"
+      }
+    ],
+    "total": 5
+  },
+  "/otc/contracts/1": {
+    "id": 1,
+    "offer_id": 1,
+    "stock_id": 16,
+    "stock_ticker": "BAC",
+    "quantity": "1",
+    "strike_price": "40.5",
+    "premium_paid": "2.25",
+    "premium_currency": "RSD",
+    "strike_currency": "RSD",
+    "settlement_date": "2027-03-01",
+    "status": "EXERCISED",
+    "buyer": {
+      "user_id": 2,
+      "system_type": "client"
+    },
+    "seller": {
+      "user_id": 1,
+      "system_type": "client"
+    },
+    "market_reference_price": "38",
+    "premium_paid_at": "2026-12-24T03:06:49Z",
+    "exercised_at": "2026-12-24T03:15:33Z",
+    "created_at": "2026-12-24T03:06:49Z",
+    "updated_at": "2026-12-24T03:15:33Z",
+    "version": 2,
+    "kind": "local",
+    "routing_number": 111,
+    "bank_code": "111"
+  },
+  "/me/holdings/1/transactions": {
+    "total_count": 5,
+    "transactions": [
+      {
+        "id": 5,
+        "order_id": 4,
+        "executed_at": "2026-12-24T03:03:01Z",
+        "direction": "buy",
+        "quantity": 1,
+        "price_per_unit": "41.8000",
+        "native_amount": "41.8000",
+        "native_currency": "USD",
+        "converted_amount": "4625.4854",
+        "account_currency": "RSD",
+        "fx_rate": "110.65754600",
+        "commission": "7.0000",
+        "account_id": 10,
+        "ticker": "BAC"
+      },
+      {
+        "id": 4,
+        "order_id": 4,
+        "executed_at": "2026-12-24T03:03:01Z",
+        "direction": "buy",
+        "quantity": 1,
+        "price_per_unit": "41.8000",
+        "native_amount": "41.8000",
+        "native_currency": "USD",
+        "converted_amount": "4625.4854",
+        "account_currency": "RSD",
+        "fx_rate": "110.65754600",
+        "commission": "7.0000",
+        "account_id": 10,
+        "ticker": "BAC"
+      },
+      {
+        "id": 3,
+        "order_id": 1,
+        "executed_at": "2026-12-24T02:30:54Z",
+        "direction": "buy",
+        "quantity": 1,
+        "price_per_unit": "41.8000",
+        "native_amount": "41.8000",
+        "native_currency": "USD",
+        "converted_amount": "41.8000",
+        "account_currency": "USD",
+        "commission": "7.0000",
+        "account_id": 12,
+        "ticker": "BAC"
+      },
+      {
+        "id": 2,
+        "order_id": 1,
+        "executed_at": "2026-12-24T02:30:53Z",
+        "direction": "buy",
+        "quantity": 1,
+        "price_per_unit": "41.8000",
+        "native_amount": "41.8000",
+        "native_currency": "USD",
+        "converted_amount": "41.8000",
+        "account_currency": "USD",
+        "commission": "7.0000",
+        "account_id": 12,
+        "ticker": "BAC"
+      }
+    ]
+  },
+  "/me/accounts/10": {
+    "account_category": "personal",
+    "account_kind": "current",
+    "account_name": "",
+    "account_number": "111000116264818211",
+    "account_type": "standard",
+    "available_balance": "769260.2482",
+    "balance": "769260.2482",
+    "company_id": null,
+    "created_at": "2026-12-24T02:30:40Z",
+    "currency_code": "RSD",
+    "daily_limit": "1000000.0000",
+    "daily_spending": "22716.9036",
+    "employee_id": 0,
+    "expires_at": "2031-12-24T02:30:40Z",
+    "id": 10,
+    "maintenance_fee": "220.0000",
+    "monthly_limit": "10000000.0000",
+    "monthly_spending": "22716.9036",
+    "owner_id": 1,
+    "owner_name": "Test Client",
+    "reserved_balance": "0.0000",
+    "status": "active"
+  },
+  "/me/accounts/10/activity": {
+    "entries": [
+      {
+        "amount": "10.5500",
+        "balance_after": "769260.2482",
+        "balance_before": "769270.7982",
+        "currency": "RSD",
+        "description": "Balance update",
+        "entry_type": "debit",
+        "id": 31,
+        "occurred_at": 1798081597,
+        "reference_id": "",
+        "reference_type": ""
+      },
+      {
+        "amount": "4637.0491",
+        "balance_after": "769270.7982",
+        "balance_before": "773907.8473",
+        "currency": "RSD",
+        "description": "Order #4 partial fill (txn #5)",
+        "entry_type": "debit",
+        "id": 29,
+        "occurred_at": 1798081382,
+        "reference_id": "order-4-txn-5",
+        "reference_type": "reservation_settlement"
+      },
+      {
+        "amount": "4637.0491",
+        "balance_after": "773907.8473",
+        "balance_before": "778544.8964",
+        "currency": "RSD",
+        "description": "Order #4 partial fill (txn #4)",
+        "entry_type": "debit",
+        "id": 27,
+        "occurred_at": 1798081381,
+        "reference_id": "order-4-txn-4",
+        "reference_type": "reservation_settlement"
+      },
+      {
+        "amount": "100.5000",
+        "balance_after": "778544.8964",
+        "balance_before": "778645.3964",
+        "currency": "RSD",
+        "description": "Balance update",
+        "entry_type": "debit",
+        "id": 25,
+        "occurred_at": 1798081360,
+        "reference_id": "",
+        "reference_type": ""
+      }
+    ],
+    "total_count": 9
+  },
+  "/me/cards": {
+    "cards": [
+      {
+        "account_number": "111000116264818211",
+        "card_brand": "visa",
+        "card_limit": "5000.5000",
+        "card_name": "",
+        "card_number": "4946********0367",
+        "card_type": "debit",
+        "created_at": "2026-12-24T03:01:58Z",
+        "cvv": "",
+        "expires_at": "2027-02-24T03:01:58Z",
+        "id": 2,
+        "owner_id": 1,
+        "owner_type": "client",
+        "status": "active"
+      }
+    ]
+  },
+  "/exchange/rates": {
+    "rates": [
+      {
+        "buy_rate": "0.007085",
+        "from_currency": "RSD",
+        "sell_rate": "0.007127",
+        "to_currency": "GBP",
+        "updated_at": "2026-12-24T02:14:12Z"
+      },
+      {
+        "buy_rate": "140.303968",
+        "from_currency": "GBP",
+        "sell_rate": "141.148325",
+        "to_currency": "RSD",
+        "updated_at": "2026-12-24T02:14:12Z"
+      },
+      {
+        "buy_rate": "1.462216",
+        "from_currency": "RSD",
+        "sell_rate": "1.471016",
+        "to_currency": "JPY",
+        "updated_at": "2026-12-24T02:14:12Z"
+      },
+      {
+        "buy_rate": "0.679796",
+        "from_currency": "JPY",
+        "sell_rate": "0.683887",
+        "to_currency": "RSD",
+        "updated_at": "2026-12-24T02:14:12Z"
+      }
+    ]
+  },
+  "/me/transfers": {
+    "total": 2,
+    "transfers": [
+      {
+        "client_id": 1,
+        "commission": "0.0000",
+        "exchange_rate": "0.0085",
+        "final_amount": "0.0898",
+        "from_account_number": "111000116264818211",
+        "from_currency": "RSD",
+        "id": 2,
+        "initial_amount": "10.5500",
+        "status": "completed",
+        "timestamp": "2026-12-24T03:06:36Z",
+        "to_account_number": "111000136347652121",
+        "to_currency": "EUR"
+      },
+      {
+        "client_id": 1,
+        "commission": "599.2781",
+        "exchange_rate": "0.0085",
+        "final_amount": "100.0615",
+        "from_account_number": "111000116264818211",
+        "from_currency": "RSD",
+        "id": 1,
+        "initial_amount": "11750.5500",
+        "status": "completed",
+        "timestamp": "2026-12-24T02:30:41Z",
+        "to_account_number": "111000136347652121",
+        "to_currency": "EUR"
+      }
+    ]
+  },
+  "/me/loans": {
+    "loans": [
+      {
+        "account_number": "111000116264818211",
+        "amount": "300000.0000",
+        "client_id": 1,
+        "contract_date": "2026-12-24T02:30:41Z",
+        "created_at": "2026-12-24T02:30:41Z",
+        "currency_code": "RSD",
+        "effective_interest_rate": "8.3000",
+        "id": 1,
+        "interest_type": "fixed",
+        "loan_number": "LN4939930040",
+        "loan_type": "cash",
+        "maturity_date": "2028-12-24T02:30:41Z",
+        "next_installment_amount": "13568.1874",
+        "next_installment_date": "2027-01-24T02:30:41Z",
+        "nominal_interest_rate": "8.0000",
+        "remaining_debt": "300000.0000",
+        "repayment_period": 24,
+        "status": "active"
+      }
+    ],
+    "total": 1
+  },
+  "/me/loans/1": {
+    "account_number": "111000116264818211",
+    "amount": "300000.0000",
+    "client_id": 1,
+    "contract_date": "2026-12-24T02:30:41Z",
+    "created_at": "2026-12-24T02:30:41Z",
+    "currency_code": "RSD",
+    "effective_interest_rate": "8.3000",
+    "id": 1,
+    "interest_type": "fixed",
+    "loan_number": "LN4939930040",
+    "loan_type": "cash",
+    "maturity_date": "2028-12-24T02:30:41Z",
+    "next_installment_amount": "13568.1874",
+    "next_installment_date": "2027-01-24T02:30:41Z",
+    "nominal_interest_rate": "8.0000",
+    "remaining_debt": "300000.0000",
+    "repayment_period": 24,
+    "status": "active"
+  },
+  "/me/loans/1/installments": {
+    "installments": [
+      {
+        "actual_date": "",
+        "amount": "13568.1874",
+        "currency_code": "RSD",
+        "expected_date": "2027-01-24T00:00:00Z",
+        "id": 1,
+        "interest_rate": "8.0000",
+        "loan_id": 1,
+        "status": "unpaid"
+      },
+      {
+        "actual_date": "",
+        "amount": "13568.1874",
+        "currency_code": "RSD",
+        "expected_date": "2027-02-24T00:00:00Z",
+        "id": 2,
+        "interest_rate": "8.0000",
+        "loan_id": 1,
+        "status": "unpaid"
+      },
+      {
+        "actual_date": "",
+        "amount": "13568.1874",
+        "currency_code": "RSD",
+        "expected_date": "2027-03-24T00:00:00Z",
+        "id": 3,
+        "interest_rate": "8.0000",
+        "loan_id": 1,
+        "status": "unpaid"
+      },
+      {
+        "actual_date": "",
+        "amount": "13568.1874",
+        "currency_code": "RSD",
+        "expected_date": "2027-04-24T00:00:00Z",
+        "id": 4,
+        "interest_rate": "8.0000",
+        "loan_id": 1,
+        "status": "unpaid"
+      }
+    ]
+  },
+  "/securities/stocks": {
+    "stocks": [
+      {
+        "id": 16,
+        "ticker": "BAC",
+        "name": "Bank of America Corp.",
+        "dividend_yield": "0.000000",
+        "listing": {
+          "id": 1,
+          "exchange_id": 14,
+          "exchange_acronym": "KRX",
+          "price": "34.2000",
+          "high": "38.0000",
+          "low": "34.2000",
+          "change": "-3.8000",
+          "change_percent": "-10.00",
+          "volume": 24767799,
+          "initial_margin_cost": "18.81",
+          "last_refresh": "2026-04-13T12:00:00Z",
+          "currency": "USD"
+        }
+      },
+      {
+        "id": 20,
+        "ticker": "CSCO",
+        "name": "Cisco Systems Inc.",
+        "dividend_yield": "0.000000",
+        "listing": {
+          "id": 2,
+          "exchange_id": 14,
+          "exchange_acronym": "KRX",
+          "price": "45.0000",
+          "high": "50.0000",
+          "low": "45.0000",
+          "change": "-5.0000",
+          "change_percent": "-10.00",
+          "volume": 36899217,
+          "initial_margin_cost": "24.75",
+          "last_refresh": "2026-04-13T12:00:00Z",
+          "currency": "USD"
+        }
+      },
+      {
+        "id": 11,
+        "ticker": "WMT",
+        "name": "Walmart Inc.",
+        "dividend_yield": "0.000000",
+        "listing": {
+          "id": 3,
+          "exchange_id": 4,
+          "exchange_acronym": "TSE",
+          "price": "54.0000",
+          "high": "60.0000",
+          "low": "54.0000",
+          "change": "-6.0000",
+          "change_percent": "-10.00",
+          "volume": 47891610,
+          "initial_margin_cost": "29.70",
+          "last_refresh": "2026-04-13T12:00:00Z",
+          "currency": "JPY"
+        }
+      },
+      {
+        "id": 18,
+        "ticker": "KO",
+        "name": "The Coca-Cola Company",
+        "dividend_yield": "0.000000",
+        "listing": {
+          "id": 4,
+          "exchange_id": 16,
+          "exchange_acronym": "SIX",
+          "price": "55.8000",
+          "high": "62.0000",
+          "low": "55.8000",
+          "change": "-6.2000",
+          "change_percent": "-10.00",
+          "volume": 44727623,
+          "initial_margin_cost": "30.69",
+          "last_refresh": "2026-04-13T12:00:00Z",
+          "currency": "CHF"
+        }
+      }
+    ],
+    "total_count": 20
+  },
+  "/securities/futures": {
+    "futures": [
+      {
+        "id": 20,
+        "ticker": "6J",
+        "name": "Japanese Yen",
+        "contract_size": 12500000,
+        "contract_unit": "JPY",
+        "settlement_date": "2026-05-13",
+        "listing": {
+          "id": 21,
+          "exchange_id": 14,
+          "exchange_acronym": "KRX",
+          "price": "0.0059",
+          "high": "0.0066",
+          "low": "0.0059",
+          "change": "-0.0007",
+          "change_percent": "-10.61",
+          "volume": 285752,
+          "initial_margin_cost": "8112.50",
+          "last_refresh": "2026-04-13T12:00:00Z",
+          "currency": "USD"
+        }
+      },
+      {
+        "id": 11,
+        "ticker": "SB",
+        "name": "Sugar #11",
+        "contract_size": 112000,
+        "contract_unit": "pound",
+        "settlement_date": "2026-06-27",
+        "listing": {
+          "id": 22,
+          "exchange_id": 13,
+          "exchange_acronym": "BVMF",
+          "price": "0.2070",
+          "high": "0.2300",
+          "low": "0.2070",
+          "change": "-0.0230",
+          "change_percent": "-10.00",
+          "volume": 162669,
+          "initial_margin_cost": "2550.24",
+          "last_refresh": "2026-04-13T12:00:00Z",
+          "currency": "USD"
+        }
+      },
+      {
+        "id": 12,
+        "ticker": "CT",
+        "name": "Cotton #2",
+        "contract_size": 50000,
+        "contract_unit": "pound",
+        "settlement_date": "2026-06-27",
+        "listing": {
+          "id": 23,
+          "exchange_id": 7,
+          "exchange_acronym": "EURONEXT",
+          "price": "0.7380",
+          "high": "0.8200",
+          "low": "0.7380",
+          "change": "-0.0820",
+          "change_percent": "-10.00",
+          "volume": 324643,
+          "initial_margin_cost": "4059.00",
+          "last_refresh": "2026-04-13T12:00:00Z",
+          "currency": "EUR"
+        }
+      },
+      {
+        "id": 19,
+        "ticker": "6E",
+        "name": "Euro FX",
+        "contract_size": 125000,
+        "contract_unit": "EUR",
+        "settlement_date": "2026-05-13",
+        "listing": {
+          "id": 24,
+          "exchange_id": 5,
+          "exchange_acronym": "HKEX",
+          "price": "0.9765",
+          "high": "1.0850",
+          "low": "0.9765",
+          "change": "-0.1085",
+          "change_percent": "-10.00",
+          "volume": 341961,
+          "initial_margin_cost": "13426.88",
+          "last_refresh": "2026-04-13T12:00:00Z",
+          "currency": "USD"
+        }
+      }
+    ],
+    "total_count": 20
+  },
+  "/me/watchlists": {
+    "watchlists": [
+      {
+        "created_at": "2026-12-24T02:46:44Z",
+        "id": 1,
+        "item_count": 1,
+        "name": "My Watchlist"
+      }
+    ]
+  },
+  "/me/watchlists/1/items": {
+    "items": [
+      {
+        "id": 1,
+        "listing_id": 1,
+        "security_type": "stock",
+        "ticker": "BAC",
+        "current_price": "34.2",
+        "daily_change": "-3.8",
+        "daily_change_percent": "-10",
+        "added_at_unix": 1798081318
+      }
+    ]
+  },
+  "/securities/stocks/16/history": {
+    "history": [
+      {
+        "date": "2026-12-24T02:00:00Z",
+        "price": "41.8000",
+        "high": "41.9588",
+        "low": "41.5145",
+        "change": "0.2388",
+        "volume": 3390965
+      },
+      {
+        "date": "2026-12-24T00:00:00Z",
+        "price": "41.5612",
+        "high": "41.8689",
+        "low": "34.2000",
+        "change": "7.3612",
+        "volume": 53433767
+      },
+      {
+        "date": "2026-12-23T22:00:00Z",
+        "price": "41.7008",
+        "high": "41.9951",
+        "low": "41.2504",
+        "change": "0.0248",
+        "volume": 31129467
+      },
+      {
+        "date": "2026-12-23T20:00:00Z",
+        "price": "41.6759",
+        "high": "41.9095",
+        "low": "41.1865",
+        "change": "0.1137",
+        "volume": 32897436
+      }
+    ],
+    "total_count": 42
+  },
+  "/securities/futures/20/history": {
+    "history": [
+      {
+        "date": "2026-12-24T02:00:00Z",
+        "price": "0.0073",
+        "high": "0.0073",
+        "low": "0.0072",
+        "change": "0.0000",
+        "volume": 45366
+      },
+      {
+        "date": "2026-12-24T00:00:00Z",
+        "price": "0.0073",
+        "high": "0.0073",
+        "low": "0.0059",
+        "change": "0.0014",
+        "volume": 643500
+      },
+      {
+        "date": "2026-12-23T22:00:00Z",
+        "price": "0.0073",
+        "high": "0.0074",
+        "low": "0.0072",
+        "change": "0.0000",
+        "volume": 373556
+      },
+      {
+        "date": "2026-12-23T20:00:00Z",
+        "price": "0.0073",
+        "high": "0.0074",
+        "low": "0.0072",
+        "change": "0.0000",
+        "volume": 346196
+      }
+    ],
+    "total_count": 42
+  },
+  "/securities/futures/20": {
+    "id": 20,
+    "ticker": "6J",
+    "name": "Japanese Yen",
+    "contract_size": 12500000,
+    "contract_unit": "JPY",
+    "settlement_date": "2026-05-13",
+    "maintenance_margin": "7375.00",
+    "listing": {
+      "id": 21,
+      "exchange_id": 14,
+      "exchange_acronym": "KRX",
+      "price": "0.0059",
+      "high": "0.0066",
+      "low": "0.0059",
+      "change": "-0.0007",
+      "change_percent": "-10.61",
+      "volume": 285752,
+      "initial_margin_cost": "8112.50",
+      "last_refresh": "2026-04-13T12:00:00Z",
+      "currency": "USD"
+    }
+  },
+  "/investment-funds": {
+    "funds": [
+      {
+        "active": true,
+        "annualized_return_pct": "0",
+        "created_at": "2026-12-24T02:30:41Z",
+        "description": "Shares of large companies",
+        "dividend_mode": "payout",
+        "fund_value_rsd": "5000.50",
+        "id": 1,
+        "liquid_cash_rsd": "5000.50",
+        "manager_employee_id": 3,
+        "manager_full_name": "",
+        "max_drawdown_pct": "0",
+        "metrics_available": false,
+        "minimum_contribution_rsd": "1000",
+        "name": "Balkan Growth",
+        "profit_rsd": "0.00",
+        "reward_to_variability": "0",
+        "rsd_account_id": 16,
+        "rsd_account_number": "",
+        "updated_at": "2026-12-24T02:30:41Z",
+        "volatility_pct": "0"
+      }
+    ],
+    "total": 1
+  },
+  "/me/orders": {
+    "orders": [
+      {
+        "id": 4,
+        "user_id": 1,
+        "listing_id": 1,
+        "security_type": "stock",
+        "ticker": "BAC",
+        "direction": "buy",
+        "order_type": "market",
+        "quantity": 2,
+        "contract_size": 1,
+        "price_per_unit": "41.8000",
+        "approximate_price": "83.6000",
+        "commission": "7.00",
+        "status": "approved",
+        "approved_by": "no need for approval",
+        "is_done": true,
+        "account_id": 10,
+        "last_modification": "2026-12-24T03:03:02Z",
+        "created_at": "2026-12-24T03:03:01Z",
+        "state": "filled",
+        "filled_quantity": 2
+      },
+      {
+        "id": 2,
+        "user_id": 1,
+        "listing_id": 1,
+        "security_type": "stock",
+        "ticker": "BAC",
+        "direction": "buy",
+        "order_type": "limit",
+        "quantity": 2,
+        "contract_size": 1,
+        "price_per_unit": "20.5000",
+        "approximate_price": "41.0000",
+        "commission": "9.84",
+        "status": "approved",
+        "approved_by": "no need for approval",
+        "remaining_portions": 2,
+        "account_id": 12,
+        "last_modification": "2026-12-24T02:30:52Z",
+        "created_at": "2026-12-24T02:30:52Z",
+        "limit_value": "20.5000",
+        "state": "approved"
+      },
+      {
+        "id": 1,
+        "user_id": 1,
+        "listing_id": 1,
+        "security_type": "stock",
+        "ticker": "BAC",
+        "direction": "buy",
+        "order_type": "market",
+        "quantity": 3,
+        "contract_size": 1,
+        "price_per_unit": "41.8000",
+        "approximate_price": "125.4000",
+        "commission": "7.00",
+        "status": "approved",
+        "approved_by": "no need for approval",
+        "is_done": true,
+        "account_id": 12,
+        "last_modification": "2026-12-24T02:30:54Z",
+        "created_at": "2026-12-24T02:30:52Z",
+        "state": "filled",
+        "filled_quantity": 3
+      }
+    ],
+    "total_count": 3
+  },
+  "/otc/options": {
+    "last_refresh": "2026-12-24T03:20:41Z",
+    "offers": [
+      {
+        "active_chains_count": 1,
+        "amount": 1,
+        "awaiting_viewer": false,
+        "bank_code": "111",
+        "best_bid": "2",
+        "can_accept": false,
+        "can_bid": false,
+        "can_counter": false,
+        "can_reject": false,
+        "can_withdraw": false,
+        "created_at": "2026-12-24T03:06:49Z",
+        "direction": "sell_initiated",
+        "id": 2,
+        "kind": "local",
+        "last_action_mine": false,
+        "me_owner": true,
+        "offer_id": "2",
+        "premium": "",
+        "premium_currency": "USD",
+        "routing_number": 111,
+        "seller_id": "client-1",
+        "seller_name": "",
+        "settlement_date": "",
+        "strike_currency": "USD",
+        "strike_price": "",
+        "ticker": "BAC",
+        "viewer_role": "poster"
+      }
+    ],
+    "partial": false,
+    "peers_reached": 0,
+    "peers_total": 0,
+    "total_count": 1
+  },
+  "/me/otc/options": {
+    "last_refresh": "2026-12-24T03:20:41Z",
+    "offers": [
+      {
+        "active_chains_count": 1,
+        "amount": 1,
+        "awaiting_viewer": false,
+        "bank_code": "111",
+        "best_bid": "2",
+        "can_accept": false,
+        "can_bid": false,
+        "can_counter": false,
+        "can_reject": false,
+        "can_withdraw": false,
+        "created_at": "2026-12-24T03:06:49Z",
+        "direction": "sell_initiated",
+        "id": 2,
+        "kind": "local",
+        "last_action_mine": false,
+        "me_owner": true,
+        "offer_id": "2",
+        "premium": "",
+        "premium_currency": "USD",
+        "routing_number": 111,
+        "seller_id": "client-1",
+        "seller_name": "",
+        "settlement_date": "",
+        "strike_currency": "USD",
+        "strike_price": "",
+        "ticker": "BAC",
+        "viewer_role": "poster"
+      }
+    ],
+    "partial": false,
+    "peers_reached": 0,
+    "peers_total": 0,
+    "total_count": 1
+  },
+  "/me/otc/options/negotiations": {
+    "negotiations": null,
+    "total": 0
+  },
+  "/me/otc/contracts": {
+    "contracts": [
+      {
+        "id": 1,
+        "offer_id": 1,
+        "stock_id": 16,
+        "stock_ticker": "BAC",
+        "quantity": "1",
+        "strike_price": "40.5",
+        "premium_paid": "2.25",
+        "premium_currency": "RSD",
+        "strike_currency": "RSD",
+        "settlement_date": "2027-03-01",
+        "status": "EXERCISED",
+        "buyer": {
+          "user_id": 2,
+          "system_type": "client"
+        },
+        "seller": {
+          "user_id": 1,
+          "system_type": "client"
+        },
+        "market_reference_price": "34.2",
+        "premium_paid_at": "2026-12-24T03:06:49Z",
+        "exercised_at": "2026-12-24T03:15:33Z",
+        "created_at": "2026-12-24T03:06:49Z",
+        "updated_at": "2026-12-24T03:15:33Z",
+        "version": 2,
+        "kind": "local",
+        "routing_number": 111,
+        "bank_code": "111"
+      }
+    ],
+    "total": 1
+  },
+  "/investment-funds/1": {
+    "annualized_return_pct": "0",
+    "average_history": [],
+    "fund": {
+      "id": 1,
+      "name": "Balkan Growth",
+      "description": "Shares of large companies",
+      "manager_employee_id": 3,
+      "manager_full_name": "Test Supervisor",
+      "minimum_contribution_rsd": "1000",
+      "rsd_account_id": 16,
+      "rsd_account_number": "111000102993177011",
+      "active": true,
+      "created_at": "2026-12-24T02:30:41Z",
+      "updated_at": "2026-12-24T02:30:41Z",
+      "dividend_mode": "payout"
+    },
+    "history": [],
+    "holdings": [],
+    "investor_count": 1,
+    "liquid_rsd_balance": "5000.50",
+    "max_drawdown_pct": "0",
+    "metrics_available": false,
+    "profit_pct": "0.0000",
+    "profit_rsd": "0.00",
+    "reward_to_variability": "0",
+    "total_contributed_rsd": "5000.50",
+    "total_dividends_paid_rsd": "0.00",
+    "total_holdings_value_rsd": "0.00",
+    "total_value_rsd": "5000.50",
+    "volatility_pct": "0"
+  },
+  "/me/price-alerts": {
+    "alerts": [
+      {
+        "id": 1,
+        "listing_id": 1,
+        "condition": "lte",
+        "threshold": "35.5",
+        "cooldown_seconds": 3600,
+        "last_triggered_unix": 1798081996,
+        "created_at_unix": 1798081765
+      }
+    ]
+  },
+  "/me/portfolio/summary": {
+    "total_profit": "-3365.29",
+    "total_profit_rsd": "-3365.29",
+    "tax_paid_this_year": "0.00",
+    "tax_unpaid_this_month": "0.00",
+    "realized_profit_this_month_rsd": "-1.30",
+    "realized_profit_this_year_rsd": "-1.30",
+    "realized_profit_lifetime_rsd": "-1.30",
+    "unrealized_profit": "-3363.99",
+    "tax_unpaid_total_rsd": "0.00",
+    "open_positions_count": 1,
+    "closed_trades_this_year": 1
+  },
+  "/me/portfolio": {
+    "portfolio_id": "client-1",
+    "owner_type": "client",
+    "owner_id": 1,
+    "total_value_rsd": "20138.4524",
+    "total_profit_rsd": "-3363.9892",
+    "total_profit_pct": "-14.3134",
+    "securities": {
+      "total_value_rsd": "15137.9524",
+      "total_profit_rsd": "-3363.9892",
+      "total_profit_pct": "-14.3134",
+      "positions": [
+        {
+          "asset_type": "stock",
+          "symbol": "BAC",
+          "quantity": 4,
+          "avg_cost_rsd": "4625.4854",
+          "current_price_rsd": "3784.4881",
+          "current_value_rsd": "15137.9524",
+          "p_l_rsd": "-3363.9892",
+          "p_l_pct": "-18.1818",
+          "amount_invested_rsd": "0.0000",
+          "pct_of_fund": "0.0000",
+          "strike_rsd": "0.0000",
+          "premium_paid_rsd": "0.0000",
+          "intrinsic_value_rsd": "0.0000",
+          "last_updated": "2026-12-24T03:15:33Z",
+          "dividends_received_rsd": "0.00",
+          "holding_id": 1,
+          "available_quantity": 4
+        }
+      ]
+    },
+    "funds": {
+      "total_value_rsd": "5000.5000",
+      "total_profit_rsd": "0.0000",
+      "total_profit_pct": "0.0000",
+      "positions": [
+        {
+          "asset_type": "investment_fund",
+          "fund_id": 1,
+          "fund_name": "Balkan Growth",
+          "avg_cost_rsd": "0.0000",
+          "current_price_rsd": "0.0000",
+          "current_value_rsd": "5000.5000",
+          "p_l_rsd": "0.0000",
+          "p_l_pct": "0.0000",
+          "amount_invested_rsd": "5000.5000",
+          "pct_of_fund": "100.0000",
+          "strike_rsd": "0.0000",
+          "premium_paid_rsd": "0.0000",
+          "intrinsic_value_rsd": "0.0000",
+          "last_updated": "2026-12-24T03:01:58Z",
+          "dividends_received_rsd": "0.00",
+          "fund_status": "open"
+        }
+      ]
+    }
+  },
+  "/me/recurring-orders": {
+    "recurring_orders": [
+      {
+        "id": 1,
+        "listing_id": 1,
+        "side": "buy",
+        "quantity": 1,
+        "account_id": 12,
+        "interval": "weekly",
+        "day_of_week": 1,
+        "start_date_unix": 1798167718,
+        "end_date_unix": 1803265318,
+        "status": "active",
+        "next_run_unix": 1798426917,
+        "created_at_unix": 1798081318
+      }
+    ]
+  },
+  "/me/cards/2": {
+    "account_number": "111000116264818211",
+    "card_brand": "visa",
+    "card_limit": "5000.5000",
+    "card_name": "",
+    "card_number": "4946********0367",
+    "card_type": "debit",
+    "created_at": "2026-12-24T03:01:58Z",
+    "cvv": "",
+    "expires_at": "2027-02-24T03:01:58Z",
+    "id": 2,
+    "owner_id": 1,
+    "owner_type": "client",
+    "status": "active"
+  },
+  "/limits/templates": {
+    "templates": [
+      {
+        "id": 1,
+        "name": "Agent",
+        "description": "Limits of a new agent",
+        "max_loan_approval_amount": "1000000.0000",
+        "max_single_transaction": "500000.0000",
+        "max_daily_transaction": "2000000.0000",
+        "max_client_daily_limit": "1000000.0000",
+        "max_client_monthly_limit": "10000000.0000"
+      }
+    ]
+  }
+}
