@@ -312,6 +312,11 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 	}
 	listing = l
 
+	// Forex pairs and options are for actuaries. A client could still name such a listing.
+	if req.SystemType == string(model.OwnerClient) && req.Direction == "buy" &&
+		(listing.SecurityType == "forex" || listing.SecurityType == "option") {
+		return nil, status.Error(codes.PermissionDenied, "clients can buy stocks and futures only")
+	}
 	if listing.SecurityType == "forex" {
 		if req.Direction != "buy" {
 			return nil, status.Error(codes.InvalidArgument, "forex orders must be direction=buy")

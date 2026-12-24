@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/shopspring/decimal"
 	"google.golang.org/grpc/codes"
@@ -34,6 +35,27 @@ func forexFixture(t *testing.T) *orderServiceFixture {
 		ExchangeRate: decimal.NewFromFloat(1.10),
 	})
 	return fx
+}
+
+// The market shows clients only stocks and futures, so they cannot buy the rest by its number.
+func TestCreateOrder_ClientBuysStocksAndFuturesOnly(t *testing.T) {
+	for securityType, want := range map[string]codes.Code{
+		"stock": codes.OK, "futures": codes.OK, "forex": codes.PermissionDenied, "option": codes.PermissionDenied,
+	} {
+		fx := newOrderServiceFixture()
+		listing := defaultListing(1)
+		listing.SecurityType = securityType
+		fx.listingRepo.addListing(listing)
+		fx.securityRepo.settlementDate = time.Now().AddDate(0, 1, 0)
+		fx.accountClient.stub.accountCcy[77] = "USD"
+		base := uint64(88)
+		_, err := fx.svc.CreateOrder(context.Background(), CreateOrderRequest{
+			UserID: 5, SystemType: "client", ListingID: 1, Direction: "buy", OrderType: "market", Quantity: 1, AccountID: 77, BaseAccountID: &base,
+		})
+		if status.Code(err) != want {
+			t.Errorf("%s: got %v, want %s", securityType, err, want)
+		}
+	}
 }
 
 func TestCreateOrder_Forex_QuoteCurrencyMismatch(t *testing.T) {
