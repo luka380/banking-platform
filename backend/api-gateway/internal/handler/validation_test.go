@@ -338,6 +338,7 @@ func TestHandleGRPCError_PlainAnswers(t *testing.T) {
 		{status.Error(codes.Internal, `ERROR: numeric field overflow (SQLSTATE 22003)`), 400, `"a number is too large"`},
 		{status.Error(codes.Unknown, `ERROR: value too long for type character varying(50) (SQLSTATE 22001)`), 400, `"a text is too long"`},
 		{status.Error(codes.Internal, `ERROR: relation "x" does not exist (SQLSTATE 42P01)`), 500, `"something went wrong, please try again later"`},
+		{status.Error(codes.Unavailable, "name resolver error: produced zero addresses"), 500, `"something went wrong, please try again later"`},
 		{status.Error(codes.Aborted, "optimistic lock conflict: record was modified by another transaction"), 409, `"somebody else has just changed this, please try again"`},
 		{status.Error(codes.Unavailable, `connection error: desc = "transport: dial tcp 10.0.0.1:50051"`), 500, `"something went wrong, please try again later"`},
 		{status.Error(codes.FailedPrecondition, "spending limit exceeded"), 409, `"spending limit exceeded"`},

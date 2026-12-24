@@ -46,7 +46,9 @@ func DialGRPC(addr string, extra ...grpc.DialOption) (*grpc.ClientConn, error) {
 		}),
 	}
 	opts = append(opts, extra...)
-	return grpc.NewClient(addr, opts...)
+	// The name is looked up at every connection attempt. The resolver of gRPC would wait up
+	// to two minutes before it looks again for a service that was away.
+	return grpc.NewClient("passthrough:///"+addr, opts...)
 }
 
 // MustDialGRPC is like DialGRPC but logs and continues on error
@@ -91,6 +93,9 @@ func repeatReads(ctx context.Context, method string, req, reply any, conn *grpc.
 func waitForConnection(ctx context.Context, conn *grpc.ClientConn) {
 	ctx, cancel := context.WithTimeout(ctx, readyWithin)
 	defer cancel()
+	if conn.GetState() == connectivity.TransientFailure {
+		conn.ResetConnectBackoff() // do not sit out the pause between two attempts
+	}
 	for {
 		state := conn.GetState()
 		if state == connectivity.Ready || state == connectivity.Shutdown {

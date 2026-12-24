@@ -386,7 +386,7 @@ var (
 	fieldRule     = regexp.MustCompile(`Key: '[^']*' Error:Field validation for '(\w+)' failed on the '(\w+)' tag`)
 	wrongType     = regexp.MustCompile(`json: cannot unmarshal \w+ into Go (?:struct field \w*\.([\w.]+)|value) of type [\w.\[\]*]+`)
 	brokenJSON    = regexp.MustCompile(`invalid character .*|unexpected end of JSON input|(?:unexpected )?EOF$`)
-	technicalText = regexp.MustCompile(`SQLSTATE|dial tcp|connection (?:refused|reset|error)|context (?:deadline|canceled)|sql:|gorm|panic|nil pointer|unmarshal`)
+	technicalText = regexp.MustCompile(`SQLSTATE|dial tcp|connection (?:refused|reset|error)|context (?:deadline|canceled)|sql:|gorm|panic|nil pointer|unmarshal|name resolver|zero addresses`)
 	wordStart     = regexp.MustCompile(`([a-z0-9])([A-Z])`)
 )
 

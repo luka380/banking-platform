@@ -51,6 +51,8 @@ func TestDialGRPC_WaitsForAService(t *testing.T) {
 	conn, err := DialGRPC(addr)
 	require.NoError(t, err)
 	defer func() { _ = conn.Close() }()
+	// The resolver "dns" pauses up to two minutes after a name was not found.
+	require.Equal(t, "passthrough:///"+addr, conn.Target())
 
 	var calls atomic.Int32
 	done := make(chan error, 1)
