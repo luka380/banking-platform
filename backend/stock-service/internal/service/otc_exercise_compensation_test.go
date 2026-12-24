@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/exbanka/stock-service/internal/model"
@@ -16,7 +15,7 @@ import (
 func TestExerciseContract_FailsAtCapitalGain_Compensates(t *testing.T) {
 	fx := newAcceptSagaFixture(t)
 	cgRepo := newMockCapitalGainRepo()
-	cgRepo.failNextCreate = errors.New("cg write failed")
+	cgRepo.failNextCreate = errRefused
 	fx.svc = fx.svc.WithCapitalGain(cgRepo)
 
 	contract := fx.mintActiveContract(t)

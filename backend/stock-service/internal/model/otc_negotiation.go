@@ -33,6 +33,23 @@ const (
 	OTCNegotiationActionReject  = "REJECT"
 )
 
+// AcceptUndo is the state of a listing and of the other chains before a chain was accepted.
+type AcceptUndo struct {
+	ListingStatus string
+	Siblings      []SiblingUndo
+}
+
+// SiblingUndo is a chain that was cancelled because another one was accepted.
+type SiblingUndo struct {
+	ID            uint64
+	Status        string
+	PrincipalType string
+	PrincipalID   uint64
+	OwnerType     string
+	OwnerID       *uint64
+	At            time.Time
+}
+
 // OTCNegotiation is one bidder's chain against a parent OTCOffer listing.
 // (parent_offer_id, bidder_owner_type, bidder_owner_id) is the chain key —
 // a single bidder cannot open two parallel chains against the same listing.
@@ -112,6 +129,10 @@ type OTCNegotiation struct {
 	// == nil case). Populated by OTCNegotiationService.AcceptNegotiation
 	// after the formation saga succeeds.
 	MintedContractID *uint64 `gorm:"index" json:"minted_contract_id,omitempty"`
+
+	// AcceptUndo is set from the accept until the contract is active: what has to be put
+	// back when it cannot be formed.
+	AcceptUndo *AcceptUndo `gorm:"serializer:json;type:text" json:"-"`
 
 	// Remote-mirror columns (SP-2a). Populated ONLY on REMOTE rows
 	// (routing_number != OwnRouting()), folded in from the retired

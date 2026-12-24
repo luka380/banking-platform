@@ -311,6 +311,14 @@ func Uncertain(err error) bool {
 	return true
 }
 
+// running holds the ids of the sagas that this process works on.
+var running sync.Map
+
+// ErrRunning says that the saga is already being worked on, for example by the request that
+// started it while the recovery wants to continue it. Like ErrInterrupted, it says nothing
+// about the result.
+var ErrRunning = fmt.Errorf("%w: it is running already", ErrInterrupted)
+
 func interrupted(step StepKind, err error) error {
 	return fmt.Errorf("%w: step %s: %w", ErrInterrupted, step, err)
 }
@@ -399,6 +407,11 @@ func (s *Saga) Execute(ctx context.Context, state *State) error {
 	if len(s.steps) == 0 {
 		return nil
 	}
+
+	if _, busy := running.LoadOrStore(s.id, true); busy {
+		return ErrRunning
+	}
+	defer running.Delete(s.id)
 
 	s.publisher.OnStarted(ctx, s.id)
 	done := make([]completedStep, 0, len(s.steps))
@@ -507,6 +520,11 @@ func (s *Saga) Compensate(ctx context.Context, state *State) error {
 	if len(s.steps) == 0 {
 		return nil
 	}
+	if _, busy := running.LoadOrStore(s.id, true); busy {
+		return ErrRunning
+	}
+	defer running.Delete(s.id)
+
 	done := make([]completedStep, 0, len(s.steps))
 	for i, step := range s.steps {
 		ok, err := s.recorder.IsCompleted(ctx, s.id, step.Name)

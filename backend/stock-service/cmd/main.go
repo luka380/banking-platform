@@ -923,7 +923,6 @@ func main() {
 	sagaRecovery.WithPlacementRecoverer(orderSvc)
 	sagaRecovery.WithFillRecoverer(portfolioSvc, orderTxRepo)
 	sagaRecovery.AlsoRun(portfolioSvc.FinishExercises)
-	sagaRecovery.Run(ctx, 60*time.Second)
 
 	// --- Cross-bank OTC (Phase 4 SI-TX) ---
 	// PeerOTCService backs the api-gateway /api/v3/public-stock and
@@ -1084,6 +1083,9 @@ func main() {
 	otcNegotiationSvc := service.NewOTCNegotiationService(db, otcOfferRepo, otcNegRepo).
 		WithContractFormer(otcOfferSvc).
 		WithNotifier(producer)
+	sagaRecovery.AlsoRun(otcOfferSvc.FinishExercises)
+	sagaRecovery.AlsoRun(otcNegotiationSvc.FinishAccepts)
+	sagaRecovery.Run(ctx, 60*time.Second)
 
 	// Inbound orphan-accept guard: wire the local-parent-open check so an inbound
 	// AcceptNegotiation against a child of a CANCELLED/CONSUMED local listing is

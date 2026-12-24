@@ -57,6 +57,8 @@ var (
 	// ErrOrderAlreadyRefused — this run of a recurring order was tried and undone.
 	ErrOrderAlreadyRefused = svcerr.New(codes.FailedPrecondition, "this order was already refused")
 
+	// ErrContractExercising — another exercise of the contract is under way or has ended.
+	ErrContractExercising = svcerr.New(codes.FailedPrecondition, "the contract is being exercised already")
 	// ErrOrderBeingPlaced — the money or the shares of the order are not reserved yet.
 	ErrOrderBeingPlaced = svcerr.New(codes.FailedPrecondition, "the order is still being placed, try again in a minute")
 	// ErrOrderNotPending — approve/decline requested on a non-pending order.

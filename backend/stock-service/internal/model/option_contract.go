@@ -8,10 +8,14 @@ import (
 )
 
 const (
-	OptionContractStatusActive    = "ACTIVE"
-	OptionContractStatusExercised = "EXERCISED"
-	OptionContractStatusExpired   = "EXPIRED"
-	OptionContractStatusFailed    = "FAILED"
+	// OptionContractStatusPending: the premium is not settled yet.
+	OptionContractStatusPending = "PENDING"
+	OptionContractStatusActive  = "ACTIVE"
+	// OptionContractStatusExercising: ExerciseSagaID moves the strike and the shares.
+	OptionContractStatusExercising = "EXERCISING"
+	OptionContractStatusExercised  = "EXERCISED"
+	OptionContractStatusExpired    = "EXPIRED"
+	OptionContractStatusFailed     = "FAILED"
 )
 
 // OptionContract is the executed option that the premium-payment saga
@@ -37,7 +41,9 @@ type OptionContract struct {
 	// Postgres treats NULLs as distinct under a unique index, so the
 	// one-contract-per-offer invariant holds for local rows while remote rows
 	// (NULL) never collide.
-	OfferID         *uint64         `gorm:"uniqueIndex" json:"offer_id,omitempty"`
+	OfferID *uint64 `gorm:"uniqueIndex" json:"offer_id,omitempty"`
+	// NegotiationID is the accepted chain. Nil on remote rows and on old ones.
+	NegotiationID   *uint64         `gorm:"index" json:"negotiation_id,omitempty"`
 	BuyerOwnerType  OwnerType       `gorm:"size:8;not null;index:ix_oc_buyer,priority:1;check:buyer_owner_type IN ('client','bank')" json:"buyer_owner_type"`
 	BuyerOwnerID    *uint64         `gorm:"index:ix_oc_buyer,priority:2" json:"buyer_owner_id,omitempty"`
 	BuyerBankCode   *string         `gorm:"size:32" json:"buyer_bank_code,omitempty"`
@@ -64,7 +70,13 @@ type OptionContract struct {
 	// The same for the seller, whose account may be in another currency too.
 	SellerPremiumAmount decimal.Decimal `gorm:"type:numeric(20,8);not null;default:0" json:"seller_premium_amount"`
 	SellerStrikeAmount  decimal.Decimal `gorm:"type:numeric(20,8);not null;default:0" json:"seller_strike_amount"`
-	SettlementDate      time.Time       `gorm:"type:date;not null;index:ix_oc_settle" json:"settlement_date"`
+	// ExerciseSagaID owns the contract while it is EXERCISING. What the seller had paid for
+	// the shares and the price of the stock are kept from its start, because a later run
+	// cannot find them any more.
+	ExerciseSagaID      string           `gorm:"size:64;not null;default:''" json:"-"`
+	SellerCostBasis     *decimal.Decimal `gorm:"type:numeric(20,8)" json:"-"`
+	ExerciseMarketPrice *decimal.Decimal `gorm:"type:numeric(20,8)" json:"-"`
+	SettlementDate      time.Time        `gorm:"type:date;not null;index:ix_oc_settle" json:"settlement_date"`
 	// Accounts bound at accept time: buyer's pays the premium/strike, seller's
 	// receives them. Read straight off the contract on exercise.
 	BuyerAccountID  uint64     `gorm:"not null;default:0" json:"buyer_account_id"`

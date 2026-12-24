@@ -130,7 +130,7 @@ func TestOTCContract_IsInTheCurrencyOfTheStock(t *testing.T) {
 // Without a payment nobody's money and no gain may stay behind.
 func TestOTCContract_FailedPremiumLeavesNothing(t *testing.T) {
 	fx, gains, _ := dollarStock(t)
-	fx.accounts.specificCreditFailures["SELLER-RSD"] = errors.New("no")
+	fx.accounts.specificCreditFailures["SELLER-RSD"] = errRefused
 	if _, err := fx.accept(6001); err == nil {
 		t.Fatal("want an error")
 	}
@@ -148,7 +148,7 @@ func TestOTCExercise_AgainAfterAFailure(t *testing.T) {
 	}
 	exercise := ExerciseInput{ContractID: c.ID, ActorUserID: fx.buyerID, ActorSystemType: "client"}
 	for attempt := 1; attempt <= 2; attempt++ {
-		gains.failNextCreate = errors.New("database away") // after the seller was paid
+		gains.failNextCreate = errRefused // after the seller was paid
 		if _, err := fx.svc.ExerciseContract(context.Background(), exercise); err == nil {
 			t.Fatal("want an error")
 		}

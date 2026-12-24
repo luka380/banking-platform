@@ -1,7 +1,6 @@
 package service
 
 import (
-	"context"
 	"testing"
 
 	"github.com/shopspring/decimal"
@@ -40,7 +39,9 @@ func TestRelistAcceptRemainder_PartialAccept(t *testing.T) {
 	ownerID := uint64(1)
 	parent := seedConsumedParent(t, f, ownerID, 35)
 
-	f.svc.relistAcceptRemainder(context.Background(), parent, decimal.NewFromInt(10))
+	if err := relistRemainder(f.offers.DB(), parent, decimal.NewFromInt(10)); err != nil {
+		t.Fatal(err)
+	}
 
 	open, err := f.offers.ListOpenForCache(100)
 	if err != nil {
@@ -75,7 +76,9 @@ func TestRelistAcceptRemainder_FullTake_NoRelist(t *testing.T) {
 	f := newOTCCRUDFixture(t)
 	parent := seedConsumedParent(t, f, 1, 35)
 
-	f.svc.relistAcceptRemainder(context.Background(), parent, decimal.NewFromInt(35))
+	if err := relistRemainder(f.offers.DB(), parent, decimal.NewFromInt(35)); err != nil {
+		t.Fatal(err)
+	}
 
 	open, err := f.offers.ListOpenForCache(100)
 	if err != nil {

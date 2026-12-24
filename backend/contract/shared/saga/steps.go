@@ -65,6 +65,8 @@ const (
 	StepReserveFunds        StepKind = "reserve_funds"
 	StepReserveHolding      StepKind = "reserve_holding"
 	StepClaimLimit          StepKind = "claim_limit"
+	StepClaimContract       StepKind = "claim_contract"
+	StepActivateContract    StepKind = "activate_contract"
 	StepFinalizeOrder       StepKind = "finalize_order"
 
 	// Order conversion / FX.
@@ -126,7 +128,7 @@ var allSteps = map[StepKind]struct{}{
 	StepBankTakesPremium: {}, StepBankGivesPremium: {}, StepBankTakesStrike: {},
 	StepBankGivesStrike: {}, StepRecordPremiumIncome: {},
 	StepPersistOrderPending: {}, StepReserveFunds: {}, StepReserveHolding: {},
-	StepClaimLimit: {}, StepFinalizeOrder: {}, StepConvertAmount: {}, StepRecordTransaction: {},
+	StepClaimLimit: {}, StepClaimContract: {}, StepActivateContract: {}, StepFinalizeOrder: {}, StepConvertAmount: {}, StepRecordTransaction: {},
 	StepSettleReservation: {}, StepSettleReservationQuote: {}, StepCreditBase: {},
 	StepCreditProceeds: {}, StepUpdateHolding: {}, StepDecrementHolding: {},
 	StepCreditCommission: {}, StepCreditBankFee: {},

@@ -27,6 +27,7 @@ import (
 	"gorm.io/gorm"
 
 	contractkafka "github.com/exbanka/contract/kafka"
+	"github.com/exbanka/contract/shared/saga"
 	"github.com/exbanka/stock-service/internal/model"
 	"github.com/exbanka/stock-service/internal/repository"
 )
@@ -484,11 +485,6 @@ func (s *OTCNegotiationService) CounterNegotiation(ctx context.Context, in Count
 // follow-up transaction by the handler, with compensation on failure.
 func (s *OTCNegotiationService) AcceptNegotiation(ctx context.Context, in AcceptNegotiationInput) (*AcceptNegotiationResult, error) {
 	result := &AcceptNegotiationResult{}
-	// Captured inside the state TX so the contract-formation-failure path can
-	// RESTORE the listing + siblings it consumed/cancelled (the contract never
-	// formed) instead of leaving the seller's listing permanently consumed.
-	var priorParentStatus string
-	siblingPriorStatus := map[uint64]string{}
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		neg, err := s.negRepo.LockByID(tx, in.NegotiationID)
 		if err != nil {
@@ -527,6 +523,14 @@ func (s *OTCNegotiationService) AcceptNegotiation(ctx context.Context, in Accept
 			return err
 		}
 
+		siblings, err := s.negRepo.ListOpenByParentOfferForUpdate(tx, parent.ID)
+		if err != nil {
+			return err
+		}
+		if s.former != nil {
+			neg.AcceptUndo = acceptUndo(parent, neg.ID, siblings)
+		}
+
 		now := time.Now().UTC()
 		neg.Status = model.OTCNegotiationStatusAccepted
 		neg.LastActionByPrincipalType = in.ActingPrincipalType
@@ -558,24 +562,18 @@ func (s *OTCNegotiationService) AcceptNegotiation(ctx context.Context, in Accept
 			return err
 		}
 
-		priorParentStatus = parent.Status
 		parent.Status = model.OTCOfferStatusConsumed
 		if err := s.offerRepo.SaveTx(tx, parent); err != nil {
 			return err
 		}
 
 		// Cascade-cancel every other open chain on this parent.
-		siblings, err := s.negRepo.ListOpenByParentOfferForUpdate(tx, parent.ID)
-		if err != nil {
-			return err
-		}
 		cancelled := make([]model.OTCNegotiation, 0, len(siblings))
 		for i := range siblings {
 			sib := &siblings[i]
 			if sib.ID == neg.ID {
 				continue
 			}
-			siblingPriorStatus[sib.ID] = sib.Status
 			sib.Status = model.OTCNegotiationStatusCancelled
 			sib.LastActionByPrincipalType = in.ActingPrincipalType
 			sib.LastActionByPrincipalID = in.ActingPrincipalID
@@ -597,14 +595,9 @@ func (s *OTCNegotiationService) AcceptNegotiation(ctx context.Context, in Accept
 		return nil, err
 	}
 
-	// Phase 9: contract-formation saga runs AFTER the state TX commits.
-	// Designed this way (not inside the state TX) because the saga
-	// makes gRPC calls to account-service which can't be part of our
-	// local DB transaction. If formation fails the negotiation flips
-	// to "failed" so the front-end sees a coherent terminal state;
-	// the parent stays consumed and siblings stay cancelled (they
-	// were correctly out of the running regardless of whether the
-	// winning chain ultimately materialised a contract).
+	// The contract is formed after the transaction, because money moves in another service.
+	// AcceptUndo stays on the chain until that has ended, so FinishAccepts can go on when
+	// this request cannot.
 	if s.former == nil {
 		// No former wired — legacy state-only behaviour. Contract
 		// remains nil in result; caller may surface a warning.
@@ -613,7 +606,7 @@ func (s *OTCNegotiationService) AcceptNegotiation(ctx context.Context, in Accept
 	if in.AcceptorAccountID == 0 {
 		// Formation cannot run without an acceptor account binding. Restore the
 		// listing + siblings consumed in the state TX (no contract formed).
-		s.restoreListingOnFormationFailure(ctx, result.WinningNegotiation.ID, result.ParentOffer.ID, priorParentStatus, siblingPriorStatus)
+		s.undoAcceptOrLog(ctx, result.WinningNegotiation.ID)
 		return nil, ErrOTCAcceptorAccountRequired
 	}
 	contract, mintErr := s.former.MintContractFromAcceptedNegotiation(ctx, MintFromNegotiationInput{
@@ -633,32 +626,18 @@ func (s *OTCNegotiationService) AcceptNegotiation(ctx context.Context, in Accept
 		// lose their listing for a deal that didn't happen, and mark the winning
 		// chain "failed". Previously the parent stayed consumed → the listing
 		// vanished with no contract (user-reported 2026-06-11).
-		s.restoreListingOnFormationFailure(ctx, result.WinningNegotiation.ID, result.ParentOffer.ID, priorParentStatus, siblingPriorStatus)
+		s.undoAcceptOrLog(ctx, result.WinningNegotiation.ID)
 		return nil, fmt.Errorf("mint contract: %w", mintErr)
 	}
 	result.Contract = contract
 
-	// Persist the contract link on the winning negotiation row so the
-	// list endpoint can surface minted_contract_id. Versioned Save
-	// (optimistic lock). Best-effort — a failure here
-	// does NOT roll back the already-committed state TX or the minted
-	// contract; the contract exists, the user can still find it; the
-	// link field just stays nil until a future retry or background job
-	// backfills it.
-	if contract != nil {
-		linkErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-			neg, err := s.negRepo.LockByID(tx, result.WinningNegotiation.ID)
-			if err != nil {
-				return err
-			}
-			neg.MintedContractID = &contract.ID
-			return s.negRepo.SaveTx(tx, neg)
-		})
-		if linkErr != nil {
-			log.Printf("WARN: failed to set minted_contract_id on negotiation %d: %v", result.WinningNegotiation.ID, linkErr)
-		} else {
-			result.WinningNegotiation.MintedContractID = &contract.ID
-		}
+	if contract.Status == model.OptionContractStatusPending {
+		return result, nil // FinishAccepts goes on and notifies
+	}
+	if err := s.linkContract(ctx, result.WinningNegotiation.ID, contract.ID); err != nil {
+		log.Printf("WARN: negotiation %d is linked with contract %d later: %v", result.WinningNegotiation.ID, contract.ID, err)
+	} else {
+		result.WinningNegotiation.MintedContractID = &contract.ID
 	}
 
 	// Notify each cancelled sibling's bidder that their chain lost to
@@ -704,66 +683,141 @@ func (s *OTCNegotiationService) AcceptNegotiation(ctx context.Context, in Accept
 	return result, nil
 }
 
-// markNegotiationFailed flips a negotiation's status to a terminal
-// "failed" state after the contract-formation saga returned an error.
-// Best-effort: if this fails the negotiation remains "accepted" but
-// no contract exists, which the front-end can detect by absence of
-// a contract row.
-func (s *OTCNegotiationService) markNegotiationFailed(ctx context.Context, negID uint64) error {
+// acceptUndo notes what an accept is about to change.
+func acceptUndo(parent *model.OTCOffer, winner uint64, siblings []model.OTCNegotiation) *model.AcceptUndo {
+	undo := &model.AcceptUndo{ListingStatus: parent.Status}
+	for i := range siblings {
+		if sib := &siblings[i]; sib.ID != winner {
+			undo.Siblings = append(undo.Siblings, model.SiblingUndo{
+				ID: sib.ID, Status: sib.Status, PrincipalType: sib.LastActionByPrincipalType, PrincipalID: sib.LastActionByPrincipalID,
+				OwnerType: sib.LastActionByOwnerType, OwnerID: sib.LastActionByOwnerID, At: sib.LastActionAt,
+			})
+		}
+	}
+	return undo
+}
+
+// linkContract ends an accept: the chain knows its contract.
+func (s *OTCNegotiationService) linkContract(ctx context.Context, negID, contractID uint64) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		neg, err := s.negRepo.LockByID(tx, negID)
-		if err != nil {
+		if err != nil || neg.MintedContractID != nil {
 			return err
 		}
-		neg.Status = "failed"
-		neg.LastActionAt = time.Now().UTC()
+		neg.MintedContractID = &contractID
+		neg.AcceptUndo = nil
 		return s.negRepo.SaveTx(tx, neg)
 	})
 }
 
-// restoreListingOnFormationFailure undoes the listing-consume + sibling-cancel
-// that the accept state TX committed, when contract formation did NOT produce a
-// contract. In one TX it re-opens the parent listing (to its exact pre-accept
-// status) and the cascade-cancelled siblings (to their captured prior statuses),
-// then marks the winning chain "failed". Without this, a formation failure left
-// the listing CONSUMED with no contract — the seller lost their listing for a
-// deal that never happened (user-reported 2026-06-11). Best-effort: on any error
-// it falls back to just marking the chain failed (the prior behaviour), logging
-// so the stuck listing is diagnosable. The mint saga independently compensated
-// its own money/share reservations, so re-opening the listing is the only undo
-// needed here.
-func (s *OTCNegotiationService) restoreListingOnFormationFailure(ctx context.Context, negID, parentID uint64, priorParentStatus string, siblingPriorStatus map[uint64]string) {
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		parent, err := s.offerRepo.LockByIDTx(tx, parentID)
+// undoAccept puts the listing and the other chains back as they were before a chain was
+// accepted whose contract could not be formed, and marks that chain "failed".
+func (s *OTCNegotiationService) undoAccept(ctx context.Context, negID uint64) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		neg, err := s.negRepo.LockByID(tx, negID)
+		if err != nil || neg.AcceptUndo == nil || neg.MintedContractID != nil {
+			return err
+		}
+		parent, err := s.offerRepo.LockByIDTx(tx, neg.ParentOfferID)
 		if err != nil {
 			return err
 		}
-		parent.Status = priorParentStatus
-		if err := s.offerRepo.SaveTx(tx, parent); err != nil {
-			return err
+		reopened := tx.Transaction(func(tx *gorm.DB) error {
+			parent.Status = neg.AcceptUndo.ListingStatus
+			return s.offerRepo.SaveTx(tx, parent)
+		})
+		siblings := neg.AcceptUndo.Siblings
+		if repository.IsUniqueViolation(reopened) {
+			log.Printf("WARN: listing %d stays closed, its owner has posted a new one", parent.ID)
+			siblings = nil
+		} else if reopened != nil {
+			return reopened
 		}
-		for sibID, prior := range siblingPriorStatus {
-			sib, err := s.negRepo.LockByID(tx, sibID)
+		for _, was := range siblings {
+			sib, err := s.negRepo.LockByID(tx, was.ID)
 			if err != nil {
 				return err
 			}
-			sib.Status = prior
+			// Whose turn it is depends on who acted last.
+			sib.Status, sib.LastActionAt = was.Status, was.At
+			sib.LastActionByPrincipalType, sib.LastActionByPrincipalID = was.PrincipalType, was.PrincipalID
+			sib.LastActionByOwnerType, sib.LastActionByOwnerID = was.OwnerType, was.OwnerID
 			if err := s.negRepo.SaveTx(tx, sib); err != nil {
 				return err
 			}
 		}
-		neg, err := s.negRepo.LockByID(tx, negID)
-		if err != nil {
-			return err
-		}
 		neg.Status = "failed"
 		neg.LastActionAt = time.Now().UTC()
+		neg.AcceptUndo = nil
 		return s.negRepo.SaveTx(tx, neg)
 	})
-	if err != nil {
-		log.Printf("WARN: restore listing after formation failure (neg %d, parent %d) failed: %v — listing stays consumed, marking chain failed", negID, parentID, err)
-		_ = s.markNegotiationFailed(ctx, negID)
+}
+
+func (s *OTCNegotiationService) undoAcceptOrLog(ctx context.Context, negID uint64) {
+	if err := s.undoAccept(context.WithoutCancel(ctx), negID); err != nil {
+		log.Printf("WARN: the listing of negotiation %d is opened again later: %v", negID, err)
 	}
+}
+
+// AcceptRecoverer finds the contract of an accepted chain and finishes or undoes it.
+// Implemented by *OTCOfferService.
+type AcceptRecoverer interface {
+	ContractOfNegotiation(negotiationID uint64) (*model.OptionContract, error)
+	RecoverAcceptNegotiationSaga(ctx context.Context, sagaID string) error
+}
+
+// FinishAccepts ends every accept that its request could not end: the contract becomes
+// active, or the listing and the other chains are open again.
+func (s *OTCNegotiationService) FinishAccepts(ctx context.Context) error {
+	recoverer, ok := s.former.(AcceptRecoverer)
+	if !ok {
+		return nil
+	}
+	var chains []model.OTCNegotiation
+	if err := s.db.WithContext(ctx).Where("local = ? AND status = ? AND minted_contract_id IS NULL AND accept_undo IS NOT NULL AND last_action_at < ?",
+		true, model.OTCNegotiationStatusAccepted, time.Now().UTC().Add(-unfinishedAfter)).Order("id").Find(&chains).Error; err != nil {
+		return err
+	}
+	for i := range chains {
+		if err := s.finishAccept(ctx, recoverer, &chains[i]); err != nil {
+			log.Printf("WARN: accepted negotiation %d is not finished: %v", chains[i].ID, err)
+		}
+	}
+	return nil
+}
+
+func (s *OTCNegotiationService) finishAccept(ctx context.Context, recoverer AcceptRecoverer, neg *model.OTCNegotiation) error {
+	contract, err := recoverer.ContractOfNegotiation(neg.ID)
+	if err == nil && contract.Status == model.OptionContractStatusPending {
+		if err := recoverer.RecoverAcceptNegotiationSaga(ctx, contract.SagaID); errors.Is(err, saga.ErrInterrupted) || errors.Is(err, saga.ErrCompensationStuck) {
+			return err
+		}
+		contract, err = recoverer.ContractOfNegotiation(neg.ID)
+	}
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		if err := s.undoAccept(ctx, neg.ID); err != nil {
+			return err
+		}
+		s.publishNotif(ctx, model.OwnerType(neg.LastActionByOwnerType), neg.LastActionByOwnerID, "OTC_CONTRACT_FAILED",
+			map[string]string{"failure_reason": "the premium or the shares could not be taken"}, "otc_negotiation", neg.ID)
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if contract.Status == model.OptionContractStatusPending {
+		return fmt.Errorf("contract %d is still pending", contract.ID)
+	}
+	if err := s.linkContract(ctx, neg.ID, contract.ID); err != nil {
+		return err
+	}
+	for _, was := range neg.AcceptUndo.Siblings {
+		if sib, err := s.negRepo.GetByID(was.ID); err == nil {
+			s.publishNotif(ctx, sib.BidderOwnerType, sib.BidderOwnerID, "OTC_OFFER_CASCADE_CANCELLED",
+				map[string]string{"ticker": contract.Ticker, "accepted_premium": neg.Premium.String()}, "otc_negotiation", sib.ID)
+		}
+	}
+	return nil
 }
 
 // RejectNegotiation closes a single chain without forming a contract.

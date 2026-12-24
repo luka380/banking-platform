@@ -135,22 +135,3 @@ func TestNotifyOTCParticipant(t *testing.T) {
 		t.Errorf("nil client id should be a no-op")
 	}
 }
-
-func TestMarkNegotiationFailed(t *testing.T) {
-	env := newNegTestEnv(t)
-	listing := seedListing(t, env, 1, model.OTCDirectionSellInitiated, model.OTCOfferStatusOpen)
-	neg, err := env.svc.OpenNegotiation(context.Background(), sampleOpenInput(listing.ID, 7))
-	if err != nil {
-		t.Fatalf("open: %v", err)
-	}
-	if err := env.svc.markNegotiationFailed(context.Background(), neg.ID); err != nil {
-		t.Fatalf("mark failed: %v", err)
-	}
-	got, err := env.negRepo.GetByID(neg.ID)
-	if err != nil {
-		t.Fatalf("get: %v", err)
-	}
-	if got.Status != "failed" {
-		t.Errorf("status = %s, want failed", got.Status)
-	}
-}

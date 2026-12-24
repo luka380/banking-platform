@@ -5,11 +5,16 @@ import (
 	"strconv"
 	"time"
 
+	"google.golang.org/grpc/codes"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"github.com/exbanka/contract/shared/svcerr"
 	"github.com/exbanka/stock-service/internal/model"
 )
+
+// ErrNegotiationClosed — the contract could not be formed in time and the listing is open again.
+var ErrNegotiationClosed = svcerr.New(codes.FailedPrecondition, "the accepted offer was given back meanwhile, accept it again")
 
 type OptionContractRepository struct{ db *gorm.DB }
 
@@ -102,6 +107,56 @@ func (r *OptionContractRepository) Save(c *model.OptionContract) error {
 		return ErrOptimisticLock
 	}
 	return nil
+}
+
+// CreateForNegotiation stores a new contract. When it belongs to a chain, the chain must
+// still be accepted: FinishAccepts may have given the listing back meanwhile.
+func (r *OptionContractRepository) CreateForNegotiation(c *model.OptionContract) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		if c.NegotiationID != nil {
+			var neg model.OTCNegotiation
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&neg, *c.NegotiationID).Error; err != nil {
+				return err
+			}
+			if neg.Status != model.OTCNegotiationStatusAccepted || neg.MintedContractID != nil {
+				return ErrNegotiationClosed
+			}
+		}
+		return tx.Create(c).Error
+	})
+}
+
+// GetByNegotiationID returns the contract of an accepted chain.
+func (r *OptionContractRepository) GetByNegotiationID(id uint64) (*model.OptionContract, error) {
+	var c model.OptionContract
+	if err := r.db.Where("negotiation_id = ?", id).First(&c).Error; err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+// Change locks a local contract, lets change look at it and set new values, and saves it.
+func (r *OptionContractRepository) Change(id uint64, change func(tx *gorm.DB, c *model.OptionContract) error) (*model.OptionContract, error) {
+	var c model.OptionContract
+	err := r.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("local = ?", true).First(&c, id).Error; err != nil {
+			return err
+		}
+		before := c.Status
+		if err := change(tx, &c); err != nil || c.Status == before {
+			return err
+		}
+		return NewOptionContractRepository(tx).Save(&c)
+	})
+	return &c, err
+}
+
+// ListExercising returns the contracts whose exercise has not changed for the given time.
+func (r *OptionContractRepository) ListExercising(unchanged time.Duration) ([]model.OptionContract, error) {
+	var out []model.OptionContract
+	err := r.db.Where("local = ? AND status = ? AND updated_at < ?", true, model.OptionContractStatusExercising, time.Now().Add(-unchanged)).
+		Order("id").Find(&out).Error
+	return out, err
 }
 
 // ListByOwner returns option contracts where the owner appears as buyer,

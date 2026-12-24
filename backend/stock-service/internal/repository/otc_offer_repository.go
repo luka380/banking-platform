@@ -617,6 +617,9 @@ func (r *OTCOfferRepository) SumActiveQuantityForSellerExcludingOfferTx(tx *gorm
 	return r.sumActiveQuantityForSeller(tx, sellerOwnerType, sellerOwnerID, stockID, excludeOfferID)
 }
 
+// contractsHoldingShares are the states in which a contract still needs the shares of the seller.
+var contractsHoldingShares = []string{model.OptionContractStatusPending, model.OptionContractStatusActive, model.OptionContractStatusExercising}
+
 func (r *OTCOfferRepository) sumActiveQuantityForSeller(db *gorm.DB, sellerOwnerType model.OwnerType, sellerOwnerID *uint64, stockID, excludeOfferID uint64) (decimal.Decimal, error) {
 	var rows []struct{ Sum decimal.Decimal }
 	// excludeOfferID (0 = exclude nothing) keeps the offer being resized from
@@ -628,7 +631,7 @@ func (r *OTCOfferRepository) sumActiveQuantityForSeller(db *gorm.DB, sellerOwner
 	var err error
 	if sellerOwnerID == nil {
 		args := []any{
-			sellerOwnerType, stockID, model.OptionContractStatusActive,
+			sellerOwnerType, stockID, contractsHoldingShares,
 			model.OTCDirectionSellInitiated, model.OTCOfferStatusPending, model.OTCOfferStatusCountered,
 			sellerOwnerType, stockID,
 		}
@@ -646,7 +649,7 @@ func (r *OTCOfferRepository) sumActiveQuantityForSeller(db *gorm.DB, sellerOwner
 			SELECT COALESCE(SUM(q), 0) AS sum FROM (
 				SELECT quantity AS q FROM option_contracts
 				 WHERE seller_owner_type = ? AND seller_owner_id IS NULL
-				   AND stock_id = ? AND status = ?
+				   AND stock_id = ? AND status IN ?
 				UNION ALL
 				SELECT quantity AS q FROM otc_offers
 				 WHERE direction = ? AND status IN (?, ?)
@@ -660,7 +663,7 @@ func (r *OTCOfferRepository) sumActiveQuantityForSeller(db *gorm.DB, sellerOwner
 			) AS t`, args...).Scan(&rows).Error
 	} else {
 		args := []any{
-			sellerOwnerType, *sellerOwnerID, stockID, model.OptionContractStatusActive,
+			sellerOwnerType, *sellerOwnerID, stockID, contractsHoldingShares,
 			model.OTCDirectionSellInitiated, model.OTCOfferStatusPending, model.OTCOfferStatusCountered,
 			sellerOwnerType, *sellerOwnerID, stockID,
 		}
@@ -678,7 +681,7 @@ func (r *OTCOfferRepository) sumActiveQuantityForSeller(db *gorm.DB, sellerOwner
 			SELECT COALESCE(SUM(q), 0) AS sum FROM (
 				SELECT quantity AS q FROM option_contracts
 				 WHERE seller_owner_type = ? AND seller_owner_id = ?
-				   AND stock_id = ? AND status = ?
+				   AND stock_id = ? AND status IN ?
 				UNION ALL
 				SELECT quantity AS q FROM otc_offers
 				 WHERE direction = ? AND status IN (?, ?)

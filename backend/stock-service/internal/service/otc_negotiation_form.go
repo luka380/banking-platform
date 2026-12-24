@@ -29,16 +29,20 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 	"google.golang.org/grpc/codes"
+	"gorm.io/gorm"
 
 	kafkamsg "github.com/exbanka/contract/kafka"
+	"github.com/exbanka/contract/shared/saga"
 	"github.com/exbanka/contract/shared/svcerr"
 	"github.com/exbanka/stock-service/internal/model"
+	"github.com/exbanka/stock-service/internal/repository"
 )
 
 // MintFromNegotiationInput drives MintContractFromAcceptedNegotiation.
@@ -135,9 +139,14 @@ func (s *OTCOfferService) MintContractFromAcceptedNegotiation(ctx context.Contex
 		onBehalfFundPtr = &fid
 	}
 
+	var negotiationID *uint64
+	if neg.ID != 0 {
+		negotiationID = &neg.ID
+	}
 	parentOfferID := parent.ID
 	contract := &model.OptionContract{
 		OfferID:          &parentOfferID,
+		NegotiationID:    negotiationID,
 		BuyerOwnerType:   buyerOwnerType,
 		BuyerOwnerID:     buyerOwnerID,
 		SellerOwnerType:  sellerOwnerType,
@@ -150,7 +159,7 @@ func (s *OTCOfferService) MintContractFromAcceptedNegotiation(ctx context.Contex
 		PremiumCurrency:  currency,
 		StrikeCurrency:   currency,
 		SettlementDate:   neg.SettlementDate,
-		Status:           model.OptionContractStatusActive,
+		Status:           model.OptionContractStatusPending,
 		SagaID:           sagaID,
 		PremiumPaidAt:    time.Now().UTC(),
 		BuyerAccountID:   buyerAccountID,
@@ -162,69 +171,118 @@ func (s *OTCOfferService) MintContractFromAcceptedNegotiation(ctx context.Contex
 	if err != nil {
 		return nil, err
 	}
-	if err := sg.Execute(ctx, state); err != nil {
+	err = sg.Execute(ctx, state)
+	if errors.Is(err, saga.ErrInterrupted) && contract.ID != 0 {
+		log.Printf("WARN: contract %d is not finished: %v", contract.ID, err)
+		return contract, nil // still PENDING; FinishAccepts goes on
+	}
+	if err != nil {
 		return nil, err
 	}
-
-	// Post-saga: publish Kafka + in-app notifications. Best-effort —
-	// money already moved.
-	payload := kafkamsg.OTCContractCreatedMessage{
-		MessageID:      uuid.NewString(),
-		OccurredAt:     time.Now().UTC().Format(time.RFC3339),
-		ContractID:     contract.ID,
-		OfferID:        parent.ID,
-		Buyer:          kafkamsg.OTCParty{OwnerType: string(buyerOwnerType), OwnerID: buyerOwnerID},
-		Seller:         kafkamsg.OTCParty{OwnerType: string(sellerOwnerType), OwnerID: sellerOwnerID},
-		Quantity:       contract.Quantity.String(),
-		StrikePrice:    contract.StrikePrice.String(),
-		PremiumPaid:    contract.PremiumPaid.String(),
-		SettlementDate: contract.SettlementDate.Format("2006-01-02"),
-		PremiumPaidAt:  contract.PremiumPaidAt.Format(time.RFC3339),
-	}
-	if data, err := json.Marshal(payload); err == nil {
-		s.publishViaOutboxOrDirect(ctx, kafkamsg.TopicOTCContractCreated, data, sagaID)
-	} else {
-		log.Printf("WARN: OTC accept(neg=%d) marshal kafka: %v", neg.ID, err)
-	}
-	ccData := map[string]string{
-		"ticker":       contract.Ticker,
-		"quantity":     contract.Quantity.String(),
-		"strike_price": contract.StrikePrice.String(),
-		"premium_paid": contract.PremiumPaid.String(),
-	}
-	s.notifyOTCParty(ctx, kafkamsg.OTCParty{OwnerType: string(buyerOwnerType), OwnerID: buyerOwnerID}, "OTC_CONTRACT_CREATED", "otc_contract", contract.ID, ccData)
-	s.notifyOTCParty(ctx, kafkamsg.OTCParty{OwnerType: string(sellerOwnerType), OwnerID: sellerOwnerID}, "OTC_CONTRACT_CREATED", "otc_contract", contract.ID, ccData)
-
-	// Partial-accept re-listing: the accepted negotiation consumed the WHOLE
-	// listing (it is immutable), but the formed contract only took neg.Quantity.
-	// Re-advertise the unsold remainder (parent.Quantity - neg.Quantity) as a
-	// FRESH open listing so it keeps trading as a NEW negotiation surface — a bid
-	// on it starts a new chain, not a continuation of the consumed listing.
-	// Best-effort, after the contract formed.
-	s.relistAcceptRemainder(ctx, parent, neg.Quantity)
-
+	s.announceContract(ctx, contract)
 	return contract, nil
 }
 
-// relistAcceptRemainder re-advertises the seller's unsold quantity after a
-// PARTIAL accept. The accepted negotiation consumed the original (immutable)
-// listing for its WHOLE quantity, but the formed contract only took `accepted`
-// units — the seller still holds (parent.Quantity - accepted) free shares. Those
-// are re-listed as a brand-new OPEN offer (fresh id, fresh negotiation chains)
-// so the remainder keeps trading instead of vanishing. Best-effort: a failure
-// logs and leaves the remainder unlisted (the seller can re-post manually).
-// No-op when the listing was fully taken (remainder <= 0) or the parent is a
-// remote mirror (only the listing's host bank re-lists its own inventory).
-func (s *OTCOfferService) relistAcceptRemainder(ctx context.Context, parent *model.OTCOffer, accepted decimal.Decimal) {
-	_ = ctx
-	if parent == nil || !parent.Local {
-		return
+// activateContract is the last step of an accept. In one transaction the contract becomes
+// ACTIVE, the event is queued and the rest of the listing is offered again.
+func (s *OTCOfferService) activateContract(contract *model.OptionContract) error {
+	active, err := s.contracts.Change(contract.ID, func(tx *gorm.DB, c *model.OptionContract) error {
+		if c.Status != model.OptionContractStatusPending {
+			return nil // a repeat
+		}
+		c.Status = model.OptionContractStatusActive
+		if c.OfferID == nil {
+			return nil
+		}
+		if s.outbox != nil {
+			data, err := json.Marshal(contractCreated(c))
+			if err != nil {
+				return err
+			}
+			if err := s.outbox.Enqueue(tx, kafkamsg.TopicOTCContractCreated, data, c.SagaID); err != nil {
+				return err
+			}
+		}
+		parent, err := repository.NewOTCOfferRepository(tx).LockByIDTx(tx, *c.OfferID)
+		if err != nil {
+			return err
+		}
+		return relistRemainder(tx, parent, c.Quantity)
+	})
+	if err != nil {
+		return err
 	}
+	*contract = *active
+	return nil
+}
+
+func contractCreated(c *model.OptionContract) kafkamsg.OTCContractCreatedMessage {
+	return kafkamsg.OTCContractCreatedMessage{
+		MessageID:      uuid.NewString(),
+		OccurredAt:     time.Now().UTC().Format(time.RFC3339),
+		ContractID:     c.ID,
+		OfferID:        *c.OfferID,
+		Buyer:          kafkamsg.OTCParty{OwnerType: string(c.BuyerOwnerType), OwnerID: c.BuyerOwnerID},
+		Seller:         kafkamsg.OTCParty{OwnerType: string(c.SellerOwnerType), OwnerID: c.SellerOwnerID},
+		Quantity:       c.Quantity.String(),
+		StrikePrice:    c.StrikePrice.String(),
+		PremiumPaid:    c.PremiumPaid.String(),
+		SettlementDate: c.SettlementDate.Format("2006-01-02"),
+		PremiumPaidAt:  c.PremiumPaidAt.Format(time.RFC3339),
+	}
+}
+
+// announceContract tells both parties about a new contract. Best-effort.
+func (s *OTCOfferService) announceContract(ctx context.Context, c *model.OptionContract) {
+	if s.outbox == nil && s.producer != nil && c.OfferID != nil {
+		if data, err := json.Marshal(contractCreated(c)); err == nil {
+			_ = s.producer.PublishRaw(ctx, kafkamsg.TopicOTCContractCreated, data)
+		}
+	}
+	data := map[string]string{
+		"ticker":       c.Ticker,
+		"quantity":     c.Quantity.String(),
+		"strike_price": c.StrikePrice.String(),
+		"premium_paid": c.PremiumPaid.String(),
+	}
+	s.notifyOTCParty(ctx, kafkamsg.OTCParty{OwnerType: string(c.BuyerOwnerType), OwnerID: c.BuyerOwnerID}, "OTC_CONTRACT_CREATED", "otc_contract", c.ID, data)
+	s.notifyOTCParty(ctx, kafkamsg.OTCParty{OwnerType: string(c.SellerOwnerType), OwnerID: c.SellerOwnerID}, "OTC_CONTRACT_CREATED", "otc_contract", c.ID, data)
+}
+
+// relistRemainder offers again what an accept did not take. The accepted chain consumed the
+// whole listing, but the contract only took `accepted` units, so the rest becomes a new open
+// listing with its own chains. Nothing happens when everything was taken, or when the listing
+// belongs to another bank, which offers its own shares again.
+func relistRemainder(tx *gorm.DB, parent *model.OTCOffer, accepted decimal.Decimal) error {
 	remainder := parent.Quantity.Sub(accepted)
-	if !remainder.IsPositive() {
-		return
+	if !parent.Local || !remainder.IsPositive() {
+		return nil
 	}
-	fresh := &model.OTCOffer{
+	fresh := freshListing(parent, remainder)
+	// The seller may have posted a new listing for the stock already. Then the rest stays
+	// unlisted, and the contract is formed all the same.
+	err := tx.Transaction(func(tx *gorm.DB) error {
+		if err := repository.NewOTCOfferRepository(tx).Create(fresh); err != nil {
+			return err
+		}
+		return repository.NewOTCOfferRevisionRepository(tx).Append(&model.OTCOfferRevision{
+			OfferID:                 fresh.ID,
+			RevisionNumber:          1,
+			Quantity:                fresh.Quantity,
+			ModifiedByPrincipalType: fresh.LastModifiedByPrincipalType,
+			ModifiedByPrincipalID:   fresh.LastModifiedByPrincipalID,
+			Action:                  model.OTCActionCreate,
+		})
+	})
+	if repository.IsUniqueViolation(err) {
+		log.Printf("WARN: the rest of listing %d (%s %s) is not offered again: %v", parent.ID, remainder, parent.Ticker, err)
+		return nil
+	}
+	return err
+}
+
+func freshListing(parent *model.OTCOffer, remainder decimal.Decimal) *model.OTCOffer {
+	return &model.OTCOffer{
 		InitiatorOwnerType:          parent.InitiatorOwnerType,
 		InitiatorOwnerID:            parent.InitiatorOwnerID,
 		CounterpartyOwnerType:       parent.CounterpartyOwnerType,
@@ -242,22 +300,4 @@ func (s *OTCOfferService) relistAcceptRemainder(ctx context.Context, parent *mod
 		Private:                     parent.Private,
 		PrivateToBankCode:           parent.PrivateToBankCode,
 	}
-	if err := s.offers.Create(fresh); err != nil {
-		log.Printf("WARN: OTC partial-accept relist (ticker=%s remainder=%s) failed: %v", parent.Ticker, remainder, err)
-		return
-	}
-	if err := s.revisions.Append(&model.OTCOfferRevision{
-		OfferID:                 fresh.ID,
-		RevisionNumber:          1,
-		Quantity:                fresh.Quantity,
-		StrikePrice:             decimal.Zero,
-		Premium:                 decimal.Zero,
-		SettlementDate:          time.Time{},
-		ModifiedByPrincipalType: fresh.LastModifiedByPrincipalType,
-		ModifiedByPrincipalID:   fresh.LastModifiedByPrincipalID,
-		Action:                  model.OTCActionCreate,
-	}); err != nil {
-		log.Printf("WARN: OTC partial-accept relist revision (offer=%d) failed: %v", fresh.ID, err)
-	}
-	log.Printf("OTC partial-accept: re-listed remainder %s %s as fresh offer %d (parent %d consumed)", remainder, parent.Ticker, fresh.ID, parent.ID)
 }

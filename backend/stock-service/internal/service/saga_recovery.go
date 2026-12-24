@@ -416,6 +416,7 @@ func (r *SagaRecovery) reconcileStep(ctx context.Context, step model.SagaLog) er
 	// the buyer's funds if it was already aborting). No human review. See
 	// reconcileAcceptNegotiation.
 	case saga.StepReserveAndContract,
+		saga.StepActivateContract,
 		saga.StepReservePremium,
 		saga.StepSettlePremiumBuyer,
 		saga.StepBankTakesPremium,
@@ -441,7 +442,8 @@ func (r *SagaRecovery) reconcileStep(ctx context.Context, step model.SagaLog) er
 	// stuck exercise step is auto-resolved by re-driving the whole saga to a
 	// terminal state (forward-resume to EXERCISED, or rollback to ACTIVE if it
 	// was already aborting). No human review. See reconcileExercise.
-	case saga.StepReserveStrike,
+	case saga.StepClaimContract,
+		saga.StepReserveStrike,
 		saga.StepSettleStrikeBuyer,
 		saga.StepBankTakesStrike,
 		saga.StepBankGivesStrike,

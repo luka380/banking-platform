@@ -15,7 +15,7 @@ import (
 // given contract under sagaID. Pure assembly: it recomputes every derived value
 // (account snapshots, premium amounts, FX, idempotency keys) from the contract
 // alone, so crash recovery can rebuild the identical saga from just
-// (sagaID, contract) and re-drive it (RecoverAcceptNegotiationSaga). The four
+// (sagaID, contract) and re-drive it (RecoverAcceptNegotiationSaga). The
 // steps are:
 //
 //  1. reserve_and_contract — create the contract row (idempotent: only when it
@@ -26,10 +26,12 @@ import (
 //     that amount and gives the seller's (bank_takes_premium, bank_gives_premium).
 //  4. record_premium_income — book the premium as a taxable gain of the seller.
 //  5. credit_premium_seller — credit the premium to the seller.
+//  6. activate_contract — PENDING becomes ACTIVE, and the rest of the listing is offered
+//     again.
 //
 // Every forward step is idempotency-keyed (keyed reserve/settle/credit,
 // idempotent contract create), and every state-changing step except the
-// terminal credit has an inverse Backward, so a crash mid-accept can be either
+// last has an inverse Backward, so a crash mid-accept can be either
 // forward-resumed to completion or rolled back (release reservations + delete
 // the contract), restoring the seller's shares and the buyer's funds.
 //
@@ -78,42 +80,35 @@ func (s *OTCOfferService) buildAcceptSaga(ctx context.Context, sagaID string, co
 	state.Set("step:credit_premium_seller:currency", paid.sellerCurrency)
 
 	sg := saga.NewSagaWithID(sagaID, stocksaga.NewRecorder(s.sagaRepo)).
+		WithInterrupt(saga.Uncertain).
 		Add(saga.Step{
 			Name: saga.StepReserveAndContract,
 			Forward: func(ctx context.Context, st *saga.State) error {
-				// Idempotent contract creation: the live first run mints the
-				// contract here; a crash-recovery forward-resume finds it
-				// already created (ID!=0) and skips the insert.
-				createdNow := false
+				// A repeated run finds the contract already created.
 				if contract.ID == 0 {
-					if err := s.contracts.Create(contract); err != nil {
+					if err := s.contracts.CreateForNegotiation(contract); err != nil {
 						return err
 					}
-					createdNow = true
 				}
-				// Now that the contract row exists, stamp order_id so later
-				// step rows carry it.
+				// Later step rows carry the contract as order_id.
 				st.Set("order_id", contract.ID)
 				// THIS is the seller-can-deliver check + lock. Reserves the
 				// underlying shares on the seller's holding; fails if the
 				// seller no longer has enough free shares.
-				if _, err := s.holdingRes.ReserveForOTCContract(ctx, contract.SellerOwnerType, contract.SellerOwnerID, "stock", contract.StockID, contract.ID, qty); err != nil {
-					// The saga rollback does NOT run step 1's own Backward when
-					// its Forward fails (the step never completed), so on the
-					// live first run we clean up the orphan contract inline —
-					// exactly as the pre-refactor code did. On recovery the
-					// contract pre-existed (createdNow==false): a transient
-					// reserve error must NOT delete a contract whose other saga
-					// steps may already have moved money.
-					if createdNow {
-						_ = s.contracts.Delete(contract.ID)
+				_, err := s.holdingRes.ReserveForOTCContract(ctx, contract.SellerOwnerType, contract.SellerOwnerID, "stock", contract.StockID, contract.ID, qty)
+				if err != nil && !saga.Uncertain(err) {
+					// The rollback does not undo a step that failed, and no money has
+					// moved before this one.
+					if err := s.contracts.Delete(contract.ID); err != nil {
+						return err
 					}
-					return err
 				}
-				return nil
+				return err
 			},
 			Backward: func(ctx context.Context, _ *saga.State) error {
-				_, _ = s.holdingRes.ReleaseForOTCContract(ctx, contract.ID)
+				if _, err := s.holdingRes.ReleaseForOTCContract(ctx, contract.ID); err != nil {
+					return err
+				}
 				return s.contracts.Delete(contract.ID)
 			},
 		}).
@@ -163,6 +158,15 @@ func (s *OTCOfferService) buildAcceptSaga(ctx context.Context, sagaID string, co
 				_, e := s.accounts.CreditAccount(ctx, sellerAcct.AccountNumber, paid.seller, creditMemo, idemSeller)
 				return e
 			},
+			Backward: func(ctx context.Context, _ *saga.State) error {
+				_, e := s.accounts.DebitAccount(ctx, sellerAcct.AccountNumber, paid.seller,
+					fmt.Sprintf("Compensating OTC premium credit #%d", contract.ID), "otc-accept-"+sagaID+"-comp-seller")
+				return e
+			},
+		}).
+		Add(saga.Step{
+			Name:    saga.StepActivateContract,
+			Forward: func(ctx context.Context, _ *saga.State) error { return s.activateContract(contract) },
 		})
 
 	return sg, state, nil

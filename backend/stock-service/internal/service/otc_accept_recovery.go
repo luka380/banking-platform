@@ -5,9 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"time"
 
 	"gorm.io/gorm"
+
+	"github.com/exbanka/stock-service/internal/model"
 )
+
+// unfinishedAfter is how long a request may work on something before a sweep continues it.
+const unfinishedAfter = time.Minute
 
 // RecoverAcceptNegotiationSaga drives a crash-stranded OTC contract-formation
 // (accept) saga to a terminal state with no human intervention. Called by the
@@ -67,5 +73,17 @@ func (s *OTCOfferService) RecoverAcceptNegotiationSaga(ctx context.Context, saga
 	}
 	// Crashed mid-forward — resume forward to completion. All forward steps are
 	// idempotent, so replaying the crashed step is safe.
-	return sg.Execute(ctx, state)
+	wasPending := c.Status == model.OptionContractStatusPending
+	if err := sg.Execute(ctx, state); err != nil {
+		return err
+	}
+	if wasPending {
+		s.announceContract(ctx, c)
+	}
+	return nil
+}
+
+// ContractOfNegotiation returns the contract that an accepted chain has formed.
+func (s *OTCOfferService) ContractOfNegotiation(negotiationID uint64) (*model.OptionContract, error) {
+	return s.contracts.GetByNegotiationID(negotiationID)
 }

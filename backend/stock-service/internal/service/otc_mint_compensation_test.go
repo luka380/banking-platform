@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"time"
 
@@ -18,7 +17,7 @@ import (
 func TestMintContract_FailsAtSellerCredit_Compensates(t *testing.T) {
 	fx := newAcceptSagaFixture(t)
 	// Fail the seller-credit (last money step) once.
-	fx.accounts.failCreditOnce = errors.New("seller credit failed")
+	fx.accounts.failCreditOnce = errRefused
 
 	buyerUID := uint64(fx.buyerID)
 	neg := &model.OTCNegotiation{

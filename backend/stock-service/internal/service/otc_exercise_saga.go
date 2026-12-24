@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/shopspring/decimal"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"gorm.io/gorm"
 
 	accountpb "github.com/exbanka/contract/accountpb"
 	kafkamsg "github.com/exbanka/contract/kafka"
@@ -36,6 +38,7 @@ type ExerciseInput struct {
 
 // ExerciseContract runs the exercise saga (§6.2 of spec):
 //
+//  0. claim_contract — the contract becomes EXERCISING, for this exercise only.
 //  1. reserve_strike — ReserveFunds on buyer for strike_amount.
 //  2. settle_strike_buyer — PartialSettle on buyer (debit strike).
 //     When an account is in another currency than the contract, the bank then takes
@@ -68,6 +71,9 @@ func (s *OTCOfferService) ExerciseContract(ctx context.Context, in ExerciseInput
 	if err != nil {
 		return nil, err
 	}
+	if c.Status == model.OptionContractStatusExercising {
+		return nil, ErrContractExercising
+	}
 	if c.Status != model.OptionContractStatusActive {
 		return nil, status.Error(codes.FailedPrecondition, "contract is not active")
 	}
@@ -86,17 +92,35 @@ func (s *OTCOfferService) ExerciseContract(ctx context.Context, in ExerciseInput
 		return nil, status.Error(codes.FailedPrecondition, "contract has no bound accounts")
 	}
 
-	// A failed attempt may have left amounts at an older rate.
-	c.BuyerStrikeAmount, c.SellerStrikeAmount = decimal.Zero, decimal.Zero
 	sagaID := uuid.NewString()
 	sg, state, err := s.buildExerciseSaga(ctx, sagaID, c)
 	if err != nil {
 		return nil, err
 	}
-	if err := sg.Execute(ctx, state); err != nil {
+	err = sg.Execute(ctx, state)
+	if errors.Is(err, saga.ErrInterrupted) && c.Status == model.OptionContractStatusExercising {
+		log.Printf("WARN: exercise of contract %d is not finished: %v", c.ID, err)
+		return c, nil // FinishExercises goes on
+	}
+	if err != nil {
 		return nil, err
 	}
 	return c, nil
+}
+
+// FinishExercises continues the exercises that their request could not end. A contract is
+// EXERCISED afterwards, or ACTIVE again.
+func (s *OTCOfferService) FinishExercises(ctx context.Context) error {
+	contracts, err := s.contracts.ListExercising(unfinishedAfter)
+	if err != nil {
+		return err
+	}
+	for i := range contracts {
+		if err := s.RecoverExerciseSaga(ctx, contracts[i].ExerciseSagaID, contracts[i].ID); err != nil {
+			log.Printf("WARN: exercise of contract %d is not finished: %v", contracts[i].ID, err)
+		}
+	}
+	return nil
 }
 
 // buildExerciseSaga assembles the exercise saga for contract c under the given
@@ -113,29 +137,26 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 		return nil, nil, errOTCSagaDepsNotWired
 	}
 
-	// Snapshot the seller's cost basis BEFORE the saga consumes their
-	// holding — needed by the post-pivot capital-gain step so the seller's
-	// realised P/L on the strike sale is recorded. Done up here (not
-	// inside StepConsumeSellerHolding) so a fetch failure can short-
-	// circuit the exercise cleanly before any money moves. Skipped when
-	// neither the capital-gain repo nor the holdings lookup is wired
-	// (legacy test wiring) — the saga still runs, just without the P/L
-	// row, matching pre-fix behaviour.
-	var sellerCostBasis decimal.Decimal
-	sellerCostBasisKnown := false
-	if s.capitalGainRepo != nil && s.holdings != nil {
-		sellerHolding, herr := s.holdings.GetByOwnerAndSecurity(
-			c.SellerOwnerType, c.SellerOwnerID, "stock", c.StockID,
-		)
+	// A later run of an exercise that has claimed the contract uses what the first one saw.
+	claimed := c.ExerciseSagaID == sagaID
+	if !claimed {
+		// A failed attempt may have left amounts at an older rate.
+		c.BuyerStrikeAmount, c.SellerStrikeAmount = decimal.Zero, decimal.Zero
+		c.SellerCostBasis, c.ExerciseMarketPrice = nil, nil
+	}
+	// The seller's gain needs what they paid for the shares, before the shares leave.
+	if !claimed && s.capitalGainRepo != nil && s.holdings != nil {
+		sellerHolding, herr := s.holdings.GetByOwnerAndSecurity(c.SellerOwnerType, c.SellerOwnerID, "stock", c.StockID)
 		if herr != nil {
-			// Seller's holding row may have already been consumed by a
-			// retried exercise; in that case AveragePrice is unknowable
-			// and we proceed without writing CapitalGain (logged below).
 			log.Printf("WARN: OTC exercise contract=%d: seller holding lookup failed (capital gain will be skipped): %v", c.ID, herr)
 		} else if sellerHolding != nil {
-			sellerCostBasis = sellerHolding.AveragePrice
-			sellerCostBasisKnown = true
+			c.SellerCostBasis = &sellerHolding.AveragePrice
 		}
+	}
+	sellerCostBasisKnown := c.SellerCostBasis != nil
+	var sellerCostBasis decimal.Decimal
+	if sellerCostBasisKnown {
+		sellerCostBasis = *c.SellerCostBasis
 	}
 	// Snapshot the underlying's current market price for the buyer's
 	// exercise-gain row ((market-strike)*qty - premium, resolution-month
@@ -143,15 +164,17 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 	// tax row + keep basis at strike" rather than blocking the exercise (money
 	// safety first). Market price is in the underlying's exchange currency,
 	// which equals the strike currency for a same-stock option.
-	var marketPrice decimal.Decimal
-	marketPriceKnown := false
-	if s.capitalGainRepo != nil && s.stockMeta != nil {
+	if !claimed && s.capitalGainRepo != nil && s.stockMeta != nil {
 		if lst, lerr := s.stockMeta.GetListingBySecurityIDAndType(c.StockID, "stock"); lerr == nil && lst != nil && lst.Price.IsPositive() {
-			marketPrice = lst.Price
-			marketPriceKnown = true
+			c.ExerciseMarketPrice = &lst.Price
 		} else if lerr != nil {
 			log.Printf("WARN: OTC exercise saga: market price lookup for stock %d failed (buyer exercise gain skipped, basis falls back to strike): %v", c.StockID, lerr)
 		}
+	}
+	marketPriceKnown := c.ExerciseMarketPrice != nil
+	var marketPrice decimal.Decimal
+	if marketPriceKnown {
+		marketPrice = *c.ExerciseMarketPrice
 	}
 	buyerExerciseGainKey := fmt.Sprintf("%s:buyer-exercise-cg", sagaID)
 
@@ -168,13 +191,10 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 	if err != nil {
 		return nil, nil, fmt.Errorf("strike: %w", err)
 	}
-	if paid.converted() && (!c.BuyerStrikeAmount.Equal(paid.buyer) || !c.SellerStrikeAmount.Equal(paid.seller)) {
-		// Lock both amounts before any money moves, so that a recovery uses them again.
+	if paid.converted() {
+		// The first step stores both amounts, so that a later run uses them again.
 		c.BuyerStrikeAmount, c.BuyerStrikeCurrency = paid.buyer, paid.buyerCurrency
 		c.SellerStrikeAmount = paid.seller
-		if err := s.contracts.Save(c); err != nil {
-			return nil, nil, fmt.Errorf("lock the strike of contract %d: %w", c.ID, err)
-		}
 	}
 
 	// Gains and the price of the acquired shares are in the currency of the stock.
@@ -271,6 +291,12 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 	exercisedAt := time.Now().UTC()
 
 	sg := saga.NewSagaWithID(sagaID, stocksaga.NewRecorder(s.sagaRepo)).
+		WithInterrupt(saga.Uncertain).
+		Add(saga.Step{
+			Name:     saga.StepClaimContract,
+			Forward:  func(context.Context, *saga.State) error { return s.claimForExercise(c, sagaID) },
+			Backward: func(context.Context, *saga.State) error { return s.giveBackExercise(c, sagaID) },
+		}).
 		Add(saga.Step{
 			Name: saga.StepReserveStrike,
 			Forward: func(ctx context.Context, _ *saga.State) error {
@@ -454,25 +480,21 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 		Add(saga.Step{
 			Name: saga.StepMarkContractExercised,
 			Forward: func(ctx context.Context, _ *saga.State) error {
-				c.Status = model.OptionContractStatusExercised
-				c.ExercisedAt = &exercisedAt
-				return s.contracts.Save(c)
-			},
-			Backward: func(ctx context.Context, _ *saga.State) error {
-				// Re-fetch the contract to get the current version before saving.
-				// Using the captured `c` directly after a partial Save failure
-				// leaves the in-memory Version stale (BeforeUpdate already
-				// incremented it), causing the next retry to hit RowsAffected==0
-				// (ErrOptimisticLock) and permanently stuck compensation.
-				freshC, fetchErr := s.contracts.GetByID(c.ID)
-				if fetchErr != nil {
-					return fetchErr
+				exercised, err := s.contracts.Change(c.ID, func(_ *gorm.DB, fresh *model.OptionContract) error {
+					if fresh.ExerciseSagaID != sagaID {
+						return ErrContractExercising
+					}
+					if fresh.Status == model.OptionContractStatusExercising {
+						fresh.Status, fresh.ExercisedAt = model.OptionContractStatusExercised, &exercisedAt
+					}
+					return nil
+				})
+				if err == nil {
+					*c = *exercised
 				}
-				// Restore to active so the exercise can be retried.
-				freshC.Status = model.OptionContractStatusActive
-				freshC.ExercisedAt = nil
-				return s.contracts.Save(freshC)
+				return err
 			},
+			// claim_contract makes the contract ACTIVE again, after everything else is undone.
 		}).
 		Add(saga.Step{
 			Name: saga.StepPublishOTCExercise,
@@ -507,4 +529,42 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 		})
 
 	return sg, state, nil
+}
+
+// claimForExercise lets one exercise at a time work on the contract.
+func (s *OTCOfferService) claimForExercise(c *model.OptionContract, sagaID string) error {
+	claimed, err := s.contracts.Change(c.ID, func(_ *gorm.DB, fresh *model.OptionContract) error {
+		if fresh.ExerciseSagaID == sagaID {
+			return nil // a repeat
+		}
+		if fresh.Status != model.OptionContractStatusActive {
+			return ErrContractExercising
+		}
+		fresh.Status, fresh.ExerciseSagaID = model.OptionContractStatusExercising, sagaID
+		fresh.BuyerStrikeAmount, fresh.BuyerStrikeCurrency = c.BuyerStrikeAmount, c.BuyerStrikeCurrency
+		fresh.SellerStrikeAmount = c.SellerStrikeAmount
+		fresh.SellerCostBasis, fresh.ExerciseMarketPrice = c.SellerCostBasis, c.ExerciseMarketPrice
+		return nil
+	})
+	if err == nil {
+		*c = *claimed
+	}
+	return err
+}
+
+// giveBackExercise makes the contract ACTIVE again after an exercise was undone.
+func (s *OTCOfferService) giveBackExercise(c *model.OptionContract, sagaID string) error {
+	active, err := s.contracts.Change(c.ID, func(_ *gorm.DB, fresh *model.OptionContract) error {
+		if fresh.ExerciseSagaID != sagaID {
+			return nil
+		}
+		fresh.Status, fresh.ExerciseSagaID, fresh.ExercisedAt = model.OptionContractStatusActive, "", nil
+		fresh.BuyerStrikeAmount, fresh.SellerStrikeAmount = decimal.Zero, decimal.Zero
+		fresh.SellerCostBasis, fresh.ExerciseMarketPrice = nil, nil
+		return nil
+	})
+	if err == nil {
+		*c = *active
+	}
+	return err
 }
