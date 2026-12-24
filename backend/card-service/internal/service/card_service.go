@@ -77,7 +77,14 @@ func (s *CardService) CheckAuthorizedPerson(id, accountID uint64) error {
 	return err
 }
 
-func (s *CardService) CreateCard(ctx context.Context, accountNumber string, ownerID uint64, ownerType, cardBrand string) (*model.Card, string, error) {
+// CreateCard issues a card. A person has at most one card of a business account; a personal
+// account has at most two.
+func (s *CardService) CreateCard(_ context.Context, accountNumber string, ownerID uint64, ownerType, cardBrand string, business bool) (*model.Card, string, error) {
+	return s.createCard(accountNumber, ownerID, ownerType, cardBrand, business, nil)
+}
+
+// createCard issues a card if also, which runs in the same transaction, succeeds.
+func (s *CardService) createCard(accountNumber string, ownerID uint64, ownerType, cardBrand string, business bool, also func(tx *gorm.DB) error) (*model.Card, string, error) {
 	validBrands := map[string]bool{"visa": true, "mastercard": true, "dinacard": true, "amex": true}
 	if !validBrands[cardBrand] {
 		return nil, "", fmt.Errorf("CreateCard: card brand must be one of: visa, mastercard, dinacard, amex; got: %s: %w", cardBrand, ErrInvalidCard)
@@ -112,24 +119,20 @@ func (s *CardService) CreateCard(ctx context.Context, accountNumber string, owne
 			return e
 		}
 
-		// Enforce card-per-account limits based on owner type.
-		// "authorized_person" indicates a business account context: max 1 card per owner per account.
-		// "client" indicates a personal account context: max 2 cards total per account.
-		if ownerType == "authorized_person" {
-			var count int64
-			if e := tx.Model(&model.Card{}).Where("account_number = ? AND owner_id = ? AND status != ?", accountNumber, ownerID, "deactivated").Count(&count).Error; e != nil {
-				return fmt.Errorf("failed to check card count: %w", e)
-			}
-			if count >= 1 {
-				return fmt.Errorf("CreateCard: business accounts can have at most 1 card per person; person %d already has a card on account %s: %w", ownerID, accountNumber, ErrCardLimitReached)
-			}
-		} else {
-			var count int64
-			if e := tx.Model(&model.Card{}).Where("account_number = ? AND status != ?", accountNumber, "deactivated").Count(&count).Error; e != nil {
-				return fmt.Errorf("failed to check card count: %w", e)
-			}
-			if count >= 2 {
-				return fmt.Errorf("CreateCard: personal accounts can have at most 2 cards; account %s already has %d: %w", accountNumber, count, ErrCardLimitReached)
+		// A client and an authorized person can have the same number.
+		var count int64
+		if e := tx.Model(&model.Card{}).Where("account_number = ? AND owner_id = ? AND owner_type = ? AND status != ?", accountNumber, ownerID, ownerType, "deactivated").Count(&count).Error; e != nil {
+			return fmt.Errorf("failed to check card count: %w", e)
+		}
+		if (business || ownerType == "authorized_person") && count >= 1 {
+			return fmt.Errorf("CreateCard: business accounts can have at most 1 card per person; %s %d already has a card on account %s: %w", ownerType, ownerID, accountNumber, ErrCardLimitReached)
+		}
+		if count >= 2 {
+			return fmt.Errorf("CreateCard: personal accounts can have at most 2 cards; account %s already has %d: %w", accountNumber, count, ErrCardLimitReached)
+		}
+		if also != nil {
+			if e := also(tx); e != nil {
+				return e
 			}
 		}
 

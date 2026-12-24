@@ -1,8 +1,9 @@
 package repository
 
 import (
+	"crypto/rand"
 	"fmt"
-	"math/rand"
+	"math/big"
 
 	"github.com/exbanka/credit-service/internal/model"
 	"github.com/shopspring/decimal"
@@ -20,11 +21,11 @@ func NewLoanRepository(db *gorm.DB) *LoanRepository {
 }
 
 func (r *LoanRepository) GenerateLoanNumber() string {
-	digits := make([]byte, 10)
-	for i := range digits {
-		digits[i] = byte('0' + rand.Intn(10))
+	n, err := rand.Int(rand.Reader, big.NewInt(1e10))
+	if err != nil {
+		panic("no random numbers: " + err.Error()) // never happens on the systems we run on
 	}
-	return fmt.Sprintf("LN%s", string(digits))
+	return fmt.Sprintf("LN%010d", n)
 }
 
 func (r *LoanRepository) Create(loan *model.Loan) error {

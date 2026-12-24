@@ -55,8 +55,10 @@ func (r *TokenRepository) GetPasswordResetToken(token string) (*model.PasswordRe
 	return &t, err
 }
 
-func (r *TokenRepository) MarkPasswordResetUsed(token string) error {
-	return r.db.Model(&model.PasswordResetToken{}).Where("token = ?", token).Update("used", true).Error
+// UsePasswordReset takes a reset token. It is false when somebody else has used it.
+func (r *TokenRepository) UsePasswordReset(token string) (bool, error) {
+	res := r.db.Model(&model.PasswordResetToken{}).Where("token = ? AND used = false", token).Update("used", true)
+	return res.RowsAffected == 1, res.Error
 }
 
 // CancelPasswordResets makes every open reset link of an account useless.

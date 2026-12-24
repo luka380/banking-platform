@@ -12,7 +12,7 @@ import (
 // substitute a hand-written stub instead of wiring a full service plus DB.
 type cardServiceFacade interface {
 	CheckAuthorizedPerson(id, accountID uint64) error
-	CreateCard(ctx context.Context, accountNumber string, ownerID uint64, ownerType, cardBrand string) (*model.Card, string, error)
+	CreateCard(ctx context.Context, accountNumber string, ownerID uint64, ownerType, cardBrand string, business bool) (*model.Card, string, error)
 	GetCard(id uint64) (*model.Card, error)
 	ListCardsByAccount(accountNumber string) ([]model.Card, error)
 	ListCardsByClient(clientID uint64) ([]model.Card, error)

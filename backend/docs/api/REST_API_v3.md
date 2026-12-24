@@ -1208,7 +1208,7 @@ Card endpoints require specific employee permissions (see per-endpoint notes). C
 
 ### POST /api/v3/cards
 
-Issue a new payment card linked to an account.
+Issue a new payment card linked to an account. A client can have two cards on a personal account; on a business account everybody has at most one (otherwise `409`).
 
 **Authentication:** Employee JWT + `cards.create` permission
 

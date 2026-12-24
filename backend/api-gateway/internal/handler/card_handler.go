@@ -61,6 +61,8 @@ type createCardRequest struct {
 
 // usableAccount returns the account that a card is wanted for. When it does not exist or is
 // deactivated or expired, it answers the request and returns nil.
+func isBusiness(a *accountpb.AccountResponse) bool { return a.GetAccountCategory() == "business" }
+
 func (h *CardHandler) usableAccount(c *gin.Context, number string) *accountpb.AccountResponse {
 	account, err := h.accountClient.GetAccountByNumber(c.Request.Context(), &accountpb.GetAccountByNumberRequest{AccountNumber: number})
 	if err == nil {
@@ -114,11 +116,12 @@ func (h *CardHandler) CreateCard(c *gin.Context) {
 		return
 	}
 	resp, err := h.cardClient.CreateCard(c.Request.Context(), &cardpb.CreateCardRequest{
-		AccountId:     account.GetId(),
-		AccountNumber: req.AccountNumber,
-		OwnerId:       req.OwnerID,
-		OwnerType:     ownerType,
-		CardBrand:     cardBrand,
+		AccountId:       account.GetId(),
+		AccountNumber:   req.AccountNumber,
+		OwnerId:         req.OwnerID,
+		OwnerType:       ownerType,
+		CardBrand:       cardBrand,
+		BusinessAccount: isBusiness(account),
 	})
 	if err != nil {
 		handleGRPCError(c, err)
@@ -594,11 +597,12 @@ func (h *CardHandler) CreateCardRequest(c *gin.Context) {
 	}
 
 	resp, err := h.cardRequestClient.CreateCardRequest(c.Request.Context(), &cardpb.CreateCardRequestRequest{
-		ClientId:      uint64(userID),
-		AccountNumber: body.AccountNumber,
-		CardBrand:     cardBrand,
-		CardType:      body.CardType,
-		CardName:      body.CardName,
+		ClientId:        uint64(userID),
+		AccountNumber:   body.AccountNumber,
+		CardBrand:       cardBrand,
+		CardType:        body.CardType,
+		CardName:        body.CardName,
+		BusinessAccount: isBusiness(acct),
 	})
 	if err != nil {
 		handleGRPCError(c, err)

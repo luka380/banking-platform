@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"gorm.io/gorm"
+
 	kafkaprod "github.com/exbanka/card-service/internal/kafka"
 	"github.com/exbanka/card-service/internal/model"
 	"github.com/exbanka/card-service/internal/repository"
@@ -69,13 +71,11 @@ func (s *CardRequestService) ApproveRequest(ctx context.Context, id, employeeID 
 	}
 
 	// Create the actual card using the existing CardService
-	card, _, err := s.cardSvc.CreateCard(ctx, req.AccountNumber, req.ClientID, "client", req.CardBrand)
+	card, _, err := s.cardSvc.createCard(req.AccountNumber, req.ClientID, "client", req.CardBrand, req.BusinessAccount, func(tx *gorm.DB) error {
+		return s.decide(tx, id, "approved", "", employeeID)
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create card: %w", err)
-	}
-
-	if err := s.repo.UpdateStatus(id, "approved", "", employeeID); err != nil {
-		return nil, err
 	}
 
 	_ = s.producer.PublishCardRequestApproved(ctx, kafkamsg.CardRequestApprovedMessage{
@@ -88,6 +88,15 @@ func (s *CardRequestService) ApproveRequest(ctx context.Context, id, employeeID 
 	return card, nil
 }
 
+// decide ends a request. Of two decisions at the same moment, the first one counts.
+func (s *CardRequestService) decide(tx *gorm.DB, id uint64, status, reason string, employeeID uint64) error {
+	first, err := s.repo.Decide(tx, id, status, reason, employeeID)
+	if err == nil && !first {
+		err = fmt.Errorf("card request %d: %w", id, ErrCardRequestAlreadyDecided)
+	}
+	return err
+}
+
 func (s *CardRequestService) RejectRequest(ctx context.Context, id, employeeID uint64, reason string) error {
 	req, err := s.repo.GetByID(id)
 	if err != nil {
@@ -96,7 +105,7 @@ func (s *CardRequestService) RejectRequest(ctx context.Context, id, employeeID u
 	if req.Status != "pending" {
 		return fmt.Errorf("RejectRequest(id=%d): request is already %s: %w", id, req.Status, ErrCardRequestAlreadyDecided)
 	}
-	if err := s.repo.UpdateStatus(id, "rejected", reason, employeeID); err != nil {
+	if err := s.decide(nil, id, "rejected", reason, employeeID); err != nil {
 		return err
 	}
 	_ = s.producer.PublishCardRequestRejected(ctx, kafkamsg.CardRequestRejectedMessage{

@@ -114,10 +114,12 @@ func (h *AccountHandler) CreateAccount(c *gin.Context) {
 			return
 		}
 		cardResp, cardErr := h.cardClient.CreateCard(c.Request.Context(), &cardpb.CreateCardRequest{
-			AccountNumber: resp.AccountNumber,
-			OwnerId:       req.OwnerID,
-			OwnerType:     "client",
-			CardBrand:     brand,
+			AccountId:       resp.Id,
+			AccountNumber:   resp.AccountNumber,
+			OwnerId:         req.OwnerID,
+			OwnerType:       "client",
+			BusinessAccount: isBusiness(resp),
+			CardBrand:       brand,
 		})
 		if cardErr != nil {
 			log.Printf("warn: account created but card creation failed: %v", cardErr)

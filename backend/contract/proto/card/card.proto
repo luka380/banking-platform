@@ -71,6 +71,8 @@ message CreateCardRequest {
   string card_brand = 4;
   // The id of the account. An authorized person gets a card only for their own one.
   uint64 account_id = 5;
+  // On a business account everybody, the owner too, has at most one card.
+  bool business_account = 6;
 }
 
 message GetCardRequest { uint64 id = 1; }
@@ -198,6 +200,7 @@ message CreateCardRequestRequest {
   string card_brand = 3;
   string card_type = 4;
   string card_name = 5;
+  bool business_account = 6;
 }
 
 message CardRequestResponse {

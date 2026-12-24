@@ -149,7 +149,12 @@ func TestTokenRepository_PasswordResetTokenCRUD(t *testing.T) {
 	assert.Equal(t, accountID, got.AccountID)
 	assert.False(t, got.Used)
 
-	require.NoError(t, tr.MarkPasswordResetUsed("prt-1"))
+	first, err := tr.UsePasswordReset("prt-1")
+	require.NoError(t, err)
+	require.True(t, first)
+	first, err = tr.UsePasswordReset("prt-1")
+	require.NoError(t, err)
+	require.False(t, first, "a reset link works once")
 	_, err = tr.GetPasswordResetToken("prt-1")
 	assert.Error(t, err, "used token should not be returned")
 }

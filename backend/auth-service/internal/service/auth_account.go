@@ -241,12 +241,14 @@ func (s *AccountService) ResetPassword(ctx context.Context, tokenStr, newPasswor
 		return err
 	}
 
+	// The link works once, also for two requests at the same moment.
+	if first, err := s.tokenRepo.UsePasswordReset(tokenStr); err != nil {
+		return fmt.Errorf("failed to use the reset link: %w", err)
+	} else if !first {
+		return fmt.Errorf("ResetPassword: used at the same moment: %w", ErrInvalidToken)
+	}
 	if err := s.accountRepo.SetPassword(prt.AccountID, string(hash)); err != nil {
 		return fmt.Errorf("failed to set password: %w", err)
-	}
-
-	if err := s.tokenRepo.MarkPasswordResetUsed(tokenStr); err != nil {
-		log.Printf("warn: failed to mark password reset token used (token may be replayable): %v", err)
 	}
 
 	// Resolve the user ID from the account

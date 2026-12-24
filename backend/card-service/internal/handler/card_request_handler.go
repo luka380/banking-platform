@@ -24,11 +24,12 @@ func NewCardRequestGRPCHandler(cardRequestSvc *service.CardRequestService) *Card
 
 func (h *CardRequestGRPCHandler) CreateCardRequest(ctx context.Context, req *pb.CreateCardRequestRequest) (*pb.CardRequestResponse, error) {
 	cardReq := &model.CardRequest{
-		ClientID:      req.ClientId,
-		AccountNumber: req.AccountNumber,
-		CardBrand:     req.CardBrand,
-		CardType:      req.CardType,
-		CardName:      req.CardName,
+		ClientID:        req.ClientId,
+		AccountNumber:   req.AccountNumber,
+		CardBrand:       req.CardBrand,
+		CardType:        req.CardType,
+		CardName:        req.CardName,
+		BusinessAccount: req.BusinessAccount,
 	}
 	if err := h.cardRequestSvc.CreateRequest(ctx, cardReq); err != nil {
 		return nil, err

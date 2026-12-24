@@ -60,7 +60,7 @@ func TestCardBlocks_OnlyATemporaryOneEnds(t *testing.T) {
 			producer := stubProducer()
 			t.Cleanup(func() { _ = producer.Close() })
 			svc := &CardService{cardRepo: cards, blockRepo: blocks, db: db, producer: producer, numbers: testVault}
-			card, _, err := svc.CreateCard(ctx, "265000000000000111", 7, "client", "visa")
+			card, _, err := svc.CreateCard(ctx, "265000000000000111", 7, "client", "visa", false)
 			require.NoError(t, err)
 			for i, step := range tc.steps {
 				err := step(svc, card.ID)

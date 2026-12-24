@@ -17,7 +17,7 @@ import (
 
 type stubCardService struct {
 	authorizedFor            uint64 // the account of every authorized person; 0 accepts all
-	createCardFn             func(ctx context.Context, accountNumber string, ownerID uint64, ownerType, cardBrand string) (*model.Card, string, error)
+	createCardFn             func(ctx context.Context, accountNumber string, ownerID uint64, ownerType, cardBrand string, business bool) (*model.Card, string, error)
 	getCardFn                func(id uint64) (*model.Card, error)
 	listCardsByAccountFn     func(accountNumber string) ([]model.Card, error)
 	listCardsByClientFn      func(clientID uint64) ([]model.Card, error)
@@ -41,8 +41,8 @@ func (s *stubCardService) CheckAuthorizedPerson(_, accountID uint64) error {
 	return nil
 }
 
-func (s *stubCardService) CreateCard(ctx context.Context, accountNumber string, ownerID uint64, ownerType, cardBrand string) (*model.Card, string, error) {
-	return s.createCardFn(ctx, accountNumber, ownerID, ownerType, cardBrand)
+func (s *stubCardService) CreateCard(ctx context.Context, accountNumber string, ownerID uint64, ownerType, cardBrand string, business bool) (*model.Card, string, error) {
+	return s.createCardFn(ctx, accountNumber, ownerID, ownerType, cardBrand, business)
 }
 func (s *stubCardService) GetCard(id uint64) (*model.Card, error) {
 	if s.getCardFn != nil {

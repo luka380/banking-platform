@@ -1,9 +1,9 @@
 package service
 
 import (
+	"crypto/rand"
 	"fmt"
-	"math/rand"
-	"time"
+	"math/big"
 )
 
 // Card number lengths per brand (total digits including check digit)
@@ -30,14 +30,12 @@ const (
 )
 
 func GenerateCardNumber(brand string) string {
-	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
-
 	var prefix string
 	switch brand {
 	case "mastercard":
-		prefix = fmt.Sprintf("%d", mastercardPrefixMin+rng.Intn(mastercardPrefixMax-mastercardPrefixMin+1))
+		prefix = fmt.Sprintf("%d", mastercardPrefixMin+randomInt(mastercardPrefixMax-mastercardPrefixMin+1))
 	case "amex":
-		prefix = amexPrefixes[rng.Intn(len(amexPrefixes))]
+		prefix = amexPrefixes[randomInt(len(amexPrefixes))]
 	default:
 		prefix = brandPrefixes[brand]
 		if prefix == "" {
@@ -52,7 +50,7 @@ func GenerateCardNumber(brand string) string {
 
 	// Fill remaining digits (leaving last for check digit)
 	remaining := totalLength - 1 - len(prefix)
-	middle := fmt.Sprintf("%0*d", remaining, rng.Int63n(int64(pow10(remaining))))
+	middle := fmt.Sprintf("%0*d", remaining, randomInt(pow10(remaining)))
 	partial := prefix + middle
 	// Compute Luhn check digit
 	check := luhnCheckDigit(partial)
@@ -100,8 +98,16 @@ func MaskCardNumber(full string) string {
 }
 
 func GenerateCVV() string {
-	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
-	return fmt.Sprintf("%03d", rng.Intn(1000))
+	return fmt.Sprintf("%03d", randomInt(1000))
+}
+
+// randomInt returns a number from 0 to max-1 that nobody can guess.
+func randomInt(max int) int {
+	n, err := rand.Int(rand.Reader, big.NewInt(int64(max)))
+	if err != nil {
+		panic("no random numbers: " + err.Error()) // never happens on the systems we run on
+	}
+	return int(n.Int64())
 }
 
 func pow10(n int) int {

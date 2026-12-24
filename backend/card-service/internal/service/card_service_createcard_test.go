@@ -55,7 +55,7 @@ func TestCreateCard_Success(t *testing.T) {
 	db := newCardTestDB(t)
 	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 
-	card, cvv, err := svc.CreateCard(context.Background(), "265000000000000111", 7, "client", "visa")
+	card, cvv, err := svc.CreateCard(context.Background(), "265000000000000111", 7, "client", "visa", false)
 	require.NoError(t, err)
 	require.NotNil(t, card)
 
@@ -91,7 +91,7 @@ func TestCreateCard_InvalidBrand(t *testing.T) {
 	db := newCardTestDB(t)
 	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 
-	_, _, err := svc.CreateCard(context.Background(), "265000000000000111", 1, "client", "discover")
+	_, _, err := svc.CreateCard(context.Background(), "265000000000000111", 1, "client", "discover", false)
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrInvalidCard)
 	assert.Contains(t, err.Error(), "card brand must be one of")
@@ -101,7 +101,7 @@ func TestCreateCard_InvalidOwnerType(t *testing.T) {
 	db := newCardTestDB(t)
 	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 
-	_, _, err := svc.CreateCard(context.Background(), "265000000000000111", 1, "robot", "visa")
+	_, _, err := svc.CreateCard(context.Background(), "265000000000000111", 1, "robot", "visa", false)
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrInvalidCard)
 	assert.Contains(t, err.Error(), "owner type must be one of")
@@ -117,11 +117,11 @@ func TestCreateCard_PersonalAccount_ThirdRejected(t *testing.T) {
 	acct := "265000000000000222"
 
 	for i := 0; i < 2; i++ {
-		_, _, err := svc.CreateCard(context.Background(), acct, 1, "client", "visa")
+		_, _, err := svc.CreateCard(context.Background(), acct, 1, "client", "visa", false)
 		require.NoError(t, err, "first two cards must succeed")
 	}
 
-	_, _, err := svc.CreateCard(context.Background(), acct, 1, "client", "visa")
+	_, _, err := svc.CreateCard(context.Background(), acct, 1, "client", "visa", false)
 	require.Error(t, err, "third card on a personal account must be rejected")
 	assert.ErrorIs(t, err, ErrCardLimitReached)
 
@@ -148,7 +148,7 @@ func TestCreateCard_DeactivatedDoesNotCountTowardLimit(t *testing.T) {
 	})
 
 	// Only one active card exists, so a new one is permitted.
-	_, _, err := svc.CreateCard(context.Background(), acct, 1, "client", "mastercard")
+	_, _, err := svc.CreateCard(context.Background(), acct, 1, "client", "mastercard", false)
 	require.NoError(t, err, "deactivated cards must not consume the per-account slot")
 }
 
@@ -161,15 +161,15 @@ func TestCreateCard_AuthorizedPerson_SecondRejected(t *testing.T) {
 	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 	acct := "265000000000000444"
 
-	_, _, err := svc.CreateCard(context.Background(), acct, 50, "authorized_person", "visa")
+	_, _, err := svc.CreateCard(context.Background(), acct, 50, "authorized_person", "visa", false)
 	require.NoError(t, err, "first card for the person must succeed")
 
-	_, _, err = svc.CreateCard(context.Background(), acct, 50, "authorized_person", "visa")
+	_, _, err = svc.CreateCard(context.Background(), acct, 50, "authorized_person", "visa", false)
 	require.Error(t, err, "second card for the same person on a business account must be rejected")
 	assert.ErrorIs(t, err, ErrCardLimitReached)
 
 	// A different person on the same account is allowed their own card.
-	_, _, err = svc.CreateCard(context.Background(), acct, 51, "authorized_person", "visa")
+	_, _, err = svc.CreateCard(context.Background(), acct, 51, "authorized_person", "visa", false)
 	require.NoError(t, err, "a different authorized person may hold their own card")
 }
 
@@ -232,4 +232,41 @@ func TestCheckAuthorizedPerson(t *testing.T) {
 	require.NoError(t, svc.CheckAuthorizedPerson(person.ID, 5))
 	require.ErrorIs(t, svc.CheckAuthorizedPerson(person.ID, 6), ErrNotAuthorizedPerson)
 	require.ErrorIs(t, svc.CheckAuthorizedPerson(person.ID+1, 5), ErrNotAuthorizedPerson)
+}
+
+// A client and an authorized person can have the same number, and the cards of the authorized
+// persons do not use up the ones of the owner.
+func TestCreateCard_CountsByKindOfOwner(t *testing.T) {
+	db := newCardTestDB(t)
+	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
+	create := func(owner uint64, kind string) error {
+		_, _, err := svc.CreateCard(context.Background(), "265000000000000555", owner, kind, "visa", true)
+		return err
+	}
+	require.NoError(t, create(5, "client"))
+	require.NoError(t, create(5, "authorized_person"), "person 5 is not client 5")
+	require.NoError(t, create(6, "authorized_person"))
+	require.ErrorIs(t, create(5, "client"), ErrCardLimitReached, "one card per person on a business account")
+	require.ErrorIs(t, create(5, "authorized_person"), ErrCardLimitReached)
+}
+
+// Two supervisors approve a request at the same moment.
+func TestApproveRequest_OneCard(t *testing.T) {
+	db := newRequestTestDB(t)
+	cards := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
+	svc := NewCardRequestService(repository.NewCardRequestRepository(db), cards, stubProducer())
+	req := seedRequest(t, db, model.CardRequest{Status: "pending"})
+	errs := make(chan error, 2)
+	for range cap(errs) {
+		go func() { _, err := svc.ApproveRequest(context.Background(), req.ID, 1); errs <- err }()
+	}
+	one, two := <-errs, <-errs
+	if one != nil {
+		one, two = two, one
+	}
+	require.NoError(t, one)
+	require.ErrorIs(t, two, ErrCardRequestAlreadyDecided)
+	issued, err := cards.ListCardsByAccount(req.AccountNumber)
+	require.NoError(t, err)
+	assert.Len(t, issued, 1)
 }

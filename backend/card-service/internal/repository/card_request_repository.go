@@ -58,11 +58,13 @@ func (r *CardRequestRepository) ListByClient(clientID uint64, page, pageSize int
 	return requests, total, nil
 }
 
-func (r *CardRequestRepository) UpdateStatus(id uint64, status, reason string, approvedBy uint64) error {
-	updates := map[string]interface{}{
-		"status":      status,
-		"reason":      reason,
-		"approved_by": approvedBy,
+// Decide sets the final status of a pending request, in tx when that is given. It is false when
+// the request was decided before.
+func (r *CardRequestRepository) Decide(tx *gorm.DB, id uint64, status, reason string, decidedBy uint64) (bool, error) {
+	if tx == nil {
+		tx = r.db
 	}
-	return r.db.Model(&model.CardRequest{}).Where("id = ?", id).Updates(updates).Error
+	res := tx.Model(&model.CardRequest{}).Where("id = ? AND status = ?", id, "pending").
+		Updates(map[string]any{"status": status, "reason": reason, "approved_by": decidedBy})
+	return res.RowsAffected == 1, res.Error
 }

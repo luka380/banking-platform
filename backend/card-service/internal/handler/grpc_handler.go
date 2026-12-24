@@ -90,7 +90,7 @@ func (h *CardGRPCHandler) CreateCard(ctx context.Context, req *pb.CreateCardRequ
 			return nil, err
 		}
 	}
-	card, cvv, err := h.cardService.CreateCard(ctx, req.AccountNumber, req.OwnerId, req.OwnerType, req.CardBrand)
+	card, cvv, err := h.cardService.CreateCard(ctx, req.AccountNumber, req.OwnerId, req.OwnerType, req.CardBrand, req.BusinessAccount)
 	if err != nil {
 		return nil, err
 	}

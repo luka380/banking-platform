@@ -141,7 +141,7 @@ func TestCardRequestRepository_CRUD(t *testing.T) {
 	if list, total, err := r.ListByClient(1, 1, 10); err != nil || total != 1 || len(list) != 1 {
 		t.Fatalf("by client: %v %d %d", err, total, len(list))
 	}
-	if err := r.UpdateStatus(req.ID, "approved", "ok", 7); err != nil {
+	if first, err := r.Decide(nil, req.ID, "approved", "ok", 7); err != nil || !first {
 		t.Fatalf("update: %v", err)
 	}
 	got, _ := r.GetByID(req.ID)

@@ -81,7 +81,7 @@ func TestSentinel_Passthrough_CardHandler(t *testing.T) {
 
 func TestCreateCard_Success_PublishesEvents(t *testing.T) {
 	cardSvc := &stubCardService{
-		createCardFn: func(_ context.Context, _ string, _ uint64, _, _ string) (*model.Card, string, error) {
+		createCardFn: func(_ context.Context, _ string, _ uint64, _, _ string, _ bool) (*model.Card, string, error) {
 			return sampleCard(), "999", nil
 		},
 	}
@@ -104,7 +104,7 @@ func TestCreateCard_Success_PublishesEvents(t *testing.T) {
 func TestCreateCard_EmitsCardCreatedNotification(t *testing.T) {
 	want := sampleCard()
 	cardSvc := &stubCardService{
-		createCardFn: func(_ context.Context, _ string, _ uint64, _, _ string) (*model.Card, string, error) {
+		createCardFn: func(_ context.Context, _ string, _ uint64, _, _ string, _ bool) (*model.Card, string, error) {
 			return want, "999", nil
 		},
 	}
@@ -138,7 +138,7 @@ func TestCreateCard_AuthorizedPersonOfAnotherAccount(t *testing.T) {
 
 func TestCreateCard_AuthorizedPerson_NoNotification(t *testing.T) {
 	cardSvc := &stubCardService{
-		createCardFn: func(_ context.Context, _ string, _ uint64, _, _ string) (*model.Card, string, error) {
+		createCardFn: func(_ context.Context, _ string, _ uint64, _, _ string, _ bool) (*model.Card, string, error) {
 			c := sampleCard()
 			c.OwnerType = "authorized_person"
 			return c, "999", nil
@@ -160,7 +160,7 @@ func TestCreateCard_AuthorizedPerson_NoNotification(t *testing.T) {
 
 func TestCreateCard_ServiceError_MapsToInvalidArgument(t *testing.T) {
 	cardSvc := &stubCardService{
-		createCardFn: func(_ context.Context, _ string, _ uint64, _, _ string) (*model.Card, string, error) {
+		createCardFn: func(_ context.Context, _ string, _ uint64, _, _ string, _ bool) (*model.Card, string, error) {
 			return nil, "", service.ErrInvalidCard
 		},
 	}
@@ -174,7 +174,7 @@ func TestCreateCard_ServiceError_MapsToInvalidArgument(t *testing.T) {
 
 func TestCreateCard_AtMostCardsError_MapsToFailedPrecondition(t *testing.T) {
 	cardSvc := &stubCardService{
-		createCardFn: func(_ context.Context, _ string, _ uint64, _, _ string) (*model.Card, string, error) {
+		createCardFn: func(_ context.Context, _ string, _ uint64, _, _ string, _ bool) (*model.Card, string, error) {
 			return nil, "", service.ErrCardLimitReached
 		},
 	}

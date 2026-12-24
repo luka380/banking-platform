@@ -416,9 +416,11 @@ type CreateCardRequest struct {
 	OwnerType     string                 `protobuf:"bytes,3,opt,name=owner_type,json=ownerType,proto3" json:"owner_type,omitempty"`
 	CardBrand     string                 `protobuf:"bytes,4,opt,name=card_brand,json=cardBrand,proto3" json:"card_brand,omitempty"`
 	// The id of the account. An authorized person gets a card only for their own one.
-	AccountId     uint64 `protobuf:"varint,5,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AccountId uint64 `protobuf:"varint,5,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// On a business account everybody, the owner too, has at most one card.
+	BusinessAccount bool `protobuf:"varint,6,opt,name=business_account,json=businessAccount,proto3" json:"business_account,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *CreateCardRequest) Reset() {
@@ -484,6 +486,13 @@ func (x *CreateCardRequest) GetAccountId() uint64 {
 		return x.AccountId
 	}
 	return 0
+}
+
+func (x *CreateCardRequest) GetBusinessAccount() bool {
+	if x != nil {
+		return x.BusinessAccount
+	}
+	return false
 }
 
 type GetCardRequest struct {
@@ -1779,14 +1788,15 @@ func (x *UseCardResponse) GetSuccess() bool {
 }
 
 type CreateCardRequestRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ClientId      uint64                 `protobuf:"varint,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
-	AccountNumber string                 `protobuf:"bytes,2,opt,name=account_number,json=accountNumber,proto3" json:"account_number,omitempty"`
-	CardBrand     string                 `protobuf:"bytes,3,opt,name=card_brand,json=cardBrand,proto3" json:"card_brand,omitempty"`
-	CardType      string                 `protobuf:"bytes,4,opt,name=card_type,json=cardType,proto3" json:"card_type,omitempty"`
-	CardName      string                 `protobuf:"bytes,5,opt,name=card_name,json=cardName,proto3" json:"card_name,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	ClientId        uint64                 `protobuf:"varint,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	AccountNumber   string                 `protobuf:"bytes,2,opt,name=account_number,json=accountNumber,proto3" json:"account_number,omitempty"`
+	CardBrand       string                 `protobuf:"bytes,3,opt,name=card_brand,json=cardBrand,proto3" json:"card_brand,omitempty"`
+	CardType        string                 `protobuf:"bytes,4,opt,name=card_type,json=cardType,proto3" json:"card_type,omitempty"`
+	CardName        string                 `protobuf:"bytes,5,opt,name=card_name,json=cardName,proto3" json:"card_name,omitempty"`
+	BusinessAccount bool                   `protobuf:"varint,6,opt,name=business_account,json=businessAccount,proto3" json:"business_account,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *CreateCardRequestRequest) Reset() {
@@ -1852,6 +1862,13 @@ func (x *CreateCardRequestRequest) GetCardName() string {
 		return x.CardName
 	}
 	return ""
+}
+
+func (x *CreateCardRequestRequest) GetBusinessAccount() bool {
+	if x != nil {
+		return x.BusinessAccount
+	}
+	return false
 }
 
 type CardRequestResponse struct {
@@ -2399,7 +2416,7 @@ const file_card_card_proto_rawDesc = "" +
 	"\aentries\x18\x01 \x03(\v2\x14.card.ChangelogEntryR\aentries\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\"\xb2\x01\n" +
+	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\"\xdd\x01\n" +
 	"\x11CreateCardRequest\x12%\n" +
 	"\x0eaccount_number\x18\x01 \x01(\tR\raccountNumber\x12\x19\n" +
 	"\bowner_id\x18\x02 \x01(\x04R\aownerId\x12\x1d\n" +
@@ -2408,7 +2425,8 @@ const file_card_card_proto_rawDesc = "" +
 	"\n" +
 	"card_brand\x18\x04 \x01(\tR\tcardBrand\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x05 \x01(\x04R\taccountId\" \n" +
+	"account_id\x18\x05 \x01(\x04R\taccountId\x12)\n" +
+	"\x10business_account\x18\x06 \x01(\bR\x0fbusinessAccount\" \n" +
 	"\x0eGetCardRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\"B\n" +
 	"\x19ListCardsByAccountRequest\x12%\n" +
@@ -2516,14 +2534,15 @@ const file_card_card_proto_rawDesc = "" +
 	"\x0eUseCardRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\"+\n" +
 	"\x0fUseCardResponse\x12\x18\n" +
-	"\asuccess\x18\x01 \x01(\bR\asuccess\"\xb7\x01\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess\"\xe2\x01\n" +
 	"\x18CreateCardRequestRequest\x12\x1b\n" +
 	"\tclient_id\x18\x01 \x01(\x04R\bclientId\x12%\n" +
 	"\x0eaccount_number\x18\x02 \x01(\tR\raccountNumber\x12\x1d\n" +
 	"\n" +
 	"card_brand\x18\x03 \x01(\tR\tcardBrand\x12\x1b\n" +
 	"\tcard_type\x18\x04 \x01(\tR\bcardType\x12\x1b\n" +
-	"\tcard_name\x18\x05 \x01(\tR\bcardName\"\xd1\x02\n" +
+	"\tcard_name\x18\x05 \x01(\tR\bcardName\x12)\n" +
+	"\x10business_account\x18\x06 \x01(\bR\x0fbusinessAccount\"\xd1\x02\n" +
 	"\x13CardRequestResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1b\n" +
 	"\tclient_id\x18\x02 \x01(\x04R\bclientId\x12%\n" +
