@@ -28,7 +28,7 @@ const mockCard: Card = {
   expires_at: '2028-04-06T10:00:00Z',
   account_number: '265-0000000010-00',
   cvv: '123',
-  limit: 5000,
+  limit: '5000',
   status: 'ACTIVE',
   owner_name: 'Ana Anić',
 }

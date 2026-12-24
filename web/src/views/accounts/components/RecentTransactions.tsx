@@ -7,20 +7,16 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { StatusBadge } from '@/components/shared/StatusBadge'
-import { formatCurrency, formatDate } from '@/lib/utils/format'
+import { formatDate } from '@/lib/utils/format'
+import { formatPaymentAmount, paymentStatusLabel } from '@/lib/utils/payment'
 import type { Payment } from '@/types/payment'
-
-const STATUS_LABELS: Record<string, string> = {
-  COMPLETED: 'Completed',
-  PENDING: 'Processing',
-  FAILED: 'Rejected',
-}
 
 interface RecentTransactionsProps {
   transactions: Payment[]
+  ownAccountNumbers: string[]
 }
 
-export function RecentTransactions({ transactions }: RecentTransactionsProps) {
+export function RecentTransactions({ transactions, ownAccountNumbers }: RecentTransactionsProps) {
   if (transactions.length === 0) {
     return <p className="text-sm text-muted-foreground py-4">No transactions.</p>
   }
@@ -41,10 +37,10 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
             <TableCell className="text-sm">{formatDate(tx.timestamp)}</TableCell>
             <TableCell className="text-sm">{tx.recipient_name}</TableCell>
             <TableCell className="text-sm text-right">
-              {formatCurrency(tx.initial_amount, tx.currency_code ?? 'RSD')}
+              {formatPaymentAmount(tx, ownAccountNumbers)}
             </TableCell>
             <TableCell>
-              <StatusBadge status={tx.status}>{STATUS_LABELS[tx.status] ?? tx.status}</StatusBadge>
+              <StatusBadge status={tx.status}>{paymentStatusLabel(tx.status)}</StatusBadge>
             </TableCell>
           </TableRow>
         ))}

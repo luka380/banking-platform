@@ -2,15 +2,9 @@ import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { createTransferSchema } from '@/lib/utils/validation'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from '@/components/ui/select'
+import { AccountSelect } from '@/components/shared/AccountSelect'
+import { AmountInput } from '@/components/shared/AmountInput'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { Account } from '@/types/account'
 import type { z } from 'zod'
@@ -32,8 +26,6 @@ export function CreateTransferForm({ accounts, onSubmit }: CreateTransferFormPro
     resolver: zodResolver(createTransferSchema),
   })
 
-  const toAccounts = accounts
-
   return (
     <Card>
       <CardHeader>
@@ -47,23 +39,13 @@ export function CreateTransferForm({ accounts, onSubmit }: CreateTransferFormPro
               name="from_account_number"
               control={control}
               render={({ field }) => (
-                <Select
-                  onValueChange={(val) => {
-                    field.onChange(val)
-                  }}
+                <AccountSelect
+                  id="from_account_number"
+                  label="Source Account"
+                  accounts={accounts}
                   value={field.value}
-                >
-                  <SelectTrigger aria-label="Source Account" className="min-w-[16rem]">
-                    <SelectValue placeholder="Select account" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {accounts.map((acc) => (
-                      <SelectItem key={acc.account_number} value={acc.account_number}>
-                        {acc.account_name} — {acc.available_balance} {acc.currency_code}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  onChange={field.onChange}
+                />
               )}
             />
             {errors.from_account_number && (
@@ -77,18 +59,13 @@ export function CreateTransferForm({ accounts, onSubmit }: CreateTransferFormPro
               name="to_account_number"
               control={control}
               render={({ field }) => (
-                <Select onValueChange={field.onChange} value={field.value}>
-                  <SelectTrigger aria-label="Destination Account" className="min-w-[16rem]">
-                    <SelectValue placeholder="Select account" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {toAccounts.map((acc) => (
-                      <SelectItem key={acc.account_number} value={acc.account_number}>
-                        {acc.account_name} — {acc.available_balance} {acc.currency_code}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <AccountSelect
+                  id="to_account_number"
+                  label="Destination Account"
+                  accounts={accounts}
+                  value={field.value}
+                  onChange={field.onChange}
+                />
               )}
             />
             {errors.to_account_number && (
@@ -98,12 +75,7 @@ export function CreateTransferForm({ accounts, onSubmit }: CreateTransferFormPro
 
           <div>
             <Label htmlFor="amount">Amount</Label>
-            <Input
-              id="amount"
-              type="number"
-              {...register('amount', { valueAsNumber: true })}
-              aria-label="Amount"
-            />
+            <AmountInput id="amount" {...register('amount')} />
             {errors.amount && <p className="text-sm text-destructive">{errors.amount.message}</p>}
           </div>
 

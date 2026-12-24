@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api/axios'
+import { toJsonNumber } from '@/lib/api/amount'
 import type {
   Loan,
   LoanListResponse,
@@ -29,13 +30,7 @@ function normalizeLoanRequest(raw: LoanRequest): LoanRequest {
   }
 }
 
-function normalizeLoan(
-  raw: Loan & {
-    repayment_period?: number
-    nominal_interest_rate?: number
-    effective_interest_rate?: number
-  }
-): Loan {
+function normalizeLoan(raw: Loan & { repayment_period?: number }): Loan {
   return {
     ...raw,
     period: raw.period ?? raw.repayment_period,
@@ -58,7 +53,11 @@ export async function getLoan(id: number): Promise<Loan> {
 }
 
 export async function createLoanRequest(payload: CreateLoanRequest): Promise<LoanRequest> {
-  const response = await apiClient.post<LoanRequest>('/me/loan-requests', payload)
+  const response = await apiClient.post<LoanRequest>('/me/loan-requests', {
+    ...payload,
+    amount: toJsonNumber(payload.amount),
+    monthly_salary: payload.monthly_salary && toJsonNumber(payload.monthly_salary),
+  })
   return response.data
 }
 

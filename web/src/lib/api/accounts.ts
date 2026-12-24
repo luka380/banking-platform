@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api/axios'
+import { toJsonNumber } from '@/lib/api/amount'
 import type {
   Account,
   AccountListResponse,
@@ -26,7 +27,10 @@ export async function getClientAccount(id: number): Promise<Account> {
 }
 
 export async function createAccount(payload: CreateAccountRequest): Promise<Account> {
-  const response = await apiClient.post<Account>('/accounts', payload)
+  const response = await apiClient.post<Account>('/accounts', {
+    ...payload,
+    initial_balance: payload.initial_balance && toJsonNumber(payload.initial_balance),
+  })
   return response.data
 }
 
@@ -34,7 +38,7 @@ export async function updateAccountName(
   id: number,
   payload: UpdateAccountNameRequest
 ): Promise<Account> {
-  const response = await apiClient.put<Account>(`/accounts/${id}/name`, payload)
+  const response = await apiClient.put<Account>(`/me/accounts/${id}/name`, payload)
   return response.data
 }
 
@@ -42,7 +46,7 @@ export async function updateAccountLimits(
   id: number,
   payload: UpdateAccountLimitsRequest
 ): Promise<Account> {
-  const response = await apiClient.put<Account>(`/accounts/${id}/limits`, payload)
+  const response = await apiClient.put<Account>(`/me/accounts/${id}/limits`, payload)
   return response.data
 }
 

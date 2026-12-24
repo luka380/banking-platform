@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf'
-import { formatCurrency, formatDate, formatAccountNumber } from '@/lib/utils/format'
+import { formatCurrency, formatDateTime, formatAccountNumber } from '@/lib/utils/format'
+import { paymentStatusLabel } from '@/lib/utils/payment'
 import type { Payment } from '@/types/payment'
 
 export function generateReceiptPdf(payment: Payment): void {
@@ -18,8 +19,8 @@ export function generateReceiptPdf(payment: Payment): void {
     ['Recipient:', payment.recipient_name],
     ['Amount:', formatCurrency(payment.initial_amount, payment.currency_code ?? 'RSD')],
     ['Payment Code:', payment.payment_code],
-    ['Status:', payment.status],
-    ['Date:', formatDate(payment.timestamp)],
+    ['Status:', paymentStatusLabel(payment.status)],
+    ['Date:', formatDateTime(payment.timestamp)],
   ]
 
   for (const [label, value] of lines) {

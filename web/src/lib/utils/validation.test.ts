@@ -15,7 +15,7 @@ const validLoanData = {
   loan_type: 'CASH' as const,
   interest_type: 'FIXED' as const,
   account_number: '265-0000000000001-00',
-  amount: 100000,
+  amount: '100000',
   currency_code: 'RSD',
   repayment_period: 24,
 }
@@ -36,7 +36,7 @@ describe('createLoanRequestSchema', () => {
       loan_type: 'CASH',
       interest_type: 'FIXED',
       account_number: '265-0000000042-10',
-      amount: 10_000_001,
+      amount: '10000000.01',
       currency_code: 'RSD',
       repayment_period: 12,
     })
@@ -49,7 +49,7 @@ describe('createLoanRequestSchema', () => {
       loan_type: 'CASH',
       interest_type: 'FIXED',
       account_number: '265-0000000042-10',
-      amount: 10_000_000,
+      amount: '10000000',
       currency_code: 'RSD',
       repayment_period: 12,
     })

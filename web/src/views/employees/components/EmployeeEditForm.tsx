@@ -1,4 +1,4 @@
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Input } from '@/components/ui/input'
@@ -36,7 +36,7 @@ export function EmployeeEditForm({
     register,
     handleSubmit,
     setValue,
-    watch,
+    control,
     formState: { errors },
   } = useForm<EditFormData>({
     resolver: zodResolver(updateEmployeeSchema),
@@ -53,10 +53,10 @@ export function EmployeeEditForm({
     },
   })
 
-  const role = watch('role')
-  const active = watch('active')
-  const phone = watch('phone') ?? ''
-  const gender = watch('gender')
+  const role = useWatch({ control, name: 'role' })
+  const active = useWatch({ control, name: 'active' })
+  const phone = useWatch({ control, name: 'phone' }) ?? ''
+  const gender = useWatch({ control, name: 'gender' })
 
   const handleEditSubmit = (data: EditFormData) => {
     onSubmit({ ...data, jmbg: data.jmbg || undefined })

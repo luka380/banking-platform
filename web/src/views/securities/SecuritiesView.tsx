@@ -10,6 +10,7 @@ import { useAddToWatchlistItems, useWatchlistMembership, useWatchlists } from '@
 import { useAppSelector } from '@/hooks/useAppSelector'
 import { selectUserType } from '@/store/selectors/authSelectors'
 import { notifySuccess } from '@/lib/errors'
+import { amountFilter } from '@/lib/utils/validation'
 import type { FilterFieldDef, FilterValues } from '@/types/filters'
 import type { Stock, FuturesContract, ForexPair } from '@/types/security'
 import type { CreatePriceAlertPayload } from '@/types/priceAlert'
@@ -32,15 +33,15 @@ const PAGE_SIZE = 10
 const STOCK_FILTER_FIELDS: FilterFieldDef[] = [
   { key: 'search', label: 'Search', type: 'text' },
   { key: 'exchange_acronym', label: 'Exchange', type: 'text' },
-  { key: 'min_price', label: 'Min Price', type: 'number' },
-  { key: 'max_price', label: 'Max Price', type: 'number' },
+  { key: 'min_price', label: 'Min Price', type: 'amount' },
+  { key: 'max_price', label: 'Max Price', type: 'amount' },
 ]
 
 const FUTURES_FILTER_FIELDS: FilterFieldDef[] = [
   { key: 'search', label: 'Search', type: 'text' },
   { key: 'exchange_acronym', label: 'Exchange', type: 'text' },
-  { key: 'min_price', label: 'Min Price', type: 'number' },
-  { key: 'max_price', label: 'Max Price', type: 'number' },
+  { key: 'min_price', label: 'Min Price', type: 'amount' },
+  { key: 'max_price', label: 'Max Price', type: 'amount' },
   { key: 'settlement_date_from', label: 'Settle From', type: 'date' },
   { key: 'settlement_date_to', label: 'Settle To', type: 'date' },
 ]
@@ -63,8 +64,8 @@ export function SecuritiesView() {
     page_size: PAGE_SIZE,
     search: (stockFilters.search as string) || undefined,
     exchange_acronym: (stockFilters.exchange_acronym as string) || undefined,
-    min_price: (stockFilters.min_price as string) || undefined,
-    max_price: (stockFilters.max_price as string) || undefined,
+    min_price: amountFilter(stockFilters.min_price),
+    max_price: amountFilter(stockFilters.max_price),
   }
   const { data: stockData, isLoading: stockLoading } = useStocks(stockApiFilters)
 
@@ -75,8 +76,8 @@ export function SecuritiesView() {
     page_size: PAGE_SIZE,
     search: (futuresFilters.search as string) || undefined,
     exchange_acronym: (futuresFilters.exchange_acronym as string) || undefined,
-    min_price: (futuresFilters.min_price as string) || undefined,
-    max_price: (futuresFilters.max_price as string) || undefined,
+    min_price: amountFilter(futuresFilters.min_price),
+    max_price: amountFilter(futuresFilters.max_price),
     settlement_date_from: (futuresFilters.settlement_date_from as string) || undefined,
     settlement_date_to: (futuresFilters.settlement_date_to as string) || undefined,
   }

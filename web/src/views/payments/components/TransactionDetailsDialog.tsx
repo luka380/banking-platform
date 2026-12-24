@@ -1,24 +1,21 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { formatCurrency, formatDate, formatAccountNumber } from '@/lib/utils/format'
+import { StatusBadge } from '@/components/shared/StatusBadge'
+import { formatCurrency, formatDateTime, formatAccountNumber } from '@/lib/utils/format'
+import { formatPaymentAmount, isReceived, paymentStatusLabel } from '@/lib/utils/payment'
 import { generateReceiptPdf } from '@/lib/utils/receipt-pdf'
 import type { Payment } from '@/types/payment'
 
-const STATUS_LABELS: Record<string, string> = {
-  COMPLETED: 'Completed',
-  PENDING: 'Processing',
-  FAILED: 'Rejected',
-}
-
 interface TransactionDetailsDialogProps {
   payment: Payment | null
+  ownAccountNumbers: string[]
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
 export function TransactionDetailsDialog({
   payment,
+  ownAccountNumbers,
   open,
   onOpenChange,
 }: TransactionDetailsDialogProps) {
@@ -31,7 +28,7 @@ export function TransactionDetailsDialog({
           <DialogTitle>Transaction Details</DialogTitle>
         </DialogHeader>
         <div className="space-y-2 text-sm">
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 [&>*:nth-child(even)]:min-w-0 [&>*:nth-child(even)]:break-words">
             <span className="text-muted-foreground">Transaction ID</span>
             <span>{payment.id}</span>
             <span className="text-muted-foreground">From Account</span>
@@ -41,18 +38,17 @@ export function TransactionDetailsDialog({
             <span className="text-muted-foreground">Recipient</span>
             <span>{payment.recipient_name}</span>
             <span className="text-muted-foreground">Amount</span>
-            <span>{formatCurrency(payment.initial_amount, payment.currency_code ?? 'RSD')}</span>
-            {payment.received_amount && payment.recipient_currency !== payment.currency_code && (
-              <>
-                <span className="text-muted-foreground">Recipient gets</span>
-                <span>
-                  {formatCurrency(
-                    Number(payment.received_amount),
-                    payment.recipient_currency ?? 'RSD'
-                  )}
-                </span>
-              </>
-            )}
+            <span>{formatPaymentAmount(payment, ownAccountNumbers)}</span>
+            {!isReceived(payment, ownAccountNumbers) &&
+              payment.received_amount &&
+              payment.recipient_currency !== payment.currency_code && (
+                <>
+                  <span className="text-muted-foreground">Recipient gets</span>
+                  <span>
+                    {formatCurrency(payment.received_amount, payment.recipient_currency ?? 'RSD')}
+                  </span>
+                </>
+              )}
             <span className="text-muted-foreground">Payment Code</span>
             <span>{payment.payment_code}</span>
             {payment.reference_number && (
@@ -69,7 +65,9 @@ export function TransactionDetailsDialog({
             )}
             <span className="text-muted-foreground">Status</span>
             <span>
-              <Badge>{STATUS_LABELS[payment.status] ?? payment.status}</Badge>
+              <StatusBadge status={payment.status}>
+                {paymentStatusLabel(payment.status)}
+              </StatusBadge>
             </span>
             {payment.failure_reason && (
               <>
@@ -78,7 +76,7 @@ export function TransactionDetailsDialog({
               </>
             )}
             <span className="text-muted-foreground">Date</span>
-            <span>{formatDate(payment.timestamp)}</span>
+            <span>{formatDateTime(payment.timestamp)}</span>
           </div>
         </div>
         <div className="flex justify-end pt-4">

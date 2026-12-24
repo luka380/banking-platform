@@ -14,8 +14,8 @@ describe('ExchangeRatesView', () => {
         {
           from_currency: 'EUR',
           to_currency: 'RSD',
-          buy_rate: 116.5,
-          sell_rate: 117.8,
+          buy_rate: '116.5',
+          sell_rate: '117.8',
           updated_at: '2026-03-13T08:00:00Z',
         },
       ],

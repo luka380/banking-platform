@@ -10,7 +10,7 @@ describe('AccountDetailsView', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     jest.mocked(useAccountsHook.useClientAccount).mockReturnValue({
-      data: createMockAccount({ reserved_balance: 1500 }),
+      data: createMockAccount({ reserved_balance: '1500' }),
       isLoading: false,
     } as any)
     jest.mocked(useAccountsHook.useUpdateAccountName).mockReturnValue({

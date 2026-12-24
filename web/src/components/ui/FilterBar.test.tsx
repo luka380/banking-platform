@@ -25,7 +25,7 @@ jest.mock('@/components/ui/MultiselectDropdown', () => ({
 
 const TEXT_FIELD: FilterFieldDef = { key: 'name', label: 'Ime', type: 'text' }
 const DATE_FIELD: FilterFieldDef = { key: 'date_from', label: 'Od datuma', type: 'date' }
-const NUMBER_FIELD: FilterFieldDef = { key: 'amount', label: 'Iznos', type: 'number' }
+const NUMBER_FIELD: FilterFieldDef = { key: 'amount', label: 'Iznos', type: 'amount' }
 const MULTI_FIELD: FilterFieldDef = {
   key: 'status',
   label: 'Status',
@@ -44,9 +44,9 @@ describe('FilterBar', () => {
     expect(screen.getByPlaceholderText('Od datuma')).toHaveAttribute('type', 'date')
   })
 
-  it('renders number input for number field', () => {
+  it('keeps an amount as text, with a number keyboard on phones', () => {
     renderWithProviders(<FilterBar fields={[NUMBER_FIELD]} values={{}} onChange={jest.fn()} />)
-    expect(screen.getByPlaceholderText('Iznos')).toHaveAttribute('type', 'number')
+    expect(screen.getByPlaceholderText('Iznos')).toHaveAttribute('inputmode', 'decimal')
   })
 
   it('renders MultiselectDropdown for multiselect field', () => {

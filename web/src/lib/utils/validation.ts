@@ -1,5 +1,9 @@
 import { z } from 'zod'
 import { EMPLOYEE_ROLES } from '@/lib/utils/constants'
+import { compareDecimals } from '@/lib/utils/decimal'
+
+/** A field that must be chosen or filled in; without it the form shows `message`. */
+const required = (message: string) => z.string({ error: message }).trim().min(1, message)
 
 export const passwordSchema = z
   .string()
@@ -29,9 +33,7 @@ const isAtLeast16YearsAgo = (date: Date): boolean => {
   return date.getTime() <= cutoff.getTime()
 }
 
-export const dateOfBirthStringSchema = z
-  .string()
-  .min(1, 'Date of birth is required')
+export const dateOfBirthStringSchema = required('Date of birth is required')
   .refine((val) => !Number.isNaN(new Date(val).getTime()), {
     message: 'Date of birth is invalid',
   })
@@ -53,7 +55,7 @@ export const dateOfBirthTimestampSchema = z
 
 export const loginSchema = z.object({
   email: emailSchema,
-  password: z.string().min(1, 'Password is required'),
+  password: required('Password is required'),
 })
 
 export const passwordResetSchema = z
@@ -79,20 +81,17 @@ export const activationSchema = z
   })
 
 export const createEmployeeSchema = z.object({
-  first_name: z
-    .string()
-    .min(1, 'First name is required')
-    .max(20, 'First name must be at most 20 characters'),
-  last_name: z
-    .string()
-    .min(1, 'Last name is required')
-    .max(20, 'Last name must be at most 20 characters'),
+  first_name: required('First name is required').max(
+    20,
+    'First name must be at most 20 characters'
+  ),
+  last_name: required('Last name is required').max(20, 'Last name must be at most 20 characters'),
   date_of_birth: dateOfBirthTimestampSchema,
   gender: z.string().optional(),
   email: emailSchema,
   phone: phoneSchema.optional().or(z.literal('')),
   address: z.string().optional(),
-  username: z.string().min(1, 'Username is required'),
+  username: required('Username is required'),
   position: z.string().optional(),
   department: z.string().optional(),
   role: z.enum(EMPLOYEE_ROLES, { message: 'Role is required' }),
@@ -105,36 +104,71 @@ export const createEmployeeSchema = z.object({
 
 // --- Banking Schemas ---
 
+const AMOUNT_PATTERN = /^\d+(\.\d{1,2})?$/
+const AMOUNT_FORMAT = 'Enter a number with at most two decimals, such as 1000.50'
+
+export const isAmount = (value: string): boolean => AMOUNT_PATTERN.test(value)
+
+/** An amount stays the text that the user typed: money is never a floating point number. */
+export const amountSchema = z
+  .string({ error: 'Enter an amount' })
+  .trim()
+  .min(1, 'Enter an amount')
+  .refine((value) => value === '' || isAmount(value), AMOUNT_FORMAT)
+
+export const positiveAmountSchema = amountSchema.refine(
+  (value) => !isAmount(value) || compareDecimals(value, '0') > 0,
+  'Amount must be greater than 0'
+)
+
+/** An amount typed in a filter; while it is not a complete number, there is no filter. */
+export function amountFilter(value: string | string[] | undefined): string | undefined {
+  return typeof value === 'string' && isAmount(value) ? value : undefined
+}
+
+const optionalAmountSchema = z
+  .string()
+  .trim()
+  .refine((value) => value === '' || isAmount(value), AMOUNT_FORMAT)
+  .optional()
+
+/** The message that belongs next to an amount field, or null when the amount is fine. */
+export function amountError(
+  value: string,
+  schema: z.ZodType = positiveAmountSchema
+): string | null {
+  const result = schema.safeParse(value)
+  return result.success ? null : result.error.issues[0].message
+}
+
 const LOAN_TYPES_ENUM = ['CASH', 'HOUSING', 'AUTO', 'REFINANCING', 'STUDENT'] as const
 const ACCOUNT_KIND_ENUM = ['current', 'foreign'] as const
 const ACCOUNT_CATEGORY_ENUM = ['personal', 'business'] as const
 
 export const companySchema = z.object({
-  name: z.string().min(1, 'Company name is required'),
+  name: required('Company name is required'),
   registration_number: z.string().regex(/^\d{8}$/, 'Must be exactly 8 digits'),
   tax_number: z.string().regex(/^\d{9}$/, 'Must be exactly 9 digits'),
   activity_code: z.string().regex(/^\d{2}\.\d{1,2}$/, 'Format: XX.XX'),
-  address: z.string().min(1, 'Address is required'),
+  address: required('Address is required'),
 })
 
 export const createAccountSchema = z.object({
   owner_id: z.number().min(1, 'Owner is required'),
   account_kind: z.enum(ACCOUNT_KIND_ENUM),
-  account_type: z.string().min(1, 'Account type is required'),
+  account_type: required('Account type is required'),
   account_category: z.enum(ACCOUNT_CATEGORY_ENUM).optional(),
-  currency_code: z.string().min(1, 'Currency is required'),
-  initial_balance: z.number().min(0, 'Balance cannot be negative').optional(),
+  currency_code: required('Currency is required'),
+  initial_balance: optionalAmountSchema,
   create_card: z.boolean().optional(),
   card_brand: z.enum(['visa', 'mastercard', 'dinacard'] as const).optional(),
-  daily_limit: z.number().min(0).optional(),
-  monthly_limit: z.number().min(0).optional(),
 })
 
 export const createTransferSchema = z
   .object({
-    from_account_number: z.string().min(1, 'From account is required'),
-    to_account_number: z.string().min(1, 'To account is required'),
-    amount: z.number().positive('Amount must be greater than 0'),
+    from_account_number: required('From account is required'),
+    to_account_number: required('To account is required'),
+    amount: positiveAmountSchema,
   })
   .refine((data) => data.from_account_number !== data.to_account_number, {
     message: 'Source and destination must be different',
@@ -142,20 +176,20 @@ export const createTransferSchema = z
   })
 
 export const createPaymentSchema = z.object({
-  from_account_number: z.string().min(1, 'From account is required'),
-  to_account_number: z.string().min(1, 'To account is required'),
-  recipient_name: z.string().min(1, 'Receiver name is required'),
-  amount: z.number().positive('Amount must be greater than 0'),
-  payment_code: z.string().min(1, 'Payment code is required'),
+  from_account_number: required('From account is required'),
+  to_account_number: required('To account is required'),
+  recipient_name: required('Receiver name is required'),
+  amount: positiveAmountSchema,
+  payment_code: required('Payment code is required'),
   reference_number: z.string().optional(),
   payment_purpose: z.string().optional(),
 })
 
 export const createInternalTransferSchema = z
   .object({
-    from_account_number: z.string().min(1, 'From account is required'),
-    to_account_number: z.string().min(1, 'To account is required'),
-    amount: z.number().positive('Amount must be greater than 0'),
+    from_account_number: required('From account is required'),
+    to_account_number: required('To account is required'),
+    amount: positiveAmountSchema,
     payment_purpose: z.string().optional(),
   })
   .refine((data) => data.from_account_number !== data.to_account_number, {
@@ -168,32 +202,27 @@ export const createLoanRequestSchema = z.object({
   interest_type: z.enum(['FIXED', 'VARIABLE'] as const, {
     message: 'Please select an interest rate type',
   }),
-  account_number: z.string().min(1, 'Please select an account'),
-  amount: z
-    .number({ error: 'Please enter an amount' })
-    .positive('Amount must be positive')
-    .max(10_000_000, 'Amount cannot exceed 10,000,000'),
-  currency_code: z.string().min(1, 'Please select a currency'),
+  account_number: required('Please select an account'),
+  amount: positiveAmountSchema.refine(
+    (value) => !isAmount(value) || compareDecimals(value, '10000000') <= 0,
+    'Amount cannot exceed 10,000,000'
+  ),
+  currency_code: required('Please select a currency'),
   purpose: z.string().optional(),
-  monthly_salary: z.number().positive('Salary must be positive').optional(),
+  monthly_salary: optionalAmountSchema,
   employment_status: z.string().optional(),
-  employment_period: z.number().int().min(0).optional(),
+  employment_period: z
+    .number({ error: 'Enter a whole number of years' })
+    .int('Enter a whole number of years')
+    .min(0, 'Enter a whole number of years')
+    .optional(),
   repayment_period: z.number({ error: 'Please select a repayment period' }).int().positive(),
   phone: phoneSchema.optional().or(z.literal('')),
 })
 
 export const paymentRecipientSchema = z.object({
-  recipient_name: z.string().min(1, 'Name is required'),
-  account_number: z.string().min(1, 'Account number is required'),
-})
-
-export const updateAccountLimitsSchema = z.object({
-  daily_limit: z.number().min(0, 'Daily limit cannot be negative').optional(),
-  monthly_limit: z.number().min(0, 'Monthly limit cannot be negative').optional(),
-})
-
-export const updateAccountNameSchema = z.object({
-  new_name: z.string().min(1, 'Account name is required'),
+  recipient_name: required('Name is required'),
+  account_number: required('Account number is required'),
 })
 
 export const updateClientSchema = z.object({
@@ -206,8 +235,8 @@ export const updateClientSchema = z.object({
 })
 
 export const authorizedPersonSchema = z.object({
-  first_name: z.string().min(1, 'First name is required'),
-  last_name: z.string().min(1, 'Last name is required'),
+  first_name: required('First name is required'),
+  last_name: required('Last name is required'),
   date_of_birth: dateOfBirthStringSchema,
   gender: z.string().optional(),
   email: emailSchema,
@@ -218,9 +247,7 @@ export const authorizedPersonSchema = z.object({
 // --- End Banking Schemas ---
 
 export const updateEmployeeSchema = z.object({
-  last_name: z
-    .string()
-    .min(1, 'Last name is required')
+  last_name: required('Last name is required')
     .max(20, 'Last name must be at most 20 characters')
     .optional(),
   gender: z.string().optional(),
@@ -238,14 +265,11 @@ export const updateEmployeeSchema = z.object({
 })
 
 export const createClientSchema = z.object({
-  first_name: z
-    .string()
-    .min(1, 'First name is required')
-    .max(20, 'First name must be at most 20 characters'),
-  last_name: z
-    .string()
-    .min(1, 'Last name is required')
-    .max(20, 'Last name must be at most 20 characters'),
+  first_name: required('First name is required').max(
+    20,
+    'First name must be at most 20 characters'
+  ),
+  last_name: required('Last name is required').max(20, 'Last name must be at most 20 characters'),
   date_of_birth: dateOfBirthStringSchema,
   email: emailSchema,
   gender: z.string().optional(),

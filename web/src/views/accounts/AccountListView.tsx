@@ -22,9 +22,7 @@ export function AccountListView() {
   const navigate = useNavigate()
   const { data: accountsData, isLoading } = useClientAccounts()
   const accounts = accountsData?.accounts ?? []
-  const [sortBy, setSortBy] = useState<'date' | 'type'>('date')
-
-  const effectiveAccount = accounts[0] ?? null
+  const [sortBy, setSortBy] = useState<'date' | 'status'>('date')
 
   const { data: paymentsData } = usePayments({ page_size: 5 })
 
@@ -62,34 +60,31 @@ export function AccountListView() {
         {accounts.length === 0 && <EmptyState title="You have no active accounts." />}
       </div>
 
-      {effectiveAccount && (
+      {accounts.length > 0 && (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-base">
-              Recent Transactions — {effectiveAccount.account_name}
-            </CardTitle>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate(`/accounts/${effectiveAccount.id}`)}
-            >
-              Account Details
+            <CardTitle className="text-base">Recent Transactions</CardTitle>
+            <Button variant="outline" size="sm" onClick={() => navigate('/payments/history')}>
+              All Payments
             </Button>
           </CardHeader>
           <CardContent>
             <div className="flex items-center gap-2 mb-2">
               <Label>Sort by:</Label>
-              <Select value={sortBy} onValueChange={(v) => setSortBy(v as 'date' | 'type')}>
-                <SelectTrigger className="w-40">
+              <Select value={sortBy} onValueChange={(v) => setSortBy(v as 'date' | 'status')}>
+                <SelectTrigger className="w-40" aria-label="Sort by">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="date">Date</SelectItem>
-                  <SelectItem value="type">Transaction Type</SelectItem>
+                  <SelectItem value="status">Status</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-            <RecentTransactions transactions={sortedTransactions} />
+            <RecentTransactions
+              transactions={sortedTransactions}
+              ownAccountNumbers={accounts.map((a) => a.account_number)}
+            />
           </CardContent>
         </Card>
       )}

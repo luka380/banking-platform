@@ -6,19 +6,15 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { AccountSelect } from '@/components/shared/AccountSelect'
+import { AmountInput } from '@/components/shared/AmountInput'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import type { Fund, InvestPayload } from '@/types/fund'
 import type { Account } from '@/types/account'
+import { compareDecimals, isDecimal } from '@/lib/utils/decimal'
 import { formatCurrency } from '@/lib/utils/format'
+import { amountError } from '@/lib/utils/validation'
 
 interface Props {
   open: boolean
@@ -30,9 +26,6 @@ interface Props {
   /** When true, the page is mounted by an employee acting on behalf of the bank. */
   asBank?: boolean
 }
-
-const DECIMAL_RE = /^\d+(\.\d{1,2})?$/
-const MIN_CONTRIBUTION_RSD = 100
 
 export function InvestInFundDialog({
   open,
@@ -47,24 +40,30 @@ export function InvestInFundDialog({
   const [amount, setAmount] = useState('')
 
   const account = accounts.find((a) => a.id === accountId)
-  const currency = account?.currency_code ?? 'RSD'
+  const currency = account?.currency_code
+  // The minimum is in dinars. The bank converts a payment from another account and checks it.
+  const minimum = isDecimal(fund.minimum_contribution_rsd) ? fund.minimum_contribution_rsd : '0'
+  const hasMinimum = compareDecimals(minimum, '0') > 0
 
-  const decimalOk = DECIMAL_RE.test(amount)
-  const fundMin = Number(fund.minimum_contribution_rsd)
-  const effectiveMin = currency === 'RSD' ? Math.max(fundMin, MIN_CONTRIBUTION_RSD) : null
-  const aboveMinimum = effectiveMin === null || !decimalOk || Number(amount) >= effectiveMin
-
-  const withinBalance =
-    !decimalOk || account === undefined || Number(amount) <= account.available_balance
-
-  const isValid = accountId !== undefined && decimalOk && aboveMinimum && withinBalance
+  const amountProblem = (): string | null => {
+    const problem = amountError(amount)
+    if (problem || !account) return problem
+    if (currency === 'RSD' && compareDecimals(amount, minimum) < 0) {
+      return `Minimum contribution is ${formatCurrency(minimum, 'RSD')}.`
+    }
+    return compareDecimals(amount, account.available_balance) > 0
+      ? `Insufficient balance. Available: ${formatCurrency(account.available_balance, account.currency_code)}.`
+      : null
+  }
+  const problem = amount === '' ? null : amountProblem()
+  const isValid = account !== undefined && amount !== '' && !problem
 
   const handleSubmit = () => {
     if (!isValid || !account) return
     const payload: InvestPayload = {
       source_account_id: account.id,
       amount,
-      currency,
+      currency: account.currency_code,
     }
     if (asBank) payload.on_behalf_of_type = 'bank'
     onSubmit(payload)
@@ -77,61 +76,32 @@ export function InvestInFundDialog({
           <DialogTitle>Invest in {fund.name}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
-          <p className="text-sm text-muted-foreground">
-            Minimum:{' '}
-            <strong>
-              {currency === 'RSD' ? effectiveMin : (fund.minimum_contribution_rsd ?? '—')}{' '}
-              {currency === 'RSD' ? 'RSD' : currency}
-            </strong>
-          </p>
+          {hasMinimum && (
+            <p className="text-sm text-muted-foreground">
+              Minimum: <strong>{formatCurrency(minimum, 'RSD')}</strong>
+              {currency && currency !== 'RSD' && ` or the same value in ${currency}`}
+            </p>
+          )}
           <div>
             <Label htmlFor="invest-account">Source account</Label>
-            <Select
-              value={accountId?.toString() ?? ''}
-              onValueChange={(v) => v && setAccountId(Number(v))}
-            >
-              <SelectTrigger className="w-full" id="invest-account" aria-label="Source account">
-                <SelectValue placeholder="Select account">
-                  {account ? (
-                    <span className="block min-w-0 truncate">
-                      {account.account_number} — {account.account_name} ({account.currency_code})
-                    </span>
-                  ) : null}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {accounts.map((a) => (
-                  <SelectItem key={a.id} value={a.id.toString()}>
-                    {a.account_number} — {a.account_name} ({a.currency_code})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <AccountSelect
+              id="invest-account"
+              label="Source account"
+              accounts={accounts}
+              valueKey="id"
+              value={accountId?.toString()}
+              onChange={(id) => setAccountId(Number(id))}
+            />
           </div>
           <div>
-            <Label htmlFor="invest-amount">Amount ({currency})</Label>
-            <Input
+            <Label htmlFor="invest-amount">Amount{currency && ` (${currency})`}</Label>
+            <AmountInput
               id="invest-amount"
-              inputMode="decimal"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder="0.00"
-              aria-invalid={amount.length > 0 && (!decimalOk || !withinBalance)}
+              aria-invalid={problem !== null}
             />
-            {amount.length > 0 && !decimalOk && (
-              <p className="text-xs text-destructive mt-1">Use a decimal value (e.g. 1000.00).</p>
-            )}
-            {decimalOk && !aboveMinimum && (
-              <p className="text-xs text-destructive mt-1">
-                Minimum contribution is {effectiveMin} RSD.
-              </p>
-            )}
-            {decimalOk && aboveMinimum && !withinBalance && (
-              <p className="text-xs text-destructive mt-1">
-                Insufficient balance. Available:{' '}
-                {formatCurrency(account.available_balance, currency)}.
-              </p>
-            )}
+            {problem && <p className="text-xs text-destructive mt-1">{problem}</p>}
           </div>
         </div>
         <DialogFooter>

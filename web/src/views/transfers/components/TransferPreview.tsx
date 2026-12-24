@@ -1,17 +1,18 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { formatAccountNumber, formatCurrency } from '@/lib/utils/format'
+import { formatAccountNumber, formatCurrency, formatPrice } from '@/lib/utils/format'
 
 interface TransferPreviewProps {
   clientName: string
   fromAccount: string
   toAccount: string
-  amount: number
+  amount: string
   fromCurrency: string
   toCurrency: string
-  rate: number
-  commission: number
-  finalAmount: number
+  /** The bank's answer; missing while it is still on its way. */
+  rate: string | undefined
+  commission: string | undefined
+  finalAmount: string | undefined
   onConfirm: () => void
   onBack: () => void
   submitting: boolean
@@ -50,7 +51,7 @@ export function TransferPreview({
         <DetailRow label="From Account" value={formatAccountNumber(fromAccount)} />
         <DetailRow label="To Account" value={formatAccountNumber(toAccount)} />
         <DetailRow label="Amount" value={formatCurrency(amount, fromCurrency)} />
-        <DetailRow label="Rate" value={String(rate)} />
+        <DetailRow label="Rate" value={formatPrice(rate)} />
         <DetailRow label="Commission" value={formatCurrency(commission, fromCurrency)} />
         <DetailRow label="Final Amount" value={formatCurrency(finalAmount, toCurrency)} />
 

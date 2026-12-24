@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Input } from '@/components/ui/input'
+import { AmountInput } from '@/components/shared/AmountInput'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import {
@@ -11,20 +11,20 @@ import {
 } from '@/components/ui/select'
 import { useConvertCurrency } from '@/hooks/useExchange'
 import { SUPPORTED_CURRENCIES } from '@/lib/constants/banking'
+import { amountError } from '@/lib/utils/validation'
 import { formatCurrency } from '@/lib/utils/format'
 
 export function ExchangeCalculator() {
-  const [amount, setAmount] = useState(0)
+  const [amount, setAmount] = useState('')
   const [fromCurrency, setFromCurrency] = useState('RSD')
   const [toCurrency, setToCurrency] = useState('EUR')
-  const [triggered, setTriggered] = useState(false)
   const convert = useConvertCurrency()
 
+  const isSameCurrency = fromCurrency === toCurrency
+  const invalidAmount = amount === '' ? null : amountError(amount)
+
   const handleConvert = () => {
-    if (amount > 0) {
-      convert.mutate({ from_currency: fromCurrency, to_currency: toCurrency, amount })
-      setTriggered(true)
-    }
+    convert.mutate({ from_currency: fromCurrency, to_currency: toCurrency, amount })
   }
 
   return (
@@ -32,12 +32,8 @@ export function ExchangeCalculator() {
       <h3 className="font-semibold text-sm">Quick Conversion</h3>
       <div>
         <Label htmlFor="calc-amount">Amount</Label>
-        <Input
-          id="calc-amount"
-          type="number"
-          value={amount || ''}
-          onChange={(e) => setAmount(Number(e.target.value))}
-        />
+        <AmountInput id="calc-amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        {invalidAmount && <p className="text-sm text-destructive mt-1">{invalidAmount}</p>}
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div>
@@ -71,16 +67,19 @@ export function ExchangeCalculator() {
           </Select>
         </div>
       </div>
+      {isSameCurrency && (
+        <p className="text-sm text-destructive">Choose two different currencies.</p>
+      )}
       <Button
         onClick={handleConvert}
         className="w-full"
-        disabled={amount <= 0 || convert.isPending}
+        disabled={amount === '' || !!invalidAmount || isSameCurrency || convert.isPending}
       >
         {convert.isPending ? 'Calculating...' : 'Calculate'}
       </Button>
-      {triggered && convert.data && (
+      {convert.data && (
         <p className="text-lg font-bold text-center">
-          {formatCurrency(convert.data.to_amount, toCurrency)}
+          {formatCurrency(convert.data.converted_amount, convert.data.to_currency)}
         </p>
       )}
     </div>

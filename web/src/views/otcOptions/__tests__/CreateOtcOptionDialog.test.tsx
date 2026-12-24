@@ -20,9 +20,9 @@ const account: Account = {
   account_kind: 'current',
   account_type: 'standard',
   account_category: 'personal',
-  balance: 0,
-  available_balance: 0,
-  reserved_balance: 0,
+  balance: '0',
+  available_balance: '0',
+  reserved_balance: '0',
   status: 'ACTIVE',
   owner_id: 1,
 }

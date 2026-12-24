@@ -60,7 +60,7 @@ export function useUpdateAccountName(id: number) {
     mutationFn: (payload: UpdateAccountNameRequest) => updateAccountName(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['accounts'] })
-      queryClient.invalidateQueries({ queryKey: ['account', id] })
+      queryClient.invalidateQueries({ queryKey: ['account'] })
     },
   })
 }
@@ -71,8 +71,10 @@ export function useUpdateAccountLimits(id: number) {
     mutationFn: (payload: UpdateAccountLimitsRequest) => updateAccountLimits(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['accounts'] })
-      queryClient.invalidateQueries({ queryKey: ['account', id] })
+      queryClient.invalidateQueries({ queryKey: ['account'] })
     },
+    // The dialog shows the error itself.
+    onError: () => {},
   })
 }
 

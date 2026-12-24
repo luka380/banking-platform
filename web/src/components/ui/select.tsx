@@ -6,7 +6,28 @@ import { Select as SelectPrimitive } from "@base-ui/react/select"
 import { cn } from "@/lib/utils"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
-const Select = SelectPrimitive.Root
+type SelectItems = { value: unknown; label: React.ReactNode }[]
+
+function collectItems(children: React.ReactNode, items: SelectItems = []): SelectItems {
+  React.Children.forEach(children, (child) => {
+    if (!React.isValidElement<{ value?: unknown; children?: React.ReactNode }>(child)) return
+    if (child.type === SelectItem) {
+      items.push({ value: child.props.value, label: child.props.children })
+    } else {
+      collectItems(child.props.children, items)
+    }
+  })
+  return items
+}
+
+/** Passes the labels of the items on, so that a closed select shows "Savings", not "savings". */
+function Select<Value>({ children, ...props }: SelectPrimitive.Root.Props<Value>) {
+  return (
+    <SelectPrimitive.Root items={collectItems(children) as { value: Value; label: React.ReactNode }[]} {...props}>
+      {children}
+    </SelectPrimitive.Root>
+  )
+}
 
 function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (
@@ -122,7 +143,7 @@ function SelectItem({
       )}
       {...props}
     >
-      <SelectPrimitive.ItemText className="flex flex-1 shrink-0 gap-2 whitespace-nowrap">
+      <SelectPrimitive.ItemText className="flex min-w-0 flex-1 gap-2">
         {children}
       </SelectPrimitive.ItemText>
       <SelectPrimitive.ItemIndicator

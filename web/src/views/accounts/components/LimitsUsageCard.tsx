@@ -1,11 +1,12 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { compareDecimals, isDecimal } from '@/lib/utils/decimal'
 import { formatCurrency } from '@/lib/utils/format'
 
 interface LimitsUsageCardProps {
-  dailyLimit: number | undefined
-  monthlyLimit: number | undefined
-  dailySpending: number | undefined
-  monthlySpending: number | undefined
+  dailyLimit: string | undefined
+  monthlyLimit: string | undefined
+  dailySpending: string | undefined
+  monthlySpending: string | undefined
   currency: string
 }
 
@@ -22,11 +23,11 @@ function LimitRow({
   currency,
 }: {
   label: string
-  spent: number | undefined
-  limit: number | undefined
+  spent: string | undefined
+  limit: string | undefined
   currency: string
 }) {
-  if (!limit) {
+  if (!isDecimal(limit) || compareDecimals(limit, '0') === 0) {
     return (
       <div className="space-y-1">
         <span className="text-sm font-medium">{label}</span>
@@ -35,8 +36,9 @@ function LimitRow({
     )
   }
 
-  const spentAmount = spent ?? 0
-  const percentage = Math.min(Math.round((spentAmount / limit) * 100), 100)
+  const spentAmount = isDecimal(spent) ? spent : '0'
+  // Only the length of the bar, so rounding does not matter here.
+  const percentage = Math.min(Math.round((Number(spentAmount) / Number(limit)) * 100), 100)
 
   return (
     <div className="space-y-1">

@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api/axios'
+import { toJsonNumber } from '@/lib/api/amount'
 import type {
   Transfer,
   TransferListResponse,
@@ -7,8 +8,13 @@ import type {
   TransferPreviewResponse,
 } from '@/types/transfer'
 
+const toBody = (payload: CreateTransferRequest) => ({
+  ...payload,
+  amount: toJsonNumber(payload.amount),
+})
+
 export async function createTransfer(payload: CreateTransferRequest): Promise<Transfer> {
-  const response = await apiClient.post<Transfer>('/me/transfers', payload)
+  const response = await apiClient.post<Transfer>('/me/transfers', toBody(payload))
   return response.data
 }
 
@@ -22,7 +28,10 @@ export async function executeTransfer(id: number, challengeId: number): Promise<
 export async function getTransferPreview(
   payload: CreateTransferRequest
 ): Promise<TransferPreviewResponse> {
-  const response = await apiClient.post<TransferPreviewResponse>('/me/transfers/preview', payload)
+  const response = await apiClient.post<TransferPreviewResponse>(
+    '/me/transfers/preview',
+    toBody(payload)
+  )
   return response.data
 }
 

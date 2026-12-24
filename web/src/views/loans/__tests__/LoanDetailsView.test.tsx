@@ -14,7 +14,7 @@ describe('LoanDetailsView', () => {
       isLoading: false,
     } as any)
     jest.mocked(useLoansHook.useLoanInstallments).mockReturnValue({
-      data: [createMockInstallment({ id: 1, amount: 9755.5, status: 'PENDING' })],
+      data: [createMockInstallment({ id: 1, amount: '9755.5', status: 'PENDING' })],
       isLoading: false,
     } as any)
   })

@@ -1,23 +1,17 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit'
 import { createTransfer } from '@/lib/api/transfers'
+import { parseApiError, notifyError } from '@/lib/errors'
 import type { Transfer, CreateTransferRequest } from '@/types/transfer'
 
 export interface TransferFormData {
   from_account_number: string
   to_account_number: string
-  amount: number
-}
-
-export interface TransferPreviewData {
-  rate: number
-  commission: number
-  final_amount: number
+  amount: string
 }
 
 export interface TransferFlowState {
   step: 'form' | 'confirmation' | 'verification' | 'success'
   formData: TransferFormData | null
-  preview: TransferPreviewData | null
   submitting: boolean
   error: string | null
   result: Transfer | null
@@ -30,7 +24,6 @@ export interface TransferFlowState {
 const initialState: TransferFlowState = {
   step: 'form',
   formData: null,
-  preview: null,
   submitting: false,
   error: null,
   result: null,
@@ -46,8 +39,8 @@ export const submitTransfer = createAsyncThunk(
     try {
       return await createTransfer(payload)
     } catch (err: unknown) {
-      const error = err as { response?: { data?: { error?: { message?: string } } } }
-      return rejectWithValue(error.response?.data?.error?.message ?? 'Transfer failed')
+      notifyError(err)
+      return rejectWithValue(parseApiError(err).message)
     }
   }
 )
@@ -61,9 +54,6 @@ const transferSlice = createSlice({
     },
     setTransferFormData(state, action: PayloadAction<TransferFormData>) {
       state.formData = action.payload
-    },
-    setTransferPreview(state, action: PayloadAction<TransferPreviewData>) {
-      state.preview = action.payload
     },
     resetTransferFlow() {
       return initialState
@@ -101,7 +91,6 @@ const transferSlice = createSlice({
 export const {
   setTransferStep,
   setTransferFormData,
-  setTransferPreview,
   resetTransferFlow,
   setChallengeId,
   setCodeRequested,

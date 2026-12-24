@@ -1,5 +1,5 @@
 export interface CreateChallengeRequest {
-  source_service: 'transaction' | 'payment' | 'transfer'
+  source_service: 'transaction' | 'payment' | 'transfer' | 'account'
   source_id: number
   method?: 'code_pull'
 }

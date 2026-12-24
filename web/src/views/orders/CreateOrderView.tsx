@@ -55,7 +55,7 @@ export function CreateOrderView() {
   const createOrderOnBehalfFundMutation = useCreateOrderOnBehalfFund()
   const createOptionOrderMutation = useCreateOptionOrder()
   const createRecurringOrderMutation = useCreateRecurringOrder()
-  const { data: clientAccountsData } = useClientAccounts()
+  const { data: clientAccountsData } = useClientAccounts(!isEmployee)
   const { data: bankAccountsData } = useBankAccounts(isEmployee)
   const { data: clientSpecificData } = useAccountsByClient(selectedClient?.id ?? 0)
   const { data: fundsData } = useFunds({ active_only: true, page_size: 200 })
@@ -64,15 +64,14 @@ export function CreateOrderView() {
     isSell ? ticker : undefined
   )
 
-  const rawBankAccounts = bankAccountsData?.accounts
-  const bankAccounts = rawBankAccounts ?? []
+  const bankAccounts = useMemo(() => bankAccountsData?.accounts ?? [], [bankAccountsData])
 
   // When chargeMode === 'fund', surface only the bank-owned accounts that are
   // attached to active funds (one RSD account per fund). The dropdown labels
   // are augmented with the fund name so the user picks a fund, not a raw account.
   const { fundAccounts, fundIdByAccountId } = useMemo(() => {
     const funds = fundsData?.funds ?? []
-    const accountById = new Map((rawBankAccounts ?? []).map((a) => [a.id, a]))
+    const accountById = new Map(bankAccounts.map((a) => [a.id, a]))
     const list: Account[] = []
     const fundIds = new Map<number, number>()
     for (const fund of funds) {
@@ -82,7 +81,7 @@ export function CreateOrderView() {
       fundIds.set(acc.id, fund.id)
     }
     return { fundAccounts: list, fundIdByAccountId: fundIds }
-  }, [fundsData, rawBankAccounts])
+  }, [fundsData, bankAccounts])
 
   // Bank mode excludes accounts attached to investment funds — those are
   // reachable only through the dedicated Fund mode (and submit with

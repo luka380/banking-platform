@@ -38,7 +38,9 @@ export function TransferConfirmation({
         <ConfirmRow label="From Account" value={formData.from_account_number} />
         <ConfirmRow label="To Account" value={formData.to_account_number} />
         <ConfirmRow label="Amount" value={formatCurrency(formData.amount, currency)} />
-        {formData.description && <ConfirmRow label="Description" value={formData.description} />}
+        {formData.payment_purpose && (
+          <ConfirmRow label="Description" value={formData.payment_purpose} />
+        )}
         <div className="flex gap-3 pt-4">
           <Button variant="outline" className="flex-1" onClick={onBack}>
             Back

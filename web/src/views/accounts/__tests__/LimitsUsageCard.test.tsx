@@ -5,10 +5,10 @@ describe('LimitsUsageCard', () => {
   it('renders daily and monthly progress bars with amounts', () => {
     render(
       <LimitsUsageCard
-        dailyLimit={250000}
-        monthlyLimit={1000000}
-        dailySpending={150000}
-        monthlySpending={600000}
+        dailyLimit="250000"
+        monthlyLimit="1000000"
+        dailySpending="150000"
+        monthlySpending="600000"
         currency="RSD"
       />
     )
@@ -26,10 +26,10 @@ describe('LimitsUsageCard', () => {
   it('shows green color when usage is below 70%', () => {
     const { container } = render(
       <LimitsUsageCard
-        dailyLimit={100000}
-        monthlyLimit={500000}
-        dailySpending={50000}
-        monthlySpending={200000}
+        dailyLimit="100000"
+        monthlyLimit="500000"
+        dailySpending="50000"
+        monthlySpending="200000"
         currency="RSD"
       />
     )
@@ -42,10 +42,10 @@ describe('LimitsUsageCard', () => {
   it('shows yellow color when usage is between 70% and 90%', () => {
     const { container } = render(
       <LimitsUsageCard
-        dailyLimit={100000}
-        monthlyLimit={500000}
-        dailySpending={80000}
-        monthlySpending={400000}
+        dailyLimit="100000"
+        monthlyLimit="500000"
+        dailySpending="80000"
+        monthlySpending="400000"
         currency="RSD"
       />
     )
@@ -58,10 +58,10 @@ describe('LimitsUsageCard', () => {
   it('shows red color when usage is above 90%', () => {
     const { container } = render(
       <LimitsUsageCard
-        dailyLimit={100000}
-        monthlyLimit={500000}
-        dailySpending={95000}
-        monthlySpending={460000}
+        dailyLimit="100000"
+        monthlyLimit="500000"
+        dailySpending="95000"
+        monthlySpending="460000"
         currency="RSD"
       />
     )
@@ -88,10 +88,10 @@ describe('LimitsUsageCard', () => {
   it('handles zero limit gracefully', () => {
     render(
       <LimitsUsageCard
-        dailyLimit={0}
-        monthlyLimit={0}
-        dailySpending={0}
-        monthlySpending={0}
+        dailyLimit="0"
+        monthlyLimit="0"
+        dailySpending="0"
+        monthlySpending="0"
         currency="RSD"
       />
     )

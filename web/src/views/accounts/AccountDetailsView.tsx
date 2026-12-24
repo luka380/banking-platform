@@ -1,11 +1,6 @@
 import { useParams, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
-import {
-  useClientAccount,
-  useUpdateAccountName,
-  useUpdateAccountLimits,
-  useClientAccounts,
-} from '@/hooks/useAccounts'
+import { useClientAccount, useUpdateAccountName, useClientAccounts } from '@/hooks/useAccounts'
 import { AccountCard } from '@/views/accounts/components/AccountCard'
 import { RenameAccountDialog } from '@/views/accounts/components/RenameAccountDialog'
 import { ChangeLimitsDialog } from '@/views/accounts/components/ChangeLimitsDialog'
@@ -23,7 +18,6 @@ export function AccountDetailsView() {
   const accountId = Number(id)
   const { data: account, isLoading } = useClientAccount(accountId)
   const updateAccountName = useUpdateAccountName(accountId)
-  const updateAccountLimits = useUpdateAccountLimits(accountId)
   const { data: allAccountsData } = useClientAccounts()
   const existingNames = (allAccountsData?.accounts ?? [])
     .filter((a) => a.id !== accountId)
@@ -47,11 +41,7 @@ export function AccountDetailsView() {
   }
 
   const handleRename = (name: string) => {
-    updateAccountName.mutate({ new_name: name }, { onSuccess: () => setRenameOpen(false) })
-  }
-
-  const handleLimitsChange = (limits: { daily_limit: number; monthly_limit: number }) => {
-    updateAccountLimits.mutate(limits, { onSuccess: () => setLimitsOpen(false) })
+    updateAccountName.mutate({ name }, { onSuccess: () => setRenameOpen(false) })
   }
 
   return (
@@ -135,15 +125,7 @@ export function AccountDetailsView() {
         loading={updateAccountName.isPending}
       />
 
-      <ChangeLimitsDialog
-        open={limitsOpen}
-        onOpenChange={setLimitsOpen}
-        currentDailyLimit={account.daily_limit ?? 0}
-        currentMonthlyLimit={account.monthly_limit ?? 0}
-        currency={account.currency_code}
-        onSubmit={handleLimitsChange}
-        loading={updateAccountLimits.isPending}
-      />
+      {limitsOpen && <ChangeLimitsDialog account={account} onClose={() => setLimitsOpen(false)} />}
     </ViewShell>
   )
 }

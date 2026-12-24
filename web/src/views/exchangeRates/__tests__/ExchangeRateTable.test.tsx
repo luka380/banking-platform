@@ -6,15 +6,15 @@ const mockRates = [
   {
     from_currency: 'EUR',
     to_currency: 'RSD',
-    buy_rate: 116.5,
-    sell_rate: 117.8,
+    buy_rate: '116.5',
+    sell_rate: '117.8',
     updated_at: '2026-03-13T08:00:00Z',
   },
   {
     from_currency: 'USD',
     to_currency: 'RSD',
-    buy_rate: 106.2,
-    sell_rate: 107.5,
+    buy_rate: '106.2',
+    sell_rate: '107.5',
     updated_at: '2026-03-13T08:00:00Z',
   },
 ]
@@ -44,8 +44,8 @@ describe('ExchangeRateTable', () => {
       {
         from_currency: 'EUR',
         to_currency: 'RSD',
-        buy_rate: '116.50' as unknown as number,
-        sell_rate: '117.80' as unknown as number,
+        buy_rate: '116.50',
+        sell_rate: '117.80',
         updated_at: '2026-03-13T08:00:00Z',
       },
     ]

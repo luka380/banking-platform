@@ -4,7 +4,7 @@ export interface FilterOption {
 }
 
 export type FilterFieldDef =
-  | { key: string; label: string; type: 'text' | 'date' | 'number' }
+  | { key: string; label: string; type: 'text' | 'date' | 'amount' }
   | { key: string; label: string; type: 'multiselect'; options: FilterOption[] }
 
 export type FilterValues = Record<string, string | string[]>

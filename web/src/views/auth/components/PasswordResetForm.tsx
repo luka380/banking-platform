@@ -1,4 +1,4 @@
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from 'react-router-dom'
 import { z } from 'zod'
@@ -37,13 +37,13 @@ export function PasswordResetForm({
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     formState: { errors },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
   })
 
-  const passwordValue = watch('new_password') ?? ''
+  const passwordValue = useWatch({ control, name: 'new_password' }) ?? ''
 
   return (
     <AuthFormCard

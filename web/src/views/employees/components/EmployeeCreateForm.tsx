@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Input } from '@/components/ui/input'
@@ -62,7 +62,7 @@ export function EmployeeCreateForm({
     handleSubmit,
     setValue,
     setError,
-    watch,
+    control,
     formState: { errors },
   } = useForm<CreateFormData>({
     resolver: zodResolver(createFormSchema),
@@ -75,10 +75,10 @@ export function EmployeeCreateForm({
     }
   }, [externalEmailError, setError])
 
-  const role = watch('role')
-  const active = watch('active') ?? true
-  const phone = watch('phone') ?? ''
-  const gender = watch('gender')
+  const role = useWatch({ control, name: 'role' })
+  const active = useWatch({ control, name: 'active' }) ?? true
+  const phone = useWatch({ control, name: 'phone' }) ?? ''
+  const gender = useWatch({ control, name: 'gender' })
 
   const handleCreateSubmit = (data: CreateFormData) => {
     const timestamp = data.date_of_birth

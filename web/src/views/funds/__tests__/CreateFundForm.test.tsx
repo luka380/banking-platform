@@ -18,7 +18,7 @@ describe('CreateFundForm', () => {
       target: { value: 'abc' },
     })
     fireEvent.click(screen.getByRole('button', { name: /create fund/i }))
-    expect(screen.getByText(/decimal value/i)).toBeInTheDocument()
+    expect(screen.getByText(/at most two decimals/i)).toBeInTheDocument()
     expect(onSubmit).not.toHaveBeenCalled()
   })
 

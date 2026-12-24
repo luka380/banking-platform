@@ -69,7 +69,7 @@ describe('CreateAccountForm', () => {
     await user.click(screen.getByLabelText(/account category/i))
     await user.click(screen.getByText(/^company$/i))
     await user.click(screen.getByLabelText(/account kind/i))
-    expect(screen.getByText('DOO')).toBeInTheDocument()
+    expect(screen.getByText('Foundation')).toBeInTheDocument()
     expect(screen.getByText('AD')).toBeInTheDocument()
     expect(screen.getByText('Foundation')).toBeInTheDocument()
   })

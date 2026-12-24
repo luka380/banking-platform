@@ -68,24 +68,32 @@ describe('InvestInFundDialog', () => {
     setup()
     fireEvent.click(screen.getByRole('option', { name: /tekući rsd/i }))
     const trigger = screen.getByRole('combobox')
-    expect(trigger).toHaveTextContent('111000100000000011 — Tekući RSD (RSD)')
-    expect(trigger).toHaveClass('w-full')
-    const truncateSpan = trigger.querySelector('[data-testid="select-value"] span')
-    expect(truncateSpan).toHaveClass('truncate')
+    expect(trigger).toHaveTextContent('Tekući RSD · 111-0001000000000-11 (RSD)')
   })
 
-  it('shows validation error when RSD amount is below 100', () => {
-    const accounts = [createMockAccount({ currency_code: 'RSD', available_balance: 5000 })]
-    const fundWith0Min = { ...createMockFund(), minimum_contribution_rsd: '0' }
-    setup({ fund: fundWith0Min, accounts })
+  it('refuses an amount below the minimum of the fund', () => {
+    const accounts = [createMockAccount({ currency_code: 'RSD', available_balance: '5000' })]
+    setup({ fund: { ...createMockFund(), minimum_contribution_rsd: '1000.0000' }, accounts })
     fireEvent.click(screen.getByRole('option', { name: /tekući rsd/i }))
-    fireEvent.change(screen.getByLabelText(/amount/i), { target: { value: '50' } })
-    expect(screen.getByText(/minimum contribution/i)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/amount/i), { target: { value: '999.99' } })
+    expect(screen.getByText('Minimum contribution is 1,000.00 RSD.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^invest$/i })).toBeDisabled()
   })
 
+  it('keeps the minimum in dinars when an account in another currency is chosen', () => {
+    const accounts = [
+      createMockAccount({ account_name: 'Dollars', currency_code: 'USD', available_balance: '50' }),
+    ]
+    setup({ fund: { ...createMockFund(), minimum_contribution_rsd: '1000' }, accounts })
+    fireEvent.click(screen.getByRole('option', { name: /dollars/i }))
+    expect(screen.getByText('1,000.00 RSD')).toBeInTheDocument()
+    expect(screen.queryByText(/1,?000(\.00)? USD/)).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/amount/i), { target: { value: '20.50' } })
+    expect(screen.getByRole('button', { name: /^invest$/i })).toBeEnabled()
+  })
+
   it('shows error and disables Invest when amount exceeds available balance', () => {
-    const accounts = [createMockAccount({ id: 5, currency_code: 'RSD', available_balance: 500 })]
+    const accounts = [createMockAccount({ id: 5, currency_code: 'RSD', available_balance: '500' })]
     setup({ accounts })
     fireEvent.click(screen.getByRole('option', { name: /tekući rsd/i }))
     fireEvent.change(screen.getByLabelText(/amount/i), { target: { value: '9999' } })

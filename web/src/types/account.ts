@@ -19,17 +19,17 @@ export interface Account {
   account_kind: AccountKind
   account_type: AccountType
   account_category: AccountCategory
-  balance: number
-  available_balance: number
-  reserved_balance: number
+  balance: string
+  available_balance: string
+  reserved_balance: string
   status: AccountStatus
   owner_id: number
   owner_name?: string
   is_bank_account?: boolean
-  daily_limit?: number
-  monthly_limit?: number
-  daily_spending?: number
-  monthly_spending?: number
+  daily_limit?: string
+  monthly_limit?: string
+  daily_spending?: string
+  monthly_spending?: string
   company?: Company
   created_at?: string
 }
@@ -53,19 +53,21 @@ export interface CreateAccountRequest {
   account_type: string
   account_category?: AccountCategory
   currency_code: string
-  initial_balance?: number
+  initial_balance?: string
   create_card?: boolean
   card_brand?: 'visa' | 'mastercard' | 'dinacard'
 }
 
 export interface UpdateAccountNameRequest {
-  new_name: string
-  client_id?: number
+  name: string
 }
 
 export interface UpdateAccountLimitsRequest {
-  daily_limit?: number
-  monthly_limit?: number
+  daily_limit: string
+  monthly_limit: string
+  /** Empty when the change was approved on the phone. */
+  verification_code: string
+  challenge_id: number
 }
 
 export interface AccountActivityEntry {

@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api/axios'
+import { toJsonNumber } from '@/lib/api/amount'
 import type {
   Payment,
   PaymentListResponse,
@@ -9,20 +10,11 @@ import type {
   CreatePaymentRecipientRequest,
 } from '@/types/payment'
 
-// The app shows three states; the API has more, written in lower case.
-const API_STATUSES: Record<string, string> = {
-  COMPLETED: 'completed',
-  FAILED: 'failed,rejected,cancelled',
-  PENDING: 'pending_verification,processing',
-}
-
-function normalizePayment(raw: Payment): Payment {
-  const known = Object.entries(API_STATUSES).find(([, api]) => api.split(',').includes(raw.status))
-  return { ...raw, status: known ? known[0] : raw.status }
-}
-
 export async function createPayment(payload: CreatePaymentRequest): Promise<Payment> {
-  const response = await apiClient.post<Payment>('/me/payments', payload)
+  const response = await apiClient.post<Payment>('/me/payments', {
+    ...payload,
+    amount: toJsonNumber(payload.amount),
+  })
   return response.data
 }
 
@@ -30,7 +22,7 @@ export async function getPaymentPreview(payload: CreatePaymentRequest): Promise<
   const response = await apiClient.post<PaymentPreview>('/me/payments/preview', {
     from_account_number: payload.from_account_number,
     to_account_number: payload.to_account_number,
-    amount: payload.amount,
+    amount: toJsonNumber(payload.amount),
   })
   return response.data
 }
@@ -65,15 +57,13 @@ export async function getPayments(filters?: PaymentFilters): Promise<PaymentList
   const params = new URLSearchParams()
   if (filters?.date_from) params.append('date_from', filters.date_from)
   if (filters?.date_to) params.append('date_to', filters.date_to)
-  if (filters?.status_filter) {
-    params.append('status_filter', API_STATUSES[filters.status_filter] ?? filters.status_filter)
-  }
-  if (filters?.amount_min) params.append('amount_min', String(filters.amount_min))
-  if (filters?.amount_max) params.append('amount_max', String(filters.amount_max))
+  if (filters?.status_filter) params.append('status_filter', filters.status_filter)
+  if (filters?.amount_min) params.append('amount_min', filters.amount_min)
+  if (filters?.amount_max) params.append('amount_max', filters.amount_max)
   if (filters?.page) params.append('page', String(filters.page))
   if (filters?.page_size) params.append('page_size', String(filters.page_size))
   const response = await apiClient.get<PaymentListResponse>('/me/payments', { params })
-  return { ...response.data, payments: (response.data.payments ?? []).map(normalizePayment) }
+  return { ...response.data, payments: response.data.payments ?? [] }
 }
 
 export async function getPaymentRecipients(): Promise<PaymentRecipient[]> {

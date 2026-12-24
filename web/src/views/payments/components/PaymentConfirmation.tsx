@@ -45,21 +45,18 @@ export function PaymentConfirmation({
           <>
             <ConfirmRow
               label="Commission"
-              value={formatCurrency(Number(preview.total_fee), preview.currency)}
+              value={formatCurrency(preview.total_fee, preview.currency)}
             />
             <ConfirmRow
               label="Total debit"
-              value={formatCurrency(Number(preview.total_debit), preview.currency)}
+              value={formatCurrency(preview.total_debit, preview.currency)}
             />
             {preview.recipient_currency !== preview.currency && (
               <>
-                <ConfirmRow label="Rate" value={String(Number(preview.exchange_rate))} />
+                <ConfirmRow label="Rate" value={String(preview.exchange_rate)} />
                 <ConfirmRow
                   label="Recipient gets"
-                  value={formatCurrency(
-                    Number(preview.amount_received),
-                    preview.recipient_currency
-                  )}
+                  value={formatCurrency(preview.amount_received, preview.recipient_currency)}
                 />
               </>
             )}
