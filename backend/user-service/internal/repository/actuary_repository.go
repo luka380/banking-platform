@@ -64,7 +64,9 @@ func (r *ActuaryRepository) ListActuaries(search, position string, page, pageSiz
 			COALESCE(actuary_limits."limit", 0) as "limit",
 			COALESCE(actuary_limits.used_limit, 0) as used_limit,
 			COALESCE(actuary_limits.need_approval, false) as need_approval,
-			actuary_limits.id as actuary_limit_id`).
+			actuary_limits.id as actuary_limit_id,
+			EXISTS (SELECT 1 FROM employee_roles er JOIN roles r ON r.id = er.role_id
+				WHERE er.employee_id = employees.id AND r.name IN ('EmployeeSupervisor', 'EmployeeAdmin')) as supervisor`).
 		Joins("INNER JOIN employee_roles ON employee_roles.employee_id = employees.id").
 		Joins("INNER JOIN roles ON roles.id = employee_roles.role_id").
 		Joins("LEFT JOIN actuary_limits ON actuary_limits.employee_id = employees.id").
@@ -89,7 +91,7 @@ func (r *ActuaryRepository) ListActuaries(search, position string, page, pageSiz
 		pageSize = 10
 	}
 	if err := q.Offset((page - 1) * pageSize).Limit(pageSize).
-		Order("employees.last_name ASC").Scan(&rows).Error; err != nil {
+		Order("employees.last_name ASC, employees.id").Scan(&rows).Error; err != nil {
 		return nil, 0, err
 	}
 	return rows, total, nil

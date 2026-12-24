@@ -47,8 +47,7 @@ func (h *ActuaryGRPCHandler) ListActuaries(ctx context.Context, req *pb.ListActu
 	resp := &pb.ListActuariesResponse{TotalCount: total, Actuaries: make([]*pb.ActuaryInfo, 0, len(rows))}
 	for _, r := range rows {
 		role := "agent"
-		// Position-based role determination
-		if r.Position == "supervisor" || r.Position == "admin" {
+		if r.Supervisor {
 			role = "supervisor"
 		}
 		resp.Actuaries = append(resp.Actuaries, &pb.ActuaryInfo{

@@ -37,6 +37,7 @@ type ActuaryRow struct {
 	UsedLimit         float64 `gorm:"column:used_limit"`
 	NeedApproval      bool    `gorm:"column:need_approval"`
 	ActuaryLimitIDPtr *int64  `gorm:"column:actuary_limit_id"`
+	Supervisor        bool    `gorm:"column:supervisor"` // has the role of a supervisor or administrator
 }
 
 // ActuaryLimitID returns the actuary_limit_id or 0 if nil.

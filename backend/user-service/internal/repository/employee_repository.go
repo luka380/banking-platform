@@ -134,7 +134,8 @@ func (r *EmployeeRepository) List(emailFilter, nameFilter, positionFilter string
 	}
 	offset := (page - 1) * pageSize
 
-	if err := base.Offset(offset).Limit(pageSize).Find(&employees).Error; err != nil {
+	if err := base.Preload("Roles.Permissions").Preload("AdditionalPermissions").
+		Order("id").Offset(offset).Limit(pageSize).Find(&employees).Error; err != nil {
 		return nil, 0, err
 	}
 	return employees, total, nil

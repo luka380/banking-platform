@@ -9,6 +9,7 @@
 package repository
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -58,6 +59,39 @@ func TestEmployeeRepository_List_PaginationAndDefaults(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int64(5), total)
 	assert.Len(t, rows, 5)
+}
+
+// The lists must show the same roles as the single employee, also when the position is
+// a text that says nothing about them.
+func TestLists_ShowTheRoles(t *testing.T) {
+	db := testutil.SetupTestDB(t, &model.Permission{}, &model.Role{}, &model.Employee{}, &model.ActuaryLimit{})
+	repo := NewEmployeeRepository(db)
+	permission := model.Permission{Code: "accounts.read.all"}
+	require.NoError(t, db.Create(&permission).Error)
+	roles := []model.Role{{Name: "EmployeeAgent"}, {Name: "EmployeeSupervisor"}, {Name: "EmployeeBasic"}}
+	require.NoError(t, db.Create(&roles).Error)
+	for i := range roles {
+		emp := &model.Employee{Email: fmt.Sprintf("%d@bank.rs", i), FirstName: "F", LastName: "L", Position: "Teller", JMBG: fmt.Sprintf("111111111111%d", i), Username: fmt.Sprint(i)}
+		require.NoError(t, repo.Create(emp))
+		require.NoError(t, repo.SetEmployeeRoles(emp.ID, []model.Role{roles[i]}))
+		require.NoError(t, repo.SetAdditionalPermissions(emp.ID, []model.Permission{permission}))
+	}
+
+	employees, _, err := repo.List("", "", "", 1, 10)
+	require.NoError(t, err)
+	require.Len(t, employees, 3)
+	for i, emp := range employees {
+		require.Len(t, emp.Roles, 1)
+		assert.Equal(t, roles[i].Name, emp.Roles[0].Name)
+		assert.Len(t, emp.AdditionalPermissions, 1)
+	}
+
+	actuaries, total, err := NewActuaryRepository(db).ListActuaries("", "", 1, 10)
+	require.NoError(t, err)
+	assert.Equal(t, int64(2), total)
+	require.Len(t, actuaries, 2)
+	assert.False(t, actuaries[0].Supervisor)
+	assert.True(t, actuaries[1].Supervisor)
 }
 
 // -----------------------------------------------------------------------------

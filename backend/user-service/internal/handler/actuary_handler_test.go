@@ -76,8 +76,8 @@ func TestListActuaries_Success(t *testing.T) {
 	h := newActuaryHandlerForTest(&mockActuarySvc{
 		listActuariesFn: func(search, position string, page, pageSize int) ([]model.ActuaryRow, int64, error) {
 			return []model.ActuaryRow{
-				{EmployeeID: 1, FirstName: "Ana", LastName: "Jovic", Position: "agent", ActuaryLimitIDPtr: &limitID},
-				{EmployeeID: 2, FirstName: "Marko", LastName: "Petrovic", Position: "supervisor", ActuaryLimitIDPtr: &limitID},
+				{EmployeeID: 1, FirstName: "Ana", LastName: "Jovic", Position: "Trading supervisor", ActuaryLimitIDPtr: &limitID},
+				{EmployeeID: 2, FirstName: "Marko", LastName: "Petrovic", Position: "Teller", Supervisor: true, ActuaryLimitIDPtr: &limitID},
 			}, 2, nil
 		},
 	})
@@ -92,11 +92,10 @@ func TestListActuaries_Success(t *testing.T) {
 	if len(resp.Actuaries) != 2 {
 		t.Errorf("expected 2 actuaries, got %d", len(resp.Actuaries))
 	}
-	// supervisor position should map to role=supervisor
+	// The role decides, not the text of the position.
 	if resp.Actuaries[1].Role != "supervisor" {
-		t.Errorf("expected role=supervisor for position=supervisor, got %s", resp.Actuaries[1].Role)
+		t.Errorf("expected role=supervisor, got %s", resp.Actuaries[1].Role)
 	}
-	// agent position should map to role=agent
 	if resp.Actuaries[0].Role != "agent" {
 		t.Errorf("expected role=agent, got %s", resp.Actuaries[0].Role)
 	}
