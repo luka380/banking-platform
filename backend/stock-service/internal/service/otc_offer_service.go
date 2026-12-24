@@ -87,6 +87,10 @@ type OTCOfferService struct {
 	// logged. Wired via WithCapitalGain.
 	capitalGainRepo CapitalGainRepo
 
+	// currencies and bankAccounts are set by WithCurrencies.
+	currencies   StockCurrencyResolver
+	bankAccounts BankAccounts
+
 	// fundHoldingRepo is optional (E2, Plan E). When wired and the contract
 	// has OnBehalfOfFundID set, the exercise saga credits fund_holdings
 	// instead of the buyer's personal holdings. Without it, fund-owned

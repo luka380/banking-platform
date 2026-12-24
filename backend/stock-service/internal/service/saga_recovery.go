@@ -396,7 +396,7 @@ func (r *SagaRecovery) reconcileStep(ctx context.Context, step model.SagaLog) er
 
 	// --- OTC contract-formation (accept) saga steps. The live formation path is
 	// MintContractFromAcceptedNegotiation (assembled by buildAcceptSaga), which
-	// produces exactly these four money steps. Every stuck accept step is
+	// produces exactly these steps. Every stuck accept step is
 	// auto-resolved by re-driving the whole saga to a terminal state
 	// (forward-resume to COMMITTED, or rollback releasing the seller's shares and
 	// the buyer's funds if it was already aborting). No human review. See
@@ -404,6 +404,9 @@ func (r *SagaRecovery) reconcileStep(ctx context.Context, step model.SagaLog) er
 	case saga.StepReserveAndContract,
 		saga.StepReservePremium,
 		saga.StepSettlePremiumBuyer,
+		saga.StepBankTakesPremium,
+		saga.StepBankGivesPremium,
+		saga.StepRecordPremiumIncome,
 		saga.StepCreditPremiumSeller:
 		return r.reconcileAcceptNegotiation(ctx, step)
 
@@ -426,6 +429,8 @@ func (r *SagaRecovery) reconcileStep(ctx context.Context, step model.SagaLog) er
 	// was already aborting). No human review. See reconcileExercise.
 	case saga.StepReserveStrike,
 		saga.StepSettleStrikeBuyer,
+		saga.StepBankTakesStrike,
+		saga.StepBankGivesStrike,
 		saga.StepCreditStrikeSeller,
 		saga.StepConsumeSellerHolding,
 		saga.StepUpsertBuyerHolding,

@@ -71,6 +71,15 @@ func (f *fakeOTCAccountClient) PartialSettleReservation(_ context.Context, _, or
 	return &accountpb.PartialSettleReservationResponse{}, nil
 }
 
+// fakeCurrencies says in which currency every stock is traded, and names the accounts of the bank.
+type fakeCurrencies struct{ stock string }
+
+func (f fakeCurrencies) CurrencyForStock(uint64) (string, error) { return f.stock, nil }
+
+func (fakeCurrencies) BankAccountNumber(_ context.Context, currency string) (string, error) {
+	return "BANK-" + currency, nil
+}
+
 // ---------------- fixture ----------------
 
 type acceptSagaFixture struct {
@@ -120,7 +129,7 @@ func newAcceptSagaFixture(t *testing.T) *acceptSagaFixture {
 	exch := &fakeFundExchangeClient{}
 
 	svc := NewOTCOfferService(offerRepo, revRepo, contractRepo, holdingRepo, receiptRepo, nil)
-	svc = svc.WithSaga(saga, accounts, exch, holdingResSvc, holdingRepo)
+	svc = svc.WithSaga(saga, accounts, exch, holdingResSvc, holdingRepo).WithCurrencies(fakeCurrencies{stock: "RSD"}, fakeCurrencies{})
 	notifier := &recordingOTCNotifier{}
 	svc.notifier = notifier
 

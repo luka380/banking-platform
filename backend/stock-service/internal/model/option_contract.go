@@ -61,7 +61,10 @@ type OptionContract struct {
 	BuyerPremiumCurrency string          `gorm:"size:8;not null;default:''" json:"buyer_premium_currency"`
 	BuyerStrikeAmount    decimal.Decimal `gorm:"type:numeric(20,8);not null;default:0" json:"buyer_strike_amount"`
 	BuyerStrikeCurrency  string          `gorm:"size:8;not null;default:''" json:"buyer_strike_currency"`
-	SettlementDate       time.Time       `gorm:"type:date;not null;index:ix_oc_settle" json:"settlement_date"`
+	// The same for the seller, whose account may be in another currency too.
+	SellerPremiumAmount decimal.Decimal `gorm:"type:numeric(20,8);not null;default:0" json:"seller_premium_amount"`
+	SellerStrikeAmount  decimal.Decimal `gorm:"type:numeric(20,8);not null;default:0" json:"seller_strike_amount"`
+	SettlementDate      time.Time       `gorm:"type:date;not null;index:ix_oc_settle" json:"settlement_date"`
 	// Accounts bound at accept time: buyer's pays the premium/strike, seller's
 	// receives them. Read straight off the contract on exercise.
 	BuyerAccountID  uint64     `gorm:"not null;default:0" json:"buyer_account_id"`

@@ -11,8 +11,8 @@ import (
 )
 
 // TestMintContract_CrossCurrencyPremium exercises buildAcceptSaga's FX branch:
-// the buyer pays the premium from a EUR account while the seller (and thus the
-// premium) is denominated in RSD, so the premium is FX-converted.
+// the buyer pays the premium from a EUR account while the stock is traded
+// in RSD, so the premium is FX-converted.
 func TestMintContract_CrossCurrencyPremium(t *testing.T) {
 	fx := newAcceptSagaFixture(t)
 	fx.exchange.rate = "117"
@@ -42,9 +42,9 @@ func TestMintContract_CrossCurrencyPremium(t *testing.T) {
 	if contract.BuyerAccountID != 5002 {
 		t.Errorf("buyer account = %d, want 5002 (EUR)", contract.BuyerAccountID)
 	}
-	// Premium currency is the seller's (RSD); the buyer-side FX lock differs.
+	// Premium currency is the stock's (RSD); the buyer-side FX lock differs.
 	if contract.PremiumCurrency != "RSD" {
-		t.Errorf("premium currency = %s, want RSD (seller account currency)", contract.PremiumCurrency)
+		t.Errorf("premium currency = %s, want RSD (currency of the stock)", contract.PremiumCurrency)
 	}
 	// A premium reservation + settle happened on the buyer side.
 	if fx.accounts.reserveCalls == 0 || fx.accounts.settleCalls == 0 {

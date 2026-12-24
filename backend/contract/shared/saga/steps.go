@@ -49,6 +49,12 @@ const (
 	StepCreditPremiumSeller  StepKind = "credit_premium_seller"
 	StepCreditStrikeSeller   StepKind = "credit_strike_seller"
 	StepUpsertPosition       StepKind = "upsert_position"
+	// The bank changes the currency of a premium or a strike amount.
+	StepBankTakesPremium    StepKind = "bank_takes_premium"
+	StepBankGivesPremium    StepKind = "bank_gives_premium"
+	StepBankTakesStrike     StepKind = "bank_takes_strike"
+	StepBankGivesStrike     StepKind = "bank_gives_strike"
+	StepRecordPremiumIncome StepKind = "record_premium_income"
 
 	// Placement (intra-bank order placement saga).
 	StepPersistOrderPending StepKind = "persist_order_pending"
@@ -110,7 +116,9 @@ var allSteps = map[StepKind]struct{}{
 	StepSettlePremiumBuyer: {}, StepSettleStrikeBuyer: {}, StepConsumeSellerHolding: {},
 	StepDebitSource: {}, StepCreditTarget: {}, StepDebitFund: {},
 	StepCreditFund: {}, StepCreditPremiumSeller: {}, StepCreditStrikeSeller: {},
-	StepUpsertPosition:      {},
+	StepUpsertPosition:   {},
+	StepBankTakesPremium: {}, StepBankGivesPremium: {}, StepBankTakesStrike: {},
+	StepBankGivesStrike: {}, StepRecordPremiumIncome: {},
 	StepPersistOrderPending: {}, StepReserveFunds: {}, StepReserveHolding: {},
 	StepFinalizeOrder: {}, StepConvertAmount: {}, StepRecordTransaction: {},
 	StepSettleReservation: {}, StepSettleReservationQuote: {}, StepCreditBase: {},

@@ -4,14 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/shopspring/decimal"
-	"google.golang.org/grpc/codes"
-
 	accountpb "github.com/exbanka/contract/accountpb"
-	exchangepb "github.com/exbanka/contract/exchangepb"
 	"github.com/exbanka/contract/shared/orderkind"
 	"github.com/exbanka/contract/shared/saga"
-	"github.com/exbanka/contract/shared/svcerr"
 	"github.com/exbanka/stock-service/internal/model"
 	stocksaga "github.com/exbanka/stock-service/internal/saga"
 )
@@ -27,7 +22,10 @@ import (
 //     does not yet exist) + reserve the seller's underlying shares.
 //  2. reserve_premium — reserve the premium on the buyer's account.
 //  3. settle_premium_buyer — debit the buyer's reservation (premium).
-//  4. credit_premium_seller — credit the premium to the seller.
+//     When an account is in another currency than the contract, the bank then takes
+//     that amount and gives the seller's (bank_takes_premium, bank_gives_premium).
+//  4. record_premium_income — book the premium as a taxable gain of the seller.
+//  5. credit_premium_seller — credit the premium to the seller.
 //
 // Every forward step is idempotency-keyed (keyed reserve/settle/credit,
 // idempotent contract create), and every state-changing step except the
@@ -52,43 +50,15 @@ func (s *OTCOfferService) buildAcceptSaga(ctx context.Context, sagaID string, co
 		return nil, nil, fmt.Errorf("get seller account: %w", err)
 	}
 
-	// Premium denomination follows the seller's account currency (captured on
-	// the contract as PremiumCurrency at mint time). Cross-currency: convert the
-	// buyer-side debit to the buyer's currency via exchange-service; the seller
-	// credit stays in their currency.
-	premiumSellerCcy := contract.PremiumPaid
-	premiumCcy := contract.PremiumCurrency
-	premiumBuyerCcy := premiumSellerCcy
-	buyerCcy := buyerAcct.CurrencyCode
-	if buyerCcy != premiumCcy {
-		if contract.BuyerPremiumAmount.IsPositive() {
-			// Crash-recovery: REUSE the buyer-side amount locked at first accept.
-			// Re-converting here at the recovery-time rate would settle a drifted
-			// amount against the hold the original attempt reserved.
-			premiumBuyerCcy = contract.BuyerPremiumAmount
-		} else {
-			if s.exchange == nil {
-				return nil, nil, svcerr.New(codes.Internal, "cross-currency OTC accept requires exchange client")
-			}
-			conv, err := s.exchange.Convert(ctx, &exchangepb.ConvertRequest{
-				FromCurrency: premiumCcy, ToCurrency: buyerCcy,
-				Amount: premiumSellerCcy.String(), ClientBuys: true,
-			})
-			if err != nil {
-				return nil, nil, fmt.Errorf("FX premium convert: %w", err)
-			}
-			converted, err := decimal.NewFromString(conv.ConvertedAmount)
-			if err != nil {
-				return nil, nil, fmt.Errorf("FX premium convert: parse %q: %w", conv.ConvertedAmount, err)
-			}
-			premiumBuyerCcy = converted
-		}
+	// Both amounts are locked on the contract, so that a later recovery uses them again.
+	// Step 1 (reserve_and_contract) saves the contract.
+	paid, err := s.payment(ctx, contract.PremiumPaid, contract.PremiumCurrency, buyerAcct.CurrencyCode, sellerAcct.CurrencyCode,
+		contract.BuyerPremiumAmount, contract.SellerPremiumAmount)
+	if err != nil {
+		return nil, nil, fmt.Errorf("premium: %w", err)
 	}
-	// Lock the buyer-side premium on the contract so a later recovery reuses it
-	// (see above). Step 1 (reserve_and_contract) persists the contract, so setting
-	// it on the struct here is durable on the live first run.
-	contract.BuyerPremiumAmount = premiumBuyerCcy
-	contract.BuyerPremiumCurrency = buyerCcy
+	contract.BuyerPremiumAmount, contract.BuyerPremiumCurrency = paid.buyer, paid.buyerCurrency
+	contract.SellerPremiumAmount = paid.seller
 
 	qty := contract.Quantity.IntPart()
 
@@ -100,12 +70,12 @@ func (s *OTCOfferService) buildAcceptSaga(ctx context.Context, sagaID string, co
 		state.Set("order_id", contract.ID)
 	}
 	state.Set("step:reserve_and_contract:amount", contract.Quantity)
-	state.Set("step:reserve_premium:amount", premiumBuyerCcy)
-	state.Set("step:reserve_premium:currency", buyerCcy)
-	state.Set("step:settle_premium_buyer:amount", premiumBuyerCcy)
-	state.Set("step:settle_premium_buyer:currency", buyerCcy)
-	state.Set("step:credit_premium_seller:amount", premiumSellerCcy)
-	state.Set("step:credit_premium_seller:currency", premiumCcy)
+	state.Set("step:reserve_premium:amount", paid.buyer)
+	state.Set("step:reserve_premium:currency", paid.buyerCurrency)
+	state.Set("step:settle_premium_buyer:amount", paid.buyer)
+	state.Set("step:settle_premium_buyer:currency", paid.buyerCurrency)
+	state.Set("step:credit_premium_seller:amount", paid.seller)
+	state.Set("step:credit_premium_seller:currency", paid.sellerCurrency)
 
 	sg := saga.NewSagaWithID(sagaID, stocksaga.NewRecorder(s.sagaRepo)).
 		Add(saga.Step{
@@ -152,7 +122,7 @@ func (s *OTCOfferService) buildAcceptSaga(ctx context.Context, sagaID string, co
 			Forward: func(ctx context.Context, _ *saga.State) error {
 				// THIS is the buyer-has-cash check + lock. Reserves the premium
 				// on the buyer's account; fails if balance is insufficient.
-				_, e := s.accounts.ReserveFunds(ctx, contract.BuyerAccountID, contract.ID, premiumBuyerCcy, buyerCcy,
+				_, e := s.accounts.ReserveFunds(ctx, contract.BuyerAccountID, contract.ID, paid.buyer, paid.buyerCurrency,
 					saga.IdempotencyKey(sagaID, saga.StepReservePremium), orderkind.OTCPremium)
 				return e
 			},
@@ -171,23 +141,26 @@ func (s *OTCOfferService) buildAcceptSaga(ctx context.Context, sagaID string, co
 				// deterministic on retry/recovery.
 				settleTxnID := computeSettleSeq(sagaID, contract.ID, 0)
 				settleMemo := fmt.Sprintf("OTC premium for contract #%d", contract.ID)
-				_, e := s.accounts.PartialSettleReservation(ctx, contract.ID, settleTxnID, premiumBuyerCcy, settleMemo,
+				_, e := s.accounts.PartialSettleReservation(ctx, contract.ID, settleTxnID, paid.buyer, settleMemo,
 					saga.IdempotencyKey(sagaID, saga.StepSettlePremiumBuyer), orderkind.OTCPremium)
 				return e
 			},
 			Backward: func(ctx context.Context, _ *saga.State) error {
-				_, e := s.accounts.CreditAccount(ctx, buyerAcct.AccountNumber, premiumBuyerCcy,
+				_, e := s.accounts.CreditAccount(ctx, buyerAcct.AccountNumber, paid.buyer,
 					fmt.Sprintf("Compensating OTC premium #%d", contract.ID),
-					fmt.Sprintf("otc-accept-neg-%d-comp-buyer", contract.ID))
+					"otc-accept-"+sagaID+"-comp-buyer")
 				return e
 			},
-		}).
+		})
+	sg = s.addBankSteps(sg, saga.StepBankTakesPremium, saga.StepBankGivesPremium, paid,
+		func() string { return fmt.Sprintf("OTC premium for contract #%d", contract.ID) }, "otc-accept-"+sagaID)
+	sg.Add(s.recordPremiumIncome(contract)).
 		Add(saga.Step{
 			Name: saga.StepCreditPremiumSeller,
 			Forward: func(ctx context.Context, _ *saga.State) error {
-				idemSeller := fmt.Sprintf("otc-accept-neg-%d-seller", contract.ID)
+				idemSeller := "otc-accept-" + sagaID + "-seller"
 				creditMemo := fmt.Sprintf("OTC premium credit for contract #%d", contract.ID)
-				_, e := s.accounts.CreditAccount(ctx, sellerAcct.AccountNumber, premiumSellerCcy, creditMemo, idemSeller)
+				_, e := s.accounts.CreditAccount(ctx, sellerAcct.AccountNumber, paid.seller, creditMemo, idemSeller)
 				return e
 			},
 		})

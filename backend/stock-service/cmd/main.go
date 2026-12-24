@@ -906,6 +906,7 @@ func main() {
 	).WithSaga(sagaLogRepo, fundAccountAdapter, fundExchangeAdapter, holdingReservationSvc, holdingRepo).
 		WithStockMeta(&otcStockMetaAdapter{stocks: stockRepo, listings: listingRepo}).
 		WithCapitalGain(capitalGainRepo).
+		WithCurrencies(optionCurrencyResolver, bankAccounts).
 		WithOutbox(ob, db)
 
 	// Wire the OTC exercise auto-resolver into the saga recovery reconciler and

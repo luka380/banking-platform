@@ -269,9 +269,9 @@ cascade-cancels siblings. Every revision is recorded with old→new + who + time
 - **Negative siblings:** buyer short on premium → saga fails (412), no reservation persists, chain `failed`; seller no longer holds shares → 412, chain `failed`.
 
 #### TC-C4-OTCCON-002 · Cross-currency premium converts at live rate (POSITIVE)
-- **Feature:** Premija u valuti akcije, konverzija buyer-side · **Spec:** §26 "Cross-currency support" · **Existing test:** —
+- **Feature:** Premija u valuti akcije, konverzija buyer-side · **Spec:** §26 "Cross-currency support" · **Existing test:** test-app/workflows/otc_currency_test.go::TestOTCContract_PaidInTheCurrencyOfTheStock
 - **Actor:** buyer with non-RSD account vs seller RSD
-- **Expected:** `200` · premium denominated in seller's currency; buyer reserve/settle in buyer's currency at the live `exchange-service.Convert` rate; seller credited in their currency. Same-currency flows skip conversion.
+- **Expected:** `200` · premium in the currency of the stock; buyer reserve/settle in buyer's currency at the live `exchange-service.Convert` rate; seller credited in their currency; the bank's accounts take one and give the other. Same-currency flows skip conversion.
 - **Negative siblings:** no rate available for the pair → 409/500 surfaced from exchange-service.
 
 #### TC-C4-OTCCON-003 · Multiple contracts per seller: Σ committed ≤ owned (POSITIVE + boundary)

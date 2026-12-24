@@ -151,11 +151,9 @@ func (s *ReservationService) ReserveFunds(ctx context.Context, orderID, accountI
 				// exercise left the reservation released/settled and the retry's
 				// settle failed with "reservation status=released/settled",
 				// stranding an otherwise-active contract.
-				if acc.AvailableBalance.LessThan(existing.Amount) {
-					return status.Errorf(codes.FailedPrecondition,
-						"insufficient available balance to re-activate reservation: have %s, need %s",
-						acc.AvailableBalance, existing.Amount)
-				}
+				// The new attempt may need another amount, because the rate has changed. The
+				// balance was checked above.
+				existing.AccountID, existing.Amount, existing.CurrencyCode = acc.ID, amount, currencyCode
 				if err := s.resRepo.WithTx(tx).DeleteSettlements(existing.ID); err != nil {
 					return err
 				}

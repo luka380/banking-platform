@@ -129,6 +129,27 @@ func TestReserveFunds_ReactivatesReleased(t *testing.T) {
 	}
 }
 
+// The rate may have changed since the attempt that failed, so the hold is for the new amount.
+func TestReserveFunds_AgainWithAnotherAmount(t *testing.T) {
+	svc, accountRepo, _, accountID, _ := newReservationFixture(t)
+	ctx := context.Background()
+	if _, err := svc.ReserveFunds(ctx, 701, accountID, decimal.NewFromInt(400), "RSD", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ReleaseReservation(ctx, 701, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ReserveFunds(ctx, 701, accountID, decimal.NewFromInt(500), "RSD", ""); err != nil {
+		t.Fatal(err)
+	}
+	if acc, _ := accountRepo.GetByID(accountID); !acc.ReservedBalance.Equal(decimal.NewFromInt(500)) {
+		t.Errorf("reserved %s, want 500", acc.ReservedBalance)
+	}
+	if _, err := svc.PartialSettleReservation(ctx, 701, 9701, decimal.NewFromInt(500), "second attempt", ""); err != nil {
+		t.Errorf("settle the new amount: %v", err)
+	}
+}
+
 func TestReserveFunds_InsufficientAvailable(t *testing.T) {
 	svc, _, _, accountID, _ := newReservationFixture(t)
 	_, err := svc.ReserveFunds(context.Background(), 500, accountID, decimal.NewFromInt(5000), "RSD", "")

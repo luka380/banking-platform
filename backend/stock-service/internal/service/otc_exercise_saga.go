@@ -13,11 +13,9 @@ import (
 	"google.golang.org/grpc/status"
 
 	accountpb "github.com/exbanka/contract/accountpb"
-	exchangepb "github.com/exbanka/contract/exchangepb"
 	kafkamsg "github.com/exbanka/contract/kafka"
 	"github.com/exbanka/contract/shared/orderkind"
 	"github.com/exbanka/contract/shared/saga"
-	"github.com/exbanka/contract/shared/svcerr"
 	"github.com/exbanka/stock-service/internal/model"
 	stocksaga "github.com/exbanka/stock-service/internal/saga"
 )
@@ -40,6 +38,8 @@ type ExerciseInput struct {
 //
 //  1. reserve_strike — ReserveFunds on buyer for strike_amount.
 //  2. settle_strike_buyer — PartialSettle on buyer (debit strike).
+//     When an account is in another currency than the contract, the bank then takes
+//     that amount and gives the seller's (bank_takes_strike, bank_gives_strike).
 //  3. credit_strike_seller — CreditAccount on seller (proceeds).
 //  4. consume_seller_holding — decrement seller's holding. [Pivot]
 //  5. upsert_buyer_holding — credit the buyer with the acquired shares.
@@ -86,6 +86,8 @@ func (s *OTCOfferService) ExerciseContract(ctx context.Context, in ExerciseInput
 		return nil, status.Error(codes.FailedPrecondition, "contract has no bound accounts")
 	}
 
+	// A failed attempt may have left amounts at an older rate.
+	c.BuyerStrikeAmount, c.SellerStrikeAmount = decimal.Zero, decimal.Zero
 	sagaID := uuid.NewString()
 	sg, state, err := s.buildExerciseSaga(ctx, sagaID, c)
 	if err != nil {
@@ -161,47 +163,38 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 	if err != nil {
 		return nil, nil, fmt.Errorf("get seller account: %w", err)
 	}
-	// Strike is denominated in the seller's currency. For cross-currency
-	// exercises the buyer-side debit runs in the buyer's currency at the
-	// live rate; the seller is credited in their currency.
-	strikeSellerCcy := c.Quantity.Mul(c.StrikePrice)
-	strikeCcy := sellerAcct.CurrencyCode
-	strikeBuyerCcy := strikeSellerCcy
-	buyerCcy := buyerAcct.CurrencyCode
-	if buyerCcy != strikeCcy {
-		if c.BuyerStrikeAmount.IsPositive() {
-			// Crash-recovery: REUSE the buyer-side strike locked at first exercise.
-			// Re-converting at the recovery-time rate would settle a drifted amount
-			// against the hold the original attempt reserved.
-			strikeBuyerCcy = c.BuyerStrikeAmount
-		} else {
-			if s.exchange == nil {
-				return nil, nil, svcerr.New(codes.Internal, "cross-currency OTC exercise requires exchange client")
-			}
-			conv, err := s.exchange.Convert(ctx, &exchangepb.ConvertRequest{
-				FromCurrency: strikeCcy,
-				ToCurrency:   buyerCcy,
-				Amount:       strikeSellerCcy.String(),
-				ClientBuys:   true,
-			})
-			if err != nil {
-				return nil, nil, fmt.Errorf("FX strike convert: %w", err)
-			}
-			converted, err := decimal.NewFromString(conv.ConvertedAmount)
-			if err != nil {
-				return nil, nil, fmt.Errorf("FX strike convert: parse %q: %w", conv.ConvertedAmount, err)
-			}
-			strikeBuyerCcy = converted
-			// Lock the converted strike on the contract NOW — before any strike
-			// movement — so a recovery (which re-enters this build) reuses it instead
-			// of re-converting at a drifted rate and mis-settling against the original
-			// reservation. Best-effort: a Save failure only means a recovery might
-			// re-convert (the pre-fix behaviour), so don't abort the exercise.
-			c.BuyerStrikeAmount = strikeBuyerCcy
-			c.BuyerStrikeCurrency = buyerCcy
-			if serr := s.contracts.Save(c); serr != nil {
-				log.Printf("WARN: OTC exercise: lock buyer-side strike on contract %d failed (recovery may re-convert): %v", c.ID, serr)
-			}
+	paid, err := s.payment(ctx, c.Quantity.Mul(c.StrikePrice), c.StrikeCurrency, buyerAcct.CurrencyCode, sellerAcct.CurrencyCode,
+		c.BuyerStrikeAmount, c.SellerStrikeAmount)
+	if err != nil {
+		return nil, nil, fmt.Errorf("strike: %w", err)
+	}
+	if paid.converted() && (!c.BuyerStrikeAmount.Equal(paid.buyer) || !c.SellerStrikeAmount.Equal(paid.seller)) {
+		// Lock both amounts before any money moves, so that a recovery uses them again.
+		c.BuyerStrikeAmount, c.BuyerStrikeCurrency = paid.buyer, paid.buyerCurrency
+		c.SellerStrikeAmount = paid.seller
+		if err := s.contracts.Save(c); err != nil {
+			return nil, nil, fmt.Errorf("lock the strike of contract %d: %w", c.ID, err)
+		}
+	}
+
+	// Gains and the price of the acquired shares are in the currency of the stock.
+	// Contracts from before 2026-12 can have a strike price in another one.
+	strike, gainCurrency := c.StrikePrice, c.StrikeCurrency
+	if stockCurrency, err := s.stockCurrency(c.StockID); err != nil {
+		return nil, nil, err
+	} else if stockCurrency != c.StrikeCurrency {
+		if strike, err = s.convert(ctx, c.StrikePrice, c.StrikeCurrency, stockCurrency, true); err != nil {
+			return nil, nil, fmt.Errorf("strike: %w", err)
+		}
+		gainCurrency = stockCurrency
+	}
+	// A fund keeps its prices in RSD.
+	fundPriceRSD := c.StrikePrice
+	if c.OnBehalfOfFundID != nil && *c.OnBehalfOfFundID != 0 {
+		if paid.buyerCurrency == "RSD" {
+			fundPriceRSD = paid.buyer.Div(c.Quantity)
+		} else if fundPriceRSD, err = s.convert(ctx, c.StrikePrice, c.StrikeCurrency, "RSD", true); err != nil {
+			return nil, nil, fmt.Errorf("strike: %w", err)
 		}
 	}
 
@@ -215,12 +208,12 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 	qty := c.Quantity.IntPart()
 
 	settleMemo := fmt.Sprintf("OTC strike for contract #%d", c.ID)
-	idemSeller := fmt.Sprintf("otc-exercise-%d-seller", c.ID)
+	idemSeller := "otc-exercise-" + sagaID + "-seller"
 	creditMemo := fmt.Sprintf("OTC strike credit for contract #%d", c.ID)
 	compBuyerMemo := fmt.Sprintf("Compensating OTC strike #%d", c.ID)
-	compBuyerKey := fmt.Sprintf("otc-exercise-%d-comp-buyer", c.ID)
+	compBuyerKey := "otc-exercise-" + sagaID + "-comp-buyer"
 	compSellerMemo := fmt.Sprintf("Compensating OTC strike credit #%d", c.ID)
-	compSellerKey := fmt.Sprintf("otc-exercise-%d-comp-seller", c.ID)
+	compSellerKey := "otc-exercise-" + sagaID + "-comp-seller"
 	// Contract-scoped marker key making the buyer-credit step idempotent on
 	// replay (saga retry / crash recovery). Forward and Backward share it so
 	// the credit lands exactly once and its reversal pairs up exactly.
@@ -233,7 +226,7 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 	// market price — otherwise a later sale at market would re-tax the same
 	// appreciation (double taxation). Falls back to strike when the market
 	// price is unknown (degraded mode, preserves pre-fix behaviour). Spec §3.1.
-	buyerBasis := c.StrikePrice
+	buyerBasis := strike
 	if marketPriceKnown {
 		buyerBasis = marketPrice
 	}
@@ -267,12 +260,12 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 	// Stamp the contract id as order_id on every persisted saga_logs row so
 	// crash recovery can rebuild this saga from just (sagaID, contractID).
 	state.Set("order_id", c.ID)
-	state.Set("step:reserve_strike:amount", strikeBuyerCcy)
-	state.Set("step:reserve_strike:currency", buyerCcy)
-	state.Set("step:settle_strike_buyer:amount", strikeBuyerCcy)
-	state.Set("step:settle_strike_buyer:currency", buyerCcy)
-	state.Set("step:credit_strike_seller:amount", strikeSellerCcy)
-	state.Set("step:credit_strike_seller:currency", strikeCcy)
+	state.Set("step:reserve_strike:amount", paid.buyer)
+	state.Set("step:reserve_strike:currency", paid.buyerCurrency)
+	state.Set("step:settle_strike_buyer:amount", paid.buyer)
+	state.Set("step:settle_strike_buyer:currency", paid.buyerCurrency)
+	state.Set("step:credit_strike_seller:amount", paid.seller)
+	state.Set("step:credit_strike_seller:currency", paid.sellerCurrency)
 	state.Set("step:consume_seller_holding:amount", c.Quantity)
 
 	exercisedAt := time.Now().UTC()
@@ -281,7 +274,7 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 		Add(saga.Step{
 			Name: saga.StepReserveStrike,
 			Forward: func(ctx context.Context, _ *saga.State) error {
-				_, e := s.accounts.ReserveFunds(ctx, c.BuyerAccountID, syntheticTxnID, strikeBuyerCcy, buyerCcy,
+				_, e := s.accounts.ReserveFunds(ctx, c.BuyerAccountID, syntheticTxnID, paid.buyer, paid.buyerCurrency,
 					saga.IdempotencyKey(sagaID, saga.StepReserveStrike), orderkind.OTCStrike)
 				return e
 			},
@@ -301,25 +294,28 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 				// never debited, seller still credited → money created). Derive
 				// it from the saga id so it is unique AND deterministic on retry.
 				settleTxnID := computeSettleSeq(sagaID, c.ID, 0)
-				_, e := s.accounts.PartialSettleReservation(ctx, syntheticTxnID, settleTxnID, strikeBuyerCcy, settleMemo,
+				_, e := s.accounts.PartialSettleReservation(ctx, syntheticTxnID, settleTxnID, paid.buyer, settleMemo,
 					saga.IdempotencyKey(sagaID, saga.StepSettleStrikeBuyer), orderkind.OTCStrike)
 				return e
 			},
 			Backward: func(ctx context.Context, _ *saga.State) error {
 				// Reverse buyer debit (credit it back in buyer's currency).
-				_, e := s.accounts.CreditAccount(ctx, buyerAcct.AccountNumber, strikeBuyerCcy, compBuyerMemo, compBuyerKey)
+				_, e := s.accounts.CreditAccount(ctx, buyerAcct.AccountNumber, paid.buyer, compBuyerMemo, compBuyerKey)
 				return e
 			},
-		}).
+		})
+	sg = s.addBankSteps(sg, saga.StepBankTakesStrike, saga.StepBankGivesStrike, paid,
+		func() string { return settleMemo }, "otc-exercise-"+sagaID)
+	sg.
 		Add(saga.Step{
 			Name: saga.StepCreditStrikeSeller,
 			Forward: func(ctx context.Context, _ *saga.State) error {
 				// The seller is bound by the contract, also when the account was closed since.
-				_, e := s.accounts.CreditAccount(saga.WithMoneyUnderWay(ctx), sellerAcct.AccountNumber, strikeSellerCcy, creditMemo, idemSeller)
+				_, e := s.accounts.CreditAccount(saga.WithMoneyUnderWay(ctx), sellerAcct.AccountNumber, paid.seller, creditMemo, idemSeller)
 				return e
 			},
 			Backward: func(ctx context.Context, _ *saga.State) error {
-				_, e := s.accounts.DebitAccount(ctx, sellerAcct.AccountNumber, strikeSellerCcy, compSellerMemo, compSellerKey)
+				_, e := s.accounts.DebitAccount(ctx, sellerAcct.AccountNumber, paid.seller, compSellerMemo, compSellerKey)
 				return e
 			},
 		}).
@@ -350,7 +346,7 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 						SecurityType:    "stock",
 						SecurityID:      c.StockID,
 						Quantity:        qty,
-						AveragePriceRSD: c.StrikePrice,
+						AveragePriceRSD: fundPriceRSD,
 					}
 					return s.fundHoldingRepo.UpsertIdempotent(fh, buyerCreditKey)
 				}
@@ -377,7 +373,7 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 					}
 					return nil
 				}
-				gain := c.StrikePrice.Sub(sellerCostBasis).Mul(decimal.NewFromInt(qty))
+				gain := strike.Sub(sellerCostBasis).Mul(decimal.NewFromInt(qty))
 				cg := &model.CapitalGain{
 					OwnerType:        c.SellerOwnerType,
 					OwnerID:          c.SellerOwnerID,
@@ -386,9 +382,9 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 					Ticker:           c.Ticker,
 					Quantity:         qty,
 					BuyPricePerUnit:  sellerCostBasis,
-					SellPricePerUnit: c.StrikePrice,
+					SellPricePerUnit: strike,
 					TotalGain:        gain,
-					Currency:         c.StrikeCurrency,
+					Currency:         gainCurrency,
 					AccountID:        c.SellerAccountID,
 					TaxYear:          exercisedAt.Year(),
 					TaxMonth:         int(exercisedAt.Month()),
@@ -424,23 +420,12 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 				if s.capitalGainRepo == nil || !marketPriceKnown {
 					return nil
 				}
-				premiumInStrike := c.PremiumPaid
-				if c.PremiumCurrency != c.StrikeCurrency && s.exchange != nil {
-					conv, cerr := s.exchange.Convert(ctx, &exchangepb.ConvertRequest{
-						FromCurrency: c.PremiumCurrency, ToCurrency: c.StrikeCurrency, Amount: c.PremiumPaid.String(), ClientBuys: true,
-					})
-					if cerr != nil {
-						log.Printf("WARN: OTC exercise saga=%s: premium FX convert failed (buyer gain skipped): %v", sagaID, cerr)
-						return nil
-					}
-					parsed, perr := decimal.NewFromString(conv.ConvertedAmount)
-					if perr != nil {
-						log.Printf("WARN: OTC exercise saga=%s: premium FX parse %q failed (buyer gain skipped): %v", sagaID, conv.ConvertedAmount, perr)
-						return nil
-					}
-					premiumInStrike = parsed
+				premium, err := s.convert(ctx, c.PremiumPaid, c.PremiumCurrency, gainCurrency, true)
+				if err != nil {
+					log.Printf("WARN: OTC exercise saga=%s: premium FX convert failed (buyer gain skipped): %v", sagaID, err)
+					return nil
 				}
-				gain := marketPrice.Sub(c.StrikePrice).Mul(decimal.NewFromInt(qty)).Sub(premiumInStrike)
+				gain := marketPrice.Sub(strike).Mul(decimal.NewFromInt(qty)).Sub(premium)
 				cg := &model.CapitalGain{
 					OwnerType:        c.BuyerOwnerType,
 					OwnerID:          c.BuyerOwnerID,
@@ -448,10 +433,10 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 					SecurityType:     "option",
 					Ticker:           c.Ticker,
 					Quantity:         qty,
-					BuyPricePerUnit:  c.StrikePrice,
+					BuyPricePerUnit:  strike,
 					SellPricePerUnit: marketPrice,
 					TotalGain:        gain,
-					Currency:         c.StrikeCurrency,
+					Currency:         gainCurrency,
 					AccountID:        c.BuyerAccountID,
 					TaxYear:          exercisedAt.Year(),
 					TaxMonth:         int(exercisedAt.Month()),
@@ -498,7 +483,7 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 					ContractID:        c.ID,
 					Buyer:             kafkamsg.OTCParty{OwnerType: string(c.BuyerOwnerType), OwnerID: c.BuyerOwnerID},
 					Seller:            kafkamsg.OTCParty{OwnerType: string(c.SellerOwnerType), OwnerID: c.SellerOwnerID},
-					StrikeAmountPaid:  strikeSellerCcy.String(),
+					StrikeAmountPaid:  paid.seller.String(),
 					SharesTransferred: decimal.NewFromInt(qty).String(),
 					ExercisedAt:       exercisedAt.Format(time.RFC3339),
 				}
@@ -508,7 +493,7 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 				// In-app notifications — best-effort.
 				exData := map[string]string{
 					"ticker": c.Ticker, "shares_transferred": decimal.NewFromInt(qty).String(),
-					"strike_amount_paid": strikeSellerCcy.String(),
+					"strike_amount_paid": paid.seller.String(),
 				}
 				s.notifyOTCParty(ctx, kafkamsg.OTCParty{OwnerType: string(c.BuyerOwnerType), OwnerID: c.BuyerOwnerID}, "OTC_CONTRACT_EXERCISED", "otc_contract", c.ID, exData)
 				s.notifyOTCParty(ctx, kafkamsg.OTCParty{OwnerType: string(c.SellerOwnerType), OwnerID: c.SellerOwnerID}, "OTC_CONTRACT_EXERCISED", "otc_contract", c.ID, exData)

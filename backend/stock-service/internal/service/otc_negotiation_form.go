@@ -29,7 +29,6 @@ package service
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"log"
 	"time"
 
@@ -37,7 +36,6 @@ import (
 	"github.com/shopspring/decimal"
 	"google.golang.org/grpc/codes"
 
-	accountpb "github.com/exbanka/contract/accountpb"
 	kafkamsg "github.com/exbanka/contract/kafka"
 	"github.com/exbanka/contract/shared/svcerr"
 	"github.com/exbanka/stock-service/internal/model"
@@ -118,15 +116,12 @@ func (s *OTCOfferService) MintContractFromAcceptedNegotiation(ctx context.Contex
 		return nil, ErrOTCAccountsNotBound
 	}
 
-	// Seller's account currency denominates the premium; capture it on the
-	// contract (PremiumCurrency/StrikeCurrency). buildAcceptSaga re-fetches both
-	// accounts and re-derives the FX/buyer-side amounts from the contract, so the
-	// saga can be rebuilt identically on crash recovery.
-	sellerAcct, err := s.accounts.GetAccount(ctx, &accountpb.GetAccountRequest{Id: sellerAccountID})
+	// The offer and the bids show the terms in the currency of the stock, so the contract
+	// is in that currency, whichever accounts the two parties use.
+	currency, err := s.stockCurrency(parent.StockID)
 	if err != nil {
-		return nil, fmt.Errorf("get seller account: %w", err)
+		return nil, err
 	}
-	premiumCcy := sellerAcct.CurrencyCode
 
 	sagaID := uuid.NewString()
 
@@ -148,8 +143,8 @@ func (s *OTCOfferService) MintContractFromAcceptedNegotiation(ctx context.Contex
 		Quantity:         neg.Quantity,
 		StrikePrice:      neg.StrikePrice,
 		PremiumPaid:      neg.Premium,
-		PremiumCurrency:  premiumCcy,
-		StrikeCurrency:   premiumCcy,
+		PremiumCurrency:  currency,
+		StrikeCurrency:   currency,
 		SettlementDate:   neg.SettlementDate,
 		Status:           model.OptionContractStatusActive,
 		SagaID:           sagaID,

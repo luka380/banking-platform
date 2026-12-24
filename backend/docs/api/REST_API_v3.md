@@ -8352,7 +8352,7 @@ Counter the current terms on one of the caller's chains. Either party (the chain
 
 Accept the current terms on a chain. Caller must be the party **opposite** to whoever proposed the current terms (i.e. you cannot "accept your own offer" — you have to wait for the other side's response).
 
-**Phase 9: now two-stage.** The accept performs negotiation state transitions in a DB transaction AND immediately runs the 4-step contract-formation saga (mints the `OptionContract` row, reserves the seller's underlying shares, reserves+settles the buyer's premium, credits the seller). The safety invariants — **cannot sell what you don't have / cannot buy if you don't have money** — are enforced by the saga; if the seller's holding has dropped below `quantity` OR the buyer's balance has dropped below `premium`, the saga aborts and the negotiation is flipped to a terminal `failed` status so the front-end sees coherent state.
+**Phase 9: now two-stage.** The accept performs negotiation state transitions in a DB transaction AND immediately runs the contract-formation saga (mints the `OptionContract` row, reserves the seller's underlying shares, reserves+settles the buyer's premium, credits the seller). The safety invariants — **cannot sell what you don't have / cannot buy if you don't have money** — are enforced by the saga; if the seller's holding has dropped below `quantity` OR the buyer's balance has dropped below `premium`, the saga aborts and the negotiation is flipped to a terminal `failed` status so the front-end sees coherent state.
 
 **Request Body:**
 ```json
@@ -8364,7 +8364,7 @@ Accept the current terms on a chain. Caller must be the party **opposite** to wh
 
 | Field | Type | Description |
 |---|---|---|
-| `acceptor_account_id` | int | Caller's account — pays the premium if accepter is the buyer (parent direction = `sell_initiated`); receives the premium if accepter is the seller (parent direction = `buy_initiated`, or a bid from another bank). Currency must match the seller's account currency or a cross-currency FX conversion is performed via exchange-service. |
+| `acceptor_account_id` | int | Caller's account — pays the premium if accepter is the buyer (parent direction = `sell_initiated`); receives the premium if accepter is the seller (parent direction = `buy_initiated`, or a bid from another bank). Any currency: strike price and premium are in the currency of the stock (as `strike_currency` and `premium_currency` of the offer show), and the bank converts for each party whose account is in another one. |
 | `on_behalf_of_fund_id` | int | *Optional.* When non-zero, places this accept on behalf of an investment fund (E2, Plan E). `acceptor_account_id` **must** equal the fund's RSD account. Caller must be the fund's manager (`acting_employee_id` = `fund.manager_employee_id`). The resulting `OptionContract` records `on_behalf_of_fund_id` so that exercise credits `fund_holdings`. |
 
 **Stage 1 — negotiation state TX (first-accept-wins):**
@@ -8380,7 +8380,9 @@ Accept the current terms on a chain. Caller must be the party **opposite** to wh
 1. `reserve_and_contract` — create `OptionContract` row + `ReserveForOTCContract` on seller's holding. **Seller-can-deliver check**: aborts if seller no longer has free shares; contract row is deleted in the Backward path.
 2. `reserve_premium` — `ReserveFunds` on buyer's account. **Buyer-has-cash check**: aborts if buyer's balance dropped below premium; seller's share reservation released.
 3. `settle_premium_buyer` — `PartialSettleReservation` (debits the premium from the buyer's reservation).
-4. `credit_premium_seller` — `CreditAccount` on seller (in seller's currency).
+4. `bank_takes_premium`, `bank_gives_premium` — only when one of the accounts is in another currency than the stock: the bank takes what the buyer paid into its account in that currency and pays the seller's amount from its account in the seller's currency.
+5. `record_premium_income` — the premium becomes a taxable gain of the seller.
+6. `credit_premium_seller` — `CreditAccount` on seller (in the currency of the seller's account).
 
 **Response 200:**
 ```json

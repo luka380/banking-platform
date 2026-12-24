@@ -2621,7 +2621,7 @@ Keep these synchronized across API Gateway validation, protobuf definitions, and
   - `OTCStockService.FillBuyOffer` — when a seller fills a buyer's standing buy-offer; uses the holding snapshot captured in step 2 of the fill saga as cost basis and `offer.PricePerUnit` as sell price.
   - `PeerOTCGRPCHandler.recordOptionExercise` (DEBIT branch) — when a cross-bank OTC option exercise lands on the seller's bank; cost basis is snapshotted under the row lock inside `HoldingReservationService.ConsumeForPeerOptionContract` (exposed on `PartialSettleHoldingResult.AveragePriceBefore`), sell price is `contract.StrikePrice`. Wired via `PeerOTCGRPCHandler.WithCapitalGain(repo)` in `cmd/main.go`.
 - **Option premium tax — resolution-month model (2026-06-04).** The OTC option premium and exercise are taxed as follows:
-  - **Seller (writer) — at accept.** `OTCOfferService.Accept` writes one `SecurityType="option"`, `OTC=true` row: `+premium` for the seller, `Currency=PremiumCurrency`. The premium income is taxable when received (15%).
+  - **Seller (writer) — at accept.** the `record_premium_income` step of the accept saga writes one `SecurityType="option"`, `OTC=true` row: `+premium` for the seller, `Currency=PremiumCurrency`. The premium income is taxable when received (15%).
   - **Buyer — at resolution, NOT at accept.** The buyer's premium is no longer booked at accept (the `record_buyer_premium_cost` accept-saga step is now a no-op, kept in place so the saga shape — hence crash-recovery — is unchanged).
     - **On exercise:** `otc_exercise_saga.go` (`record_buyer_exercise_cost` step) writes the buyer's `SecurityType="option"`, `OTC=true` row with `TotalGain = (market − strike) × qty − premium`, in the exercise month, where `market` is the underlying `Listing.Price` snapshotted pre-saga. The row may be negative (premium > bargain), correctly reducing the buyer's monthly gain. Best-effort: skipped (and basis kept at strike) when the market price is unknown — never blocks the exercise.
     - **On expiry:** the daily `OTCExpiryCron.expireContract` writes the buyer's `−premium` loss row in the expiry month (idempotent on `expire-contract-<id>-buyer-premium-loss`, written before the status flip). The seller adds nothing (already taxed at accept).
@@ -3068,11 +3068,14 @@ All OTC payloads embed one or more `OTCParty { owner_type, owner_id, bank_code? 
 
 ### Cross-currency support
 
-Both Accept and Exercise convert through `exchange-service.Convert` when buyer + seller account currencies differ:
+Both Accept and Exercise convert through `exchange-service.Convert` when an account is in another currency than the contract:
 
-- Premium / strike are denominated in the seller's currency
-- Buyer-side reserve, settle, and compensation legs run in the buyer's currency at the live rate
-- Seller is credited in their currency
+- Premium and strike price are in the currency in which the stock is traded, as the offer and the bids show them. `OptionContract.PremiumCurrency` and `StrikeCurrency` hold it.
+- Buyer-side reserve, settle, and compensation legs run in the currency of the buyer's account: what the buyer pays for that amount at the live rate
+- The seller gets what the bank pays for that amount, in the currency of the seller's account
+- The bank takes the buyer's currency into its own account and pays the seller from its own account (`bank_takes_*`, `bank_gives_*` steps), so no currency appears or disappears
+- Both converted amounts are locked on the contract, so a recovery uses them again; a new attempt to exercise converts at the new rate
+- Contracts between two banks keep the currency of the buyer's account, which is part of the messages between the banks
 
 Same-currency flows skip the conversion call entirely.
 

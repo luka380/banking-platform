@@ -47,6 +47,7 @@ func TestExerciseContract_OnBehalfOfFund_CreditsFundHoldings(t *testing.T) {
 		repository.NewOTCOfferRepository(db), repository.NewOTCOfferRevisionRepository(db),
 		contractRepo, holdingRepo, repository.NewOTCReadReceiptRepository(db), nil,
 	).WithSaga(newFakeSagaRepo(), accounts, &fakeFundExchangeClient{}, holdingResSvc, holdingRepo).
+		WithCurrencies(fakeCurrencies{stock: "RSD"}, fakeCurrencies{}).
 		WithFundHolding(fundHoldingRepo)
 
 	stockID := uint64(42)
