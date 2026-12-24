@@ -260,6 +260,18 @@ func otherParty(
 	return negBidderType, negBidderID
 }
 
+// CheckOTCShares refuses a quantity that is not a whole number of shares, or is more than
+// the listing offers.
+func CheckOTCShares(quantity, offered decimal.Decimal) error {
+	if !quantity.IsPositive() || !quantity.IsInteger() {
+		return ErrOTCWholeShares
+	}
+	if quantity.GreaterThan(offered) {
+		return ErrOTCMoreThanOffered
+	}
+	return nil
+}
+
 // OpenNegotiation starts a fresh chain on a parent listing. Enforces:
 //   - parent exists + is open (legacy PENDING/COUNTERED count as open)
 //   - bidder is not the parent's poster (no self-trade)
@@ -282,6 +294,9 @@ func (s *OTCNegotiationService) OpenNegotiation(ctx context.Context, in OpenNego
 		}
 		if ownerMatches(parent.InitiatorOwnerType, parent.InitiatorOwnerID, in.BidderOwnerType, in.BidderOwnerID) {
 			return ErrOTCBidOwnListing
+		}
+		if err := CheckOTCShares(in.Quantity, parent.Quantity); err != nil {
+			return err
 		}
 
 		// One-chain-per-bidder invariant (also enforced by the unique
@@ -386,6 +401,9 @@ func (s *OTCNegotiationService) CounterNegotiation(ctx context.Context, in Count
 		isPoster := ownerMatches(parent.InitiatorOwnerType, parent.InitiatorOwnerID, in.CallerOwnerType, in.CallerOwnerID)
 		if !isBidder && !isPoster {
 			return ErrOTCCounterUnauthorized
+		}
+		if err := CheckOTCShares(in.Quantity, parent.Quantity); err != nil {
+			return err
 		}
 
 		now := time.Now().UTC()
@@ -503,6 +521,10 @@ func (s *OTCNegotiationService) AcceptNegotiation(ctx context.Context, in Accept
 		isPoster := ownerMatches(parent.InitiatorOwnerType, parent.InitiatorOwnerID, in.CallerOwnerType, in.CallerOwnerID)
 		if !isBidder && !isPoster {
 			return ErrOTCAcceptUnauthorized
+		}
+		// The listing may have become smaller since the bid.
+		if err := CheckOTCShares(neg.Quantity, parent.Quantity); err != nil {
+			return err
 		}
 
 		now := time.Now().UTC()

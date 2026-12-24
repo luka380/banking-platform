@@ -8305,7 +8305,7 @@ Create a **termless** OTC option listing. At most **one open offer per `(owner, 
 |---|---|---|
 | `ticker` | string | Stock ticker symbol. Either `ticker` or `stock_id` is required; an unknown ticker ⇒ 400. |
 | `stock_id` | int | Alternative to `ticker`. |
-| `quantity` | string (decimal) | Total optionable quantity. Must be **> 0** and not exceed the owner's holding for the ticker. |
+| `quantity` | string | Total optionable quantity. A whole number of shares, at least 1, and not exceed the owner's holding for the ticker. |
 | `account_id` | int | The owner's account bound to the listing (ownership-verified gateway-side: a client must own it; an employee acting as the bank must supply a bank account, or an on-behalf client's account). |
 | `direction` | string | `sell_initiated` (writer publishes shares to option out) or `buy_initiated` (publishes a standing demand). |
 
@@ -8337,7 +8337,7 @@ Open a new negotiation chain by placing the initial bid on an open listing. `:id
 | Field | Type | Description |
 |---|---|---|
 | `bidder_account_id` | int | Caller's account that will pay/receive premium on accept. For a remote listing it is re-validated (ownership, active, currency==listing premium currency) and its account number is threaded to the seller's bank. |
-| `quantity` | string (decimal) | Initial bid quantity. Must be **> 0**. |
+| `quantity` | string | Initial bid quantity. A whole number of shares, at least 1, and not more than the listing has (**409** otherwise). A counter-offer follows the same rule. |
 | `strike_price` | string (decimal) | Initial bid strike. Must be **> 0**. |
 | `premium` | string (decimal) | Initial bid premium. Must be **>= 0** (zero allowed; negative rejected with 400). |
 | `settlement_date` | string | RFC3339 or YYYY-MM-DD. **Must not be before today (UTC)** — a past settlement date is rejected with 400. |

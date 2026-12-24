@@ -456,6 +456,24 @@ func (h *PeerOTCGRPCHandler) GetPublicStocks(ctx context.Context, req *stockpb.G
 	return &stockpb.GetPublicStocksResponse{Stocks: out}, nil
 }
 
+// checkOfferedAmount refuses a bid of another bank for more shares than our seller offers.
+// A listing that is gone is refused when the bid is accepted.
+func (h *PeerOTCGRPCHandler) checkOfferedAmount(sellerID string, bid *stockpb.PeerOtcOffer) error {
+	if h.otcOffers == nil {
+		return nil
+	}
+	rows, err := h.otcOffers.ListPublicOptionOffersForPeer()
+	if err != nil {
+		return status.Errorf(codes.Internal, "list public option offers: %v", err)
+	}
+	for i := range rows {
+		if rows[i].Ticker == bid.GetTicker() && composePeerSellerID(&rows[i]) == sellerID {
+			return service.CheckOTCShares(decimal.NewFromInt(bid.GetAmount()), rows[i].Quantity)
+		}
+	}
+	return nil
+}
+
 func (h *PeerOTCGRPCHandler) CreateNegotiation(ctx context.Context, req *stockpb.CreateNegotiationRequest) (*stockpb.CreateNegotiationResponse, error) {
 	if req.GetOffer() == nil || req.GetBuyerId() == nil || req.GetSellerId() == nil {
 		return nil, status.Error(codes.InvalidArgument, "offer, buyer_id, seller_id are required")
@@ -522,6 +540,9 @@ func (h *PeerOTCGRPCHandler) CreateNegotiation(ctx context.Context, req *stockpb
 					"seller_id.id %q does not resolve to a client on this bank", sellerID)
 			}
 		}
+	}
+	if err := h.checkOfferedAmount(sellerID, req.GetOffer()); err != nil {
+		return nil, err
 	}
 	offer := protoToOffer(req.GetOffer())
 	// Derive lastModifiedBy from the AUTHENTICATED sender (HOLE 1). An inbound
@@ -624,6 +645,11 @@ func (h *PeerOTCGRPCHandler) UpdateNegotiation(ctx context.Context, req *stockpb
 			"not your turn: the last counter-offer was made by your side")
 	}
 
+	if sellerRouting, sellerID := remoteSeller(existing); sellerRouting == h.ownRouting {
+		if err := h.checkOfferedAmount(sellerID, req.GetOffer()); err != nil {
+			return nil, err
+		}
+	}
 	offer := protoToOffer(req.GetOffer())
 	// Derive lastModifiedBy from the AUTHENTICATED sender (HOLE 1). An inbound
 	// counter was, by definition, last-modified by the peer that PUT it — so the

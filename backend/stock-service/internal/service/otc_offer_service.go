@@ -275,8 +275,8 @@ type CreateOfferInput struct {
 }
 
 func (s *OTCOfferService) Create(ctx context.Context, in CreateOfferInput) (*model.OTCOffer, error) {
-	if !in.Quantity.IsPositive() {
-		return nil, fmt.Errorf("quantity must be positive: %w", ErrOTCOfferFieldInvalid)
+	if !in.Quantity.IsPositive() || !in.Quantity.IsInteger() {
+		return nil, fmt.Errorf("quantity must be a whole number of shares, at least 1: %w", ErrOTCOfferFieldInvalid)
 	}
 	switch in.Direction {
 	case model.OTCDirectionSellInitiated, model.OTCDirectionBuyInitiated:
@@ -421,8 +421,8 @@ func (s *OTCOfferService) Create(ctx context.Context, in CreateOfferInput) (*mod
 // Owner-only; the offer must be LOCAL and open. Runs under SELECT FOR UPDATE and
 // is optimistic-lock safe (SaveTx returns ErrOptimisticLock on a version race).
 func (s *OTCOfferService) UpdateQuantity(ctx context.Context, offerID uint64, ownerType model.OwnerType, ownerID *uint64, qty decimal.Decimal) (*model.OTCOffer, error) {
-	if !qty.IsPositive() {
-		return nil, fmt.Errorf("quantity must be > 0: %w", ErrOTCOfferFieldInvalid)
+	if !qty.IsPositive() || !qty.IsInteger() {
+		return nil, fmt.Errorf("quantity must be a whole number of shares, at least 1: %w", ErrOTCOfferFieldInvalid)
 	}
 	var out *model.OTCOffer
 	err := s.offers.DB().Transaction(func(tx *gorm.DB) error {

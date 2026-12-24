@@ -100,6 +100,12 @@ var (
 	// OTC option contract.
 	ErrOTCContractNotParticipant = svcerr.New(codes.PermissionDenied, "not a participant")
 
+	// ErrOTCMoreThanOffered — a bid or counter-offer asks for more shares than the listing has.
+	ErrOTCMoreThanOffered = svcerr.New(codes.FailedPrecondition, "the offer has fewer shares than that")
+
+	// ErrOTCWholeShares — shares cannot be divided.
+	ErrOTCWholeShares = svcerr.New(codes.InvalidArgument, "the quantity must be a whole number of shares, at least 1")
+
 	// ErrOTCInsufficientShares — proposed OTC option exceeds available
 	// shares of the underlying.
 	ErrOTCInsufficientShares = svcerr.New(codes.FailedPrecondition, "insufficient available shares")

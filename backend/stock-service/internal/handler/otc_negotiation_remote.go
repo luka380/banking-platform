@@ -29,6 +29,7 @@ import (
 	contractsitx "github.com/exbanka/contract/sitx"
 	stockpb "github.com/exbanka/contract/stockpb"
 	"github.com/exbanka/stock-service/internal/model"
+	"github.com/exbanka/stock-service/internal/service"
 )
 
 // bankOwnerSentinel is the legacy owner_id stamped on bank-owned accounts that
@@ -125,8 +126,12 @@ func (h *OTCOptionsHandler) openRemoteNegotiation(
 	if perr != nil {
 		return nil, false, status.Errorf(codes.FailedPrecondition, "cannot re-validate peer stock listing: %v", perr)
 	}
-	if !publicStockHasSeller(liveBody, derefStr(remoteOffer.RemoteSellerID), remoteOffer.Ticker) {
+	offered, found := publicStockAmount(liveBody, derefStr(remoteOffer.RemoteSellerID), remoteOffer.Ticker)
+	if !found {
 		return nil, false, status.Error(codes.FailedPrecondition, "peer no longer offers this stock for OTC")
+	}
+	if err := service.CheckOTCShares(qty, decimal.NewFromInt(offered)); err != nil {
+		return nil, false, err
 	}
 
 	// Build the SI-TX wire buyer identity per owner type (SP-3 Task 4).
@@ -318,12 +323,12 @@ func derefStr(p *string) string {
 	return *p
 }
 
-// publicStockHasSeller reports whether a /public-stock response body (§3.1 bare
-// array) contains an entry for the given (sellerID, ticker) pair.
-func publicStockHasSeller(body []byte, sellerID, ticker string) bool {
+// publicStockAmount returns how many shares of the ticker the seller offers in the
+// catalog of another bank, and whether the seller is in it.
+func publicStockAmount(body []byte, sellerID, ticker string) (amount int64, found bool) {
 	var resp contractsitx.PublicStocksResponse
 	if json.Unmarshal(body, &resp) != nil {
-		return false
+		return 0, false
 	}
 	for _, ps := range resp {
 		if ps.Stock.Ticker != ticker {
@@ -331,9 +336,9 @@ func publicStockHasSeller(body []byte, sellerID, ticker string) bool {
 		}
 		for _, s := range ps.Sellers {
 			if s.Seller.ID == sellerID {
-				return true
+				amount, found = amount+s.Amount, true
 			}
 		}
 	}
-	return false
+	return amount, found
 }
