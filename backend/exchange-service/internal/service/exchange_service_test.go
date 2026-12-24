@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"errors"
+	"math/rand/v2"
 	"testing"
 	"time"
 
@@ -40,16 +41,13 @@ func newTestService(t *testing.T) (*service.ExchangeService, *repository.Exchang
 	return svc, repo
 }
 
-// seedRate stores a sell rate pair (both directions) directly via the repo.
+// seedRates stores rates in both directions directly via the repo.
 func seedRates(t *testing.T, repo *repository.ExchangeRateRepository) {
 	t.Helper()
-	// EUR/RSD sell: 118.5 (bank sells 118.5 RSD per EUR)
+	// The bank buys a euro for 116 RSD and sells it for 118.5 RSD.
 	require.NoError(t, repo.Upsert("EUR", "RSD", decimal.NewFromFloat(116.0), decimal.NewFromFloat(118.5)))
-	// RSD/EUR sell: 0.00844 (bank sells 0.00844 EUR per RSD)
 	require.NoError(t, repo.Upsert("RSD", "EUR", decimal.NewFromFloat(0.00833), decimal.NewFromFloat(0.00844)))
-	// USD/RSD sell: 108.0
 	require.NoError(t, repo.Upsert("USD", "RSD", decimal.NewFromFloat(106.0), decimal.NewFromFloat(108.0)))
-	// RSD/USD sell: 0.00926
 	require.NoError(t, repo.Upsert("RSD", "USD", decimal.NewFromFloat(0.00916), decimal.NewFromFloat(0.00926)))
 }
 
@@ -96,7 +94,7 @@ func TestGetRate_NotFound(t *testing.T) {
 
 func TestConvert_SameCurrency(t *testing.T) {
 	svc, _ := newTestService(t)
-	got, rate, err := svc.Convert(context.Background(), "EUR", "EUR", decimal.NewFromFloat(100))
+	got, rate, err := svc.Convert(context.Background(), "EUR", "EUR", decimal.NewFromFloat(100), false)
 	require.NoError(t, err)
 	assert.True(t, got.Equal(decimal.NewFromFloat(100)))
 	assert.True(t, rate.Equal(decimal.NewFromInt(1)))
@@ -105,20 +103,20 @@ func TestConvert_SameCurrency(t *testing.T) {
 func TestConvert_RSDToForeign(t *testing.T) {
 	svc, repo := newTestService(t)
 	seedRates(t, repo)
-	// 1000 RSD → EUR at sellRate 0.00844
-	got, _, err := svc.Convert(context.Background(), "RSD", "EUR", decimal.NewFromFloat(1000))
+	// 1000 RSD → EUR: the client gets the lower rate, 0.00833
+	got, _, err := svc.Convert(context.Background(), "RSD", "EUR", decimal.NewFromFloat(1000), false)
 	require.NoError(t, err)
-	expected := decimal.NewFromFloat(1000 * 0.00844)
+	expected := decimal.NewFromFloat(1000 * 0.00833)
 	assert.True(t, got.Sub(expected).Abs().LessThan(decimal.NewFromFloat(0.01)))
 }
 
 func TestConvert_ForeignToRSD(t *testing.T) {
 	svc, repo := newTestService(t)
 	seedRates(t, repo)
-	// 100 EUR → RSD at sellRate 118.5
-	got, _, err := svc.Convert(context.Background(), "EUR", "RSD", decimal.NewFromFloat(100))
+	// 100 EUR → RSD: the bank buys euros at 116
+	got, _, err := svc.Convert(context.Background(), "EUR", "RSD", decimal.NewFromFloat(100), false)
 	require.NoError(t, err)
-	expected := decimal.NewFromFloat(100 * 118.5)
+	expected := decimal.NewFromFloat(100 * 116.0)
 	assert.True(t, got.Sub(expected).Abs().LessThan(decimal.NewFromFloat(0.01)))
 }
 
@@ -126,12 +124,73 @@ func TestConvert_CrossCurrencyViaTwoLegs(t *testing.T) {
 	svc, repo := newTestService(t)
 	seedRates(t, repo)
 	// 100 EUR → USD via RSD
-	// Step 1: 100 EUR * 118.5 = 11850 RSD
-	// Step 2: 11850 RSD * 0.00926 = 109.73 USD
-	got, _, err := svc.Convert(context.Background(), "EUR", "USD", decimal.NewFromFloat(100))
+	// Step 1: 100 EUR * 116 = 11600 RSD
+	// Step 2: 11600 RSD * 0.00916 = 106.256 USD
+	got, _, err := svc.Convert(context.Background(), "EUR", "USD", decimal.NewFromFloat(100), false)
 	require.NoError(t, err)
-	expected := decimal.NewFromFloat(100 * 118.5 * 0.00926)
+	expected := decimal.NewFromFloat(100 * 116.0 * 0.00916)
 	assert.True(t, got.Sub(expected).Abs().LessThan(decimal.NewFromFloat(0.01)))
+}
+
+// What the client needs costs it the higher rate in every leg.
+func TestConvert_ClientBuysPaysTheSellingRate(t *testing.T) {
+	svc, repo := newTestService(t)
+	seedRates(t, repo)
+	for _, tc := range []struct{ need, pay, want string }{
+		{"EUR", "RSD", "11850"},
+		{"RSD", "EUR", "0.844"},
+		{"EUR", "USD", "109.731"},
+		{"EUR", "EUR", "100"},
+	} {
+		got, _, err := svc.Convert(context.Background(), tc.need, tc.pay, decimal.NewFromInt(100), true)
+		require.NoError(t, err)
+		assert.Equal(t, tc.want, got.String(), "100 %s in %s", tc.need, tc.pay)
+	}
+}
+
+// Whatever a client converts, in any order and amount, it never has more than before.
+func TestConvert_NoChainOfConversionsEarnsMoney(t *testing.T) {
+	synced, _ := newTestService(t)
+	require.NoError(t, synced.SyncRates(context.Background(), &mockProvider{rates: map[string]decimal.Decimal{
+		"EUR": decimal.RequireFromString("0.00853"), "USD": decimal.RequireFromString("0.00997"),
+		"CHF": decimal.RequireFromString("0.00811"), "GBP": decimal.RequireFromString("0.00741"),
+		"JPY": decimal.RequireFromString("1.5613"), "CAD": decimal.RequireFromString("0.01387"),
+		"AUD": decimal.RequireFromString("0.01512"),
+	}}))
+	defaults, defaultsRepo := newTestService(t)
+	model.SeedDefaultRates(defaultsRepo)
+
+	currencies := []string{"RSD", "EUR", "USD", "CHF", "GBP", "JPY", "CAD", "AUD"}
+	random := rand.New(rand.NewPCG(1, 2))
+	for name, svc := range map[string]*service.ExchangeService{"synced": synced, "defaults": defaults} {
+		for range 2000 {
+			start := currencies[random.IntN(len(currencies))]
+			began := decimal.New(1+random.Int64N(10_000_000), -4+int32(random.IntN(6)))
+			have, currency, chain := began, start, start
+			convert := func(to string) {
+				if have.IsZero() {
+					return
+				}
+				var err error
+				if random.IntN(2) == 0 {
+					have, _, err = svc.Convert(context.Background(), currency, to, have, false)
+				} else {
+					// Buys as much of the other currency as the money is enough for.
+					var price decimal.Decimal
+					price, _, err = svc.Convert(context.Background(), to, currency, decimal.NewFromInt(1_000_000), true)
+					have = have.Mul(decimal.NewFromInt(1_000_000)).Div(price).Truncate(4)
+				}
+				require.NoError(t, err)
+				currency = to
+				chain += " " + to
+			}
+			for range 1 + random.IntN(5) {
+				convert(currencies[random.IntN(len(currencies))])
+			}
+			convert(start)
+			require.False(t, have.GreaterThan(began), "%s rates: %s became %s through %s", name, began, have, chain)
+		}
+	}
 }
 
 // ── Calculate (with commission) ───────────────────────────────────────────────
@@ -140,13 +199,13 @@ func TestCalculate_RSDToForeign_AppliesCommission(t *testing.T) {
 	svc, repo := newTestService(t)
 	seedRates(t, repo)
 	// 1000 RSD → EUR, commissionRate = 0.005
-	// gross = 1000 * 0.00844 = 8.44
-	// commission = 8.44 * 0.005 = 0.0422
-	// net = 8.44 - 0.0422 = 8.3978
+	// gross = 1000 * 0.00833 = 8.33
+	// commission = 8.33 * 0.005 = 0.04165
+	// net = 8.28835
 	net, commRate, effRate, err := svc.Calculate(context.Background(), "RSD", "EUR", decimal.NewFromFloat(1000))
 	require.NoError(t, err)
 	f, _ := net.Float64()
-	assert.InDelta(t, 8.3978, f, 0.01)
+	assert.InDelta(t, 8.28835, f, 0.0001)
 	assert.Equal(t, "0.005", commRate.String())
 	_ = effRate // just assert no error, exact value covered by Convert tests
 }
@@ -155,12 +214,12 @@ func TestCalculate_CrossCurrency_AppliesCommissionPerLeg(t *testing.T) {
 	svc, repo := newTestService(t)
 	seedRates(t, repo)
 	// 100 EUR → USD, commissionRate = 0.005 per leg
-	// Step 1: 100 EUR * 118.5 = 11850 RSD; commission = 11850 * 0.005 = 59.25; net = 11790.75
-	// Step 2: 11790.75 * 0.00926 = 109.18 USD; commission = 109.18 * 0.005 = 0.5459; net = 108.63 USD
+	// Step 1: 100 EUR * 116 = 11600 RSD; commission = 58; net = 11542
+	// Step 2: 11542 * 0.00916 = 105.7247 USD; commission = 0.5286; net = 105.1961 USD
 	net, _, _, err := svc.Calculate(context.Background(), "EUR", "USD", decimal.NewFromFloat(100))
 	require.NoError(t, err)
 	f, _ := net.Float64()
-	assert.InDelta(t, 108.63, f, 0.1)
+	assert.InDelta(t, 105.1961, f, 0.0001)
 }
 
 // ── SyncRates ─────────────────────────────────────────────────────────────────
@@ -319,7 +378,7 @@ func TestCalculate_CrossCurrency_SecondLegMissing(t *testing.T) {
 // TestConvert_RSDToForeign_NotFound surfaces ErrRateNotFound when the pair is missing.
 func TestConvert_RSDToForeign_NotFound(t *testing.T) {
 	svc, _ := newTestService(t)
-	_, _, err := svc.Convert(context.Background(), "RSD", "EUR", decimal.NewFromFloat(100))
+	_, _, err := svc.Convert(context.Background(), "RSD", "EUR", decimal.NewFromFloat(100), false)
 	require.Error(t, err)
 }
 
@@ -328,7 +387,7 @@ func TestConvert_TwoLeg_FirstLegMissing(t *testing.T) {
 	svc, repo := newTestService(t)
 	// Only seed the second leg.
 	require.NoError(t, repo.Upsert("RSD", "USD", decimal.NewFromFloat(0.00916), decimal.NewFromFloat(0.00926)))
-	_, _, err := svc.Convert(context.Background(), "EUR", "USD", decimal.NewFromFloat(100))
+	_, _, err := svc.Convert(context.Background(), "EUR", "USD", decimal.NewFromFloat(100), false)
 	require.Error(t, err)
 }
 
@@ -337,7 +396,7 @@ func TestConvert_TwoLeg_SecondLegMissing(t *testing.T) {
 	svc, repo := newTestService(t)
 	// Only seed the first leg.
 	require.NoError(t, repo.Upsert("EUR", "RSD", decimal.NewFromFloat(116.0), decimal.NewFromFloat(118.5)))
-	_, _, err := svc.Convert(context.Background(), "EUR", "USD", decimal.NewFromFloat(100))
+	_, _, err := svc.Convert(context.Background(), "EUR", "USD", decimal.NewFromFloat(100), false)
 	require.Error(t, err)
 }
 

@@ -88,7 +88,7 @@ func (s *DividendService) reinvestFundDividend(ctx context.Context, fund *model.
 	priceRSD := listing.Price
 	if listing.Exchange.Currency != "" && listing.Exchange.Currency != "RSD" && s.exchange != nil {
 		conv, cerr := s.exchange.Convert(ctx, &exchangepb.ConvertRequest{
-			FromCurrency: listing.Exchange.Currency, ToCurrency: "RSD", Amount: listing.Price.String(),
+			FromCurrency: listing.Exchange.Currency, ToCurrency: "RSD", Amount: listing.Price.String(), ClientBuys: true,
 		})
 		if cerr != nil {
 			log.Printf("WARN: dividend reinvest: FX convert price for security %d failed — keeping cash: %v", securityID, cerr)

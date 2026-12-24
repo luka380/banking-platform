@@ -8,10 +8,11 @@ service ExchangeService {
   // GetRate returns the rate for a single currency pair.
   rpc GetRate(GetRateRequest) returns (RateResponse);
   // Calculate is informational: returns the converted amount after applying
-  // the bank's selling rate and the configured commission (default 0.5%).
+  // the bank's rate and the configured commission (default 0.5%).
   rpc Calculate(CalculateRequest) returns (CalculateResponse);
-  // Convert performs a raw sell-rate conversion with no commission.
-  // Used internally by the transaction service.
+  // Convert converts an amount without commission. The client bears the spread in every
+  // leg: what the bank buys from it counts at the buying rate, and what it buys from the
+  // bank at the selling rate.
   rpc Convert(ConvertRequest) returns (ConvertResponse);
 }
 
@@ -50,6 +51,10 @@ message ConvertRequest {
   string from_currency = 1;
   string to_currency   = 2;
   string amount        = 3;
+  // false: the client gives amount in from_currency; the answer is what it gets.
+  // true: the client needs amount in from_currency, for example a price; the answer is
+  // what it pays for that in to_currency.
+  bool   client_buys   = 4;
 }
 
 message ConvertResponse {

@@ -25,7 +25,9 @@ type RateUpserter interface {
 }
 
 // ExchangeService handles rate syncing and currency conversion.
-// The bank always uses the SELLING rate. Commission is applied per conversion leg.
+// The client bears the spread in every leg, so a chain of conversions never earns money:
+// it sells a currency at the bank's buying rate and buys it at the bank's selling rate.
+// Commission is applied per conversion leg.
 type ExchangeService struct {
 	repo           *repository.ExchangeRateRepository
 	upserter       RateUpserter // defaults to repo; overridable in tests
@@ -147,67 +149,69 @@ func (s *ExchangeService) SyncRates(ctx context.Context, p provider.RateProvider
 	return syncErr
 }
 
-// Convert performs a raw sell-rate conversion with no commission. Used internally
-// by the transaction service to determine the recipient credit amount before fees.
-// Returns (convertedAmount, effectiveRate, error).
+// Convert converts an amount without commission, through RSD when neither currency is
+// RSD. It returns the converted amount and the effective rate.
 //
-// Conversion paths:
-//   - same currency: returns (amount, 1, nil)
-//   - RSD → foreign: single leg using repo.GetByPair("RSD", toCurrency)
-//   - foreign → RSD: single leg using repo.GetByPair(fromCurrency, "RSD")
-//   - foreign → foreign: two legs via RSD intermediary
-func (s *ExchangeService) Convert(ctx context.Context, from, to string, amount decimal.Decimal) (decimal.Decimal, decimal.Decimal, error) {
+// Without clientBuys the client gives amount in from and gets the result. With clientBuys
+// the client needs amount in from, such as the price of a share, and pays the result.
+func (s *ExchangeService) Convert(ctx context.Context, from, to string, amount decimal.Decimal, clientBuys bool) (decimal.Decimal, decimal.Decimal, error) {
 	ExchangeConversionsTotal.Inc()
 
-	if from == to {
-		return amount, decimal.NewFromInt(1), nil
+	rate := decimal.NewFromInt(1)
+	for _, leg := range legs(from, to) {
+		r, err := s.legRate(leg, clientBuys)
+		if err != nil {
+			return decimal.Zero, decimal.Zero, err
+		}
+		rate = rate.Mul(r)
 	}
-	if from == "RSD" {
-		return s.singleLeg("RSD", to, amount)
+	// Money has four decimals. What the last one cannot hold stays with the bank.
+	if clientBuys {
+		return amount.Mul(rate).RoundUp(4), rate, nil
 	}
-	if to == "RSD" {
-		return s.singleLeg(from, "RSD", amount)
-	}
-	// Two-step: from → RSD → to
-	return s.twoLeg(from, to, amount)
+	return amount.Mul(rate).Truncate(4), rate, nil
 }
 
-// Calculate is the informational endpoint: applies selling rate + commission per leg.
-// Returns (netConverted, commissionRate, effectiveRate, error).
-// For cross-currency, commission is deducted from the output of each conversion leg.
+// legs splits a conversion into pairs with RSD.
+func legs(from, to string) [][2]string {
+	switch {
+	case from == to:
+		return nil
+	case from == "RSD" || to == "RSD":
+		return [][2]string{{from, to}}
+	default:
+		return [][2]string{{from, "RSD"}, {"RSD", to}}
+	}
+}
+
+// legRate returns how much of leg[1] counts for one leg[0]. A stored pair has two rates,
+// below and above the middle. The client gets the lower one and pays the higher one.
+func (s *ExchangeService) legRate(leg [2]string, clientBuys bool) (decimal.Decimal, error) {
+	rate, err := s.getCachedRate(leg[0], leg[1])
+	if err != nil {
+		return decimal.Zero, fmt.Errorf("rate lookup %s/%s: %w", leg[0], leg[1], err)
+	}
+	if clientBuys {
+		return decimal.Max(rate.BuyRate, rate.SellRate), nil
+	}
+	return decimal.Min(rate.BuyRate, rate.SellRate), nil
+}
+
+// Calculate is the informational endpoint: like Convert for a client that gives amount,
+// with the commission deducted in every leg. It returns the net amount, the commission
+// rate and the effective rate.
 func (s *ExchangeService) Calculate(ctx context.Context, from, to string, amount decimal.Decimal) (decimal.Decimal, decimal.Decimal, decimal.Decimal, error) {
+	net, rate, err := s.Convert(ctx, from, to, amount, false)
+	if err != nil {
+		return decimal.Zero, decimal.Zero, decimal.Zero, err
+	}
 	if from == to {
-		return amount, decimal.Zero, decimal.NewFromInt(1), nil
+		return net, decimal.Zero, rate, nil
 	}
-	if from == "RSD" || to == "RSD" {
-		gross, effRate, err := s.Convert(ctx, from, to, amount)
-		if err != nil {
-			return decimal.Zero, decimal.Zero, decimal.Zero, err
-		}
-		commission := gross.Mul(s.commissionRate)
-		return gross.Sub(commission), s.commissionRate, effRate, nil
+	for range legs(from, to) {
+		net = net.Sub(net.Mul(s.commissionRate))
 	}
-	// Two-step with per-leg commission
-	// Step 1: from → RSD
-	rateStep1, err := s.getCachedRate(from, "RSD")
-	if err != nil {
-		return decimal.Zero, decimal.Zero, decimal.Zero, fmt.Errorf("rate lookup %s/RSD: %w", from, err)
-	}
-	grossRSD := amount.Mul(rateStep1.SellRate)
-	commRSD := grossRSD.Mul(s.commissionRate)
-	netRSD := grossRSD.Sub(commRSD)
-
-	// Step 2: RSD → to
-	rateStep2, err := s.getCachedRate("RSD", to)
-	if err != nil {
-		return decimal.Zero, decimal.Zero, decimal.Zero, fmt.Errorf("rate lookup RSD/%s: %w", to, err)
-	}
-	grossTarget := netRSD.Mul(rateStep2.SellRate)
-	commTarget := grossTarget.Mul(s.commissionRate)
-	netTarget := grossTarget.Sub(commTarget)
-
-	effRate := rateStep1.SellRate.Mul(rateStep2.SellRate)
-	return netTarget, s.commissionRate, effRate, nil
+	return net, s.commissionRate, rate, nil
 }
 
 // ListRates returns all stored rates.
@@ -222,30 +226,4 @@ func (s *ExchangeService) ListRates() ([]model.ExchangeRate, error) {
 // GetRate returns a single rate pair.
 func (s *ExchangeService) GetRate(from, to string) (*model.ExchangeRate, error) {
 	return s.getCachedRate(from, to)
-}
-
-// singleLeg converts amount using the sell rate of the given pair.
-func (s *ExchangeService) singleLeg(from, to string, amount decimal.Decimal) (decimal.Decimal, decimal.Decimal, error) {
-	rate, err := s.getCachedRate(from, to)
-	if err != nil {
-		return decimal.Zero, decimal.Zero, fmt.Errorf("rate lookup %s/%s: %w", from, to, err)
-	}
-	return amount.Mul(rate.SellRate), rate.SellRate, nil
-}
-
-// twoLeg implements the cross-currency path: from → RSD → to (no commission).
-func (s *ExchangeService) twoLeg(from, to string, amount decimal.Decimal) (decimal.Decimal, decimal.Decimal, error) {
-	rateFromRSD, err := s.getCachedRate(from, "RSD")
-	if err != nil {
-		return decimal.Zero, decimal.Zero, fmt.Errorf("rate lookup %s/RSD: %w", from, err)
-	}
-	rsdAmount := amount.Mul(rateFromRSD.SellRate)
-
-	rateToTarget, err := s.getCachedRate("RSD", to)
-	if err != nil {
-		return decimal.Zero, decimal.Zero, fmt.Errorf("rate lookup RSD/%s: %w", to, err)
-	}
-	converted := rsdAmount.Mul(rateToTarget.SellRate)
-	effRate := rateFromRSD.SellRate.Mul(rateToTarget.SellRate)
-	return converted, effRate, nil
 }

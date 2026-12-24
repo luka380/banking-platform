@@ -419,6 +419,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 				FromCurrency: nativeCcy,
 				ToCurrency:   accountCcy,
 				Amount:       native.StringFixed(8),
+				ClientBuys:   true,
 			})
 			if cerr != nil {
 				return cerr
@@ -779,6 +780,7 @@ func (s *OrderService) convertToRSD(ctx context.Context, amount decimal.Decimal,
 		FromCurrency: currency,
 		ToCurrency:   "RSD",
 		Amount:       amount.StringFixed(8),
+		ClientBuys:   true,
 	})
 	if err != nil {
 		return decimal.Zero, status.Errorf(codes.Internal, "convert to RSD failed: %v", err)

@@ -356,6 +356,7 @@ func (s *PortfolioService) resolveFillConversion(ctx context.Context, order *mod
 	convCtx, convCancel := context.WithTimeout(ctx, 10*time.Second)
 	resp, cerr := s.exchangeClient.Convert(convCtx, &exchangepb.ConvertRequest{
 		FromCurrency: listingCurrency, ToCurrency: sh.accountCurrency, Amount: txn.TotalPrice.String(),
+		ClientBuys: order.Direction == "buy",
 	})
 	convCancel()
 	if cerr != nil {

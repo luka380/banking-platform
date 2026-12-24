@@ -462,10 +462,13 @@ func (h *InvestmentFundHandler) GetActuaryPerformance(ctx context.Context, _ *st
 			conv, err := h.exchangeClient.Convert(ctx, &exchangepb.ConvertRequest{
 				FromCurrency: r.Currency,
 				ToCurrency:   "RSD",
-				Amount:       amt.String(),
+				Amount:       amt.Abs().String(), // exchange-service takes positive amounts only
 			})
 			if err == nil {
 				if d, err := decimal.NewFromString(conv.ConvertedAmount); err == nil {
+					if amt.IsNegative() {
+						d = d.Neg()
+					}
 					amt = d
 				}
 			}

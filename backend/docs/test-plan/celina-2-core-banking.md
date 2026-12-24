@@ -352,7 +352,7 @@ converts via RSD with commission and credits the bank.
 - **Feature:** Prenos razl. valuta (provizija 0-1%, dnevni kurs, preko RSD) · **Spec:** Celina 2 §"Transferi → Logika"; §"Menjačnica → Logika" · **Existing test:** `test-app/workflows/transfer_test.go::TestTransfer_CrossCurrencyRSDtoEUR`
 - **Actor:** client (owns RSD + EUR accounts)
 - **Request:** `POST /api/v3/me/transfers {"from_account_number":"<RSD>","to_account_number":"<EUR>","amount":11700.00}` → execute
-- **Expected:** `exchange_rate` = sell rate, `commission > 0`, `final_amount` ≈ converted EUR; status `completed`. side-effects: RSD debited, EUR credited converted amount, **bank account credited the commission** (assert via bank activity). Conversion is via RSD (X→RSD→Y) with per-leg sell rate.
+- **Expected:** `exchange_rate` = the lower of the two rates, `commission > 0`, `final_amount` ≈ converted EUR; status `completed`. side-effects: RSD debited, EUR credited converted amount, **bank account credited the commission** (assert via bank activity). Conversion is via RSD (X→RSD→Y) with per-leg sell rate.
 - **Negative siblings:** exchange-service unavailable → transfer fails (cross-currency requires exchange service); to-account of a **different client** → validation fails (transfers are intra-client) → `400`/`403`.
 
 #### TC-C2-TRF-003 · Transfer preview (POSITIVE)
@@ -423,7 +423,7 @@ commission (0-1%, default 0.5%); cross-currency always routes via RSD (X→RSD�
 - **Feature:** EUR→USD ide preko RSD, provizija po koraku · **Spec:** Celina 2 §"Menjačnica → Logika" (Primer 2) · **Existing test:** `test-app/workflows/transfer_test.go::TestTransfer_CrossCurrencyRSDtoEUR` (FX path via transfer)
 - **Actor:** public (calculate) / client (executed via transfer)
 - **Request:** `POST /api/v3/exchange/calculate {"fromCurrency":"EUR","toCurrency":"USD","amount":"100.00"}`
-- **Expected:** `converted_amount` reflects EUR→RSD→USD with sell rate + commission per leg. (Execution path: a cross-currency **transfer** between the client's EUR and USD accounts routes the from-money to the bank's RSD account and credits from the bank's target-currency account, per §"Naša Banka = Firma" #2.)
+- **Expected:** `converted_amount` reflects EUR→RSD→USD with the lower rate + commission per leg. (Execution path: a cross-currency **transfer** between the client's EUR and USD accounts routes the from-money to the bank's RSD account and credits from the bank's target-currency account, per §"Naša Banka = Firma" #2.)
 
 ---
 
@@ -719,7 +719,7 @@ Each chains the relevant TCs above into one named must-pass grading flow.
 #### TC-C2-E2E-P7 · Provera 7 — menjačnica shows equivalent value in a 2nd currency
 - **Spec:** odbrana flow §2 Provera 7
 - **Flow:** `POST /api/v3/exchange/calculate` (TC-C2-FX-003) and `GET /api/v3/exchange/rates` (TC-C2-FX-001).
-- **Expected:** equivalent value computed with sell rate + commission.
+- **Expected:** equivalent value computed with the lower rate + commission.
 
 ---
 
