@@ -66,6 +66,7 @@ func (s *IncomingReservationService) ReserveIncoming(
 	amount decimal.Decimal,
 	currency, key string,
 ) (*model.IncomingReservation, error) {
+	amount = model.Money(amount)
 	if !amount.IsPositive() {
 		return nil, status.Error(codes.InvalidArgument, "amount must be > 0")
 	}

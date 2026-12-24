@@ -101,6 +101,7 @@ type PartialSettleResult struct {
 // or the currency does not match the account. Returns codes.NotFound if the
 // account does not exist.
 func (s *ReservationService) ReserveFunds(ctx context.Context, orderID, accountID uint64, amount decimal.Decimal, currencyCode, orderKind string) (*ReserveFundsResult, error) {
+	amount = model.Money(amount)
 	if amount.Sign() <= 0 {
 		return nil, status.Error(codes.InvalidArgument, "amount must be > 0")
 	}
@@ -296,6 +297,7 @@ func (s *ReservationService) ReleaseReservation(ctx context.Context, orderID uin
 // Returns codes.FailedPrecondition if the reservation is missing, inactive,
 // or if the settlement would exceed the reserved amount.
 func (s *ReservationService) PartialSettleReservation(ctx context.Context, orderID, orderTransactionID uint64, amount decimal.Decimal, memo, orderKind string) (*PartialSettleResult, error) {
+	amount = model.Money(amount)
 	if amount.Sign() <= 0 {
 		return nil, status.Error(codes.InvalidArgument, "amount must be > 0")
 	}

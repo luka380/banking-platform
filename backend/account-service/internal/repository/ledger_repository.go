@@ -71,6 +71,7 @@ func (r *LedgerRepository) CountByReference(tx *gorm.DB, accountNumber, refID, r
 // (set by the gRPC server saga-context interceptor on incoming saga-callee
 // RPCs), both are stamped onto the new ledger row for cross-service audit.
 func (r *LedgerRepository) DebitWithLock(ctx context.Context, tx *gorm.DB, accountNumber string, amount decimal.Decimal, description, refID, refType string) (*model.LedgerEntry, error) {
+	amount = model.Money(amount)
 	var acct model.Account
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 		Where("account_number = ?", accountNumber).
@@ -115,6 +116,7 @@ func (r *LedgerRepository) DebitWithLock(ctx context.Context, tx *gorm.DB, accou
 // When ctx carries a saga_id / saga_step, both are stamped onto the new
 // ledger row for cross-service audit.
 func (r *LedgerRepository) CreditWithLock(ctx context.Context, tx *gorm.DB, accountNumber string, amount decimal.Decimal, description, refID, refType string) (*model.LedgerEntry, error) {
+	amount = model.Money(amount)
 	var acct model.Account
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 		Where("account_number = ?", accountNumber).

@@ -215,6 +215,7 @@ type UpdateBalanceOpts struct {
 // Returns the ledger entry (nil when none was written) so the handler can
 // surface BalanceAfter / ledger ID to the RPC caller.
 func (r *AccountRepository) UpdateBalance(ctx context.Context, accountNumber string, amount decimal.Decimal, updateAvailable bool, opts UpdateBalanceOpts) (*model.LedgerEntry, error) {
+	amount = model.Money(amount)
 	var entry *model.LedgerEntry
 	err := r.db.Transaction(func(tx *gorm.DB) error {
 		// Idempotency short-circuit: if a ledger entry with this key already
@@ -335,6 +336,7 @@ func (r *AccountRepository) ListNonBankByOwner(ownerID uint64) ([]model.Account,
 // UpdateSpending increments daily_spending and monthly_spending by the given amount.
 // Only call this for debit operations on client accounts (not bank accounts).
 func (r *AccountRepository) UpdateSpending(accountNumber string, amount decimal.Decimal) error {
+	amount = model.Money(amount)
 	result := r.db.Session(&gorm.Session{SkipHooks: true}).Model(&model.Account{}).
 		Where("account_number = ? AND is_bank_account = ?", accountNumber, false).
 		Updates(map[string]interface{}{

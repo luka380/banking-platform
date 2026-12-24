@@ -48,6 +48,7 @@ func (r *BankAccountRepository) CreditBank(ctx context.Context, currency string,
 }
 
 func (r *BankAccountRepository) applyBankOp(ctx context.Context, currency string, amount decimal.Decimal, reference, reason, direction string) (*BankOpResult, error) {
+	amount = model.Money(amount)
 	if amount.LessThanOrEqual(decimal.Zero) {
 		return nil, fmt.Errorf("amount must be positive, got %s", amount.String())
 	}
