@@ -60,7 +60,7 @@ export function StockTable({
                 {formatChange(stock.change)}
               </TableCell>
               <TableCell>{formatNumber(stock.volume)}</TableCell>
-              <TableCell>{stock.exchange_acronym}</TableCell>
+              <TableCell>{stock.exchange_acronym || '—'}</TableCell>
               <TableCell>{formatCurrency(stock.initial_margin_cost, stock.currency)}</TableCell>
               <TableCell>
                 <div className="flex gap-2">

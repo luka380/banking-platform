@@ -68,7 +68,7 @@ export function FuturesTable({
               </TableCell>
               <TableCell>{formatNumber(future.volume)}</TableCell>
               <TableCell>{formatDate(future.settlement_date)}</TableCell>
-              <TableCell>{future.exchange_acronym}</TableCell>
+              <TableCell>{future.exchange_acronym || '—'}</TableCell>
               <TableCell>{formatCurrency(future.initial_margin_cost, future.currency)}</TableCell>
               <TableCell>
                 <div className="flex gap-2">

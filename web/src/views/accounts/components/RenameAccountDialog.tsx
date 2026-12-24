@@ -42,7 +42,12 @@ export function RenameAccountDialog({
         </DialogHeader>
         <div className="space-y-2">
           <Label htmlFor="account-name">Account Name</Label>
-          <Input id="account-name" value={text} onChange={(e) => setText(e.target.value)} />
+          <Input
+            id="account-name"
+            maxLength={100}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
           {isSameName && name && (
             <p className="text-sm text-destructive">Name is the same as current.</p>
           )}

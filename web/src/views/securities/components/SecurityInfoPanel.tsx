@@ -16,7 +16,7 @@ export function SecurityInfoPanel({ entries, title }: SecurityInfoPanelProps) {
         {entries.map((entry) => (
           <div key={entry.label} className="flex justify-between gap-4">
             <dt className="text-sm text-muted-foreground">{entry.label}</dt>
-            <dd className="text-sm font-medium text-right">{entry.value}</dd>
+            <dd className="text-sm font-medium text-right">{entry.value || '—'}</dd>
           </div>
         ))}
       </dl>
