@@ -103,16 +103,6 @@ func main() {
 	defer userConn.Close()
 	limitClient := userpb.NewEmployeeLimitServiceClient(userConn)
 
-	// Fetch the bank's RSD account number at startup (non-fatal if unavailable)
-	var bankRSDAccount string
-	bankRSDResp, bankRSDErr := bankAccountClient.GetBankRSDAccount(context.Background(), &accountpb.GetBankRSDAccountRequest{})
-	if bankRSDErr != nil {
-		log.Printf("warn: could not fetch bank RSD account at startup: %v", bankRSDErr)
-	} else {
-		bankRSDAccount = bankRSDResp.AccountNumber
-		log.Printf("credit-service: bank RSD account: %s", bankRSDAccount)
-	}
-
 	loanRequestRepo := repository.NewLoanRequestRepository(db)
 	loanRepo := repository.NewLoanRepository(db)
 	installmentRepo := repository.NewInstallmentRepository(db)
@@ -135,7 +125,7 @@ func main() {
 	loanSvc := service.NewLoanService(loanRepo)
 	installmentSvc := service.NewInstallmentService(installmentRepo)
 	changelogSvc := service.NewChangelogService(changelogRepo)
-	cronSvc := service.NewCronService(installmentSvc, loanSvc, accountClient, bankAccountClient, clientClient, clientReplicaRepo, producer, bankRSDAccount, db, cronRegistry)
+	cronSvc := service.NewCronService(installmentSvc, loanSvc, accountClient, bankAccountClient, clientClient, clientReplicaRepo, producer, db, cronRegistry)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

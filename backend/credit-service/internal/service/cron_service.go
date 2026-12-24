@@ -50,7 +50,6 @@ type CronService struct {
 	clientReplicaRepo clientReplicaReader
 	producer          *kafka.Producer
 	notifier          cronNotifier
-	bankRSDAccount    string
 	db                *gorm.DB
 	entry             *cronreg.Entry
 }
@@ -63,7 +62,6 @@ func NewCronService(
 	clientClient clientpb.ClientServiceClient,
 	clientReplicaRepo clientReplicaReader,
 	producer *kafka.Producer,
-	bankRSDAccount string,
 	db *gorm.DB,
 	registry *cronreg.Registry,
 ) *CronService {
@@ -75,7 +73,6 @@ func NewCronService(
 		clientClient:      clientClient,
 		clientReplicaRepo: clientReplicaRepo,
 		producer:          producer,
-		bankRSDAccount:    bankRSDAccount,
 		db:                db,
 	}
 	if producer != nil {
@@ -330,7 +327,7 @@ func (c *CronService) processInstallment(ctx context.Context, installmentID, loa
 	// Credit the bank's own account in the currency of the loan.
 	// If this fails, compensate by reversing the client debit — do NOT mark paid.
 	var bankAccount string
-	if c.accountClient != nil && c.bankRSDAccount != "" {
+	if c.accountClient != nil {
 		var creditErr error
 		if bankAccount, creditErr = c.bankAccountFor(ctx, currencyCode); creditErr == nil {
 			_, creditErr = c.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
@@ -419,9 +416,6 @@ func (c *CronService) processInstallment(ctx context.Context, installmentID, loa
 
 // bankAccountFor returns the bank's own account in a currency.
 func (c *CronService) bankAccountFor(ctx context.Context, currency string) (string, error) {
-	if currency == "RSD" || c.bankAccountClient == nil {
-		return c.bankRSDAccount, nil
-	}
 	resp, err := c.bankAccountClient.ListBankAccounts(ctx, &accountpb.ListBankAccountsRequest{})
 	if err != nil {
 		return "", fmt.Errorf("list bank accounts: %w", err)

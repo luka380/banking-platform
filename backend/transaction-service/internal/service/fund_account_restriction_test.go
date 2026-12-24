@@ -37,7 +37,7 @@ func TestCreatePayment_FundSourceRejected(t *testing.T) {
 
 	feeSvc := newTestFeeService(0, 0) // zero fee to keep it simple
 	repo := newMockPaymentRepo()
-	svc := NewPaymentService(repo, accountClient, feeSvc, nil, "BANK-RSD-999", nil)
+	svc := NewPaymentService(repo, accountClient, feeSvc, nil, nil).WithBankAccounts(bankWith("BANK-RSD-999"))
 	svc.retryConfig = shared.RetryConfig{MaxAttempts: 1}
 
 	p := &model.Payment{
@@ -104,7 +104,7 @@ func TestCreatePayment_NonFundSourceAllowed(t *testing.T) {
 
 	feeSvc := newTestFeeService(0, 0)
 	repo := newMockPaymentRepo()
-	svc := NewPaymentService(repo, accountClient, feeSvc, nil, "BANK-RSD-999", nil)
+	svc := NewPaymentService(repo, accountClient, feeSvc, nil, nil).WithBankAccounts(bankWith("BANK-RSD-999"))
 	svc.retryConfig = shared.RetryConfig{MaxAttempts: 1}
 
 	p := &model.Payment{

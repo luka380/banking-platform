@@ -46,7 +46,7 @@ func TestProcessInstallment_HappyPath(t *testing.T) {
 	accountClient := &mockCronAccountClient{}
 	installSvc := NewInstallmentService(installRepo)
 	loanSvc := NewLoanService(loanRepo)
-	cron := NewCronService(installSvc, loanSvc, accountClient, nil, nil, nil, nil, "BANK-RSD-001", db, nilRegistry())
+	cron := NewCronService(installSvc, loanSvc, accountClient, bankAccountList{}, nil, nil, nil, db, nilRegistry())
 
 	cron.processInstallment(context.Background(),
 		inst.ID, loan.ID,
@@ -56,7 +56,7 @@ func TestProcessInstallment_HappyPath(t *testing.T) {
 	require.Len(t, accountClient.calls, 2)
 	assert.Equal(t, "ACC-HAPPY", accountClient.calls[0].account)
 	assert.Equal(t, "-1000.0000", accountClient.calls[0].amount)
-	assert.Equal(t, "BANK-RSD-001", accountClient.calls[1].account)
+	assert.Equal(t, "BANK-RSD", accountClient.calls[1].account)
 	assert.Equal(t, "1000.0000", accountClient.calls[1].amount)
 
 	// Installment should now be marked paid in DB.
@@ -96,7 +96,7 @@ func TestProcessInstallment_DebitFailure_FixedLoan_NoPenalty(t *testing.T) {
 	accountClient := &mockCronAccountClient{err: errors.New("downstream failure")}
 	installSvc := NewInstallmentService(installRepo)
 	loanSvc := NewLoanService(loanRepo)
-	cron := NewCronService(installSvc, loanSvc, accountClient, nil, nil, nil, nil, "BANK-RSD-001", db, nilRegistry())
+	cron := NewCronService(installSvc, loanSvc, accountClient, bankAccountList{}, nil, nil, nil, db, nilRegistry())
 
 	cron.processInstallment(context.Background(),
 		inst.ID, loan.ID,
@@ -144,7 +144,7 @@ func TestProcessInstallment_DebitFailure_VariableLoan_PenaltyApplied(t *testing.
 	accountClient := &mockCronAccountClient{err: errors.New("downstream failure")}
 	installSvc := NewInstallmentService(installRepo)
 	loanSvc := NewLoanService(loanRepo)
-	cron := NewCronService(installSvc, loanSvc, accountClient, nil, nil, nil, nil, "BANK-RSD-001", db, nilRegistry())
+	cron := NewCronService(installSvc, loanSvc, accountClient, bankAccountList{}, nil, nil, nil, db, nilRegistry())
 
 	cron.processInstallment(context.Background(),
 		inst.ID, loan.ID,
@@ -167,7 +167,7 @@ func TestProcessInstallment_LoanLookupFails(t *testing.T) {
 	accountClient := &mockCronAccountClient{}
 	installSvc := NewInstallmentService(installRepo)
 	loanSvc := NewLoanService(loanRepo)
-	cron := NewCronService(installSvc, loanSvc, accountClient, nil, nil, nil, nil, "BANK-RSD-001", db, nilRegistry())
+	cron := NewCronService(installSvc, loanSvc, accountClient, bankAccountList{}, nil, nil, nil, db, nilRegistry())
 
 	// Loan ID 99999 doesn't exist — early return, no balance calls.
 	cron.processInstallment(context.Background(), 1, 99999, "1000.0000", "RSD", "2026-03-31")
@@ -183,7 +183,7 @@ func TestCollectDueInstallments_NoDueRows(t *testing.T) {
 	accountClient := &mockCronAccountClient{}
 	installSvc := NewInstallmentService(installRepo)
 	loanSvc := NewLoanService(loanRepo)
-	cron := NewCronService(installSvc, loanSvc, accountClient, nil, nil, nil, nil, "BANK-RSD-001", db, nilRegistry())
+	cron := NewCronService(installSvc, loanSvc, accountClient, bankAccountList{}, nil, nil, nil, db, nilRegistry())
 
 	cron.collectDueInstallments(context.Background())
 	assert.Empty(t, accountClient.calls)
@@ -238,7 +238,7 @@ func TestProcessInstallment_BankCreditFails_CompensatesBorrowerDebit(t *testing.
 	}
 	installSvc := NewInstallmentService(installRepo)
 	loanSvc := NewLoanService(loanRepo)
-	cron := NewCronService(installSvc, loanSvc, accountClient, nil, nil, nil, nil, "BANK-RSD-001", db, nilRegistry())
+	cron := NewCronService(installSvc, loanSvc, accountClient, bankAccountList{}, nil, nil, nil, db, nilRegistry())
 
 	cron.processInstallment(context.Background(),
 		inst.ID, loan.ID,
@@ -247,7 +247,7 @@ func TestProcessInstallment_BankCreditFails_CompensatesBorrowerDebit(t *testing.
 	// Expect 3 calls: debit borrower + bank credit + borrower compensation
 	require.Len(t, accountClient.calls, 3)
 	assert.Equal(t, "ACC-BCF", accountClient.calls[0].account, "1st: debit borrower")
-	assert.Equal(t, "BANK-RSD-001", accountClient.calls[1].account, "2nd: bank credit")
+	assert.Equal(t, "BANK-RSD", accountClient.calls[1].account, "2nd: bank credit")
 	assert.Equal(t, "ACC-BCF", accountClient.calls[2].account, "3rd: compensation = credit borrower back")
 
 	// Installment must NOT be marked paid because bank credit failed.
@@ -266,7 +266,7 @@ func TestCronStart_CancellableViaContext(t *testing.T) {
 	accountClient := &mockCronAccountClient{}
 	installSvc := NewInstallmentService(installRepo)
 	loanSvc := NewLoanService(loanRepo)
-	cron := NewCronService(installSvc, loanSvc, accountClient, nil, nil, nil, nil, "BANK-RSD-001", db, nilRegistry())
+	cron := NewCronService(installSvc, loanSvc, accountClient, bankAccountList{}, nil, nil, nil, db, nilRegistry())
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})

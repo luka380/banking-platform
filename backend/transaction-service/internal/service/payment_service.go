@@ -49,16 +49,15 @@ type notifier interface {
 }
 
 type PaymentService struct {
-	paymentRepo    PaymentRepo
-	accountClient  accountpb.AccountServiceClient
-	feeSvc         *FeeService
-	producer       *kafka.Producer
-	notifier       notifier
-	bankRSDAccount string // account number of bank's RSD account
-	bankAccounts   accountpb.BankAccountServiceClient
-	sagaRepo       *repository.SagaLogRepository // nil-safe: saga logging skipped when nil
-	retryConfig    shared.RetryConfig
-	exchange       ExchangeClientIface // see WithExchange
+	paymentRepo   PaymentRepo
+	accountClient accountpb.AccountServiceClient
+	feeSvc        *FeeService
+	producer      *kafka.Producer
+	notifier      notifier
+	bankAccounts  accountpb.BankAccountServiceClient
+	sagaRepo      *repository.SagaLogRepository // nil-safe: saga logging skipped when nil
+	retryConfig   shared.RetryConfig
+	exchange      ExchangeClientIface // see WithExchange
 
 	// Payments to other banks; see WithOtherBanks.
 	ownBankCode  string
@@ -66,15 +65,14 @@ type PaymentService struct {
 	peerBanks    peerBanks
 }
 
-func NewPaymentService(paymentRepo PaymentRepo, accountClient accountpb.AccountServiceClient, feeSvc *FeeService, producer *kafka.Producer, bankRSDAccount string, sagaRepo *repository.SagaLogRepository) *PaymentService {
+func NewPaymentService(paymentRepo PaymentRepo, accountClient accountpb.AccountServiceClient, feeSvc *FeeService, producer *kafka.Producer, sagaRepo *repository.SagaLogRepository) *PaymentService {
 	s := &PaymentService{
-		paymentRepo:    paymentRepo,
-		accountClient:  accountClient,
-		feeSvc:         feeSvc,
-		producer:       producer,
-		bankRSDAccount: bankRSDAccount,
-		sagaRepo:       sagaRepo,
-		retryConfig:    shared.DefaultRetryConfig,
+		paymentRepo:   paymentRepo,
+		accountClient: accountClient,
+		feeSvc:        feeSvc,
+		producer:      producer,
+		sagaRepo:      sagaRepo,
+		retryConfig:   shared.DefaultRetryConfig,
 	}
 	if producer != nil {
 		s.notifier = producer
@@ -99,8 +97,8 @@ func (s *PaymentService) WithExchange(client ExchangeClientIface) *PaymentServic
 // commissionAccount returns the bank account that receives the commission: the
 // bank's own account in the currency of the payment.
 func (s *PaymentService) commissionAccount(ctx context.Context, currency string) (string, error) {
-	if currency == "RSD" || s.bankAccounts == nil {
-		return s.bankRSDAccount, nil
+	if s.bankAccounts == nil {
+		return "", errors.New("the bank's accounts are not wired")
 	}
 	resp, err := s.bankAccounts.ListBankAccounts(ctx, &accountpb.ListBankAccountsRequest{})
 	if err != nil {
@@ -433,7 +431,7 @@ func (s *PaymentService) settle(ctx context.Context, payment *model.Payment) err
 			if err != nil {
 				return s.failUnlessStarted(ctx, payment, fmt.Errorf("payment %d: %w", payment.ID, err))
 			}
-		} else if s.bankRSDAccount != "" && payment.Commission.IsPositive() {
+		} else if payment.Commission.IsPositive() {
 			commAmt := payment.Commission
 			bankAcct, err := s.commissionAccount(ctx, currency)
 			if err != nil {

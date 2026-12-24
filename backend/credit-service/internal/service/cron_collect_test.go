@@ -25,6 +25,7 @@ func (bankAccountList) ListBankAccounts(context.Context, *accountpb.ListBankAcco
 	return &accountpb.ListBankAccountsResponse{Accounts: []*accountpb.AccountResponse{
 		{AccountNumber: "FUND-EUR", CurrencyCode: "EUR", AccountCategory: "investment_fund"},
 		{AccountNumber: "BANK-EUR", CurrencyCode: "EUR"},
+		{AccountNumber: "BANK-RSD", CurrencyCode: "RSD"},
 	}}, nil
 }
 
@@ -48,7 +49,7 @@ func newDueLoan(t *testing.T, currency string) (*gorm.DB, *model.Loan, *mockCron
 	accounts := &mockCronAccountClient{}
 	cron := NewCronService(NewInstallmentService(repository.NewInstallmentRepository(db)),
 		NewLoanService(repository.NewLoanRepository(db)), accounts, bankAccountList{}, nil, nil, nil,
-		"BANK-RSD", db, nilRegistry())
+		db, nilRegistry())
 	return db, loan, accounts, cron
 }
 

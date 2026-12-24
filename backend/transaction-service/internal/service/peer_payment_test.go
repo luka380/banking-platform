@@ -97,7 +97,7 @@ type peerFixture struct {
 
 func newPeerFixture() *peerFixture {
 	f := &peerFixture{repo: newMockPaymentRepo(), banks: &stubOtherBanks{state: "committed"}, accounts: &holdingAccounts{holds: map[string]string{}}, notes: &recordingNotifier{}}
-	f.svc = NewPaymentService(f.repo, f.accounts, newTestFeeService(0, 5), nil, "BANK", nil).WithOtherBanks("111", f.banks, f.banks)
+	f.svc = NewPaymentService(f.repo, f.accounts, newTestFeeService(0, 5), nil, nil).WithBankAccounts(bankWith("BANK")).WithOtherBanks("111", f.banks, f.banks)
 	f.svc.notifier = f.notes
 	return f
 }

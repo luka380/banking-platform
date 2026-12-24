@@ -2,13 +2,16 @@ package service
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
 
+	accountpb "github.com/exbanka/contract/accountpb"
 	"github.com/exbanka/credit-service/internal/model"
 	"github.com/exbanka/credit-service/internal/repository"
 )
@@ -45,7 +48,7 @@ func TestProcessInstallment_AlreadyPaid_NoCompensation(t *testing.T) {
 	accountClient := &mockCronAccountClient{}
 	installSvc := NewInstallmentService(installRepo)
 	loanSvc := NewLoanService(loanRepo)
-	cron := NewCronService(installSvc, loanSvc, accountClient, nil, nil, nil, nil, "BANK-RSD-001", db, nilRegistry())
+	cron := NewCronService(installSvc, loanSvc, accountClient, bankAccountList{}, nil, nil, nil, db, nilRegistry())
 
 	cron.processInstallment(context.Background(),
 		inst.ID, loan.ID,
@@ -57,11 +60,9 @@ func TestProcessInstallment_AlreadyPaid_NoCompensation(t *testing.T) {
 	require.GreaterOrEqual(t, len(accountClient.calls), 2)
 }
 
-// TestProcessInstallment_NoProducer_NoBankAccount covers the early-exit branch
-// where bankRSDAccount is empty: the installment is debited but no bank credit
-// is attempted. The installment still ends up paid because the bank-credit step
-// is short-circuited entirely.
-func TestProcessInstallment_NoBankRSDAccount(t *testing.T) {
+// When the bank's account cannot be found, the borrower gets the money back and the
+// installment stays due. Money that the client paid never disappears.
+func TestProcessInstallment_BankAccountUnknown(t *testing.T) {
 	db := newCronTestDB(t)
 	installRepo := repository.NewInstallmentRepository(db)
 	loanRepo := repository.NewLoanRepository(db)
@@ -89,19 +90,26 @@ func TestProcessInstallment_NoBankRSDAccount(t *testing.T) {
 	accountClient := &mockCronAccountClient{}
 	installSvc := NewInstallmentService(installRepo)
 	loanSvc := NewLoanService(loanRepo)
-	// Empty bankRSDAccount string → bank-credit step skipped
-	cron := NewCronService(installSvc, loanSvc, accountClient, nil, nil, nil, nil, "", db, nilRegistry())
+	cron := NewCronService(installSvc, loanSvc, accountClient, noBankAccounts{}, nil, nil, nil, db, nilRegistry())
 
 	cron.processInstallment(context.Background(),
 		inst.ID, loan.ID,
 		inst.Amount.StringFixed(4), inst.CurrencyCode, "2026-03-31")
 
-	// Only the borrower debit was made.
-	require.Len(t, accountClient.calls, 1)
+	require.Len(t, accountClient.calls, 2)
 	assert.Equal(t, "ACC-NB", accountClient.calls[0].account)
+	assert.Equal(t, "ACC-NB", accountClient.calls[1].account, "the borrower gets the money back")
+	assert.Equal(t, "-"+accountClient.calls[1].amount, accountClient.calls[0].amount)
 
-	// Installment marked paid since both pre-flight steps succeeded.
 	var got model.Installment
 	require.NoError(t, db.First(&got, inst.ID).Error)
-	assert.Equal(t, "paid", got.Status)
+	assert.Equal(t, "unpaid", got.Status)
+}
+
+type noBankAccounts struct {
+	accountpb.BankAccountServiceClient
+}
+
+func (noBankAccounts) ListBankAccounts(context.Context, *accountpb.ListBankAccountsRequest, ...grpc.CallOption) (*accountpb.ListBankAccountsResponse, error) {
+	return nil, errors.New("account-service is not reachable")
 }

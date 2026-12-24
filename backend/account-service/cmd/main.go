@@ -232,6 +232,10 @@ func main() {
 			}
 		}
 	}
+	// Banks that exist already have the old name of this account.
+	if err := db.Exec("UPDATE accounts SET account_name = 'State tax account' WHERE owner_id = ? AND account_name = 'Državni račun za poreze'", service.StateOwnerID).Error; err != nil {
+		log.Printf("warn: failed to rename the state account: %v", err)
+	}
 
 	reconcileSvc := service.NewReconciliationService(db, ledgerService)
 	reconcileSvc.CheckAllBalances(ctx)

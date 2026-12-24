@@ -21,7 +21,7 @@ func TestPaymentService_TrivialWrappers(t *testing.T) {
 	p := &model.Payment{IdempotencyKey: "T1", FromAccountNumber: "A", ToAccountNumber: "B", InitialAmount: decimal.NewFromInt(10), Status: "completed"}
 	require.NoError(t, repo.Create(p))
 
-	svc := NewPaymentService(repo, nil, &FeeService{repo: &mockFeeRepo{}}, nil, "", nil)
+	svc := NewPaymentService(repo, nil, &FeeService{repo: &mockFeeRepo{}}, nil, nil)
 
 	got, err := svc.GetPayment(p.ID)
 	require.NoError(t, err)
@@ -40,7 +40,7 @@ func TestPaymentService_TrivialWrappers(t *testing.T) {
 func TestCreatePayment_NegativeAmount_Rejected(t *testing.T) {
 	repo := newMockPaymentRepo()
 	feeSvc := newTestFeeService(0, 0.1)
-	svc := NewPaymentService(repo, nil, feeSvc, nil, "", nil)
+	svc := NewPaymentService(repo, nil, feeSvc, nil, nil)
 
 	p := &model.Payment{IdempotencyKey: "neg-001", FromAccountNumber: "A", ToAccountNumber: "B", InitialAmount: decimal.NewFromInt(-100), CurrencyCode: "RSD"}
 	err := svc.CreatePayment(context.Background(), p)
@@ -52,7 +52,7 @@ func TestCreatePayment_NegativeAmount_Rejected(t *testing.T) {
 func TestCreatePayment_ZeroAmount_Rejected(t *testing.T) {
 	repo := newMockPaymentRepo()
 	feeSvc := newTestFeeService(0, 0.1)
-	svc := NewPaymentService(repo, nil, feeSvc, nil, "", nil)
+	svc := NewPaymentService(repo, nil, feeSvc, nil, nil)
 
 	p := &model.Payment{IdempotencyKey: "zero-001", FromAccountNumber: "A", ToAccountNumber: "B", InitialAmount: decimal.Zero, CurrencyCode: "RSD"}
 	err := svc.CreatePayment(context.Background(), p)
@@ -63,7 +63,7 @@ func TestCreatePayment_ZeroAmount_Rejected(t *testing.T) {
 // failure REJECTS the payment (per spec).
 func TestCreatePayment_FeeServiceFails_Rejected(t *testing.T) {
 	repo := newMockPaymentRepo()
-	svc := NewPaymentService(repo, nil, &FeeService{repo: &failingFeeRepo{}}, nil, "", nil)
+	svc := NewPaymentService(repo, nil, &FeeService{repo: &failingFeeRepo{}}, nil, nil)
 	p := &model.Payment{IdempotencyKey: "feefail-001", FromAccountNumber: "A", ToAccountNumber: "B", InitialAmount: decimal.NewFromInt(100), CurrencyCode: "RSD"}
 	err := svc.CreatePayment(context.Background(), p)
 	require.Error(t, err)
@@ -81,7 +81,7 @@ func TestCreatePayment_SameClient_Rejected(t *testing.T) {
 			"ACC-TO":   7, // same client
 		},
 	}
-	svc := NewPaymentService(repo, accountClient, feeSvc, nil, "", nil)
+	svc := NewPaymentService(repo, accountClient, feeSvc, nil, nil)
 	svc.retryConfig = shared.RetryConfig{MaxAttempts: 1}
 
 	p := &model.Payment{IdempotencyKey: "same-client", FromAccountNumber: "ACC-FROM", ToAccountNumber: "ACC-TO", InitialAmount: decimal.NewFromInt(100), CurrencyCode: "RSD"}
@@ -96,7 +96,7 @@ func TestExecutePayment_AlreadyCompleted_Idempotent(t *testing.T) {
 	p := &model.Payment{IdempotencyKey: "done", FromAccountNumber: "A", ToAccountNumber: "B", InitialAmount: decimal.NewFromInt(100), Status: "completed"}
 	require.NoError(t, repo.Create(p))
 
-	svc := NewPaymentService(repo, nil, &FeeService{repo: &mockFeeRepo{}}, nil, "", nil)
+	svc := NewPaymentService(repo, nil, &FeeService{repo: &mockFeeRepo{}}, nil, nil)
 	require.NoError(t, svc.ExecutePayment(context.Background(), p.ID))
 }
 
@@ -107,7 +107,7 @@ func TestExecutePayment_NotPendingVerification_Rejected(t *testing.T) {
 	p := &model.Payment{IdempotencyKey: "wrongstate", FromAccountNumber: "A", ToAccountNumber: "B", InitialAmount: decimal.NewFromInt(100), Status: "failed"}
 	require.NoError(t, repo.Create(p))
 
-	svc := NewPaymentService(repo, nil, &FeeService{repo: &mockFeeRepo{}}, nil, "", nil)
+	svc := NewPaymentService(repo, nil, &FeeService{repo: &mockFeeRepo{}}, nil, nil)
 	err := svc.ExecutePayment(context.Background(), p.ID)
 	require.Error(t, err)
 }
@@ -115,7 +115,7 @@ func TestExecutePayment_NotPendingVerification_Rejected(t *testing.T) {
 // TestExecutePayment_NotFound verifies the not-found error path.
 func TestExecutePayment_NotFound(t *testing.T) {
 	repo := newMockPaymentRepo()
-	svc := NewPaymentService(repo, nil, &FeeService{repo: &mockFeeRepo{}}, nil, "", nil)
+	svc := NewPaymentService(repo, nil, &FeeService{repo: &mockFeeRepo{}}, nil, nil)
 	err := svc.ExecutePayment(context.Background(), 99999)
 	require.Error(t, err)
 }
@@ -128,7 +128,7 @@ func TestExecutePayment_PostingsHaveADescription(t *testing.T) {
 	} {
 		accounts := &mockAccountClientForTransfer{failOnCall: failOn, ownerOverrides: map[string]uint64{"ACC-FROM": 1, "ACC-TO": 2}}
 		repo := newMockPaymentRepo()
-		svc := NewPaymentService(repo, accounts, newTestFeeService(0, 5), nil, "BANK", nil)
+		svc := NewPaymentService(repo, accounts, newTestFeeService(0, 5), nil, nil).WithBankAccounts(bankWith("BANK"))
 		svc.retryConfig = shared.RetryConfig{MaxAttempts: 1}
 		p := &model.Payment{IdempotencyKey: "memo", FromAccountNumber: "ACC-FROM", ToAccountNumber: "ACC-TO", InitialAmount: decimal.NewFromInt(100), CurrencyCode: "RSD"}
 		require.NoError(t, svc.CreatePayment(context.Background(), p))
@@ -138,4 +138,15 @@ func TestExecutePayment_PostingsHaveADescription(t *testing.T) {
 		stored, _ := repo.GetByID(p.ID)
 		assert.NotContains(t, stored.FailureReason, "rpc error", "the client reads the reason")
 	}
+}
+
+// Without the bank's account nobody could get the commission, so nothing is taken.
+func TestExecutePayment_BankAccountUnknown(t *testing.T) {
+	accounts := &mockAccountClientForTransfer{ownerOverrides: map[string]uint64{"ACC-FROM": 1, "ACC-TO": 2}}
+	svc := NewPaymentService(newMockPaymentRepo(), accounts, newTestFeeService(0, 5), nil, nil).
+		WithBankAccounts(&mockBankAccountClient{listErr: errors.New("account-service is not reachable")})
+	p := &model.Payment{IdempotencyKey: "no-bank", FromAccountNumber: "ACC-FROM", ToAccountNumber: "ACC-TO", InitialAmount: decimal.NewFromInt(100), CurrencyCode: "RSD"}
+	require.NoError(t, svc.CreatePayment(context.Background(), p))
+	require.Error(t, svc.ExecutePayment(context.Background(), p.ID))
+	assert.Empty(t, accounts.calls)
 }

@@ -20,7 +20,7 @@ func newConversionFixture(t *testing.T) (*PaymentService, *mockPaymentRepo, *moc
 	t.Helper()
 	repo, notes := newMockPaymentRepo(), &recordingNotifier{}
 	accounts := &mockAccountClientForTransfer{ownerOverrides: map[string]uint64{"FROM-RSD": 1, "TO-EUR-001": 2}}
-	svc := NewPaymentService(repo, accounts, newTestFeeService(0, 0.5), nil, "BANK-RSD", nil).
+	svc := NewPaymentService(repo, accounts, newTestFeeService(0, 0.5), nil, nil).
 		WithExchange(&mockExchangeClient{convertedAmount: decimal.NewFromInt(85), effectiveRate: decimal.RequireFromString("0.0085")}).
 		WithBankAccounts(&mockBankAccountClient{accounts: []*accountpb.AccountResponse{
 			{AccountNumber: "BANK-RSD", CurrencyCode: "RSD", AvailableBalance: "1000000"},

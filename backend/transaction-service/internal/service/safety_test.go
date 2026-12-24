@@ -115,11 +115,11 @@ func TestCreatePayment_Idempotency(t *testing.T) {
 	feeSvc := newTestFeeService(1000, 0.1)
 
 	svc := &PaymentService{
-		paymentRepo:    repo,
-		accountClient:  nil, // no account client; skips debit/credit
-		feeSvc:         feeSvc,
-		producer:       nil,
-		bankRSDAccount: "",
+		paymentRepo:   repo,
+		accountClient: nil, // no account client; skips debit/credit
+		feeSvc:        feeSvc,
+		producer:      nil,
+		bankAccounts:  bankWith(""),
 	}
 
 	ctx := context.Background()
@@ -184,11 +184,11 @@ func TestCreatePayment_ZeroFee_BelowThreshold(t *testing.T) {
 	feeSvc := newTestFeeService(1000, 0.1) // fee only applies for amounts >= 1000
 
 	svc := &PaymentService{
-		paymentRepo:    repo,
-		accountClient:  nil, // no account client; balance operations skipped
-		feeSvc:         feeSvc,
-		producer:       nil,
-		bankRSDAccount: "",
+		paymentRepo:   repo,
+		accountClient: nil, // no account client; balance operations skipped
+		feeSvc:        feeSvc,
+		producer:      nil,
+		bankAccounts:  bankWith(""),
 	}
 
 	ctx := context.Background()

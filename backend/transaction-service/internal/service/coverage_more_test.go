@@ -69,7 +69,7 @@ func TestPublishPaymentFailed_RealProducer(t *testing.T) {
 	prod := kafka.NewProducer("127.0.0.1:1")
 	defer func() { _ = prod.Close() }()
 
-	svc := NewPaymentService(newMockPaymentRepo(), nil, &FeeService{repo: &mockFeeRepo{}}, prod, "", nil)
+	svc := NewPaymentService(newMockPaymentRepo(), nil, &FeeService{repo: &mockFeeRepo{}}, prod, nil)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

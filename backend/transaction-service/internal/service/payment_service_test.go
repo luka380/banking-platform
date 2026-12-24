@@ -39,7 +39,7 @@ func TestExecutePayment_CommissionCreditInSaga(t *testing.T) {
 	}
 	feeSvc := newTestFeeService(1000, 0.001) // 0.1% on amounts >= 1000
 	repo := newMockPaymentRepo()
-	svc := NewPaymentService(repo, accountClient, feeSvc, nil, "BANK-RSD-001", nil)
+	svc := NewPaymentService(repo, accountClient, feeSvc, nil, nil).WithBankAccounts(bankWith("BANK-RSD-001"))
 	svc.retryConfig = shared.RetryConfig{MaxAttempts: 1}
 
 	p := &model.Payment{
@@ -75,7 +75,7 @@ func TestExecutePayment_CommissionFailureCompensates(t *testing.T) {
 	}
 	feeSvc := newTestFeeService(1000, 0.001)
 	repo := newMockPaymentRepo()
-	svc := NewPaymentService(repo, accountClient, feeSvc, nil, "BANK-RSD-001", nil)
+	svc := NewPaymentService(repo, accountClient, feeSvc, nil, nil).WithBankAccounts(bankWith("BANK-RSD-001"))
 	svc.retryConfig = shared.RetryConfig{MaxAttempts: 1}
 
 	p := &model.Payment{
@@ -118,7 +118,7 @@ func TestPaymentService_ExecutePayment_EmitsSenderAndReceiverNotifications(t *te
 	}
 	feeSvc := newTestFeeService(0, 0) // no commission step
 	repo := newMockPaymentRepo()
-	svc := NewPaymentService(repo, accountClient, feeSvc, nil, "BANK-RSD-001", nil)
+	svc := NewPaymentService(repo, accountClient, feeSvc, nil, nil).WithBankAccounts(bankWith("BANK-RSD-001"))
 	svc.retryConfig = shared.RetryConfig{MaxAttempts: 1}
 	rec := &recordingNotifier{}
 	svc.notifier = rec
@@ -178,7 +178,7 @@ func TestPaymentService_ExecutePayment_SkipsBankOwnedSide(t *testing.T) {
 	// CreatePayment validates that fromOwnerID != toOwnerID; bank vs client → ok.
 	feeSvc := newTestFeeService(0, 0)
 	repo := newMockPaymentRepo()
-	svc := NewPaymentService(repo, accountClient, feeSvc, nil, "BANK-RSD-001", nil)
+	svc := NewPaymentService(repo, accountClient, feeSvc, nil, nil).WithBankAccounts(bankWith("BANK-RSD-001"))
 	svc.retryConfig = shared.RetryConfig{MaxAttempts: 1}
 	rec := &recordingNotifier{}
 	svc.notifier = rec
@@ -230,7 +230,7 @@ func TestPaymentService_ExecutePayment_FailedSagaEmitsFailedNotification(t *test
 	}
 	feeSvc := newTestFeeService(0, 0)
 	repo := newMockPaymentRepo()
-	svc := NewPaymentService(repo, accountClient, feeSvc, nil, "BANK-RSD-001", nil)
+	svc := NewPaymentService(repo, accountClient, feeSvc, nil, nil).WithBankAccounts(bankWith("BANK-RSD-001"))
 	svc.retryConfig = shared.RetryConfig{MaxAttempts: 1}
 	rec := &recordingNotifier{}
 	svc.notifier = rec
@@ -278,7 +278,7 @@ func TestExecutePayment_CommissionBookedInPaymentCurrency(t *testing.T) {
 		{AccountNumber: "FUND-EUR", CurrencyCode: "EUR", AccountCategory: "investment_fund"},
 	}, standardBankAccounts()...)
 	repo := newMockPaymentRepo()
-	svc := NewPaymentService(repo, accountClient, newTestFeeService(1000, 0.001), nil, "BANK-RSD-001", nil).
+	svc := NewPaymentService(repo, accountClient, newTestFeeService(1000, 0.001), nil, nil).
 		WithBankAccounts(&mockBankAccountClient{accounts: accounts})
 	svc.retryConfig = shared.RetryConfig{MaxAttempts: 1}
 

@@ -88,7 +88,7 @@ func newInterruptedFixture(t *testing.T, kind string) *interruptedFixture {
 		p := &model.Payment{IdempotencyKey: "k", FromAccountNumber: "FROM", ToAccountNumber: "TO", InitialAmount: hundred, Commission: fee,
 			FinalAmount: hundred.Add(fee), CurrencyCode: "RSD", RecipientCurrency: currency, ReceivedAmount: received, Status: "pending_verification", Timestamp: time.Now()}
 		require.NoError(t, db.Create(p).Error)
-		payments := NewPaymentService(repository.NewPaymentRepository(db), f.accounts, nil, nil, "BANK-RSD", sagas).WithBankAccounts(banks)
+		payments := NewPaymentService(repository.NewPaymentRepository(db), f.accounts, nil, nil, sagas).WithBankAccounts(banks)
 		payments.retryConfig = retry
 		f.execute = func() error { return payments.ExecutePayment(ctx, p.ID) }
 		f.recover = func() error { transfers.runRecoveryTick(ctx); return payments.FinishInterrupted(ctx) }

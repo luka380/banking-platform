@@ -29,7 +29,7 @@ func TestCancelUnverified(t *testing.T) {
 			accounts := &mockAccountClientForTransfer{}
 			notes := &recordingNotifier{}
 			payRepo, trRepo := newMockPaymentRepo(), newMockTransferRepo()
-			payments := NewPaymentService(payRepo, accounts, newTestFeeService(0, 0), nil, "", nil)
+			payments := NewPaymentService(payRepo, accounts, newTestFeeService(0, 0), nil, nil)
 			transfers := NewTransferService(trRepo, nil, accounts, nil, newTestFeeService(0, 0), nil, nil)
 			payments.notifier, transfers.notifier = notes, notes
 
@@ -63,7 +63,7 @@ func TestCancelUnverified(t *testing.T) {
 		})
 	}
 	t.Run("unknown", func(t *testing.T) {
-		svc := NewPaymentService(newMockPaymentRepo(), nil, newTestFeeService(0, 0), nil, "", nil)
+		svc := NewPaymentService(newMockPaymentRepo(), nil, newTestFeeService(0, 0), nil, nil)
 		require.NoError(t, svc.CancelUnverified(context.Background(), 99, 7, reason))
 	})
 }
@@ -86,7 +86,7 @@ func TestExecutePayment_LosesTheRaceWithoutMovingMoney(t *testing.T) {
 		accounts := &mockAccountClientForTransfer{}
 		p := &model.Payment{IdempotencyKey: "p", InitialAmount: decimal.NewFromInt(5), FinalAmount: decimal.NewFromInt(5), Status: "pending_verification"}
 		require.NoError(t, repo.Create(p))
-		svc := NewPaymentService(takenRepo{repo, result}, accounts, newTestFeeService(0, 0), nil, "", nil)
+		svc := NewPaymentService(takenRepo{repo, result}, accounts, newTestFeeService(0, 0), nil, nil)
 
 		require.ErrorIs(t, svc.ExecutePayment(context.Background(), p.ID), want, result)
 		assert.Empty(t, accounts.calls)

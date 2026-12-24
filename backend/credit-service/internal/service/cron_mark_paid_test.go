@@ -145,7 +145,7 @@ func TestProcessInstallment_MarkPaidFailure_Compensates(t *testing.T) {
 	accountClient := &mockCronAccountClient{}
 	installSvc := NewInstallmentService(installRepo)
 	loanSvc := NewLoanService(loanRepo)
-	cron := NewCronService(installSvc, loanSvc, accountClient, nil, nil, nil, nil, "BANK-RSD-001", db, nilRegistry())
+	cron := NewCronService(installSvc, loanSvc, accountClient, bankAccountList{}, nil, nil, nil, db, nilRegistry())
 
 	cron.processInstallment(context.Background(),
 		inst.ID, loan.ID,
@@ -158,7 +158,7 @@ func TestProcessInstallment_MarkPaidFailure_Compensates(t *testing.T) {
 	//   3: compensate borrower — reverse the debit (positive, loan.AccountNumber)
 	require.Len(t, accountClient.calls, 4,
 		"expected debit + bank_credit + bank_reversal + client_reversal")
-	assert.Equal(t, "BANK-RSD-001", accountClient.calls[2].account,
+	assert.Equal(t, "BANK-RSD", accountClient.calls[2].account,
 		"3rd call must be bank-credit reversal (debit bank RSD account back)")
 	assert.Equal(t, "ACC-BORROWER-001", accountClient.calls[3].account,
 		"4th call must be borrower-debit reversal (credit back to borrower)")

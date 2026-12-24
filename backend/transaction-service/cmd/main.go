@@ -167,15 +167,7 @@ func main() {
 	}
 
 	// Reuse existing account connection for BankAccountServiceClient
-	bankRSDAccountNumber := ""
 	bankClient := accountpb.NewBankAccountServiceClient(accountConn)
-	bankResp, bankRSDErr := bankClient.GetBankRSDAccount(context.Background(), &accountpb.GetBankRSDAccountRequest{})
-	if bankRSDErr == nil && bankResp != nil {
-		bankRSDAccountNumber = bankResp.GetAccountNumber()
-		log.Printf("Bank RSD account: %s", bankRSDAccountNumber)
-	} else {
-		log.Printf("warn: could not fetch bank RSD account, fees will not be credited to bank: %v", bankRSDErr)
-	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -192,7 +184,7 @@ func main() {
 		}
 	}
 
-	paymentSvc := service.NewPaymentService(paymentRepo, accountClient, feeSvc, producer, bankRSDAccountNumber, sagaLogRepo).
+	paymentSvc := service.NewPaymentService(paymentRepo, accountClient, feeSvc, producer, sagaLogRepo).
 		WithBankAccounts(bankClient).
 		WithExchange(exchangeClient).
 		WithOtherBanks(cfg.OwnBankCode, pb.NewPeerTxServiceClient(interbankConn), pb.NewPeerBankAdminServiceClient(interbankConn))

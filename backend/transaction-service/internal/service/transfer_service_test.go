@@ -200,6 +200,11 @@ type mockBankAccountClient struct {
 	listErr  error
 }
 
+// bankWith returns a bank that has one account in RSD.
+func bankWith(number string) *mockBankAccountClient {
+	return &mockBankAccountClient{accounts: []*accountpb.AccountResponse{{AccountNumber: number, CurrencyCode: "RSD"}}}
+}
+
 func (m *mockBankAccountClient) CreateBankAccount(_ context.Context, _ *accountpb.CreateBankAccountRequest, _ ...grpc.CallOption) (*accountpb.AccountResponse, error) {
 	return nil, nil
 }
