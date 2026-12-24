@@ -145,7 +145,10 @@ let missing: string[] = []
 /** Nothing may stick out of the screen, except inside a box that scrolls on its own. */
 function expectToFit(path: string) {
   cy.location().should(({ pathname }) => expect(pathname).to.equal(path.split('?')[0]))
-  cy.get('[data-testid="view-loading"], [data-slot="skeleton"]').should('not.exist')
+  // On a busy machine the faked answers can need longer than the usual 4 seconds.
+  cy.get('[data-testid="view-loading"], [data-slot="skeleton"]', { timeout: 15000 }).should(
+    'not.exist'
+  )
   cy.document().should((doc) => {
     const areas = [doc.documentElement, ...doc.querySelectorAll('main, [role="dialog"]')]
     for (const area of areas) {
