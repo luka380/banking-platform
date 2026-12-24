@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/shopspring/decimal"
 	"google.golang.org/grpc/codes"
@@ -312,6 +313,10 @@ func (h *AccountGRPCHandler) ReserveOutgoing(ctx context.Context, req *pb.Reserv
 	if h.db == nil || h.idem == nil {
 		return nil, status.Errorf(codes.Internal, "idempotency repository not wired")
 	}
+	// The stored answer of the first call does not know that the hold was released since.
+	if err := h.outgoingReservation.CheckNotReleased(req.GetReservationKey()); err != nil {
+		return nil, err
+	}
 	var resp *pb.ReserveOutgoingResponse
 	err := h.db.Transaction(func(tx *gorm.DB) error {
 		out, runErr := repository.Run(h.idem, tx, req.GetIdempotencyKey(),
@@ -326,6 +331,20 @@ func (h *AccountGRPCHandler) ReserveOutgoing(ctx context.Context, req *pb.Reserv
 		return nil
 	})
 	return resp, err
+}
+
+// ListStaleOutgoing returns the keys of the holds that have been open for too long.
+func (h *AccountGRPCHandler) ListStaleOutgoing(_ context.Context, req *pb.ListStaleOutgoingRequest) (*pb.ListStaleOutgoingResponse, error) {
+	before := time.Now().UTC().Add(-time.Duration(req.GetOlderThanSeconds()) * time.Second)
+	rows, err := h.outgoingReservation.ListStalePending(before, 1000)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "list stale holds: %v", err)
+	}
+	resp := &pb.ListStaleOutgoingResponse{}
+	for _, r := range rows {
+		resp.ReservationKeys = append(resp.ReservationKeys, r.ReservationKey)
+	}
+	return resp, nil
 }
 
 func (h *AccountGRPCHandler) executeReserveOutgoing(ctx context.Context, req *pb.ReserveOutgoingRequest) (*pb.ReserveOutgoingResponse, error) {

@@ -100,8 +100,8 @@ unimplemented requirement variants are marked `NO-ENDPOINT`.
    B no response in 10 s → cancel + refund". The implementation refunds via:
    (a) the inline NO-vote / error path releasing the held funds, (b) the
    `OutboundReplayCron` 4-attempt cap → `failed` + `ReverseOutboundLocal`, and
-   (c) the `OutgoingReservationTimeoutCron` (account-service, `OUTGOING_RESERVATION_TTL`
-   default **10m**) backstop. The literal 10-second SLA is `NO-ENDPOINT`
+   (c) the job `outgoing-hold-review` (interbank-service, holds older than
+   `OUTGOING_RESERVATION_TTL`, default **10m**), which never releases by age alone. The literal 10-second SLA is `NO-ENDPOINT`
    (TC-C5-PAY-043); the refund-on-no-response invariant IS tested
    (TC-C5-PAY-021/022).
 6. **Audit-trail fields are split across endpoints, not one log row.** E2E asks
@@ -278,8 +278,8 @@ bank. TCs note which harness applies.
 - **Actor:** client on bank1; Bank B's `/interbank` returns 5xx / never answers.
 - **Preconditions:** peer 222 registered but its endpoint unreachable.
 - **Request:** `POST /api/v3/me/payments` to `222…`.
-- **Expected:** `execute` → `200`, `status:"processing"` (funds held). On no-YES within the retry budget, the `OutboundReplayCron` (4-attempt cap, 30 s tick) marks the row `failed` and `ReverseOutboundLocal` **releases the hold (refund)**; the `OutgoingReservationTimeoutCron` (TTL `OUTGOING_RESERVATION_TTL`, default 10m) is the final backstop. Poll `…/status` → `failed`/`rolled_back`; sender funds restored, **no debit ever applied**.
-- **Negative siblings:** a late YES racing the timeout — `SettleOutgoing` refuses a non-pending row, so a committed-then-timed-out double-debit cannot occur.
+- **Expected:** `execute` → `200`, `status:"processing"` (funds held). On no-YES within the retry budget, the `OutboundReplayCron` (4-attempt cap, 30 s tick) marks the row `failed` and `ReverseOutboundLocal` **releases the hold (refund)**; the job `outgoing-hold-review` closes a hold that is left over from a finished transaction. Poll `…/status` → `failed`/`rolled_back`; sender funds restored, **no debit ever applied**.
+- **Negative siblings:** a hold is not released because of its age: after an interruption between the vote and the settlement, the payer still pays what the recipient got (`TestTwoBanks_HoldOutlivesTheServiceBetweenVoteAndSettlement`).
 
 #### TC-C5-PAY-022 · Any-step failure → full rollback + reservation release (NEGATIVE)
 - **Feature:** Scenario neuspeha — sve promene se poništavaju · **Spec:** Celina 5 §Plaćanja "Scenario neuspeha"/"Napomena" (mehanizmi za oslobađanje rezervisanih sredstava i vraćanje u prethodno stanje) · **Existing test:** interbank-service/internal/handler/reverse_outbound_local_test.go (ReverseOutboundLocal); inline_rollback_test.go

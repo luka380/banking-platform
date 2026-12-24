@@ -28,7 +28,7 @@ import (
 //     Idempotent on reservation_key.
 //   - SettleOutgoing: the commit — Balance -= amount (Available already
 //     reduced), writes a debit ledger entry, marks settled. Idempotent.
-//   - ReleaseOutgoing: NO vote / rollback / timeout — AvailableBalance +=
+//   - ReleaseOutgoing: NO vote / rollback / abandoned — AvailableBalance +=
 //     amount (Balance untouched), marks released. No ledger entry. Idempotent.
 //
 // Net effect: reserve→settle = a clean debit; reserve→release = a no-op on the
@@ -72,7 +72,7 @@ func (s *OutgoingReservationService) ReserveOutgoing(
 		return nil, status.Error(codes.InvalidArgument, "amount must be > 0")
 	}
 	if existing, err := s.resRepo.GetByKey(key); err == nil {
-		return existing, nil // idempotent replay
+		return replayedHold(existing)
 	}
 
 	var out *model.OutgoingReservation
@@ -137,13 +137,42 @@ func (s *OutgoingReservationService) ReserveOutgoing(
 	if err != nil {
 		// Race: a concurrent caller inserted the same key. Re-fetch for idempotency.
 		if existing, getErr := s.resRepo.GetByKey(key); getErr == nil {
-			return existing, nil
+			return replayedHold(existing)
 		}
 		return nil, err
 	}
 	// AvailableBalance dropped → drop the stale cached account.
 	evictAccountCache(s.cache, acctID, accountNumber)
 	return out, nil
+}
+
+// replayedHold answers a repeated reserve. A hold that was given back holds no money
+// any more, so its transaction must not go on.
+func replayedHold(res *model.OutgoingReservation) (*model.OutgoingReservation, error) {
+	if res.Status == model.OutgoingReservationStatusReleased {
+		return nil, status.Error(codes.FailedPrecondition, "outgoing_reservation already released")
+	}
+	return res, nil
+}
+
+// CheckNotReleased refuses a key whose hold was already given back.
+func (s *OutgoingReservationService) CheckNotReleased(key string) error {
+	res, err := s.resRepo.GetByKey(key)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil
+	}
+	if err == nil {
+		_, err = replayedHold(res)
+	}
+	return err
+}
+
+// lockHold reads the reservation again after its account was locked: another request
+// may have settled or released it in the meantime.
+func lockHold(tx *gorm.DB, key string) (string, error) {
+	var res model.OutgoingReservation
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("reservation_key = ?", key).First(&res).Error
+	return res.Status, err
 }
 
 // SettleOutgoing finalizes a pending reservation: debits Balance (Available was
@@ -170,6 +199,14 @@ func (s *OutgoingReservationService) SettleOutgoing(ctx context.Context, key str
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			Where("account_number = ?", res.AccountNumber).First(&acct).Error; err != nil {
 			return err
+		}
+		if now, err := lockHold(tx, res.ReservationKey); err != nil {
+			return err
+		} else if now == model.OutgoingReservationStatusSettled {
+			outAcct = &acct
+			return nil
+		} else if now != model.OutgoingReservationStatusPending {
+			return status.Errorf(codes.FailedPrecondition, "outgoing_reservation already %s", now)
 		}
 		before := acct.Balance
 		// AvailableBalance was already reduced at reserve; settle only moves
@@ -215,7 +252,7 @@ func (s *OutgoingReservationService) SettleOutgoing(ctx context.Context, key str
 
 // ReleaseOutgoing returns a pending hold to AvailableBalance (Balance never
 // changed) and marks the row released. Idempotent: no-op on non-pending rows.
-// Used on NO vote / ROLLBACK_TX / timeout.
+// Used on NO vote / ROLLBACK_TX / abandoned holds.
 func (s *OutgoingReservationService) ReleaseOutgoing(ctx context.Context, key string) error {
 	res, err := s.resRepo.GetByKey(key)
 	if err != nil {
@@ -232,6 +269,9 @@ func (s *OutgoingReservationService) ReleaseOutgoing(ctx context.Context, key st
 		var acct model.Account
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			Where("account_number = ?", res.AccountNumber).First(&acct).Error; err != nil {
+			return err
+		}
+		if now, err := lockHold(tx, res.ReservationKey); err != nil || now != model.OutgoingReservationStatusPending {
 			return err
 		}
 		acctID = acct.ID
@@ -252,7 +292,8 @@ func (s *OutgoingReservationService) ReleaseOutgoing(ctx context.Context, key st
 	return err
 }
 
-// ListStalePending exposes the repo sweep for the timeout cron.
+// ListStalePending lists the oldest holds that are still open. Only interbank-service
+// knows how their transactions ended, so it decides what happens to them.
 func (s *OutgoingReservationService) ListStalePending(before time.Time, limit int) ([]model.OutgoingReservation, error) {
 	return s.resRepo.ListStalePendingOlderThan(before, limit)
 }

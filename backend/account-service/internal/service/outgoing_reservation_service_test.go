@@ -142,7 +142,7 @@ func TestReleaseOutgoing_RestoresAvailable(t *testing.T) {
 }
 
 // TestSettleAfterRelease_Rejected verifies settle is refused once released —
-// the timeout cron may release a stale hold and a late COMMIT must not re-debit.
+// a late COMMIT must not debit a hold that was given back.
 func TestSettleAfterRelease_Rejected(t *testing.T) {
 	svc, db := newOutgoingReservationService(t)
 	seedAccount(t, db, "111-A", decimal.NewFromInt(1000), decimal.NewFromInt(1_000_000))
@@ -182,40 +182,53 @@ func TestListStalePending_RespectsCutoff(t *testing.T) {
 	assert.Empty(t, none)
 }
 
-// TestOutgoingReservationTimeoutCron_ReleasesStaleHold verifies the time-safety
-// backstop: a pending hold older than the TTL is released by the cron sweep
-// (peer never sent COMMIT/ROLLBACK), returning funds to AvailableBalance. A
-// fresh hold is left untouched.
-func TestOutgoingReservationTimeoutCron_ReleasesStaleHold(t *testing.T) {
+// A released hold holds nothing, so its key must not look like a fresh reservation.
+func TestReserveOutgoing_RefusesAReleasedKey(t *testing.T) {
 	svc, db := newOutgoingReservationService(t)
 	seedAccount(t, db, "111-A", decimal.NewFromInt(1000), decimal.NewFromInt(1_000_000))
-
-	// Stale hold (backdated 30m) + fresh hold.
-	_, err := svc.ReserveOutgoing(context.Background(), "111-A", decimal.NewFromInt(300), "RSD", "stale")
+	ctx := context.Background()
+	require.NoError(t, svc.CheckNotReleased("k1"))
+	_, err := svc.ReserveOutgoing(ctx, "111-A", decimal.NewFromInt(300), "RSD", "k1")
 	require.NoError(t, err)
-	_, err = svc.ReserveOutgoing(context.Background(), "111-A", decimal.NewFromInt(200), "RSD", "fresh")
-	require.NoError(t, err)
-	require.NoError(t, db.Model(&model.OutgoingReservation{}).
-		Where("reservation_key = ?", "stale").
-		Update("created_at", time.Now().UTC().Add(-30*time.Minute)).Error)
+	require.NoError(t, svc.CheckNotReleased("k1"))
+	require.NoError(t, svc.ReleaseOutgoing(ctx, "k1"))
 
-	// AvailableBalance after both holds: 1000 - 300 - 200 = 500.
-	acct := reloadAccount(t, db, "111-A")
-	require.True(t, acct.AvailableBalance.Equal(decimal.NewFromInt(500)))
+	_, err = svc.ReserveOutgoing(ctx, "111-A", decimal.NewFromInt(300), "RSD", "k1")
+	assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+	assert.Equal(t, codes.FailedPrecondition, status.Code(svc.CheckNotReleased("k1")))
+	assert.Equal(t, "1000", reloadAccount(t, db, "111-A").AvailableBalance.String())
+}
 
-	cron := NewOutgoingReservationTimeoutCron(svc, 10*time.Minute, nilRegistry())
-	require.NoError(t, cron.Sweep(context.Background()))
+// Another request settles or releases the hold after this one has read it as open.
+func TestOutgoingHold_IsClosedOnce(t *testing.T) {
+	for _, first := range []string{"settled", "released"} {
+		t.Run(first, func(t *testing.T) {
+			svc, db := newOutgoingReservationService(t)
+			seedAccount(t, db, "111-A", decimal.NewFromInt(1000), decimal.NewFromInt(1_000_000))
+			_, err := svc.ReserveOutgoing(context.Background(), "111-A", decimal.NewFromInt(300), "RSD", "k1")
+			require.NoError(t, err)
+			done := false
+			require.NoError(t, db.Callback().Query().After("gorm:query").Register("other_request", func(tx *gorm.DB) {
+				if tx.Statement.Table == "accounts" && !done {
+					done = true
+					tx.Session(&gorm.Session{NewDB: true}).Exec("UPDATE outgoing_reservations SET status = ?", first)
+				}
+			}))
 
-	// Stale hold released → +300 back; fresh hold untouched.
-	acct = reloadAccount(t, db, "111-A")
-	assert.True(t, acct.AvailableBalance.Equal(decimal.NewFromInt(800)), "stale hold should be released, got %s", acct.AvailableBalance)
-	assert.True(t, acct.Balance.Equal(decimal.NewFromInt(1000)), "Balance never moved, got %s", acct.Balance)
+			settled, settleErr := svc.SettleOutgoing(context.Background(), "k1")
+			if first == "settled" {
+				require.NoError(t, settleErr)
+				assert.NotNil(t, settled)
+			} else {
+				assert.Equal(t, codes.FailedPrecondition, status.Code(settleErr))
+			}
+			require.NoError(t, db.Exec("UPDATE outgoing_reservations SET status = 'pending'").Error)
+			done = false
+			require.NoError(t, svc.ReleaseOutgoing(context.Background(), "k1"))
 
-	var staleRow model.OutgoingReservation
-	require.NoError(t, db.Where("reservation_key = ?", "stale").First(&staleRow).Error)
-	assert.Equal(t, model.OutgoingReservationStatusReleased, staleRow.Status)
-
-	var freshRow model.OutgoingReservation
-	require.NoError(t, db.Where("reservation_key = ?", "fresh").First(&freshRow).Error)
-	assert.Equal(t, model.OutgoingReservationStatusPending, freshRow.Status)
+			acct := reloadAccount(t, db, "111-A")
+			assert.Equal(t, "1000", acct.Balance.String())
+			assert.Equal(t, "700", acct.AvailableBalance.String())
+		})
+	}
 }

@@ -44,26 +44,31 @@ type Config struct {
 	// Receiver-side 202-async deadline: how long HandleNewTx waits for the
 	// background reserve worker before returning pending.
 	ReceiveSyncDeadline time.Duration
+
+	// OutgoingReservationTTL is the age at which HoldReview looks at a hold on
+	// outgoing money that is still open.
+	OutgoingReservationTTL time.Duration
 }
 
 // Load reads the configuration from the environment, applying defaults.
 func Load() *Config {
 	return &Config{
-		DBHost:              getEnv("INTERBANK_DB_HOST", "localhost"),
-		DBPort:              getEnv("INTERBANK_DB_PORT", "5443"),
-		DBUser:              getEnv("INTERBANK_DB_USER", "postgres"),
-		DBPassword:          getEnv("INTERBANK_DB_PASSWORD", "postgres"),
-		DBName:              getEnv("INTERBANK_DB_NAME", "interbankdb"),
-		GRPCAddr:            getEnv("INTERBANK_GRPC_ADDR", ":50062"),
-		MetricsPort:         getEnv("METRICS_PORT", "9112"),
-		AccountGRPCAddr:     getEnv("ACCOUNT_GRPC_ADDR", "localhost:50055"),
-		StockGRPCAddr:       getEnv("STOCK_GRPC_ADDR", "localhost:50060"),
-		ExchangeGRPCAddr:    getEnv("EXCHANGE_GRPC_ADDR", "localhost:50059"),
-		ClientGRPCAddr:      getEnv("CLIENT_GRPC_ADDR", "localhost:50054"),
-		UserGRPCAddr:        getEnv("USER_GRPC_ADDR", "localhost:50052"),
-		OwnBankCode:         getEnv("OWN_BANK_CODE", "111"),
-		OwnBankDisplayName:  getEnv("OWN_BANK_DISPLAY_NAME", "EXBanka"),
-		ReceiveSyncDeadline: getDuration("SITX_RECEIVE_SYNC_DEADLINE", 5*time.Second),
+		DBHost:                 getEnv("INTERBANK_DB_HOST", "localhost"),
+		DBPort:                 getEnv("INTERBANK_DB_PORT", "5443"),
+		DBUser:                 getEnv("INTERBANK_DB_USER", "postgres"),
+		DBPassword:             getEnv("INTERBANK_DB_PASSWORD", "postgres"),
+		DBName:                 getEnv("INTERBANK_DB_NAME", "interbankdb"),
+		GRPCAddr:               getEnv("INTERBANK_GRPC_ADDR", ":50062"),
+		MetricsPort:            getEnv("METRICS_PORT", "9112"),
+		AccountGRPCAddr:        getEnv("ACCOUNT_GRPC_ADDR", "localhost:50055"),
+		StockGRPCAddr:          getEnv("STOCK_GRPC_ADDR", "localhost:50060"),
+		ExchangeGRPCAddr:       getEnv("EXCHANGE_GRPC_ADDR", "localhost:50059"),
+		ClientGRPCAddr:         getEnv("CLIENT_GRPC_ADDR", "localhost:50054"),
+		UserGRPCAddr:           getEnv("USER_GRPC_ADDR", "localhost:50052"),
+		OwnBankCode:            getEnv("OWN_BANK_CODE", "111"),
+		OwnBankDisplayName:     getEnv("OWN_BANK_DISPLAY_NAME", "EXBanka"),
+		ReceiveSyncDeadline:    getDuration("SITX_RECEIVE_SYNC_DEADLINE", 5*time.Second),
+		OutgoingReservationTTL: getDuration("OUTGOING_RESERVATION_TTL", 10*time.Minute),
 	}
 }
 

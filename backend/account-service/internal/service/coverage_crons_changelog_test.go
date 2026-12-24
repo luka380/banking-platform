@@ -3,7 +3,6 @@ package service
 // Coverage for surfaces with no direct service-package tests yet:
 //   - SpendingCronService.Start + runDailyReset/runMonthlyReset (driven via the
 //     cronreg TriggerChan so the reset bodies run without waiting on the timer).
-//   - OutgoingReservationTimeoutCron.Start + loop + WithTickInterval.
 //   - ChangelogService.ListChangelog/ListAllChangelogs (validation + paging).
 //   - AccountService.SetAccountCategory.
 
@@ -72,51 +71,6 @@ func TestSpendingCron_TriggerResetsCounters(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, got.DailySpending.IsZero(), "daily spending must be reset, got %s", got.DailySpending)
 	assert.True(t, got.MonthlySpending.IsZero(), "monthly spending must be reset, got %s", got.MonthlySpending)
-}
-
-// ---------------------------------------------------------------------------
-// OutgoingReservationTimeoutCron — Start + loop + WithTickInterval
-// ---------------------------------------------------------------------------
-
-func TestOutgoingReservationTimeoutCron_LoopReleasesViaTrigger(t *testing.T) {
-	svc, db := newOutgoingReservationService(t)
-	seedAccount(t, db, "111-A", decimal.NewFromInt(1000), decimal.NewFromInt(1_000_000))
-
-	_, err := svc.ReserveOutgoing(context.Background(), "111-A", decimal.NewFromInt(300), "RSD", "stale-loop")
-	require.NoError(t, err)
-	require.NoError(t, db.Model(&model.OutgoingReservation{}).
-		Where("reservation_key = ?", "stale-loop").
-		Update("created_at", time.Now().UTC().Add(-30*time.Minute)).Error)
-
-	reg := cronreg.NewRegistry("test", nil)
-	cron := NewOutgoingReservationTimeoutCron(svc, 10*time.Minute, reg).
-		WithTickInterval(time.Hour) // long tick so only the explicit trigger fires
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	cron.Start(ctx)
-
-	require.NoError(t, reg.Trigger("outgoing-reservation-timeout", false, 0))
-	waitForRunCount(t, reg, "outgoing-reservation-timeout", 1)
-
-	acct := reloadAccount(t, db, "111-A")
-	assert.True(t, acct.AvailableBalance.Equal(decimal.NewFromInt(1000)),
-		"stale hold should be released by the cron loop, got %s", acct.AvailableBalance)
-}
-
-func TestOutgoingReservationTimeoutCron_WithTickInterval_DefaultsAndOverride(t *testing.T) {
-	svc, _ := newOutgoingReservationService(t)
-
-	// ttl <= 0 falls back to the 10-minute default.
-	cron := NewOutgoingReservationTimeoutCron(svc, 0, cronreg.NewRegistry("test", nil))
-	assert.Equal(t, 10*time.Minute, cron.ttl)
-	assert.Equal(t, time.Minute, cron.tick)
-
-	// A non-positive override is ignored; a positive one takes effect.
-	cron.WithTickInterval(0)
-	assert.Equal(t, time.Minute, cron.tick)
-	cron.WithTickInterval(15 * time.Second)
-	assert.Equal(t, 15*time.Second, cron.tick)
 }
 
 // ---------------------------------------------------------------------------

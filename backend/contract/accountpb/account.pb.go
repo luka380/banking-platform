@@ -3622,6 +3622,94 @@ func (x *ReleaseOutgoingResponse) GetReleased() bool {
 	return false
 }
 
+type ListStaleOutgoingRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	OlderThanSeconds int64                  `protobuf:"varint,1,opt,name=older_than_seconds,json=olderThanSeconds,proto3" json:"older_than_seconds,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ListStaleOutgoingRequest) Reset() {
+	*x = ListStaleOutgoingRequest{}
+	mi := &file_account_account_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListStaleOutgoingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListStaleOutgoingRequest) ProtoMessage() {}
+
+func (x *ListStaleOutgoingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_account_account_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListStaleOutgoingRequest.ProtoReflect.Descriptor instead.
+func (*ListStaleOutgoingRequest) Descriptor() ([]byte, []int) {
+	return file_account_account_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *ListStaleOutgoingRequest) GetOlderThanSeconds() int64 {
+	if x != nil {
+		return x.OlderThanSeconds
+	}
+	return 0
+}
+
+type ListStaleOutgoingResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	ReservationKeys []string               `protobuf:"bytes,1,rep,name=reservation_keys,json=reservationKeys,proto3" json:"reservation_keys,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ListStaleOutgoingResponse) Reset() {
+	*x = ListStaleOutgoingResponse{}
+	mi := &file_account_account_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListStaleOutgoingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListStaleOutgoingResponse) ProtoMessage() {}
+
+func (x *ListStaleOutgoingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_account_account_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListStaleOutgoingResponse.ProtoReflect.Descriptor instead.
+func (*ListStaleOutgoingResponse) Descriptor() ([]byte, []int) {
+	return file_account_account_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *ListStaleOutgoingResponse) GetReservationKeys() []string {
+	if x != nil {
+		return x.ReservationKeys
+	}
+	return nil
+}
+
 var File_account_account_proto protoreflect.FileDescriptor
 
 const file_account_account_proto_rawDesc = "" +
@@ -3923,7 +4011,11 @@ const file_account_account_proto_rawDesc = "" +
 	"\x0freservation_key\x18\x01 \x01(\tR\x0ereservationKey\x12'\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\"5\n" +
 	"\x17ReleaseOutgoingResponse\x12\x1a\n" +
-	"\breleased\x18\x01 \x01(\bR\breleased2\xcf\x11\n" +
+	"\breleased\x18\x01 \x01(\bR\breleased\"H\n" +
+	"\x18ListStaleOutgoingRequest\x12,\n" +
+	"\x12older_than_seconds\x18\x01 \x01(\x03R\x10olderThanSeconds\"F\n" +
+	"\x19ListStaleOutgoingResponse\x12)\n" +
+	"\x10reservation_keys\x18\x01 \x03(\tR\x0freservationKeys2\xab\x12\n" +
 	"\x0eAccountService\x12H\n" +
 	"\rCreateAccount\x12\x1d.account.CreateAccountRequest\x1a\x18.account.AccountResponse\x12B\n" +
 	"\n" +
@@ -3951,7 +4043,8 @@ const file_account_account_proto_rawDesc = "" +
 	"\x0fReleaseIncoming\x12\x1f.account.ReleaseIncomingRequest\x1a .account.ReleaseIncomingResponse\x12T\n" +
 	"\x0fReserveOutgoing\x12\x1f.account.ReserveOutgoingRequest\x1a .account.ReserveOutgoingResponse\x12Q\n" +
 	"\x0eSettleOutgoing\x12\x1e.account.SettleOutgoingRequest\x1a\x1f.account.SettleOutgoingResponse\x12T\n" +
-	"\x0fReleaseOutgoing\x12\x1f.account.ReleaseOutgoingRequest\x1a .account.ReleaseOutgoingResponse\x12N\n" +
+	"\x0fReleaseOutgoing\x12\x1f.account.ReleaseOutgoingRequest\x1a .account.ReleaseOutgoingResponse\x12Z\n" +
+	"\x11ListStaleOutgoing\x12!.account.ListStaleOutgoingRequest\x1a\".account.ListStaleOutgoingResponse\x12N\n" +
 	"\rListChangelog\x12\x1d.account.ListChangelogRequest\x1a\x1e.account.ListChangelogResponse\x12Z\n" +
 	"\x11ListAllChangelogs\x12!.account.ListAllChangelogsRequest\x1a\".account.ListAllChangelogsResponse2\x94\x04\n" +
 	"\x12BankAccountService\x12P\n" +
@@ -3974,7 +4067,7 @@ func file_account_account_proto_rawDescGZIP() []byte {
 	return file_account_account_proto_rawDescData
 }
 
-var file_account_account_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
+var file_account_account_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
 var file_account_account_proto_goTypes = []any{
 	(*ListChangelogRequest)(nil),             // 0: account.ListChangelogRequest
 	(*ChangelogEntry)(nil),                   // 1: account.ChangelogEntry
@@ -4031,6 +4124,8 @@ var file_account_account_proto_goTypes = []any{
 	(*SettleOutgoingResponse)(nil),           // 52: account.SettleOutgoingResponse
 	(*ReleaseOutgoingRequest)(nil),           // 53: account.ReleaseOutgoingRequest
 	(*ReleaseOutgoingResponse)(nil),          // 54: account.ReleaseOutgoingResponse
+	(*ListStaleOutgoingRequest)(nil),         // 55: account.ListStaleOutgoingRequest
+	(*ListStaleOutgoingResponse)(nil),        // 56: account.ListStaleOutgoingResponse
 }
 var file_account_account_proto_depIdxs = []int32{
 	1,  // 0: account.ListChangelogResponse.entries:type_name -> account.ChangelogEntry
@@ -4064,49 +4159,51 @@ var file_account_account_proto_depIdxs = []int32{
 	49, // 28: account.AccountService.ReserveOutgoing:input_type -> account.ReserveOutgoingRequest
 	51, // 29: account.AccountService.SettleOutgoing:input_type -> account.SettleOutgoingRequest
 	53, // 30: account.AccountService.ReleaseOutgoing:input_type -> account.ReleaseOutgoingRequest
-	0,  // 31: account.AccountService.ListChangelog:input_type -> account.ListChangelogRequest
-	3,  // 32: account.AccountService.ListAllChangelogs:input_type -> account.ListAllChangelogsRequest
-	27, // 33: account.BankAccountService.CreateBankAccount:input_type -> account.CreateBankAccountRequest
-	28, // 34: account.BankAccountService.ListBankAccounts:input_type -> account.ListBankAccountsRequest
-	30, // 35: account.BankAccountService.DeleteBankAccount:input_type -> account.DeleteBankAccountRequest
-	32, // 36: account.BankAccountService.GetBankRSDAccount:input_type -> account.GetBankRSDAccountRequest
-	33, // 37: account.BankAccountService.DebitBankAccount:input_type -> account.BankAccountOpRequest
-	33, // 38: account.BankAccountService.CreditBankAccount:input_type -> account.BankAccountOpRequest
-	15, // 39: account.AccountService.CreateAccount:output_type -> account.AccountResponse
-	15, // 40: account.AccountService.GetAccount:output_type -> account.AccountResponse
-	15, // 41: account.AccountService.GetAccountByNumber:output_type -> account.AccountResponse
-	10, // 42: account.AccountService.ListAccountsByClient:output_type -> account.ListAccountsResponse
-	10, // 43: account.AccountService.ListAllAccounts:output_type -> account.ListAccountsResponse
-	15, // 44: account.AccountService.UpdateAccountName:output_type -> account.AccountResponse
-	15, // 45: account.AccountService.UpdateAccountLimits:output_type -> account.AccountResponse
-	15, // 46: account.AccountService.UpdateAccountStatus:output_type -> account.AccountResponse
-	15, // 47: account.AccountService.UpdateBalance:output_type -> account.AccountResponse
-	19, // 48: account.AccountService.CreateCompany:output_type -> account.CompanyResponse
-	19, // 49: account.AccountService.GetCompany:output_type -> account.CompanyResponse
-	19, // 50: account.AccountService.UpdateCompany:output_type -> account.CompanyResponse
-	21, // 51: account.AccountService.ListCurrencies:output_type -> account.ListCurrenciesResponse
-	23, // 52: account.AccountService.GetCurrency:output_type -> account.CurrencyResponse
-	26, // 53: account.AccountService.GetLedgerEntries:output_type -> account.GetLedgerEntriesResponse
-	36, // 54: account.AccountService.ReserveFunds:output_type -> account.ReserveFundsResponse
-	38, // 55: account.AccountService.ReleaseReservation:output_type -> account.ReleaseReservationResponse
-	40, // 56: account.AccountService.PartialSettleReservation:output_type -> account.PartialSettleReservationResponse
-	42, // 57: account.AccountService.GetReservation:output_type -> account.GetReservationResponse
-	44, // 58: account.AccountService.ReserveIncoming:output_type -> account.ReserveIncomingResponse
-	46, // 59: account.AccountService.CommitIncoming:output_type -> account.CommitIncomingResponse
-	48, // 60: account.AccountService.ReleaseIncoming:output_type -> account.ReleaseIncomingResponse
-	50, // 61: account.AccountService.ReserveOutgoing:output_type -> account.ReserveOutgoingResponse
-	52, // 62: account.AccountService.SettleOutgoing:output_type -> account.SettleOutgoingResponse
-	54, // 63: account.AccountService.ReleaseOutgoing:output_type -> account.ReleaseOutgoingResponse
-	2,  // 64: account.AccountService.ListChangelog:output_type -> account.ListChangelogResponse
-	4,  // 65: account.AccountService.ListAllChangelogs:output_type -> account.ListAllChangelogsResponse
-	15, // 66: account.BankAccountService.CreateBankAccount:output_type -> account.AccountResponse
-	29, // 67: account.BankAccountService.ListBankAccounts:output_type -> account.ListBankAccountsResponse
-	31, // 68: account.BankAccountService.DeleteBankAccount:output_type -> account.DeleteBankAccountResponse
-	15, // 69: account.BankAccountService.GetBankRSDAccount:output_type -> account.AccountResponse
-	34, // 70: account.BankAccountService.DebitBankAccount:output_type -> account.BankAccountOpResponse
-	34, // 71: account.BankAccountService.CreditBankAccount:output_type -> account.BankAccountOpResponse
-	39, // [39:72] is the sub-list for method output_type
-	6,  // [6:39] is the sub-list for method input_type
+	55, // 31: account.AccountService.ListStaleOutgoing:input_type -> account.ListStaleOutgoingRequest
+	0,  // 32: account.AccountService.ListChangelog:input_type -> account.ListChangelogRequest
+	3,  // 33: account.AccountService.ListAllChangelogs:input_type -> account.ListAllChangelogsRequest
+	27, // 34: account.BankAccountService.CreateBankAccount:input_type -> account.CreateBankAccountRequest
+	28, // 35: account.BankAccountService.ListBankAccounts:input_type -> account.ListBankAccountsRequest
+	30, // 36: account.BankAccountService.DeleteBankAccount:input_type -> account.DeleteBankAccountRequest
+	32, // 37: account.BankAccountService.GetBankRSDAccount:input_type -> account.GetBankRSDAccountRequest
+	33, // 38: account.BankAccountService.DebitBankAccount:input_type -> account.BankAccountOpRequest
+	33, // 39: account.BankAccountService.CreditBankAccount:input_type -> account.BankAccountOpRequest
+	15, // 40: account.AccountService.CreateAccount:output_type -> account.AccountResponse
+	15, // 41: account.AccountService.GetAccount:output_type -> account.AccountResponse
+	15, // 42: account.AccountService.GetAccountByNumber:output_type -> account.AccountResponse
+	10, // 43: account.AccountService.ListAccountsByClient:output_type -> account.ListAccountsResponse
+	10, // 44: account.AccountService.ListAllAccounts:output_type -> account.ListAccountsResponse
+	15, // 45: account.AccountService.UpdateAccountName:output_type -> account.AccountResponse
+	15, // 46: account.AccountService.UpdateAccountLimits:output_type -> account.AccountResponse
+	15, // 47: account.AccountService.UpdateAccountStatus:output_type -> account.AccountResponse
+	15, // 48: account.AccountService.UpdateBalance:output_type -> account.AccountResponse
+	19, // 49: account.AccountService.CreateCompany:output_type -> account.CompanyResponse
+	19, // 50: account.AccountService.GetCompany:output_type -> account.CompanyResponse
+	19, // 51: account.AccountService.UpdateCompany:output_type -> account.CompanyResponse
+	21, // 52: account.AccountService.ListCurrencies:output_type -> account.ListCurrenciesResponse
+	23, // 53: account.AccountService.GetCurrency:output_type -> account.CurrencyResponse
+	26, // 54: account.AccountService.GetLedgerEntries:output_type -> account.GetLedgerEntriesResponse
+	36, // 55: account.AccountService.ReserveFunds:output_type -> account.ReserveFundsResponse
+	38, // 56: account.AccountService.ReleaseReservation:output_type -> account.ReleaseReservationResponse
+	40, // 57: account.AccountService.PartialSettleReservation:output_type -> account.PartialSettleReservationResponse
+	42, // 58: account.AccountService.GetReservation:output_type -> account.GetReservationResponse
+	44, // 59: account.AccountService.ReserveIncoming:output_type -> account.ReserveIncomingResponse
+	46, // 60: account.AccountService.CommitIncoming:output_type -> account.CommitIncomingResponse
+	48, // 61: account.AccountService.ReleaseIncoming:output_type -> account.ReleaseIncomingResponse
+	50, // 62: account.AccountService.ReserveOutgoing:output_type -> account.ReserveOutgoingResponse
+	52, // 63: account.AccountService.SettleOutgoing:output_type -> account.SettleOutgoingResponse
+	54, // 64: account.AccountService.ReleaseOutgoing:output_type -> account.ReleaseOutgoingResponse
+	56, // 65: account.AccountService.ListStaleOutgoing:output_type -> account.ListStaleOutgoingResponse
+	2,  // 66: account.AccountService.ListChangelog:output_type -> account.ListChangelogResponse
+	4,  // 67: account.AccountService.ListAllChangelogs:output_type -> account.ListAllChangelogsResponse
+	15, // 68: account.BankAccountService.CreateBankAccount:output_type -> account.AccountResponse
+	29, // 69: account.BankAccountService.ListBankAccounts:output_type -> account.ListBankAccountsResponse
+	31, // 70: account.BankAccountService.DeleteBankAccount:output_type -> account.DeleteBankAccountResponse
+	15, // 71: account.BankAccountService.GetBankRSDAccount:output_type -> account.AccountResponse
+	34, // 72: account.BankAccountService.DebitBankAccount:output_type -> account.BankAccountOpResponse
+	34, // 73: account.BankAccountService.CreditBankAccount:output_type -> account.BankAccountOpResponse
+	40, // [40:74] is the sub-list for method output_type
+	6,  // [6:40] is the sub-list for method input_type
 	6,  // [6:6] is the sub-list for extension type_name
 	6,  // [6:6] is the sub-list for extension extendee
 	0,  // [0:6] is the sub-list for field type_name
@@ -4127,7 +4224,7 @@ func file_account_account_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_account_account_proto_rawDesc), len(file_account_account_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   55,
+			NumMessages:   57,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

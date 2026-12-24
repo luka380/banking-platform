@@ -154,11 +154,6 @@ func main() {
 	maintenanceCron := service.NewMaintenanceCronService(accountRepo, ledgerService, producer, cronRegistry)
 	maintenanceCron.Start(ctx)
 
-	// Time-safety backstop: release cross-bank money DEBIT holds whose peer
-	// bank never sent COMMIT/ROLLBACK within the TTL.
-	outgoingReservationCron := service.NewOutgoingReservationTimeoutCron(outgoingReservationService, cfg.OutgoingReservationTTL, cronRegistry)
-	outgoingReservationCron.Start(ctx)
-
 	// Seed bank accounts for all supported currencies (idempotent)
 	bankAccounts, _ := accountService.ListBankAccounts()
 	existingCurrencies := make(map[string]bool)

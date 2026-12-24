@@ -602,7 +602,7 @@ func participantOwnerID(accountID string) (ownerID uint64, ok bool) {
 //     debit-side mirror of ReserveIncoming. This places a HOLD (reduces
 //     AvailableBalance only); the money doesn't actually leave until
 //     HandleCommitTx settles it, and the hold is released by HandleRollbackTx
-//     (or the account-service timeout cron if the peer never responds). We
+//     (or by HoldReview if that message never arrives). We
 //     track each reserved debit in the returned DebitedItems — keyed by the
 //     per-posting idempotency tag "<peer>:<idem>:<i>", which doubles as the
 //     reservation key — so the commit/rollback steps can find them. Idempotent
@@ -643,7 +643,7 @@ func (e *PostingExecutor) Reserve(ctx context.Context, postings []contractsitx.I
 	// against THIS bank's own stored terms BEFORE placing any reservation, so a
 	// forged-money envelope is rejected up-front and never leaves partial holds
 	// (an attacker could otherwise spam money-leg-then-NO envelopes to lock a
-	// victim's available balance until the timeout cron releases the holds). A
+	// victim's available balance until HoldReview releases the holds). A
 	// DEBIT option leg = we hold the seller (RECEIVES the strike → money CREDIT);
 	// a CREDIT option leg = we hold the buyer (PAYS the strike → money DEBIT).
 	// On exercise the validator requires the paired money == StrikePrice*Quantity;

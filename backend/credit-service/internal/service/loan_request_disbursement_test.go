@@ -24,6 +24,7 @@ import (
 // ---- mockAccountClientForLoan -----------------------------------------------
 
 type mockAccountClientForLoan struct {
+	accountpb.AccountServiceClient
 	updateBalanceErr error
 	calls            []string // account numbers
 	amounts          []string // amounts passed to UpdateBalance

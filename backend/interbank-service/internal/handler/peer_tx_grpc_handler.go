@@ -526,7 +526,7 @@ func (h *PeerTxGRPCHandler) HandleRollbackTx(ctx context.Context, req *transacti
 	// settle): the money never left, so releasing returns AvailableBalance
 	// with no Balance movement. Each hold is keyed by its own per-posting
 	// idempotency tag so retries are safe. NotFound is benign (no DEBIT legs
-	// on this bank, or already released by the timeout cron).
+	// on this bank, or already released).
 	var debits []sitx.DebitedItem
 	if rec.DebitsJSON != "" && rec.DebitsJSON != "[]" {
 		if jerr := json.Unmarshal([]byte(rec.DebitsJSON), &debits); jerr != nil {
@@ -610,9 +610,8 @@ func (h *PeerTxGRPCHandler) InitiateOutboundTx(ctx context.Context, req *transac
 	// Reserve-then-settle: HOLD the sender's money now (AvailableBalance -=
 	// amount, Balance untouched), settle it at COMMIT and release it on a NO
 	// vote / rollback / timeout. The hold can't be spent elsewhere while the
-	// peer decides, but the money hasn't left yet — money-safe and time-safe
-	// (account-service's timeout cron releases the hold if the peer never
-	// answers). Reservation key "peer-out:<idem>"; idempotent on the key.
+	// peer decides, but the money hasn't left yet. HoldReview releases it if this
+	// request stops before the row is stored. Reservation key "peer-out:<idem>"; idempotent on the key.
 	//
 	// The hold comes before the row: OutboundReplayCron sends every row it finds,
 	// so a row must never exist without the money behind it.
@@ -736,7 +735,7 @@ func initiated(idem, state string) *transactionpb.SiTxInitiateResponse {
 }
 
 // releaseOutgoing gives back the hold of a payment that will not be sent. Without a
-// hold it does nothing. If it fails, account-service releases the hold later.
+// hold it does nothing. If it fails, HoldReview releases the hold later.
 func (h *PeerTxGRPCHandler) releaseOutgoing(ctx context.Context, idem string) {
 	if _, err := h.client.ReleaseOutgoing(ctx, &accountpb.ReleaseOutgoingRequest{
 		ReservationKey: "peer-out:" + idem,
@@ -942,6 +941,39 @@ func (h *PeerTxGRPCHandler) InitiateOutboundTxWithPostings(ctx context.Context, 
 	}, nil
 }
 
+// ReserveOutboundLocal places the local holds of an outbound row again before it is sent;
+// holds that exist already stay as they are. A payment needs nothing: its hold is always
+// placed before its row is stored.
+func (h *PeerTxGRPCHandler) ReserveOutboundLocal(ctx context.Context, row *model.OutboundPeerTx, postings []contractsitx.InternalPosting) string {
+	if row.TxKind == "" || row.TxKind == "payment" {
+		return ""
+	}
+	result := h.executor.Reserve(ctx, postings, strconv.FormatInt(h.ownRouting, 10), row.IdempotenceKey)
+	if result.Vote.Type != contractsitx.VoteNo {
+		return ""
+	}
+	if len(result.Vote.NoVotes) > 0 {
+		return result.Vote.NoVotes[0].Reason
+	}
+	return "refused"
+}
+
+// CommitInbound applies the COMMIT of a peer bank's transaction that never arrived.
+func (h *PeerTxGRPCHandler) CommitInbound(ctx context.Context, peerCode, transactionID string) error {
+	_, err := h.HandleCommitTx(ctx, &transactionpb.SiTxCommitRequest{
+		PeerBankCode: peerCode, TransactionId: &transactionpb.SiTxForeignBankId{Id: transactionID},
+	})
+	return err
+}
+
+// RollbackInbound applies the ROLLBACK of a peer bank's transaction that never arrived.
+func (h *PeerTxGRPCHandler) RollbackInbound(ctx context.Context, peerCode, transactionID string) error {
+	_, err := h.HandleRollbackTx(ctx, &transactionpb.SiTxRollbackRequest{
+		PeerBankCode: peerCode, TransactionId: &transactionpb.SiTxForeignBankId{Id: transactionID},
+	})
+	return err
+}
+
 // ReverseOutboundLocal undoes the local balance effects applied at
 // initiation for an outbound row that terminally fails without committing
 // (peer NO vote or max retries exceeded in OutboundReplayCron). It is wired
@@ -1040,7 +1072,7 @@ func (h *PeerTxGRPCHandler) CommitOutboundLocal(ctx context.Context, row *model.
 // later posting fails). The peer's HandleRollbackTx is idempotent (release by
 // key, no-op when absent), so this is safe even when the peer reserved nothing.
 // Failure is logged, not fatal — the OutboundReplayCron/PeerTxReconciler and
-// the peer's own timeout sweeper are backstops.
+// the peer's own HoldReview are backstops.
 func (h *PeerTxGRPCHandler) rollbackPeer(ctx context.Context, target *sitx.PeerHTTPTarget, txID contractsitx.ForeignBankId) {
 	if h.httpClient == nil || target == nil {
 		return
@@ -1055,7 +1087,7 @@ func (h *PeerTxGRPCHandler) rollbackPeer(ctx context.Context, target *sitx.PeerH
 		Message:        contractsitx.RollbackTransaction{TransactionID: txID},
 	}
 	if err := h.httpClient.PostRollbackTx(ctx, target, env); err != nil {
-		log.Printf("inline rollback: ROLLBACK_TX to %s for %s failed (peer may retain reservation until its sweeper): %v", target.BankCode, txID.ID, err)
+		log.Printf("inline rollback: ROLLBACK_TX to %s for %s failed (the peer asks for the state later): %v", target.BankCode, txID.ID, err)
 	}
 }
 

@@ -400,7 +400,6 @@ services:
       REDIS_ADDR: redis:6379
       METRICS_PORT: '9105'
       OWN_BANK_CODE: ${OWN_BANK_CODE:-111}
-      OUTGOING_RESERVATION_TTL: ${OUTGOING_RESERVATION_TTL:-10m}
     depends_on:
       account-db:
         condition: service_healthy
@@ -745,6 +744,7 @@ services:
       OWN_BANK_CODE: ${OWN_BANK_CODE:-111}
       OWN_BANK_DISPLAY_NAME: ${OWN_BANK_DISPLAY_NAME:-EXBanka}
       SITX_RECEIVE_SYNC_DEADLINE: ${SITX_RECEIVE_SYNC_DEADLINE:-5s}
+      OUTGOING_RESERVATION_TTL: ${OUTGOING_RESERVATION_TTL:-10m}
     extra_hosts:
     - host.docker.internal:host-gateway
     depends_on:

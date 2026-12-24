@@ -9,6 +9,8 @@ import (
 	contractsitx "github.com/exbanka/contract/sitx"
 	"github.com/exbanka/interbank-service/internal/model"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // jsonStr renders s as a JSON string literal (quoted + escaped) so an
@@ -225,5 +227,37 @@ func TestReverseOutboundLocal_OTC_ReleasesReservationAndHolds(t *testing.T) {
 	}
 	if releaseOuts[0].GetIdempotencyKey() != "sitx-localrelease-out-111:idem-otc:0" {
 		t.Errorf("hold release idem key = %q want sitx-localrelease-out-111:idem-otc:0", releaseOuts[0].GetIdempotencyKey())
+	}
+}
+
+// ReserveOutboundLocal places the holds of an OTC row under the same keys as the first
+// attempt; a payment has its hold already.
+func TestReserveOutboundLocal(t *testing.T) {
+	h, _, stub := newPeerTxHandler(t) // ownRouting 111
+	var keys []string
+	var refuse error
+	stub.reserveOutFn = func(_ context.Context, in *accountpb.ReserveOutgoingRequest, _ ...grpc.CallOption) (*accountpb.ReserveOutgoingResponse, error) {
+		keys = append(keys, in.GetReservationKey())
+		return &accountpb.ReserveOutgoingResponse{}, refuse
+	}
+	stub.getFn = func(_ context.Context, in *accountpb.GetAccountByNumberRequest, _ ...grpc.CallOption) (*accountpb.AccountResponse, error) {
+		return &accountpb.AccountResponse{AccountNumber: in.GetAccountNumber(), Status: "active", CurrencyCode: "RSD"}, nil
+	}
+	postings := []contractsitx.InternalPosting{
+		{RoutingNumber: 222, AccountType: "ACCOUNT", AccountID: "222-B", AssetType: "MONAS", AssetID: "RSD", Amount: "100", Direction: "CREDIT"},
+		{RoutingNumber: 111, AccountType: "ACCOUNT", AccountID: "111-A", AssetType: "MONAS", AssetID: "RSD", Amount: "100", Direction: "DEBIT"},
+	}
+	ctx := context.Background()
+
+	if got := h.ReserveOutboundLocal(ctx, &model.OutboundPeerTx{IdempotenceKey: "p", TxKind: "payment"}, postings); got != "" || len(keys) != 0 {
+		t.Errorf("payment: %q, holds %v", got, keys)
+	}
+	otc := &model.OutboundPeerTx{IdempotenceKey: "o", TxKind: "otc-accept"}
+	if got := h.ReserveOutboundLocal(ctx, otc, postings); got != "" || len(keys) != 1 || keys[0] != "111:o:1" {
+		t.Errorf("otc: %q, holds %v", got, keys)
+	}
+	refuse = status.Error(codes.FailedPrecondition, "already released")
+	if got := h.ReserveOutboundLocal(ctx, otc, postings); got != contractsitx.NoVoteReasonInsufficientAsset {
+		t.Errorf("refused hold: %q", got)
 	}
 }

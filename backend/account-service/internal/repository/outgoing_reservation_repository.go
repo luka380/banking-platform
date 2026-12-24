@@ -66,8 +66,8 @@ func (r *OutgoingReservationRepository) MarkReleased(tx *gorm.DB, key string) er
 }
 
 // ListStalePendingOlderThan returns pending reservations created before
-// `before`. Drives the timeout cron that releases holds whose peer bank never
-// sent COMMIT/ROLLBACK (time-safety backstop).
+// `before`. Lets interbank-service review the holds whose transaction was
+// interrupted.
 func (r *OutgoingReservationRepository) ListStalePendingOlderThan(before time.Time, limit int) ([]model.OutgoingReservation, error) {
 	var out []model.OutgoingReservation
 	err := r.db.Where("status = ? AND created_at < ?", model.OutgoingReservationStatusPending, before).

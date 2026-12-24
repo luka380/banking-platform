@@ -87,6 +87,17 @@ func (r *PeerIdempotenceRepository) Lookup(peerBankCode, locallyGeneratedKey str
 	return &rec, true, nil
 }
 
+// ListUndecided returns the transactions of peer banks that were received before the given
+// time, were not refused, and got neither a COMMIT nor a ROLLBACK.
+func (r *PeerIdempotenceRepository) ListUndecided(before time.Time) ([]model.PeerIdempotenceRecord, error) {
+	var out []model.PeerIdempotenceRecord
+	err := r.db.
+		Where("created_at < ? AND committed_at IS NULL AND rolled_back_at IS NULL", before).
+		Where("status = 'pending' OR transaction_id <> ''").
+		Order("id").Find(&out).Error
+	return out, err
+}
+
 // MarkCommitted stamps committed_at on the record (idempotent: only sets it
 // when currently NULL). Returns true if THIS call performed the transition
 // (committed_at was NULL and is now set), false if it was already committed —

@@ -443,9 +443,6 @@ services:
       REDIS_ADDR: redis:6379
       METRICS_PORT: "9105"
       OWN_BANK_CODE: "${OWN_BANK_CODE:-111}"
-      # Time-safety backstop for cross-bank money DEBIT holds: a reserve with no
-      # COMMIT/ROLLBACK from the peer is released after this TTL (Go duration).
-      OUTGOING_RESERVATION_TTL: "${OUTGOING_RESERVATION_TTL:-10m}"
     ports:
       - "127.0.0.1:50055:50055"
       - "127.0.0.1:9105:9105"
@@ -827,6 +824,9 @@ services:
       OWN_BANK_CODE: "${OWN_BANK_CODE:-111}"
       OWN_BANK_DISPLAY_NAME: "${OWN_BANK_DISPLAY_NAME:-EXBanka}"
       SITX_RECEIVE_SYNC_DEADLINE: "${SITX_RECEIVE_SYNC_DEADLINE:-5s}"
+      # An inter-bank transaction or hold that is open for longer than this is closed by
+      # the state at both banks (Go duration). It is never released by time alone.
+      OUTGOING_RESERVATION_TTL: "${OUTGOING_RESERVATION_TTL:-10m}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:

@@ -41,6 +41,7 @@ type OutboundReplayCron struct {
 	peerLookup   PeerLookupFunc
 	reverseLocal LocalReversalFunc
 	commitLocal  LocalCommitFunc
+	reserveLocal LocalReserveFunc
 	tickInterval time.Duration
 	minRetryGap  time.Duration
 	maxAttempts  int
@@ -117,6 +118,14 @@ func (c *OutboundReplayCron) WithLocalReversal(fn LocalReversalFunc) *OutboundRe
 // exercise reservation lifecycle). Production always wires it.
 func (c *OutboundReplayCron) WithLocalCommit(fn LocalCommitFunc) *OutboundReplayCron {
 	c.commitLocal = fn
+	return c
+}
+
+// WithLocalReserve wires the hook that makes sure the local holds exist before a row is
+// sent. An OTC row is stored before its holds are placed, so a restart in between leaves
+// it without them.
+func (c *OutboundReplayCron) WithLocalReserve(fn LocalReserveFunc) *OutboundReplayCron {
+	c.reserveLocal = fn
 	return c
 }
 
@@ -203,6 +212,12 @@ func (c *OutboundReplayCron) processRow(ctx context.Context, row *model.Outbound
 		_ = c.repo.MarkFailed(row.IdempotenceKey, "corrupt postings_json: "+convErr.Error())
 		return
 	}
+	if c.reserveLocal != nil {
+		if refused := c.reserveLocal(ctx, row, internalPostings); refused != "" {
+			c.abandon(ctx, row, "local reserve failed: "+refused)
+			return
+		}
+	}
 	// transactionId pins the original NEW_TX identity (L = row.IdempotenceKey).
 	// Replaying NEW_TX reuses L as the message idem (retransmit, idempotent on
 	// the receiver); COMMIT/ROLLBACK below carry their own fresh idem and
@@ -241,6 +256,12 @@ func (c *OutboundReplayCron) processRow(ctx context.Context, row *model.Outbound
 	if len(vote.Reasons) > 0 {
 		reason = "peer voted NO: " + vote.Reasons[0].Reason
 	}
+	c.abandon(ctx, row, reason)
+}
+
+// abandon ends a pending row without a payment: it returns the local holds and tells the
+// peer to drop its own.
+func (c *OutboundReplayCron) abandon(ctx context.Context, row *model.OutboundPeerTx, reason string) {
 	// Safe ordering for NO-vote resolution to prevent double-reverse race:
 	//  1. Mark rolled_back FIRST (status guard: AND status='pending').
 	//     If another goroutine (PeerTxReconciler) already resolved this row,
@@ -257,11 +278,9 @@ func (c *OutboundReplayCron) processRow(ctx context.Context, row *model.Outbound
 		return
 	}
 	// Row is now in rolled_back; perform the local credit-back. If the
-	// reversal fails, log and alert — the row is already terminal so the
-	// next tick won't retry. Ops must recover the stranded balance manually
-	// or via the dead-letter recovery path.
+	// reversal fails, HoldReview releases the money later.
 	if rerr := c.reverse(ctx, row); rerr != nil {
-		log.Printf("outbound-replay: ALERT reversal failed for %s after MarkRolledBack: %v — manual recovery required", row.IdempotenceKey, rerr)
+		log.Printf("outbound-replay: reversal failed for %s after MarkRolledBack: %v", row.IdempotenceKey, rerr)
 	}
 	// The peer received our NEW_TX and voted NO; if it partially reserved
 	// before the failing posting, ROLLBACK_TX releases it. Idempotent no-op
@@ -348,7 +367,7 @@ func errString(err error) string {
 // Best-effort + idempotent: the peer's HandleRollbackTx releases by key and
 // is a no-op when there's no record or it already rolled back, so this is safe
 // to call on every terminal non-committed transition and safe to retry. A
-// dispatch failure is logged (the peer's own timeout sweeper is the backstop)
+// dispatch failure is logged (the peer's own HoldReview is the backstop)
 // and never blocks the local terminal transition. Shared by OutboundReplayCron
 // and PeerTxReconciler.
 func dispatchPeerRollback(ctx context.Context, httpClient *sitx.PeerHTTPClient, peerLookup PeerLookupFunc, peerCode, idem, who string) {
@@ -368,7 +387,7 @@ func dispatchPeerRollback(ctx context.Context, httpClient *sitx.PeerHTTPClient, 
 		Message:        contractsitx.RollbackTransaction{TransactionID: contractsitx.ForeignBankId{RoutingNumber: target.OwnRouting, ID: idem}},
 	}
 	if err := httpClient.PostRollbackTx(ctx, target, env); err != nil {
-		log.Printf("%s: ROLLBACK_TX to %s for %s failed (peer may retain reservation until its sweeper): %v", who, peerCode, idem, err)
+		log.Printf("%s: ROLLBACK_TX to %s for %s failed (the peer asks for the state later): %v", who, peerCode, idem, err)
 		return
 	}
 	log.Printf("%s: sent ROLLBACK_TX to %s for abandoned tx %s", who, peerCode, idem)

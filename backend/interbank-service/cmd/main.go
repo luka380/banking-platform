@@ -194,6 +194,10 @@ func main() {
 	service.NewOutboundReplayCron(outRepo, peerHTTPClient, service.PeerLookupFunc(peerLookup), cronRegistry).
 		WithLocalReversal(peerTxHandler.ReverseOutboundLocal).
 		WithLocalCommit(peerTxHandler.CommitOutboundLocal).
+		WithLocalReserve(peerTxHandler.ReserveOutboundLocal).
+		Start(ctx)
+	service.NewHoldReview(accountClient, outRepo, peerIdemRepo, peerHTTPClient, service.PeerLookupFunc(peerLookup),
+		peerTxHandler.CommitInbound, peerTxHandler.RollbackInbound, cfg.OwnBankCode, cfg.OutgoingReservationTTL, cronRegistry).
 		Start(ctx)
 	service.NewPeerTxReconciler(outRepo, peerHTTPClient, service.PeerLookupFunc(peerLookup), cronRegistry).
 		WithLocalReversal(peerTxHandler.ReverseOutboundLocal).

@@ -14,6 +14,8 @@ import (
 
 // fakeSagaAccountClient is a minimal stub for accountpb.AccountServiceClient.
 type fakeSagaAccountClient struct {
+	accountpb.AccountServiceClient
+
 	failOnCredit bool
 	credited     bool
 	reversed     bool

@@ -44,6 +44,7 @@ const (
 	AccountService_ReserveOutgoing_FullMethodName          = "/account.AccountService/ReserveOutgoing"
 	AccountService_SettleOutgoing_FullMethodName           = "/account.AccountService/SettleOutgoing"
 	AccountService_ReleaseOutgoing_FullMethodName          = "/account.AccountService/ReleaseOutgoing"
+	AccountService_ListStaleOutgoing_FullMethodName        = "/account.AccountService/ListStaleOutgoing"
 	AccountService_ListChangelog_FullMethodName            = "/account.AccountService/ListChangelog"
 	AccountService_ListAllChangelogs_FullMethodName        = "/account.AccountService/ListAllChangelogs"
 )
@@ -93,6 +94,9 @@ type AccountServiceClient interface {
 	ReserveOutgoing(ctx context.Context, in *ReserveOutgoingRequest, opts ...grpc.CallOption) (*ReserveOutgoingResponse, error)
 	SettleOutgoing(ctx context.Context, in *SettleOutgoingRequest, opts ...grpc.CallOption) (*SettleOutgoingResponse, error)
 	ReleaseOutgoing(ctx context.Context, in *ReleaseOutgoingRequest, opts ...grpc.CallOption) (*ReleaseOutgoingResponse, error)
+	// ListStaleOutgoing lists holds that are still open after older_than_seconds, so
+	// that interbank-service can settle or release them by the state of their transaction.
+	ListStaleOutgoing(ctx context.Context, in *ListStaleOutgoingRequest, opts ...grpc.CallOption) (*ListStaleOutgoingResponse, error)
 	// Audit-trail reads. Returns changelog rows scoped by entity_type +
 	// entity_id; pagination matches list endpoints (1-based page).
 	ListChangelog(ctx context.Context, in *ListChangelogRequest, opts ...grpc.CallOption) (*ListChangelogResponse, error)
@@ -360,6 +364,16 @@ func (c *accountServiceClient) ReleaseOutgoing(ctx context.Context, in *ReleaseO
 	return out, nil
 }
 
+func (c *accountServiceClient) ListStaleOutgoing(ctx context.Context, in *ListStaleOutgoingRequest, opts ...grpc.CallOption) (*ListStaleOutgoingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListStaleOutgoingResponse)
+	err := c.cc.Invoke(ctx, AccountService_ListStaleOutgoing_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *accountServiceClient) ListChangelog(ctx context.Context, in *ListChangelogRequest, opts ...grpc.CallOption) (*ListChangelogResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListChangelogResponse)
@@ -425,6 +439,9 @@ type AccountServiceServer interface {
 	ReserveOutgoing(context.Context, *ReserveOutgoingRequest) (*ReserveOutgoingResponse, error)
 	SettleOutgoing(context.Context, *SettleOutgoingRequest) (*SettleOutgoingResponse, error)
 	ReleaseOutgoing(context.Context, *ReleaseOutgoingRequest) (*ReleaseOutgoingResponse, error)
+	// ListStaleOutgoing lists holds that are still open after older_than_seconds, so
+	// that interbank-service can settle or release them by the state of their transaction.
+	ListStaleOutgoing(context.Context, *ListStaleOutgoingRequest) (*ListStaleOutgoingResponse, error)
 	// Audit-trail reads. Returns changelog rows scoped by entity_type +
 	// entity_id; pagination matches list endpoints (1-based page).
 	ListChangelog(context.Context, *ListChangelogRequest) (*ListChangelogResponse, error)
@@ -516,6 +533,9 @@ func (UnimplementedAccountServiceServer) SettleOutgoing(context.Context, *Settle
 }
 func (UnimplementedAccountServiceServer) ReleaseOutgoing(context.Context, *ReleaseOutgoingRequest) (*ReleaseOutgoingResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReleaseOutgoing not implemented")
+}
+func (UnimplementedAccountServiceServer) ListStaleOutgoing(context.Context, *ListStaleOutgoingRequest) (*ListStaleOutgoingResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListStaleOutgoing not implemented")
 }
 func (UnimplementedAccountServiceServer) ListChangelog(context.Context, *ListChangelogRequest) (*ListChangelogResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListChangelog not implemented")
@@ -994,6 +1014,24 @@ func _AccountService_ReleaseOutgoing_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AccountService_ListStaleOutgoing_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListStaleOutgoingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AccountServiceServer).ListStaleOutgoing(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AccountService_ListStaleOutgoing_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AccountServiceServer).ListStaleOutgoing(ctx, req.(*ListStaleOutgoingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AccountService_ListChangelog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListChangelogRequest)
 	if err := dec(in); err != nil {
@@ -1136,6 +1174,10 @@ var AccountService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReleaseOutgoing",
 			Handler:    _AccountService_ReleaseOutgoing_Handler,
+		},
+		{
+			MethodName: "ListStaleOutgoing",
+			Handler:    _AccountService_ListStaleOutgoing_Handler,
 		},
 		{
 			MethodName: "ListChangelog",

@@ -22,6 +22,8 @@ import (
 // from account_handler_test.go which uses the function-field pattern.
 
 type stubAccountClient struct {
+	accountpb.AccountServiceClient
+
 	getAccountFn func(req *accountpb.GetAccountRequest) *accountpb.AccountResponse
 }
 

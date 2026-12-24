@@ -23,6 +23,8 @@ import (
 // --- mock account client that supports currency mismatch testing ----------------
 
 type mockAccountClientForRequest struct {
+	accountpb.AccountServiceClient
+
 	currency string // currency returned by GetAccountByNumber
 	ownerID  uint64
 }

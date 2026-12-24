@@ -2,12 +2,15 @@ package service_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	contractsitx "github.com/exbanka/contract/sitx"
 	"github.com/exbanka/interbank-service/internal/model"
 	"github.com/exbanka/interbank-service/internal/service"
 	"github.com/exbanka/interbank-service/internal/sitx"
@@ -175,4 +178,56 @@ func contains(s, sub string) bool {
 		}
 	}
 	return false
+}
+
+// An OTC row is stored before its holds are placed. After a restart in between, the job
+// places them before it sends anything, and ends the row when that is not possible.
+func TestOutboundReplayCron_ReservesBeforeSending(t *testing.T) {
+	for refused, want := range map[string]string{"": "committed", "INSUFFICIENT_ASSET": "rolled_back"} {
+		t.Run(want, func(t *testing.T) {
+			var calls []string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var msg map[string]any
+				_ = json.NewDecoder(r.Body).Decode(&msg)
+				calls = append(calls, msg["messageType"].(string))
+				_, _ = w.Write([]byte(`{"vote":"YES"}`))
+			}))
+			defer srv.Close()
+			_, repo := newCronTestDB(t)
+			row := &model.OutboundPeerTx{
+				IdempotenceKey: "otc", PeerBankCode: "222", TxKind: "otc-accept", Status: "pending",
+				PostingsJSON: `[{"routingNumber":111,"accountType":"PERSON","accountId":"client-1","assetType":"MONAS","assetId":"RSD","amount":"100","direction":"DEBIT"}]`,
+			}
+			if err := repo.Create(row); err != nil {
+				t.Fatal(err)
+			}
+			lookup := func(context.Context, string) (*sitx.PeerHTTPTarget, error) {
+				return &sitx.PeerHTTPTarget{BankCode: "222", BaseURL: srv.URL, OwnRouting: 111}, nil
+			}
+			service.NewOutboundReplayCron(repo, sitx.NewPeerHTTPClient(http.DefaultClient), lookup, nilRegistry()).
+				WithLocalReserve(func(_ context.Context, row *model.OutboundPeerTx, postings []contractsitx.InternalPosting) string {
+					calls = append(calls, "reserve")
+					if row.IdempotenceKey != "otc" || len(postings) != 1 {
+						t.Errorf("reserve got %+v %+v", row, postings)
+					}
+					return refused
+				}).
+				WithLocalReversal(func(context.Context, *model.OutboundPeerTx) error {
+					calls = append(calls, "reverse")
+					return nil
+				}).
+				Tick(context.Background())
+
+			sequence := "[reserve NEW_TX COMMIT_TX]"
+			if refused != "" {
+				sequence = "[reserve reverse ROLLBACK_TX]"
+			}
+			if got := fmt.Sprint(calls); got != sequence {
+				t.Errorf("calls = %s, want %s", got, sequence)
+			}
+			if got, _ := repo.GetByIdempotenceKey("otc"); got.Status != want {
+				t.Errorf("status = %s, want %s", got.Status, want)
+			}
+		})
+	}
 }

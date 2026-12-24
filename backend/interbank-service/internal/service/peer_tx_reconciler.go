@@ -78,9 +78,8 @@ func (r *PeerTxReconciler) WithLocalReversal(fn LocalReversalFunc) *PeerTxReconc
 // WithLocalCommit wires the local commit/settle callback used when the peer
 // reports a transaction as committed. Under reserve-then-settle this MUST be
 // set so the reconciler settles the sender's outgoing hold (the money actually
-// leaves) before marking the row committed — otherwise the hold lingers pending
-// and the timeout cron would later release it, refunding a sender whose
-// recipient was already credited. Optional only for tests that don't move money.
+// leaves) before marking the row committed — otherwise the hold stays open and the
+// sender keeps money that the recipient was already credited with. Optional only for tests that don't move money.
 func (r *PeerTxReconciler) WithLocalCommit(fn LocalCommitFunc) *PeerTxReconciler {
 	r.commitLocal = fn
 	return r
@@ -160,7 +159,7 @@ func (r *PeerTxReconciler) processRow(ctx context.Context, idem, peerCode string
 		// the money actually leaves now), THEN mark the row committed. Settling
 		// before marking means a settle failure leaves the row pending so a later
 		// tick (or OutboundReplayCron) retries — never a committed row with an
-		// un-settled hold (which the timeout cron would wrongly refund). commitLocal
+		// un-settled hold. commitLocal
 		// is idempotent, so racing OutboundReplayCron's own settle is harmless.
 		if r.commitLocal != nil {
 			row, dbErr := r.outRepo.GetByIdempotenceKey(idem)

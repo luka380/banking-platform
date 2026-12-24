@@ -24,6 +24,7 @@ import (
 // stock_order_handler_test.go forwards GetAccount only.)
 
 type accountFullStub struct {
+	accountpb.AccountServiceClient
 	createFn      func(*accountpb.CreateAccountRequest) (*accountpb.AccountResponse, error)
 	getFn         func(*accountpb.GetAccountRequest) (*accountpb.AccountResponse, error)
 	getByNumFn    func(*accountpb.GetAccountByNumberRequest) (*accountpb.AccountResponse, error)

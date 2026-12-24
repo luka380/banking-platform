@@ -20,6 +20,8 @@ import (
 
 // mockCronAccountClient tracks UpdateBalance calls and can optionally fail.
 type mockCronAccountClient struct {
+	accountpb.AccountServiceClient
+
 	calls []struct{ account, amount string }
 	err   error
 }

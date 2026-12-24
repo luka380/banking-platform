@@ -50,6 +50,9 @@ service AccountService {
   rpc ReserveOutgoing(ReserveOutgoingRequest) returns (ReserveOutgoingResponse);
   rpc SettleOutgoing(SettleOutgoingRequest)   returns (SettleOutgoingResponse);
   rpc ReleaseOutgoing(ReleaseOutgoingRequest) returns (ReleaseOutgoingResponse);
+  // ListStaleOutgoing lists holds that are still open after older_than_seconds, so
+  // that interbank-service can settle or release them by the state of their transaction.
+  rpc ListStaleOutgoing(ListStaleOutgoingRequest) returns (ListStaleOutgoingResponse);
 
   // Audit-trail reads. Returns changelog rows scoped by entity_type +
   // entity_id; pagination matches list endpoints (1-based page).
@@ -424,3 +427,6 @@ message ReleaseOutgoingRequest  {
     string idempotency_key = 2;
 }
 message ReleaseOutgoingResponse { bool released = 1; }
+
+message ListStaleOutgoingRequest  { int64 older_than_seconds = 1; }
+message ListStaleOutgoingResponse { repeated string reservation_keys = 1; }
