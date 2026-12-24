@@ -140,3 +140,31 @@ func TestIsWithinTradingHours_IANAResolves(t *testing.T) {
 		t.Fatalf("Australia/Sydney must resolve (tzdata): %v", err)
 	}
 }
+
+func TestIsAfterHours(t *testing.T) {
+	for _, tc := range []struct {
+		zone, closes, utc string
+		want              bool
+	}{
+		{"America/New_York", "16:00", "20:59", false}, // winter: 15:59 there
+		{"America/New_York", "16:00", "21:00", true},
+		{"America/New_York", "16:00", "00:59", true},
+		{"America/New_York", "16:00", "01:00", false},
+		{"Asia/Tokyo", "15:30", "06:30", true},
+		{"Asia/Tokyo", "15:30", "10:30", false},
+		{"America/Sao_Paulo", "21:00", "03:30", true}, // half past midnight there
+		{"America/Sao_Paulo", "21:00", "04:00", false},
+		{"-5", "16:00", "22:00", true},
+		{"-5", "16:00", "17:00", false},
+		{"UTC", "", "01:00", false},
+		{"", "16:00", "17:00", false},
+	} {
+		now, err := time.Parse("2006-01-02 15:04", "2026-12-24 "+tc.utc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := isAfterHours(&model.StockExchange{TimeZone: tc.zone, CloseTime: tc.closes}, now); got != tc.want {
+			t.Errorf("%q closes %q, at %s UTC: %v, want %v", tc.zone, tc.closes, tc.utc, got, tc.want)
+		}
+	}
+}

@@ -1122,18 +1122,7 @@ func (s *OrderService) isTestingMode() bool {
 }
 
 func (s *OrderService) isAfterHours(listing *model.Listing) bool {
-	if listing.Exchange.CloseTime == "" {
-		return false
-	}
-	closeH, closeM := parseTimeHM(listing.Exchange.CloseTime)
-	offset := parseTimezoneOffsetSafe(listing.Exchange.TimeZone)
-	loc := time.FixedZone("ex", offset*3600)
-	now := time.Now().In(loc)
-
-	closeMinutes := closeH*60 + closeM
-	nowMinutes := now.Hour()*60 + now.Minute()
-
-	return nowMinutes >= closeMinutes && nowMinutes < closeMinutes+240
+	return isAfterHours(&listing.Exchange, time.Now())
 }
 
 func (s *OrderService) isSettlementExpired(order *model.Order) bool {
@@ -1189,32 +1178,4 @@ func (s *OrderService) notifyOrder(order *model.Order, notifType string, data ma
 		RefID:   order.ID,
 	}
 	go func() { _ = s.producer.PublishGeneralNotification(context.Background(), msg) }()
-}
-
-// parseTimeHM parses "09:30" to (9, 30).
-func parseTimeHM(t string) (int, int) {
-	if len(t) < 5 {
-		return 0, 0
-	}
-	h := int(t[0]-'0')*10 + int(t[1]-'0')
-	m := int(t[3]-'0')*10 + int(t[4]-'0')
-	return h, m
-}
-
-func parseTimezoneOffsetSafe(tz string) int {
-	val := 0
-	negative := false
-	for _, c := range tz {
-		if c == '-' {
-			negative = true
-		} else if c == '+' {
-			continue
-		} else if c >= '0' && c <= '9' {
-			val = val*10 + int(c-'0')
-		}
-	}
-	if negative {
-		val = -val
-	}
-	return val
 }

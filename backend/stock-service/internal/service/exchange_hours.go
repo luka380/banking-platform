@@ -29,6 +29,20 @@ func isWithinTradingHours(ex *model.StockExchange) bool {
 	return nowMinutes >= openMinutes && nowMinutes < closeMinutes
 }
 
+// isAfterHours reports whether the exchange closed less than four hours ago, also when
+// midnight has passed since then.
+func isAfterHours(ex *model.StockExchange, now time.Time) bool {
+	loc, err := parseTimezoneLocation(ex.TimeZone)
+	if err != nil || ex.CloseTime == "" {
+		return false
+	}
+	now = now.In(loc)
+	closeH, closeM := parseTime(ex.CloseTime)
+	const day = 24 * 60
+	sinceClose := (now.Hour()*60 + now.Minute() - closeH*60 - closeM + day) % day
+	return sinceClose < 4*60
+}
+
 // parseTimezoneLocation parses a timezone string. It first tries IANA format
 // (e.g. "America/New_York"), then falls back to numeric UTC offset (e.g. "-5", "+9").
 func parseTimezoneLocation(tz string) (*time.Location, error) {

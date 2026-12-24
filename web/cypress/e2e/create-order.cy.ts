@@ -102,4 +102,27 @@ describe('Create Order Page', () => {
         expect(body.listing_id).to.equal(1)
       })
   })
+
+  it('should tell the user that the exchange is closed', () => {
+    const place = (exchange_status: string) => {
+      cy.intercept('POST', '**/api/v3/me/orders', {
+        statusCode: 201,
+        body: { id: 100, listing_id: 1, status: 'approved', exchange_status },
+      }).as('createOrder')
+      cy.loginAsClient('/securities/order/new?listingId=1&direction=buy')
+      cy.wait('@getAccounts')
+      cy.get('#quantity').type('10')
+      cy.contains('button', 'Place Order').click()
+      cy.wait('@createOrder')
+      cy.url().should('match', /\/orders$/)
+    }
+    cy.intercept('GET', '**/api/v3/me/orders*', { body: { orders: [], total_count: 0 } })
+
+    place('closed')
+    cy.contains('The exchange is closed.').should('be.visible')
+    place('after_hours')
+    cy.contains('less than four hours ago').should('be.visible')
+    place('open')
+    cy.contains(/exchange (is )?closed/i).should('not.exist')
+  })
 })
