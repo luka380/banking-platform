@@ -36,6 +36,7 @@ service NotificationService {
 
 message GetPendingMobileRequest {
   uint64 user_id = 1;
+  string user_type = 2;  // "client" or "employee": their ids overlap
 }
 
 message MobileInboxEntry {
@@ -52,6 +53,8 @@ message PendingMobileResponse {
 
 message AckMobileRequest {
   uint64 id = 1;
+  uint64 user_id = 2;    // the owner of the item
+  string user_type = 3;
 }
 
 message AckMobileResponse {

@@ -51,6 +51,14 @@ struct VerificationDisplayData: Decodable {
     let code: String?
     let message: String?
     let options: [Int]?
+    let sourceService: String?
+    let sourceId: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case code, message, options
+        case sourceService = "source_service"
+        case sourceId = "source_id"
+    }
 }
 
 struct PendingVerificationsResponse: Decodable {

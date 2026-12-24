@@ -112,7 +112,7 @@ func TestCreateChallenge_HappyPath_PublishesEvent(t *testing.T) {
 	prod := &stubProducer{}
 	svc, db := newServiceWithStubs(t, prod, nil)
 
-	vc, err := svc.CreateChallenge(context.Background(), 7, "transaction", 99, "code_pull", "device-A")
+	vc, err := svc.CreateChallenge(as("client", 7), 7, "transaction", 99, "code_pull", "device-A")
 	require.NoError(t, err)
 	require.NotNil(t, vc)
 
@@ -134,6 +134,8 @@ func TestCreateChallenge_HappyPath_PublishesEvent(t *testing.T) {
 	require.Len(t, prod.createdCalls, 1)
 	assert.Equal(t, vc.ID, prod.createdCalls[0].ChallengeID)
 	assert.Equal(t, uint64(7), prod.createdCalls[0].UserID)
+	assert.Equal(t, "client", prod.createdCalls[0].UserType)
+	assert.JSONEq(t, `{"code":"`+vc.Code+`","source_service":"transaction","source_id":99}`, prod.createdCalls[0].DisplayData)
 	assert.Equal(t, "code_pull", prod.createdCalls[0].Method)
 	assert.Equal(t, "mobile", prod.createdCalls[0].DeliveryChannel)
 }

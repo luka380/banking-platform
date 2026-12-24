@@ -535,6 +535,7 @@ const (
 type VerificationChallengeCreatedMessage struct {
 	ChallengeID     uint64 `json:"challenge_id"`
 	UserID          uint64 `json:"user_id"`
+	UserType        string `json:"user_type"`        // "client" or "employee": their ids overlap
 	Method          string `json:"method"`           // "code_pull", "qr_scan", "number_match"
 	DisplayData     string `json:"display_data"`     // JSON string — what the mobile app needs to show
 	DeliveryChannel string `json:"delivery_channel"` // "mobile" or "email"

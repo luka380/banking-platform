@@ -4798,7 +4798,7 @@ Poll for pending verification challenges delivered to this device.
       "id": 1,
       "challenge_id": 123,
       "method": "code_pull",
-      "display_data": { "code": "482916" },
+      "display_data": { "code": "482916", "source_service": "payment", "source_id": 41 },
       "expires_at": "2026-04-01T12:05:00Z"
     }
   ]
@@ -4807,6 +4807,11 @@ Poll for pending verification challenges delivered to this device.
 
 `display_data` depends on method:
 - **code_pull:** `{ "code": "482916" }` -- display the code so the user can type it into the browser
+
+`source_service` (`payment`, `transfer` or `transaction`) and `source_id` say what is being approved, so the phone can
+show it (`GET /api/v3/me/payments/:id`, `GET /api/v3/me/transfers/:id`): the amount, the commission and the rate.
+
+Only items of the caller are returned. Client and employee ids overlap, so an item belongs to an id and its kind of user.
 
 ---
 
@@ -4832,7 +4837,7 @@ Acknowledge a mobile inbox item, marking it as delivered. Acknowledged items no 
 | 200 | Item marked as delivered |
 | 400 | Invalid item id |
 | 403 | Non-mobile token |
-| 404 | Item not found or already delivered |
+| 404 | Item not found, already delivered, or it belongs to someone else |
 
 ---
 

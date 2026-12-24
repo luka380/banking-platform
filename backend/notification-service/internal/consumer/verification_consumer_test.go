@@ -115,6 +115,7 @@ func TestVerificationConsumer_MobileDelivery_HappyPath(t *testing.T) {
 	event := kafkamsg.VerificationChallengeCreatedMessage{
 		ChallengeID:     77,
 		UserID:          11,
+		UserType:        "employee",
 		Method:          "qr_scan",
 		DisplayData:     string(display),
 		DeliveryChannel: "mobile",
@@ -127,6 +128,7 @@ func TestVerificationConsumer_MobileDelivery_HappyPath(t *testing.T) {
 	require.Len(t, repo.created, 1)
 	item := repo.created[0]
 	assert.Equal(t, uint64(11), item.UserID)
+	assert.Equal(t, "employee", item.UserType)
 	assert.Equal(t, uint64(77), item.ChallengeID)
 	assert.Equal(t, "qr_scan", item.Method)
 	assert.JSONEq(t, string(display), string(item.DisplayData))

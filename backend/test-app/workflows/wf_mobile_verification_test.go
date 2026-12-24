@@ -383,3 +383,59 @@ func TestMobileVerification_AckRemovesChallengeFromPending(t *testing.T) {
 
 	t.Logf("PASS — challenge %d gone from pending after verify + ACK", challengeID)
 }
+
+// A phone neither sees, closes nor approves the item of another user. The ids of clients
+// and employees overlap, so the employee with the same number counts as another user too.
+func TestMobileVerification_ItemsBelongToOneUser(t *testing.T) {
+	needsContainers(t)
+	adminC := loginAsAdmin(t)
+	clientID, account, browserC, mobileC, _ := setupMobileDevice(t, adminC)
+	otherID, _, _, otherC, _ := setupMobileDevice(t, adminC)
+
+	transferID := setupTransferForVerification(t, adminC, clientID, account, browserC)
+	created, err := browserC.POST("/api/v3/verifications", map[string]interface{}{"source_service": "transfer", "source_id": transferID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	helpers.RequireStatus(t, created, 200)
+	challengeID := int(helpers.GetNumberField(t, created, "challenge_id"))
+	item := pollPendingUntilFound(t, mobileC, challengeID, 15*time.Second)
+	code := extractCodeFromPendingItem(t, item)
+	ack := fmt.Sprintf("/api/v3/mobile/verifications/%d/ack", jsonInt(item["id"]))
+
+	attack := func(who string) {
+		pending, err := otherC.SignedGET("/api/v3/mobile/verifications/pending")
+		if err != nil {
+			t.Fatal(err)
+		}
+		helpers.RequireStatus(t, pending, 200)
+		for _, i := range objects(pending.Body["items"]) {
+			if jsonInt(i["challenge_id"]) == challengeID {
+				t.Errorf("%s sees the item", who)
+			}
+		}
+		resp, err := otherC.SignedPOST(ack, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		helpers.RequireStatus(t, resp, 404)
+		resp, err = otherC.SignedPOST(fmt.Sprintf("/api/v3/mobile/verifications/%d/submit", challengeID), map[string]interface{}{"response": code})
+		if err == nil && resp.StatusCode == 200 && resp.Body["success"] == true {
+			t.Errorf("%s approves the transfer", who)
+		}
+	}
+	attack("another client")
+
+	// The item now belongs to the employee with the number of the other client.
+	dbQuery(t, "notification-db", "notification_db", fmt.Sprintf(
+		"UPDATE mobile_inbox_items SET user_type = 'employee', user_id = %d WHERE challenge_id = %d", otherID, challengeID))
+	attack("a client with the number of the employee")
+	dbQuery(t, "notification-db", "notification_db", fmt.Sprintf(
+		"UPDATE mobile_inbox_items SET user_type = 'client', user_id = %d WHERE challenge_id = %d", clientID, challengeID))
+
+	resp, err := mobileC.SignedPOST(ack, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	helpers.RequireStatus(t, resp, 200)
+}

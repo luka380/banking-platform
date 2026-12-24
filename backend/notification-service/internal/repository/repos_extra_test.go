@@ -86,24 +86,24 @@ func TestMobileInboxRepository_CRUD(t *testing.T) {
 	r := NewMobileInboxRepository(db)
 
 	item := &model.MobileInboxItem{
-		UserID: 1, ChallengeID: 7, Method: "code_pull",
+		UserID: 1, UserType: "client", ChallengeID: 7, Method: "code_pull",
 		Status: "pending", ExpiresAt: time.Now().Add(time.Hour),
 		CreatedAt: time.Now(),
 	}
 	if err := r.Create(item); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	pend, err := r.GetPendingByUser(1)
+	pend, err := r.GetPendingByUser(1, "client")
 	if err != nil || len(pend) != 1 {
 		t.Fatalf("pending: %v %d", err, len(pend))
 	}
-	if err := r.MarkDelivered(item.ID); err != nil {
+	if err := r.MarkDelivered(item.ID, 1, "client"); err != nil {
 		t.Fatalf("delivered: %v", err)
 	}
-	if err := r.MarkDelivered(item.ID); err == nil {
+	if err := r.MarkDelivered(item.ID, 1, "client"); err == nil {
 		t.Fatal("second delivered should be missing-err")
 	}
-	pend2, _ := r.GetPendingByUser(1)
+	pend2, _ := r.GetPendingByUser(1, "client")
 	if len(pend2) != 0 {
 		t.Fatalf("after deliver: %d", len(pend2))
 	}

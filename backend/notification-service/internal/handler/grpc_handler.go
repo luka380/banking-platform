@@ -22,8 +22,8 @@ type emailSenderFacade interface {
 
 // inboxRepoFacade is the narrow interface of *repository.MobileInboxRepository used by GRPCHandler.
 type inboxRepoFacade interface {
-	GetPendingByUser(userID uint64) ([]model.MobileInboxItem, error)
-	MarkDelivered(id uint64) error
+	GetPendingByUser(userID uint64, userType string) ([]model.MobileInboxItem, error)
+	MarkDelivered(id, userID uint64, userType string) error
 }
 
 // notifRepoFacade is the narrow interface of *repository.GeneralNotificationRepository used by GRPCHandler.
@@ -74,7 +74,7 @@ func newGRPCHandlerForTest(emailSender emailSenderFacade, inboxRepo inboxRepoFac
 }
 
 func (h *GRPCHandler) GetPendingMobileItems(ctx context.Context, req *notifpb.GetPendingMobileRequest) (*notifpb.PendingMobileResponse, error) {
-	items, err := h.inboxRepo.GetPendingByUser(req.UserId)
+	items, err := h.inboxRepo.GetPendingByUser(req.UserId, req.UserType)
 	if err != nil {
 		return nil, fmt.Errorf("GetPendingMobileItems(user=%d): %v: %w", req.UserId, err, service.ErrInboxLookupFailed)
 	}
@@ -93,7 +93,7 @@ func (h *GRPCHandler) GetPendingMobileItems(ctx context.Context, req *notifpb.Ge
 }
 
 func (h *GRPCHandler) AckMobileItem(ctx context.Context, req *notifpb.AckMobileRequest) (*notifpb.AckMobileResponse, error) {
-	if err := h.inboxRepo.MarkDelivered(req.Id); err != nil {
+	if err := h.inboxRepo.MarkDelivered(req.Id, req.UserId, req.UserType); err != nil {
 		return nil, fmt.Errorf("AckMobileItem(id=%d): %v: %w", req.Id, err, service.ErrInboxItemNotFound)
 	}
 	return &notifpb.AckMobileResponse{Success: true}, nil

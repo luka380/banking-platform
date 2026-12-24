@@ -21,6 +21,7 @@ func verificationRouter(h *handler.VerificationHandler) *gin.Engine {
 	r := gin.New()
 	withCtx := func(c *gin.Context) {
 		c.Set("principal_id", int64(42))
+		c.Set("principal_type", "client")
 		c.Set("device_id", "dev-1")
 	}
 	r.POST("/api/v2/verifications", withCtx, h.CreateVerification)
@@ -146,6 +147,7 @@ func TestVerification_GetPendingVerifications_Success(t *testing.T) {
 	notif := &stubNotificationClient{
 		pendingFn: func(req *notificationpb.GetPendingMobileRequest) (*notificationpb.PendingMobileResponse, error) {
 			require.Equal(t, uint64(42), req.UserId)
+			require.Equal(t, "client", req.UserType)
 			return &notificationpb.PendingMobileResponse{
 				Items: []*notificationpb.MobileInboxEntry{{Id: 1, ChallengeId: 5}},
 			}, nil
@@ -242,6 +244,8 @@ func TestVerification_AckVerification_Success(t *testing.T) {
 	notif := &stubNotificationClient{
 		ackFn: func(req *notificationpb.AckMobileRequest) (*notificationpb.AckMobileResponse, error) {
 			require.Equal(t, uint64(7), req.Id)
+			require.Equal(t, uint64(42), req.UserId) // the caller, checked by notification-service
+			require.Equal(t, "client", req.UserType)
 			return &notificationpb.AckMobileResponse{}, nil
 		},
 	}

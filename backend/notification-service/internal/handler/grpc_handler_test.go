@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -28,19 +29,19 @@ func (m *mockEmailSender) Send(to, subject, body string) error {
 
 type mockInboxRepo struct {
 	getFn func(userID uint64) ([]model.MobileInboxItem, error)
-	ackFn func(id uint64) error
+	ackFn func(id, userID uint64, userType string) error
 }
 
-func (m *mockInboxRepo) GetPendingByUser(userID uint64) ([]model.MobileInboxItem, error) {
+func (m *mockInboxRepo) GetPendingByUser(userID uint64, _ string) ([]model.MobileInboxItem, error) {
 	if m.getFn != nil {
 		return m.getFn(userID)
 	}
 	return nil, nil
 }
 
-func (m *mockInboxRepo) MarkDelivered(id uint64) error {
+func (m *mockInboxRepo) MarkDelivered(id, userID uint64, userType string) error {
 	if m.ackFn != nil {
-		return m.ackFn(id)
+		return m.ackFn(id, userID, userType)
 	}
 	return nil
 }
@@ -127,26 +128,29 @@ func TestGRPCHandler_GetPendingMobileItems_Error(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestGRPCHandler_AckMobileItem_Success(t *testing.T) {
-	captured := uint64(0)
+	captured := ""
 	repo := &mockInboxRepo{
-		ackFn: func(id uint64) error { captured = id; return nil },
+		ackFn: func(id, userID uint64, userType string) error {
+			captured = fmt.Sprintf("%d of %s %d", id, userType, userID)
+			return nil
+		},
 	}
 	h := newGRPCHandlerForTest(&mockEmailSender{}, repo, &mockNotifRepo{}, &stubTemplateSvc{renderSubject: "S", renderBody: "B"})
-	resp, err := h.AckMobileItem(context.Background(), &notifpb.AckMobileRequest{Id: 7})
+	resp, err := h.AckMobileItem(context.Background(), &notifpb.AckMobileRequest{Id: 7, UserId: 3, UserType: "client"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if !resp.Success {
 		t.Error("expected Success=true")
 	}
-	if captured != 7 {
-		t.Errorf("expected MarkDelivered called with 7, got %d", captured)
+	if captured != "7 of client 3" {
+		t.Errorf("MarkDelivered was called with %q", captured)
 	}
 }
 
 func TestGRPCHandler_AckMobileItem_NotFound(t *testing.T) {
 	repo := &mockInboxRepo{
-		ackFn: func(_ uint64) error { return errors.New("not found") },
+		ackFn: func(uint64, uint64, string) error { return errors.New("not found") },
 	}
 	h := newGRPCHandlerForTest(&mockEmailSender{}, repo, &mockNotifRepo{}, &stubTemplateSvc{renderSubject: "S", renderBody: "B"})
 	_, err := h.AckMobileItem(context.Background(), &notifpb.AckMobileRequest{Id: 99})

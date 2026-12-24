@@ -24,6 +24,7 @@ const (
 type GetPendingMobileRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        uint64                 `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	UserType      string                 `protobuf:"bytes,2,opt,name=user_type,json=userType,proto3" json:"user_type,omitempty"` // "client" or "employee": their ids overlap
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -63,6 +64,13 @@ func (x *GetPendingMobileRequest) GetUserId() uint64 {
 		return x.UserId
 	}
 	return 0
+}
+
+func (x *GetPendingMobileRequest) GetUserType() string {
+	if x != nil {
+		return x.UserType
+	}
+	return ""
 }
 
 type MobileInboxEntry struct {
@@ -188,6 +196,8 @@ func (x *PendingMobileResponse) GetItems() []*MobileInboxEntry {
 type AckMobileRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	UserId        uint64                 `protobuf:"varint,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // the owner of the item
+	UserType      string                 `protobuf:"bytes,3,opt,name=user_type,json=userType,proto3" json:"user_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -227,6 +237,20 @@ func (x *AckMobileRequest) GetId() uint64 {
 		return x.Id
 	}
 	return 0
+}
+
+func (x *AckMobileRequest) GetUserId() uint64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *AckMobileRequest) GetUserType() string {
+	if x != nil {
+		return x.UserType
+	}
+	return ""
 }
 
 type AckMobileResponse struct {
@@ -1737,9 +1761,10 @@ var File_notification_notification_proto protoreflect.FileDescriptor
 
 const file_notification_notification_proto_rawDesc = "" +
 	"\n" +
-	"\x1fnotification/notification.proto\x12\fnotification\"2\n" +
+	"\x1fnotification/notification.proto\x12\fnotification\"O\n" +
 	"\x17GetPendingMobileRequest\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\x04R\x06userId\"\x9f\x01\n" +
+	"\auser_id\x18\x01 \x01(\x04R\x06userId\x12\x1b\n" +
+	"\tuser_type\x18\x02 \x01(\tR\buserType\"\x9f\x01\n" +
 	"\x10MobileInboxEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12!\n" +
 	"\fchallenge_id\x18\x02 \x01(\x04R\vchallengeId\x12\x16\n" +
@@ -1748,9 +1773,11 @@ const file_notification_notification_proto_rawDesc = "" +
 	"\n" +
 	"expires_at\x18\x05 \x01(\tR\texpiresAt\"M\n" +
 	"\x15PendingMobileResponse\x124\n" +
-	"\x05items\x18\x01 \x03(\v2\x1e.notification.MobileInboxEntryR\x05items\"\"\n" +
+	"\x05items\x18\x01 \x03(\v2\x1e.notification.MobileInboxEntryR\x05items\"X\n" +
 	"\x10AckMobileRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x04R\x02id\"-\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\x04R\x06userId\x12\x1b\n" +
+	"\tuser_type\x18\x03 \x01(\tR\buserType\"-\n" +
 	"\x11AckMobileResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\"\xa6\x01\n" +
 	"\x18ListNotificationsRequest\x12\x17\n" +

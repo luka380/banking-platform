@@ -126,6 +126,7 @@ func (c *VerificationConsumer) handleMobileDelivery(ctx context.Context, event k
 
 	item := &model.MobileInboxItem{
 		UserID:      event.UserID,
+		UserType:    event.UserType,
 		ChallengeID: event.ChallengeID,
 		Method:      event.Method,
 		DisplayData: datatypes.JSON(event.DisplayData),

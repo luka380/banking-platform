@@ -154,7 +154,8 @@ func (h *VerificationHandler) GetPendingVerifications(c *gin.Context) {
 	userID := c.GetInt64("principal_id")
 
 	resp, err := h.notificationClient.GetPendingMobileItems(c.Request.Context(), &notificationpb.GetPendingMobileRequest{
-		UserId: uint64(userID),
+		UserId:   uint64(userID),
+		UserType: c.GetString("principal_type"),
 	})
 	if err != nil {
 		handleGRPCError(c, err)
@@ -270,7 +271,9 @@ func (h *VerificationHandler) AckVerification(c *gin.Context) {
 	}
 
 	_, err = h.notificationClient.AckMobileItem(c.Request.Context(), &notificationpb.AckMobileRequest{
-		Id: id,
+		Id:       id,
+		UserId:   uint64(c.GetInt64("principal_id")),
+		UserType: c.GetString("principal_type"),
 	})
 	if err != nil {
 		handleGRPCError(c, err)

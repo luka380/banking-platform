@@ -11,6 +11,10 @@ struct Payment: Decodable, Identifiable {
     let paymentPurpose: String?
     let status: String
     let timestamp: String
+    let commission: String?
+    let recipientCurrency: String?
+    let receivedAmount: String?
+    let exchangeRate: String?
 }
 
 struct PaymentsResponse: Decodable {

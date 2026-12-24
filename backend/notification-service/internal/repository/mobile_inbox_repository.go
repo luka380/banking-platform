@@ -21,10 +21,10 @@ func (r *MobileInboxRepository) Create(item *model.MobileInboxItem) error {
 
 // GetPendingByUser returns all pending, non-expired inbox items for a user.
 // Browser-initiated and mobile-initiated challenges are returned equally.
-func (r *MobileInboxRepository) GetPendingByUser(userID uint64) ([]model.MobileInboxItem, error) {
+func (r *MobileInboxRepository) GetPendingByUser(userID uint64, userType string) ([]model.MobileInboxItem, error) {
 	var items []model.MobileInboxItem
-	if err := r.db.Where("user_id = ? AND status = ? AND expires_at > ?",
-		userID, "pending", time.Now()).
+	if err := r.db.Where("user_id = ? AND user_type = ? AND status = ? AND expires_at > ?",
+		userID, userType, "pending", time.Now()).
 		Order("created_at DESC").
 		Find(&items).Error; err != nil {
 		return nil, err
@@ -32,10 +32,12 @@ func (r *MobileInboxRepository) GetPendingByUser(userID uint64) ([]model.MobileI
 	return items, nil
 }
 
-func (r *MobileInboxRepository) MarkDelivered(id uint64) error {
+// MarkDelivered closes a pending item of the user. The item of somebody else does not
+// exist for the user.
+func (r *MobileInboxRepository) MarkDelivered(id, userID uint64, userType string) error {
 	now := time.Now()
 	result := r.db.Model(&model.MobileInboxItem{}).
-		Where("id = ? AND status = ?", id, "pending").
+		Where("id = ? AND user_id = ? AND user_type = ? AND status = ?", id, userID, userType, "pending").
 		Updates(map[string]interface{}{
 			"status":       "delivered",
 			"delivered_at": now,

@@ -29,6 +29,9 @@ func newInboxTestDB(t *testing.T) *gorm.DB {
 
 func seedInboxItem(t *testing.T, db *gorm.DB, opts model.MobileInboxItem) *model.MobileInboxItem {
 	t.Helper()
+	if opts.UserType == "" {
+		opts.UserType = "client"
+	}
 	if opts.Method == "" {
 		opts.Method = "code_pull"
 	}
@@ -49,7 +52,7 @@ func TestGetPendingByUser_ReturnsPendingItems(t *testing.T) {
 	seedInboxItem(t, db, model.MobileInboxItem{UserID: 10, ChallengeID: 1, Method: "code_pull"})
 	seedInboxItem(t, db, model.MobileInboxItem{UserID: 10, ChallengeID: 2, Method: "qr_scan"})
 
-	items, err := repo.GetPendingByUser(10)
+	items, err := repo.GetPendingByUser(10, "client")
 	require.NoError(t, err)
 	assert.Len(t, items, 2)
 }
@@ -60,8 +63,9 @@ func TestGetPendingByUser_ExcludesOtherUsers(t *testing.T) {
 
 	seedInboxItem(t, db, model.MobileInboxItem{UserID: 10, ChallengeID: 100})
 	seedInboxItem(t, db, model.MobileInboxItem{UserID: 99, ChallengeID: 101})
+	seedInboxItem(t, db, model.MobileInboxItem{UserID: 10, UserType: "employee", ChallengeID: 102})
 
-	items, err := repo.GetPendingByUser(10)
+	items, err := repo.GetPendingByUser(10, "client")
 	require.NoError(t, err)
 	assert.Len(t, items, 1)
 	assert.Equal(t, uint64(100), items[0].ChallengeID)
@@ -76,7 +80,7 @@ func TestGetPendingByUser_ExcludesExpiredItems(t *testing.T) {
 		ExpiresAt: time.Now().Add(-1 * time.Minute),
 	})
 
-	items, err := repo.GetPendingByUser(10)
+	items, err := repo.GetPendingByUser(10, "client")
 	require.NoError(t, err)
 	assert.Empty(t, items)
 }
@@ -87,7 +91,7 @@ func TestGetPendingByUser_ExcludesDeliveredItems(t *testing.T) {
 
 	seedInboxItem(t, db, model.MobileInboxItem{UserID: 10, Status: "delivered"})
 
-	items, err := repo.GetPendingByUser(10)
+	items, err := repo.GetPendingByUser(10, "client")
 	require.NoError(t, err)
 	assert.Empty(t, items)
 }
@@ -98,7 +102,7 @@ func TestMarkDelivered_MarksItemAsDelivered(t *testing.T) {
 
 	item := seedInboxItem(t, db, model.MobileInboxItem{UserID: 10})
 
-	err := repo.MarkDelivered(item.ID)
+	err := repo.MarkDelivered(item.ID, 10, "client")
 	require.NoError(t, err)
 
 	var updated model.MobileInboxItem
@@ -107,11 +111,23 @@ func TestMarkDelivered_MarksItemAsDelivered(t *testing.T) {
 	assert.NotNil(t, updated.DeliveredAt)
 }
 
+func TestMarkDelivered_LeavesItemsOfOthersAlone(t *testing.T) {
+	db := newInboxTestDB(t)
+	repo := NewMobileInboxRepository(db)
+	item := seedInboxItem(t, db, model.MobileInboxItem{UserID: 10})
+
+	assert.ErrorIs(t, repo.MarkDelivered(item.ID, 11, "client"), gorm.ErrRecordNotFound)
+	assert.ErrorIs(t, repo.MarkDelivered(item.ID, 10, "employee"), gorm.ErrRecordNotFound)
+	items, err := repo.GetPendingByUser(10, "client")
+	require.NoError(t, err)
+	assert.Len(t, items, 1)
+}
+
 func TestMarkDelivered_ReturnsErrorForUnknownItem(t *testing.T) {
 	db := newInboxTestDB(t)
 	repo := NewMobileInboxRepository(db)
 
-	err := repo.MarkDelivered(9999)
+	err := repo.MarkDelivered(9999, 10, "client")
 	assert.Error(t, err)
 }
 
@@ -121,7 +137,7 @@ func TestMarkDelivered_ReturnsErrorForAlreadyDelivered(t *testing.T) {
 
 	item := seedInboxItem(t, db, model.MobileInboxItem{UserID: 10, Status: "delivered"})
 
-	err := repo.MarkDelivered(item.ID)
+	err := repo.MarkDelivered(item.ID, 10, "client")
 	assert.Error(t, err)
 }
 

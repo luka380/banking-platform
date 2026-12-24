@@ -142,10 +142,13 @@ func (s *VerificationService) CreateChallenge(ctx context.Context, userID uint64
 	if err != nil {
 		log.Printf("warn: failed to build display data for verification %d: %v", vc.ID, err)
 	} else {
+		// The phone shows what it approves.
+		displayData["source_service"], displayData["source_id"] = sourceService, sourceID
 		displayDataJSON, _ := json.Marshal(displayData)
 		if err := s.producer.PublishChallengeCreated(ctx, kafkamsg.VerificationChallengeCreatedMessage{
 			ChallengeID:     vc.ID,
 			UserID:          userID,
+			UserType:        vc.UserType,
 			Method:          method,
 			DisplayData:     string(displayDataJSON),
 			DeliveryChannel: "mobile",

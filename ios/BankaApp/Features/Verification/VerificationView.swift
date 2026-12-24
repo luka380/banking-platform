@@ -182,6 +182,10 @@ struct CodePullChallengeView: View {
                 .foregroundColor(.appMutedForeground)
 
             if let displayData = challenge.parsedDisplayData, let code = displayData.code {
+                if let service = displayData.sourceService, let id = displayData.sourceId, service != "transaction" {
+                    ApprovalDetailsView(service: service, id: id)
+                }
+
                 Text(code)
                     .font(.system(size: 48, weight: .bold, design: .monospaced))
                     .foregroundColor(.appPrimary)
