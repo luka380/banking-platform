@@ -1035,9 +1035,9 @@ Update the display name of an account.
 
 ### PUT /api/v3/accounts/:id/limits
 
-Update the daily/monthly spending limits of an account. Requires a verification code for authorization.
+Update the daily/monthly spending limits of an account. The owner of the account uses `PUT /api/v3/me/accounts/:id/limits`.
 
-**Authentication:** Employee JWT + `accounts.update` permission
+**Authentication:** Employee JWT + `accounts.update.limits` permission
 
 **Path Parameters:**
 
@@ -1049,18 +1049,16 @@ Update the daily/monthly spending limits of an account. Requires a verification 
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `daily_limit` | float64 | No | New daily spending limit (must be >= 0) |
-| `monthly_limit` | float64 | No | New monthly spending limit (must be >= 0) |
-| `verification_code` | string | Yes | Verification code for authorization |
+| `daily_limit` | float64 | No | New daily spending limit (greater than 0) |
+| `monthly_limit` | float64 | No | New monthly spending limit (greater than 0) |
 
-> **Note:** At least one of `daily_limit` or `monthly_limit` should be provided. The `verification_code` is validated against the transaction service before the limits are applied.
+> **Note:** At least one of `daily_limit` or `monthly_limit` should be provided.
 
 **Example Request:**
 ```json
 {
   "daily_limit": 500000.00,
-  "monthly_limit": 5000000.00,
-  "verification_code": "847291"
+  "monthly_limit": 5000000.00
 }
 ```
 
@@ -1069,7 +1067,7 @@ Update the daily/monthly spending limits of an account. Requires a verification 
 | Status | Description |
 |---|---|
 | 200 | Limits updated |
-| 400 | Invalid input or invalid verification code |
+| 400 | Invalid input |
 | 401 | Unauthorized |
 | 500 | Internal server error |
 
@@ -1200,7 +1198,7 @@ Issue a new payment card linked to an account.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `account_number` | string | Yes | Account to link the card to |
-| `owner_id` | uint64 | Yes | ID of the card owner (client or authorized person) |
+| `owner_id` | uint64 | Yes | ID of the card owner: the owner of the account, or a person authorized for it (otherwise `409`) |
 | `owner_type` | string | Yes | `"CLIENT"` or `"AUTHORIZED_PERSON"` |
 | `card_brand` | string | No | `"VISA"`, `"MASTERCARD"`, `"DINA"` (auto-assigned if omitted) |
 
@@ -1621,7 +1619,7 @@ Initiate a new payment from a client account. The destination may be at this ban
 | `reference_number` | string | No | Reference/model number |
 | `payment_purpose` | string | No | Description or purpose of payment |
 
-> **Different currencies:** `amount` is in the currency of the sender's account. When the recipient's account at this bank is in another currency, the bank converts through RSD at the selling rate and charges the commission of a transfer. The rate is fixed when the payment is created: `received_amount` (in `recipient_currency`) is what the recipient gets, `final_amount` is what the sender pays with the commission. The money goes through the bank's own accounts in both currencies.
+> **Different currencies:** `amount` is in the currency of the sender's account. When the recipient's account at this bank is in another currency, the bank converts through RSD at its rates (see section "Exchange") and charges the commission of a transfer. The rate is fixed when the payment is created: `received_amount` (in `recipient_currency`) is what the recipient gets, `final_amount` is what the sender pays with the commission. The money goes through the bank's own accounts in both currencies.
 
 > **Payment to another bank:** When `to_account_number`'s 3-digit prefix differs from this bank's `OWN_BANK_CODE`, the payment is stored exactly like any other one (`201`, `pending_verification`, commission `0`), and nothing is sent to the other bank yet. The SI-TX protocol starts from `execute`, after the client has approved the payment with a code. **If the destination bank code is not a registered, active peer bank, the request is rejected with `404 not_found` ("peer bank XXX not registered").** `amount` may also be a string here. `peer_transaction_id` in the response is the id of the SI-TX transaction.
 
@@ -2239,6 +2237,8 @@ List all current exchange rates.
 ### GET /api/v3/exchange/rates/:from/:to
 
 Get the exchange rate between two specific currencies.
+
+The client gives a currency away at `buy_rate` and pays `sell_rate` for one that it needs, in every step of a conversion. So a transfer from EUR to RSD uses `buy_rate` of EUR/RSD, and shares with a price in USD that are bought from an RSD account cost `sell_rate` of USD/RSD. A conversion between two foreign currencies goes through RSD and has two steps.
 
 **Authentication:** None (public)
 
@@ -3891,6 +3891,17 @@ Employee rejects a pending card request with a reason.
 
 The `/api/v3/me/*` route group provides self-service access for both employees and bank clients. All routes in this group are protected by `AnyAuthMiddleware`, which accepts any valid JWT (employee or client). Results are automatically scoped to the authenticated principal -- no `client_id` path segment is needed.
 
+**Employees.** Clients and employees have separate numbers, so client 2 and employee 2 are different people. An employee has no banking products of its own; under `/me` it acts for the bank:
+
+| Routes | For an employee |
+|---|---|
+| `/me/accounts`, `/me/payments`, `/me/transfers`, `/me/payment-recipients` | The bank's own accounts and what was paid from them. Needs `bank_accounts.manage.any`, otherwise `403`. |
+| `/me/cards`, `/me/loans`, `/me/loan-requests`, `/me/recurring-funds` | `403` |
+| Orders, portfolio, OTC, watchlists, price alerts, tax | The bank's |
+| Profile, sessions, login history, notifications | The employee's own |
+
+The account in `account_id`, `from_account_number` and similar fields must be the bank's too (`403`). What belongs to clients is only reached through the employee routes, with the permission they name.
+
 ---
 
 ### GET /api/v3/me
@@ -3949,6 +3960,45 @@ Get a single account by ID, scoped to the authenticated principal.
 | `available_balance` | string (decimal) | Stored field; equals `balance - reserved_balance` after every reservation mutation |
 
 **Response 404:** `{"error": {"code": "not_found", "message": "account not found"}}`
+
+---
+
+### PUT /api/v3/me/accounts/:id/name
+
+Rename an account of the client.
+
+**Authentication:** Client JWT
+
+**Request Body:** `{"new_name": "Savings"}` (1 to 100 characters; a client's accounts have different names)
+
+**Response 200:** the account. `404` when it is not the client's account, `409` when another account has this name.
+
+---
+
+### PUT /api/v3/me/accounts/:id/limits
+
+Change the spending limits of an account of the client. The client approves the change like a payment: create a
+challenge with `POST /api/v3/verifications` (`"source_service": "account"`, `"source_id"`: the id of the account),
+confirm it with the code or in the app, and send its id here. A challenge is good for one change.
+
+**Authentication:** Client JWT
+
+**Request Body:**
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `daily_limit` | float64 | one of both | New daily limit, greater than 0 |
+| `monthly_limit` | float64 | one of both | New monthly limit, greater than 0 |
+| `challenge_id` | uint64 | Yes | The approved challenge |
+| `verification_code` | string | No | Ignored; the code goes to `POST /api/v3/verifications/:id/code` |
+
+**Response 200:** the account.
+
+| Status | Description |
+|---|---|
+| 400 | Invalid limits, or no `challenge_id` |
+| 404 | Not an account of the client |
+| 409 | The challenge is not approved, belongs to something else or was used; the limit is above the one that the bank has set for the client; the account is deactivated or expired |
 
 ---
 
@@ -4664,7 +4714,7 @@ The verification service provides two-factor authentication for payments and tra
 |---|---|---|
 | `id` | uint64 | Challenge ID |
 | `user_id` | uint64 | Owner of the challenge |
-| `source_service` | string | `transaction`, `payment`, or `transfer` |
+| `source_service` | string | `transaction`, `payment`, `transfer`, or `account` (a change of its limits) |
 | `source_id` | uint64 | The payment/transfer ID |
 | `method` | string | `code_pull` (active); `qr_scan`, `number_match` (planned) |
 | `status` | string | `pending`, `verified`, `expired`, `failed` |
@@ -4684,7 +4734,7 @@ Create a new verification challenge for a pending transaction.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `source_service` | string | Yes | `transaction`, `payment`, or `transfer` |
+| `source_service` | string | Yes | `transaction`, `payment`, `transfer`, or `account` (a change of its limits) |
 | `source_id` | uint64 | Yes | The payment/transfer ID |
 | `method` | string | No | `code_pull` only (default). `email`, `qr_scan`, `number_match` return 400. |
 
@@ -4808,7 +4858,7 @@ Poll for pending verification challenges delivered to this device.
 `display_data` depends on method:
 - **code_pull:** `{ "code": "482916" }` -- display the code so the user can type it into the browser
 
-`source_service` (`payment`, `transfer` or `transaction`) and `source_id` say what is being approved, so the phone can
+`source_service` (`payment`, `transfer`, `transaction` or `account`) and `source_id` say what is being approved, so the phone can
 show it (`GET /api/v3/me/payments/:id`, `GET /api/v3/me/transfers/:id`): the amount, the commission and the rate.
 
 Only items of the caller are returned. Client and employee ids overlap, so an item belongs to an id and its kind of user.
@@ -5427,7 +5477,7 @@ Get a specific order.
 | `placement_rate` | string (decimal, nullable) | FX rate snapshot at placement for cross-currency orders |
 | `saga_id` | string (UUID) | Links the order to its saga_logs rows |
 
-Nested `order_transactions` (when returned) include cross-currency audit fields: `native_amount`, `native_currency`, `converted_amount`, `account_currency`, `fx_rate` (all nullable; populated for cross-currency fills).
+Nested `order_transactions` (when returned) include `commission` (the part of the order's commission that is paid with this transaction, in the currency of the listing; all parts together are the `commission` of the order) and cross-currency audit fields: `native_amount`, `native_currency`, `converted_amount`, `account_currency`, `fx_rate` (filled when the transaction has been settled). The account of a buyer pays `converted_amount` and the commission at the same rate, a seller gets `converted_amount` less the commission.
 
 **Response 404:** `{"error": {"code": "not_found", "message": "order not found"}}`
 
@@ -6095,7 +6145,7 @@ Invest money into a fund. Runs the invest saga: `debit_source` → `credit_fund_
 
 ### POST /api/v3/investment-funds/:id/redeem
 
-Redeem money out of a fund. Runs the redeem saga: `debit_fund` (amount + fee) → `credit_target` → optional `credit_bank_fee` → `decrement_position`. The fee is `fund_redemption_fee_pct` (0.5% by default; bank redeems pay 0). When the fund's RSD cash is insufficient, the call returns `409 insufficient_fund_cash` (liquidation sub-saga is a follow-up).
+Take money out of a fund: up to what the caller's share is worth now (contribution plus profit, or less after a loss). The fee, `fund_redemption_fee_pct` (0.5% by default; the bank pays none), is taken from the amount: the target account gets `amount_rsd` − `fee_rsd`. When the cash of the fund is short, the fund sells securities first, so the answer can take up to 30 seconds.
 
 **Authentication:** Any JWT (`OwnerIsBankIfEmployee`)
 
@@ -6109,7 +6159,8 @@ Redeem money out of a fund. Runs the redeem saga: `debit_fund` (amount + fee) �
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `amount_rsd` | string (decimal) | Yes | Amount to redeem in RSD |
+| `amount_rsd` | string (decimal) | Unless `all` | Amount to redeem in RSD |
+| `all` | bool | No | The whole share, at its value now. Better than `amount_rsd` with the value that was read before, as prices change |
 | `target_account_id` | uint64 | Yes | Account of the investor that receives the proceeds, converted to its currency |
 | `on_behalf_of_type` | string | No | `self` (default) or `bank` |
 
@@ -6129,8 +6180,9 @@ Redeem money out of a fund. Runs the redeem saga: `debit_fund` (amount + fee) �
 ```
 
 **Error Responses:**
-- `400` — missing `amount_rsd` / `target_account_id`
-- `409` — `insufficient_fund_cash`, position too small, or fund inactive
+- `400` — missing `amount_rsd` / `target_account_id`, more than the share is worth, or fund inactive
+- `409` — `insufficient_fund_cash`: not enough securities were sold in time
+- `503` — the value of the fund is not known at the moment (no price or rate)
 
 ---
 
@@ -6327,7 +6379,7 @@ Remove the supervisor approval requirement for this actuary (orders go straight 
 
 ### GET /api/v3/tax
 
-List all tax records.
+Lists the clients with taxable gains in the current month and what they still owe, in RSD. A client whose tax has been collected has the debt 0 and the date in `last_collection`.
 
 **Authentication:** Employee JWT + `tax.manage` permission
 
@@ -6343,7 +6395,16 @@ List all tax records.
 **Response 200:**
 ```json
 {
-  "tax_records": [ ],
+  "tax_records": [
+    {
+      "user_id": 5,
+      "user_type": "client",
+      "first_name": "Ana",
+      "last_name": "Anić",
+      "total_debt_rsd": "12500.00",
+      "last_collection": "2026-06-30"
+    }
+  ],
   "total_count": 30
 }
 ```
@@ -6352,7 +6413,7 @@ List all tax records.
 
 ### POST /api/v3/tax/collect
 
-Collect/process taxes for all users.
+Collects 15% of the gains of all clients that have not been taxed yet. It can be called again in the same month and then takes only the tax on new gains. The tax is taken in the currency of the account and reaches the state in RSD; the bank converts it through its own accounts. A client without enough money still owes the tax (`failed_count`).
 
 **Authentication:** Employee JWT + `tax.manage` permission
 
@@ -9547,7 +9608,7 @@ Declares a dividend for a security. Idempotent on `(security_id, payment_date)` 
 **Authentication:** Employee JWT — requires `securities.manage.catalog` permission.
 
 Triggers the fan-out payout for a declared dividend. Walks every holding of the security:
-- Client direct holdings: 15% tax withheld; net credited to holder's account.
+- Client direct holdings: 15% tax withheld for the state; the rest is credited to the holder's account. An account in another currency gets it converted at the bank's rate.
 - Bank direct holdings: no tax; full gross credited to bank's RSD account.
 - Investment fund holdings: no tax at this stage (deferred); full gross credited to fund's RSD account; a per-investor snapshot is recorded.
 
@@ -9567,7 +9628,9 @@ Triggers the fan-out payout for a declared dividend. Walks every holding of the 
 **Error responses:**
 - `400 validation_error` — invalid id.
 - `403 forbidden` — insufficient permission.
-- `500 internal_error` — payment already paid_out or cancelled.
+- `404 not_found` — no such dividend.
+- `409` — already paid out or cancelled.
+- `503` — some dividends could not be paid. The dividend stays `declared`, and the next call pays only the rest.
 
 ---
 
