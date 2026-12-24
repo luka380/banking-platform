@@ -328,6 +328,10 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 	if req.Direction != "buy" && req.Direction != "sell" {
 		return nil, status.Error(codes.InvalidArgument, "direction must be buy or sell")
 	}
+	// What somebody already holds can still be sold.
+	if req.Direction == "buy" && s.settlementPassed(listing) {
+		return nil, ErrOrderSettlementPassed
+	}
 	if (req.OrderType == "limit" || req.OrderType == "stop_limit") && req.LimitValue == nil {
 		return nil, status.Error(codes.InvalidArgument, "limit_value required for limit/stop_limit orders")
 	}
@@ -821,7 +825,11 @@ func (s *OrderService) ApproveOrder(orderID uint64, supervisorID uint64, supervi
 	}
 
 	// Check if settlement date has passed (for futures)
-	if s.isSettlementExpired(order) {
+	listing, err := s.listingRepo.GetByID(order.ListingID)
+	if err != nil {
+		return nil, fmt.Errorf("listing %d of order %d: %w", order.ListingID, orderID, err)
+	}
+	if s.settlementPassed(listing) {
 		return nil, fmt.Errorf("cannot approve: settlement date has passed: %w", ErrOrderSettlementPassed)
 	}
 
@@ -1144,21 +1152,18 @@ func (s *OrderService) isAfterHours(listing *model.Listing) bool {
 	return isAfterHours(&listing.Exchange, time.Now())
 }
 
-func (s *OrderService) isSettlementExpired(order *model.Order) bool {
-	if s.securityRepo == nil {
+// settlementPassed reports whether a futures contract has ended. Expired options are
+// deleted; stocks and forex pairs do not end.
+func (s *OrderService) settlementPassed(listing *model.Listing) bool {
+	if s.securityRepo == nil || listing.SecurityType != "futures" {
 		return false
 	}
-
-	switch order.SecurityType {
-	case "futures":
-		settlementDate, err := s.securityRepo.GetFuturesSettlementDate(order.ListingID)
-		if err != nil {
-			return false // if we can't look up, don't block
-		}
-		return time.Now().After(settlementDate)
-	default:
-		return false // stocks and forex have no settlement date
+	date, err := s.securityRepo.GetFuturesSettlementDate(listing.SecurityID)
+	if err != nil {
+		log.Printf("WARN: settlement date of futures %d: %v", listing.SecurityID, err)
+		return false
 	}
+	return !date.IsZero() && time.Now().After(date)
 }
 
 // buildOrderEvent creates a Kafka event message from an order.

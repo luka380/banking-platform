@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestLoadFuturesFromJSON_HappyPath(t *testing.T) {
@@ -12,11 +13,11 @@ func TestLoadFuturesFromJSON_HappyPath(t *testing.T) {
 	path := filepath.Join(dir, "futures.json")
 	jsonStr := `[
 		{
-			"ticker": "CL",
-			"name": "Crude Oil",
+			"ticker": "CLZ20",
+			"name": "Crude Oil Dec 2020",
 			"contract_size": 1000,
 			"contract_unit": "barrel",
-			"settlement_date": "2026-12-15",
+			"settlement_date": "2020-12-15",
 			"exchange_acronym": "NYMEX",
 			"price": 75.5,
 			"high": 76.0,
@@ -47,17 +48,25 @@ func TestLoadFuturesFromJSON_HappyPath(t *testing.T) {
 	if len(rows) != 2 {
 		t.Fatalf("expected 2 rows, got %d", len(rows))
 	}
-	if rows[0].Contract.Ticker != "CL" {
-		t.Errorf("expected ticker CL, got %q", rows[0].Contract.Ticker)
+	// The date in the file has passed, so the contract of a later year is on offer.
+	settlement := rows[0].Contract.SettlementDate
+	if wait := time.Until(settlement); wait < 0 || wait > 367*24*time.Hour || settlement.Format("01-02") != "12-15" {
+		t.Errorf("settlement date %s is not the next 15 December", settlement)
+	}
+	if want := "CLZ" + settlement.Format("06"); rows[0].Contract.Ticker != want {
+		t.Errorf("expected ticker %s, got %q", want, rows[0].Contract.Ticker)
+	}
+	if want := "Crude Oil Dec " + settlement.Format("2006"); rows[0].Contract.Name != want {
+		t.Errorf("expected name %s, got %q", want, rows[0].Contract.Name)
+	}
+	if rows[1].Contract.Ticker != "GC" {
+		t.Errorf("a ticker without a year stays, got %q", rows[1].Contract.Ticker)
 	}
 	if rows[0].ExchangeAcronym != "NYMEX" {
 		t.Errorf("expected exchange NYMEX, got %q", rows[0].ExchangeAcronym)
 	}
 	if rows[0].Contract.ContractSize != 1000 {
 		t.Errorf("expected contract size 1000, got %d", rows[0].Contract.ContractSize)
-	}
-	if rows[0].Contract.SettlementDate.Year() != 2026 {
-		t.Errorf("expected settlement year 2026, got %d", rows[0].Contract.SettlementDate.Year())
 	}
 	// price - high - low matches change calculation
 	if rows[0].Contract.Price.String() != "75.5" {

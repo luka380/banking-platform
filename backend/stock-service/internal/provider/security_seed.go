@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -49,6 +50,15 @@ func LoadFuturesFromJSON(path string) ([]FuturesSeedRow, error) {
 		settlement, err := time.Parse("2006-01-02", e.SettlementDate)
 		if err != nil {
 			return nil, fmt.Errorf("parse settlement date for %s: %w", e.Ticker, err)
+		}
+		// The file is older than the bank. The same contract of a later year is on offer.
+		for settlement.Before(time.Now()) {
+			next := settlement.AddDate(1, 0, 0)
+			if month, ok := strings.CutSuffix(e.Ticker, settlement.Format("06")); ok {
+				e.Ticker = month + next.Format("06")
+			}
+			e.Name = strings.ReplaceAll(e.Name, settlement.Format("2006"), next.Format("2006"))
+			settlement = next
 		}
 		rows = append(rows, FuturesSeedRow{
 			Contract: model.FuturesContract{

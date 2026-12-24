@@ -745,7 +745,9 @@ func (h *AccountGRPCHandler) CreateCompany(ctx context.Context, req *pb.CreateCo
 func (h *AccountGRPCHandler) GetCompany(ctx context.Context, req *pb.GetCompanyRequest) (*pb.CompanyResponse, error) {
 	find := func() (*model.Company, error) { return h.companyService.Get(req.Id) }
 	if req.Id == 0 && req.RegistrationNumber != "" {
-		find = func() (*model.Company, error) { return h.companyService.GetByRegistrationNumber(req.RegistrationNumber) }
+		find = func() (*model.Company, error) {
+			return h.companyService.GetByRegistrationNumber(req.RegistrationNumber)
+		}
 	}
 	company, err := find()
 	if err != nil {

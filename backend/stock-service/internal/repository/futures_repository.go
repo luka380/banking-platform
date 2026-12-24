@@ -1,6 +1,8 @@
 package repository
 
 import (
+	"time"
+
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -62,7 +64,10 @@ func (r *FuturesRepository) UpsertByTicker(f *model.FuturesContract) error {
 		existing.Name = f.Name
 		existing.ContractSize = f.ContractSize
 		existing.ContractUnit = f.ContractUnit
-		existing.SettlementDate = f.SettlementDate
+		// Somebody may hold the contract, so its date stays until it has passed.
+		if existing.SettlementDate.Before(time.Now()) {
+			existing.SettlementDate = f.SettlementDate
+		}
 		existing.ExchangeID = f.ExchangeID
 		existing.Price = f.Price
 		existing.High = f.High

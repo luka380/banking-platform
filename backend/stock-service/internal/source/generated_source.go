@@ -53,7 +53,7 @@ type GeneratedSource struct {
 // FetchStocks output.
 func NewGeneratedSource() *GeneratedSource {
 	g := &GeneratedSource{
-		now:           time.Date(2026, 4, 13, 12, 0, 0, 0, time.UTC),
+		now:           time.Now().UTC().Truncate(24 * time.Hour).Add(12 * time.Hour),
 		clock:         func() time.Time { return time.Now().UTC() },
 		baseStockPx:   make(map[string]decimal.Decimal, len(generatedStocks)),
 		baseFuturesPx: make(map[string]decimal.Decimal, len(generatedFutures)),

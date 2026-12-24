@@ -343,9 +343,11 @@ type mockSecurityLookupRepo struct {
 	err            error
 	ticker         string
 	futuresSize    int64
+	askedFor       uint64
 }
 
 func (m *mockSecurityLookupRepo) GetFuturesSettlementDate(securityID uint64) (time.Time, error) {
+	m.askedFor = securityID
 	return m.settlementDate, m.err
 }
 
@@ -1436,6 +1438,34 @@ func TestApproveOrder_NotFound(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "order not found") {
 		t.Errorf("unexpected error: %v", err)
+	}
+}
+
+// A contract that has ended cannot be bought. Who holds it can still sell it.
+func TestCreateOrder_SettlementPassed(t *testing.T) {
+	svc, orderRepo, listingRepo, _, secRepo, _, _ := buildService()
+	listingRepo.addListing(&model.Listing{
+		ID: 3, SecurityID: 300, SecurityType: "futures", ExchangeID: 1,
+		Exchange: model.StockExchange{ID: 1, Currency: "USD", TimeZone: "0"},
+		Price:    decimal.NewFromInt(50), High: decimal.NewFromInt(50),
+	})
+	secRepo.settlementDate = time.Now().Add(-24 * time.Hour)
+	req := CreateOrderRequest{
+		UserID: 42, SystemType: "employee", ListingID: 3, Direction: "buy",
+		OrderType: "limit", Quantity: 2, LimitValue: ptrDec(50), AccountID: 1,
+	}
+	if _, err := svc.CreateOrder(context.Background(), req); !errors.Is(err, ErrOrderSettlementPassed) {
+		t.Fatalf("got %v", err)
+	}
+	if secRepo.askedFor != 300 {
+		t.Errorf("asked for security %d, not 300 (3 is the listing)", secRepo.askedFor)
+	}
+	if len(orderRepo.orders) != 0 {
+		t.Errorf("an order was saved: %v", orderRepo.orders)
+	}
+	req.Direction = "sell"
+	if _, err := svc.CreateOrder(context.Background(), req); errors.Is(err, ErrOrderSettlementPassed) {
+		t.Error("the holder cannot sell")
 	}
 }
 

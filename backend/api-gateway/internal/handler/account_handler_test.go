@@ -550,7 +550,7 @@ func TestAccount_ListCurrencies(t *testing.T) {
 func TestAccount_CreateCompany_Success(t *testing.T) {
 	h := handler.NewAccountHandler(&accountFullStub{}, &stubBankAccountClient{}, nil, nil)
 	r := accountRouter(h)
-	body := `{"company_name":"ACME","registration_number":"R1","activity_code":"10.1","owner_id":1}`
+	body := `{"company_name":"ACME","registration_number":"R1","tax_number":"123456789","activity_code":"10.1","owner_id":1}`
 	req := httptest.NewRequest("POST", "/companies", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
@@ -562,7 +562,7 @@ func TestAccount_CreateCompany_Success(t *testing.T) {
 func TestAccount_CreateCompany_BadActivityCode(t *testing.T) {
 	h := handler.NewAccountHandler(&accountFullStub{}, &stubBankAccountClient{}, nil, nil)
 	r := accountRouter(h)
-	body := `{"company_name":"X","registration_number":"R1","activity_code":"NOTACODE","owner_id":1}`
+	body := `{"company_name":"X","registration_number":"R1","tax_number":"123456789","activity_code":"NOTACODE","owner_id":1}`
 	req := httptest.NewRequest("POST", "/companies", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
