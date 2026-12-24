@@ -57,6 +57,15 @@ func (r *LedgerRepository) GetEntriesByAccount(accountNumber string, page, pageS
 	return entries, total, err
 }
 
+// CountByReference counts the debits of an account that carry a reference.
+func (r *LedgerRepository) CountByReference(tx *gorm.DB, accountNumber, refID, refType string) (int64, error) {
+	var n int64
+	err := tx.Model(&model.LedgerEntry{}).
+		Where("account_number = ? AND reference_id = ? AND reference_type = ? AND entry_type = ?", accountNumber, refID, refType, "debit").
+		Count(&n).Error
+	return n, err
+}
+
 // DebitWithLock updates account balance (debit = subtract) inside a DB transaction with FOR UPDATE lock.
 // Returns the ledger entry created. When ctx carries a saga_id / saga_step
 // (set by the gRPC server saga-context interceptor on incoming saga-callee

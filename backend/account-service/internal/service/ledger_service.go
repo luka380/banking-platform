@@ -54,10 +54,17 @@ func (s *LedgerService) evict(ctx context.Context, accountNumber string) {
 // Creates two ledger entries (debit + credit) in a single DB transaction.
 // Ctx is propagated into the repository so saga_id / saga_step (if set by
 // the gRPC server interceptor) get stamped onto both entries.
+// Transfer moves money once per refID: for a repeated one it returns ErrAlreadyTransferred.
 func (s *LedgerService) Transfer(ctx context.Context, fromAccount, toAccount string, amount decimal.Decimal, description, refID, refType string) error {
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		if _, err := s.ledgerRepo.DebitWithLock(ctx, tx, fromAccount, amount, description, refID, refType); err != nil {
 			return err
+		}
+		// The debit holds the lock on the account, so a parallel run waits and then sees it.
+		if n, err := s.ledgerRepo.CountByReference(tx, fromAccount, refID, refType); err != nil {
+			return err
+		} else if n > 1 {
+			return ErrAlreadyTransferred
 		}
 		_, err := s.ledgerRepo.CreditWithLock(ctx, tx, toAccount, amount, description, refID, refType)
 		return err

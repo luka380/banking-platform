@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -79,13 +80,11 @@ func (s *MaintenanceCronService) chargeMaintenanceFees(ctx context.Context) {
 	}
 
 	// Get bank RSD account for crediting fees.
-	bankAccounts, _ := s.accountRepo.ListBankAccounts()
 	var bankRSDNumber string
-	for _, ba := range bankAccounts {
-		if ba.CurrencyCode == "RSD" {
-			bankRSDNumber = ba.AccountNumber
-			break
-		}
+	if own, err := s.accountRepo.ListBankAccountsByCurrency("RSD"); err != nil {
+		log.Printf("error listing the accounts of the bank: %v", err)
+	} else if len(own) > 0 {
+		bankRSDNumber = own[0].AccountNumber
 	}
 
 	charged := 0
@@ -109,7 +108,9 @@ func (s *MaintenanceCronService) chargeMaintenanceFees(ctx context.Context) {
 		// If the credit step fails, the entire TX is rolled back and no money is lost.
 		refID := fmt.Sprintf("maint-%s-%s", acc.AccountNumber, time.Now().Format("2006-01"))
 		if err := s.ledgerSvc.Transfer(ctx, acc.AccountNumber, bankRSDNumber, acc.MaintenanceFee,
-			"Monthly maintenance fee", refID, "maintenance"); err != nil {
+			"Monthly maintenance fee", refID, "maintenance"); errors.Is(err, ErrAlreadyTransferred) {
+			continue // the job ran earlier this month
+		} else if err != nil {
 			log.Printf("error charging maintenance fee for %s: %v", acc.AccountNumber, err)
 			continue
 		}

@@ -7,8 +7,10 @@ import (
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/exbanka/account-service/internal/model"
+	"github.com/exbanka/account-service/internal/repository"
 	"github.com/exbanka/contract/cronreg"
 	kafkamsg "github.com/exbanka/contract/kafka"
 )
@@ -103,4 +105,31 @@ func TestMaintenanceCron_NilProducer_NoPanic(t *testing.T) {
 	assert.NotPanics(t, func() {
 		svc.notifyMaintenanceFeeCharged(context.Background(), acc)
 	})
+}
+
+// The administrator can start the job at any time, also twice in a month and in parallel.
+func TestMaintenanceCron_ChargesOnceAMonth(t *testing.T) {
+	db := newTestDB(t)
+	repo := repository.NewAccountRepository(db)
+	fund := seedAccount(t, db, "111000100000000501", decimal.Zero, decimal.Zero)
+	bank := seedAccount(t, db, "111000100000000502", decimal.Zero, decimal.Zero)
+	client := seedAccount(t, db, "111000100000000503", decimal.NewFromInt(1000), decimal.Zero)
+	set := func(a *model.Account, values map[string]interface{}) {
+		require.NoError(t, db.Session(&gorm.Session{SkipHooks: true}).Model(&model.Account{}).Where("id = ?", a.ID).Updates(values).Error)
+	}
+	set(fund, map[string]interface{}{"is_bank_account": true, "account_category": "investment_fund"})
+	set(bank, map[string]interface{}{"is_bank_account": true})
+	set(client, map[string]interface{}{"maintenance_fee": decimal.NewFromInt(220)})
+
+	rec := &recordingMaintenanceProducer{}
+	cron := NewMaintenanceCronService(repo, NewLedgerService(repository.NewLedgerRepository(db), db), rec, nilRegistry())
+	for i := 0; i < 3; i++ {
+		cron.chargeMaintenanceFees(context.Background())
+	}
+	for account, want := range map[*model.Account]int64{fund: 0, bank: 220, client: 780} {
+		got, err := repo.GetByID(account.ID)
+		require.NoError(t, err)
+		assert.True(t, got.Balance.Equal(decimal.NewFromInt(want)), "%s has %s, want %d", account.AccountNumber, got.Balance, want)
+	}
+	assert.Len(t, rec.notifs, 1)
 }

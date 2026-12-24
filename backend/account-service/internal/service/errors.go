@@ -72,4 +72,7 @@ var (
 	// key so retries are safe; rejecting empty keys is a fail-fast contract
 	// check, mirroring transaction-service's sentinel of the same name.
 	ErrIdempotencyMissing = svcerr.New(codes.InvalidArgument, "idempotency_key required")
+
+	// ErrAlreadyTransferred means that LedgerService.Transfer did this transfer before.
+	ErrAlreadyTransferred = svcerr.New(codes.AlreadyExists, "the transfer was done before")
 )
