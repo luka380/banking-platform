@@ -96,7 +96,9 @@ export interface InvestPayload {
 }
 
 export interface RedeemPayload {
-  amount_rsd: string
+  /** Left out with `all`, which takes the whole share at its value now. */
+  amount_rsd?: string
+  all?: boolean
   target_account_id: number
   on_behalf_of_type?: 'self' | 'bank'
 }

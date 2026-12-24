@@ -56,12 +56,12 @@ export function RedeemFromFundDialog({
 
   const handleSubmit = () => {
     if (!isValid || accountId === undefined) return
-    const payload: RedeemPayload = {
-      amount_rsd: amount,
+    onSubmit({
+      // The value of the share can change until the bank gets the request.
+      ...(withdrawAll ? { all: true } : { amount_rsd: amount }),
       target_account_id: accountId,
-    }
-    if (asBank) payload.on_behalf_of_type = 'bank'
-    onSubmit(payload)
+      ...(asBank && { on_behalf_of_type: 'bank' }),
+    })
   }
 
   return (
@@ -74,9 +74,11 @@ export function RedeemFromFundDialog({
           <p className="text-sm text-muted-foreground">
             Current value: <strong>{formatCurrency(position.current_value_rsd, 'RSD')}</strong>
           </p>
-          {asBank && (
-            <p className="text-sm text-muted-foreground">Bank redemptions are fee-free.</p>
-          )}
+          <p className="text-sm text-muted-foreground">
+            {asBank
+              ? 'Bank redemptions are fee-free.'
+              : 'The bank takes its redemption fee from the amount.'}
+          </p>
           <div className="flex items-center gap-2">
             <Checkbox
               id="redeem-all"

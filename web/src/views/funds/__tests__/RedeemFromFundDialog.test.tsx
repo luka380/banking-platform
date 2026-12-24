@@ -61,6 +61,14 @@ describe('RedeemFromFundDialog', () => {
     expect((screen.getByLabelText(/^amount/i) as HTMLInputElement).value).toBe('10000')
   })
 
+  it('asks for the whole share, not for its old value, when withdraw-all is checked', () => {
+    const { onSubmit } = setup()
+    fireEvent.click(screen.getByLabelText(/withdraw full position/i))
+    fireEvent.click(screen.getByRole('option', { name: /tekući rsd/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^redeem$/i }))
+    expect(onSubmit).toHaveBeenCalledWith({ all: true, target_account_id: 5 })
+  })
+
   it('submits payload {amount_rsd, target_account_id} for a client', () => {
     const { onSubmit } = setup()
     fireEvent.change(screen.getByLabelText(/^amount/i), { target: { value: '1500.00' } })
