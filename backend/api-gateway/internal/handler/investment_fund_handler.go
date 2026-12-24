@@ -322,12 +322,14 @@ func (h *InvestmentFundHandler) Invest(c *gin.Context) {
 
 type redeemRequest struct {
 	AmountRSD       string `json:"amount_rsd"`
+	All             bool   `json:"all"` // the whole share at its value now; amount_rsd is not used
 	TargetAccountID uint64 `json:"target_account_id"`
 	OnBehalfOfType  string `json:"on_behalf_of_type"`
 }
 
 // Redeem godoc
 // @Summary      Redeem from an investment fund
+// @Description  Pays money out of the caller's share, at what it is worth now. The fee is taken from the amount.
 // @Tags         InvestmentFunds
 // @Security     BearerAuth
 // @Accept       json
@@ -349,8 +351,8 @@ func (h *InvestmentFundHandler) Redeem(c *gin.Context) {
 		apiError(c, http.StatusBadRequest, ErrValidation, "invalid body")
 		return
 	}
-	if req.AmountRSD == "" || req.TargetAccountID == 0 {
-		apiError(c, http.StatusBadRequest, ErrValidation, "amount_rsd and target_account_id required")
+	if (req.AmountRSD == "" && !req.All) || req.TargetAccountID == 0 {
+		apiError(c, http.StatusBadRequest, ErrValidation, "target_account_id and either amount_rsd or all are required")
 		return
 	}
 	if req.OnBehalfOfType == "" {
@@ -362,6 +364,7 @@ func (h *InvestmentFundHandler) Redeem(c *gin.Context) {
 		ActorUserId:     ownerToLegacyUserID(identity.OwnerID),
 		ActorSystemType: ownerToLegacySystemType(identity.OwnerType),
 		AmountRsd:       req.AmountRSD,
+		All:             req.All,
 		TargetAccountId: req.TargetAccountID,
 		OnBehalfOf:      &stockpb.OnBehalfOf{Type: req.OnBehalfOfType},
 	})

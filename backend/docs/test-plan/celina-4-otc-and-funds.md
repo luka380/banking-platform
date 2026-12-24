@@ -453,7 +453,7 @@ resolution (exercise OR expiry); bank/aktuar exempt → goes to Profit Banke.
 - **Actor:** client (holds a position)
 - **Request:** `POST /api/v3/investment-funds/:id/redeem`
   - Body: `{"amount_rsd":"1000","target_account_id":<A>,"on_behalf_of_type":"self"}`
-- **Expected:** `201` · fund cash − (amount + 0.5% fee); target account + amount; **`fund_redemption_fee_pct=0.5%` charged to the client** and credited to the bank; `ClientFundPosition.TotalContributedRSD` decremented; position recomputed. Full redemption (amount = whole position value) zeroes the position. Side-effect: `stock.fund-redeemed` Kafka.
+- **Expected:** `201` · fund cash − amount; target account + (amount − 0.5% fee); **`fund_redemption_fee_pct=0.5%` charged to the client** and credited to the bank; units and `ClientFundPosition.TotalContributedRSD` decremented; position recomputed. Full redemption (amount = whole position value) zeroes the position. Side-effect: `stock.fund-redeemed` Kafka.
 - **Negative siblings:** `amount_rsd`/`target_account_id` missing → 400; target not owned → 403; redeeming more than the position is worth → 409; fund cash short → see TC-C4-FUND-010.
 
 #### TC-C4-FUND-008 · Supervisor invests on behalf of the bank — no conversion fee (POSITIVE)
@@ -472,13 +472,11 @@ resolution (exercise OR expiry); bank/aktuar exempt → goes to Profit Banke.
 - **Negative siblings:** unauthenticated → 401.
 
 #### TC-C4-FUND-010 · Redeem when fund cash short — partial liquidation + deferred-payout notice (NO-ENDPOINT/PARTIAL)
-- **Feature:** Delimična likvidacija zbog nedovoljne likvidnosti · **Spec:** Celina 4 Napomena (automatska likvidacija + obaveštenje); §24 Napomena 3; E2E "Delimična likvidacija sredstava" · **Existing test:** —
+- **Feature:** Delimična likvidacija zbog nedovoljne likvidnosti · **Spec:** Celina 4 Napomena (automatska likvidacija + obaveštenje); §24 Napomena 3; E2E "Delimična likvidacija sredstava" · **Existing test:** test-app/workflows/fund_shares_test.go::TestFundShares_EverybodyGetsTheirValue
 - **Actor:** client requesting more than fund liquid cash
 - **Request:** `POST /api/v3/investment-funds/:id/redeem` Body `{"amount_rsd":"50000",...}` while fund liquid = 20000
-- **Expected:** **NO-ENDPOINT (follow-up).** Per §24 the liquidation sub-saga (FIFO sell securities to
-  free cash + "obaveštenje o odloženoj isplati") is a documented follow-up (Tasks 16-17). Today the
-  redeem saga returns `ErrInsufficientFundCash` → **409 `business_rule_violation`** when cash is short.
-  Test asserts the 409 today and flags the auto-liquidation+notify path as a coverage gap.
+- **Expected:** the fund sells securities (oldest holding first), then `201`. **409 `insufficient_fund_cash`**
+  when not enough is sold within 30 seconds. The notice of a deferred payout is not implemented.
 
 #### TC-C4-FUND-011 · Block deposit while a withdrawal is pending (NO-ENDPOINT/PARTIAL)
 - **Feature:** Blokirati uplatu ako je isplata na čekanju · **Spec:** E2E "Blokirati uplatu ako je isplata na čekanju" · **Existing test:** —

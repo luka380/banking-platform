@@ -6145,7 +6145,7 @@ Invest money into a fund. Runs the invest saga: `debit_source` → `credit_fund_
 
 ### POST /api/v3/investment-funds/:id/redeem
 
-Redeem money out of a fund. Runs the redeem saga: `debit_fund` (amount + fee) → `credit_target` → optional `credit_bank_fee` → `decrement_position`. The fee is `fund_redemption_fee_pct` (0.5% by default; bank redeems pay 0). When the fund's RSD cash is insufficient, the call returns `409 insufficient_fund_cash` (liquidation sub-saga is a follow-up).
+Take money out of a fund: up to what the caller's share is worth now (contribution plus profit, or less after a loss). The fee, `fund_redemption_fee_pct` (0.5% by default; the bank pays none), is taken from the amount: the target account gets `amount_rsd` − `fee_rsd`. When the cash of the fund is short, the fund sells securities first, so the answer can take up to 30 seconds.
 
 **Authentication:** Any JWT (`OwnerIsBankIfEmployee`)
 
@@ -6159,7 +6159,8 @@ Redeem money out of a fund. Runs the redeem saga: `debit_fund` (amount + fee) �
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `amount_rsd` | string (decimal) | Yes | Amount to redeem in RSD |
+| `amount_rsd` | string (decimal) | Unless `all` | Amount to redeem in RSD |
+| `all` | bool | No | The whole share, at its value now. Better than `amount_rsd` with the value that was read before, as prices change |
 | `target_account_id` | uint64 | Yes | Account of the investor that receives the proceeds, converted to its currency |
 | `on_behalf_of_type` | string | No | `self` (default) or `bank` |
 
@@ -6179,8 +6180,9 @@ Redeem money out of a fund. Runs the redeem saga: `debit_fund` (amount + fee) �
 ```
 
 **Error Responses:**
-- `400` — missing `amount_rsd` / `target_account_id`
-- `409` — `insufficient_fund_cash`, position too small, or fund inactive
+- `400` — missing `amount_rsd` / `target_account_id`, more than the share is worth, or fund inactive
+- `409` — `insufficient_fund_cash`: not enough securities were sold in time
+- `503` — the value of the fund is not known at the moment (no price or rate)
 
 ---
 

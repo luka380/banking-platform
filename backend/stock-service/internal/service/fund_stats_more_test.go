@@ -92,7 +92,7 @@ func TestFundValueRSD_WithFXConversion(t *testing.T) {
 func TestListMyPositionsDTO_RichRow(t *testing.T) {
 	fx := newFundStatsFix(t)
 	uid := uint64(7)
-	if err := fx.pos.IncrementContribution(fx.fund.ID, model.OwnerClient, &uid, decimal.NewFromInt(500), 1); err != nil {
+	if err := fx.pos.IncrementContribution(fx.fund.ID, model.OwnerClient, &uid, decimal.NewFromInt(500), decimal.NewFromInt(500), 1); err != nil {
 		t.Fatalf("contribute: %v", err)
 	}
 	rows, err := fx.svc.ListMyPositionsDTO(context.Background(), model.OwnerClient, &uid)
@@ -144,7 +144,7 @@ func TestFundHoldingsSnapshot_NoHoldingsRepo(t *testing.T) {
 func TestStatistics_WithDividends(t *testing.T) {
 	fx := newFundStatsFix(t)
 	uid := uint64(7)
-	if err := fx.pos.IncrementContribution(fx.fund.ID, model.OwnerClient, &uid, decimal.NewFromInt(500), 1); err != nil {
+	if err := fx.pos.IncrementContribution(fx.fund.ID, model.OwnerClient, &uid, decimal.NewFromInt(500), decimal.NewFromInt(500), 1); err != nil {
 		t.Fatalf("contribute: %v", err)
 	}
 	stat, err := fx.svc.Statistics(context.Background(), fx.fund)

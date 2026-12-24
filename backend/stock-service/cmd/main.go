@@ -171,6 +171,9 @@ func main() {
 	// safe to remove after one or two deploy cycles.
 	dropLegacyOwnerColumns(db)
 
+	if err := repository.SetFundUnits(db); err != nil {
+		log.Fatalf("units of old fund positions: %v", err)
+	}
 	if err := repository.SetContractSizes(db); err != nil {
 		log.Printf("WARN: contract sizes of old holdings: %v", err)
 	}

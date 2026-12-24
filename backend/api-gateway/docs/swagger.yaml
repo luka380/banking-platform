@@ -673,6 +673,9 @@ definitions:
     type: object
   handler.redeemRequest:
     properties:
+      all:
+        description: the whole share at its value now; amount_rsd is not used
+        type: boolean
       amount_rsd:
         type: string
       on_behalf_of_type:
@@ -973,6 +976,26 @@ definitions:
     required:
     - fixed_rate
     - variable_base
+    type: object
+  handler.updateMyAccountLimitsRequest:
+    properties:
+      challenge_id:
+        type: integer
+      daily_limit:
+        type: number
+      monthly_limit:
+        type: number
+      verification_code:
+        type: string
+    required:
+    - challenge_id
+    type: object
+  handler.updateMyAccountNameRequest:
+    properties:
+      new_name:
+        type: string
+    required:
+    - new_name
     type: object
   handler.updateOTCOptionRequest:
     properties:
@@ -5788,6 +5811,8 @@ paths:
     post:
       consumes:
       - application/json
+      description: Pays money out of the caller's share, at what it is worth now.
+        The fee is taken from the amount.
       parameters:
       - description: fund id
         in: path
@@ -6359,6 +6384,129 @@ paths:
       summary: List activity on one of my accounts
       tags:
       - accounts
+  /api/v3/me/accounts/{id}/limits:
+    put:
+      consumes:
+      - application/json
+      description: Changes the daily and the monthly limit of an account of the client.
+        It needs a verified challenge created with source_service "account" and the
+        id of the account as source_id; each challenge is good for one change. The
+        limits cannot exceed those that the bank has set for the client.
+      parameters:
+      - description: Account ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Limits and challenge
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.updateMyAccountLimitsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Change the limits of my account
+      tags:
+      - me
+  /api/v3/me/accounts/{id}/name:
+    put:
+      consumes:
+      - application/json
+      description: Changes the name of an account of the client.
+      parameters:
+      - description: Account ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: New name
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.updateMyAccountNameRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Rename my account
+      tags:
+      - me
   /api/v3/me/cards:
     get:
       produces:

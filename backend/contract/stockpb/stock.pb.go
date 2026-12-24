@@ -8014,6 +8014,7 @@ type RedeemFromFundRequest struct {
 	AmountRsd       string                 `protobuf:"bytes,4,opt,name=amount_rsd,json=amountRsd,proto3" json:"amount_rsd,omitempty"`
 	TargetAccountId uint64                 `protobuf:"varint,5,opt,name=target_account_id,json=targetAccountId,proto3" json:"target_account_id,omitempty"`
 	OnBehalfOf      *OnBehalfOf            `protobuf:"bytes,6,opt,name=on_behalf_of,json=onBehalfOf,proto3" json:"on_behalf_of,omitempty"`
+	All             bool                   `protobuf:"varint,7,opt,name=all,proto3" json:"all,omitempty"` // the whole share; amount_rsd is not used
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -8088,6 +8089,13 @@ func (x *RedeemFromFundRequest) GetOnBehalfOf() *OnBehalfOf {
 		return x.OnBehalfOf
 	}
 	return nil
+}
+
+func (x *RedeemFromFundRequest) GetAll() bool {
+	if x != nil {
+		return x.All
+	}
+	return false
 }
 
 type ContributionResponse struct {
@@ -18286,7 +18294,7 @@ const file_stock_stock_proto_rawDesc = "" +
 	"\x06amount\x18\x05 \x01(\tR\x06amount\x12\x1a\n" +
 	"\bcurrency\x18\x06 \x01(\tR\bcurrency\x123\n" +
 	"\fon_behalf_of\x18\a \x01(\v2\x11.stock.OnBehalfOfR\n" +
-	"onBehalfOf\"\x80\x02\n" +
+	"onBehalfOf\"\x92\x02\n" +
 	"\x15RedeemFromFundRequest\x12\x17\n" +
 	"\afund_id\x18\x01 \x01(\x04R\x06fundId\x12\"\n" +
 	"\ractor_user_id\x18\x02 \x01(\x04R\vactorUserId\x12*\n" +
@@ -18295,7 +18303,8 @@ const file_stock_stock_proto_rawDesc = "" +
 	"amount_rsd\x18\x04 \x01(\tR\tamountRsd\x12*\n" +
 	"\x11target_account_id\x18\x05 \x01(\x04R\x0ftargetAccountId\x123\n" +
 	"\fon_behalf_of\x18\x06 \x01(\v2\x11.stock.OnBehalfOfR\n" +
-	"onBehalfOf\"\xad\x02\n" +
+	"onBehalfOf\x12\x10\n" +
+	"\x03all\x18\a \x01(\bR\x03all\"\xad\x02\n" +
 	"\x14ContributionResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
 	"\afund_id\x18\x02 \x01(\x04R\x06fundId\x12\x1c\n" +

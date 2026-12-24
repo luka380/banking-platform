@@ -25,7 +25,7 @@ func TestClientFundPositionRepository_IncrementContribution_ZeroID(t *testing.T)
 	}
 	r := NewClientFundPositionRepository(db)
 	uid := uint64(1)
-	err := r.IncrementContribution(1, model.OwnerClient, &uid, decimal.NewFromInt(100), 0)
+	err := r.IncrementContribution(1, model.OwnerClient, &uid, decimal.NewFromInt(100), decimal.NewFromInt(100), 0)
 	if err == nil {
 		t.Error("expected error for contributionID=0")
 	}
@@ -38,7 +38,7 @@ func TestClientFundPositionRepository_DecrementContribution_ZeroID(t *testing.T)
 	}
 	r := NewClientFundPositionRepository(db)
 	uid := uint64(1)
-	err := r.DecrementContribution(1, model.OwnerClient, &uid, decimal.NewFromInt(100), 0)
+	err := r.DecrementContribution(1, model.OwnerClient, &uid, decimal.NewFromInt(100), decimal.NewFromInt(100), 0)
 	if err == nil {
 		t.Error("expected error for contributionID=0")
 	}
@@ -58,12 +58,12 @@ func TestClientFundPositionRepository_DecrementContribution_ReplayPath(t *testin
 	const redeemID = uint64(2002)
 
 	// First: establish a positive balance via IncrementContribution.
-	if err := r.IncrementContribution(fundID, model.OwnerClient, &uid, decimal.NewFromInt(1000), depositID); err != nil {
+	if err := r.IncrementContribution(fundID, model.OwnerClient, &uid, decimal.NewFromInt(1000), decimal.NewFromInt(1000), depositID); err != nil {
 		t.Fatalf("increment: %v", err)
 	}
 
 	// Normal decrement.
-	if err := r.DecrementContribution(fundID, model.OwnerClient, &uid, decimal.NewFromInt(200), redeemID); err != nil {
+	if err := r.DecrementContribution(fundID, model.OwnerClient, &uid, decimal.NewFromInt(200), decimal.NewFromInt(200), redeemID); err != nil {
 		t.Fatalf("decrement: %v", err)
 	}
 	pos, _ := r.GetByFundAndOwner(fundID, model.OwnerClient, &uid)
@@ -72,7 +72,7 @@ func TestClientFundPositionRepository_DecrementContribution_ReplayPath(t *testin
 	}
 
 	// Replay: second call with same redeemID → no-op.
-	if err := r.DecrementContribution(fundID, model.OwnerClient, &uid, decimal.NewFromInt(200), redeemID); err != nil {
+	if err := r.DecrementContribution(fundID, model.OwnerClient, &uid, decimal.NewFromInt(200), decimal.NewFromInt(200), redeemID); err != nil {
 		t.Fatalf("replay decrement: %v", err)
 	}
 	posAfter, _ := r.GetByFundAndOwner(fundID, model.OwnerClient, &uid)

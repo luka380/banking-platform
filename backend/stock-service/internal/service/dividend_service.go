@@ -466,7 +466,7 @@ func ownerIDsMatch(a, b *uint64) bool {
 	return *a == *b
 }
 
-// buildInvestorSnapshot computes the per-investor contribution percentages
+// buildInvestorSnapshot computes the per-investor percentages of the fund
 // at the current moment (a proxy for "at payment time" for the MVP) and
 // returns a JSON-encoded []InvestorShareSnapshot.
 func (s *DividendService) buildInvestorSnapshot(fundID uint64, totalFundDividend decimal.Decimal) (string, error) {
@@ -475,18 +475,17 @@ func (s *DividendService) buildInvestorSnapshot(fundID uint64, totalFundDividend
 		return "[]", err
 	}
 
-	// Compute total contributed across all investors for the fund.
-	var totalContributed decimal.Decimal
+	var allUnits decimal.Decimal
 	for _, p := range positions {
-		totalContributed = totalContributed.Add(p.TotalContributedRSD)
+		allUnits = allUnits.Add(p.Units)
 	}
 
 	var snapshots []model.InvestorShareSnapshot
 	for _, p := range positions {
 		pct := decimal.Zero
 		grossShare := decimal.Zero
-		if !totalContributed.IsZero() {
-			pct = p.TotalContributedRSD.Div(totalContributed).Mul(decimal.NewFromInt(100))
+		if !allUnits.IsZero() {
+			pct = p.Units.Div(allUnits).Mul(decimal.NewFromInt(100))
 			grossShare = totalFundDividend.Mul(pct).Div(decimal.NewFromInt(100))
 		}
 		snap := model.InvestorShareSnapshot{

@@ -120,9 +120,9 @@ func TestStatistics_HappyPath_ThreeInvestors(t *testing.T) {
 	contrib2 := decimal.NewFromInt(1_500_000) // 1 500 000 RSD
 	contrib3 := decimal.NewFromInt(500_000)   //   500 000 RSD
 	ownerID1, ownerID2, ownerID3 := uint64(101), uint64(102), uint64(103)
-	require.NoError(t, posRepo.IncrementContribution(f.ID, model.OwnerClient, &ownerID1, contrib1, 1))
-	require.NoError(t, posRepo.IncrementContribution(f.ID, model.OwnerClient, &ownerID2, contrib2, 2))
-	require.NoError(t, posRepo.IncrementContribution(f.ID, model.OwnerClient, &ownerID3, contrib3, 3))
+	require.NoError(t, posRepo.IncrementContribution(f.ID, model.OwnerClient, &ownerID1, contrib1, contrib1, 1))
+	require.NoError(t, posRepo.IncrementContribution(f.ID, model.OwnerClient, &ownerID2, contrib2, contrib2, 2))
+	require.NoError(t, posRepo.IncrementContribution(f.ID, model.OwnerClient, &ownerID3, contrib3, contrib3, 3))
 
 	// Liquid RSD balance = 1 500 000 (some was deployed to buy stocks).
 	liquidBal := "1500000"

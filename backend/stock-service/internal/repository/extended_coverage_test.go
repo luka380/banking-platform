@@ -75,12 +75,12 @@ func TestClientFundPositionRepository_DecrementContribution(t *testing.T) {
 
 	uid := uint64(1)
 	// increment first to create the row
-	if err := r.IncrementContribution(1, model.OwnerClient, &uid, decimal.NewFromInt(1000), 1); err != nil {
+	if err := r.IncrementContribution(1, model.OwnerClient, &uid, decimal.NewFromInt(1000), decimal.NewFromInt(1000), 1); err != nil {
 		t.Fatalf("increment: %v", err)
 	}
 
 	// decrement using a different contributionID (2) so the settlement is new
-	if err := r.DecrementContribution(1, model.OwnerClient, &uid, decimal.NewFromInt(300), 2); err != nil {
+	if err := r.DecrementContribution(1, model.OwnerClient, &uid, decimal.NewFromInt(300), decimal.NewFromInt(300), 2); err != nil {
 		t.Fatalf("decrement: %v", err)
 	}
 
@@ -102,7 +102,7 @@ func TestClientFundPositionRepository_ListByFund(t *testing.T) {
 
 	for i := uint64(1); i <= 3; i++ {
 		uid := i
-		if err := r.IncrementContribution(5, model.OwnerClient, &uid, decimal.NewFromInt(100), 1); err != nil {
+		if err := r.IncrementContribution(5, model.OwnerClient, &uid, decimal.NewFromInt(100), decimal.NewFromInt(100), 1); err != nil {
 			t.Fatalf("increment %d: %v", i, err)
 		}
 	}

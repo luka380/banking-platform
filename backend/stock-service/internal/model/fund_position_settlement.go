@@ -30,6 +30,7 @@ type FundPositionSettlement struct {
 	ClientFundPositionID uint64          `gorm:"not null;index:ix_fps_position" json:"client_fund_position_id"`
 	FundContributionID   uint64          `gorm:"not null;uniqueIndex" json:"fund_contribution_id"`
 	Delta                decimal.Decimal `gorm:"type:numeric(20,4);not null" json:"delta"`
+	Units                decimal.Decimal `gorm:"type:numeric(30,10);not null;default:0" json:"units"`
 	Direction            string          `gorm:"size:8;not null;check:direction IN ('invest','redeem')" json:"direction"`
 	CreatedAt            time.Time       `json:"created_at"`
 }

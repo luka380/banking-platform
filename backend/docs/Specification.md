@@ -2802,7 +2802,7 @@ The full endpoint reference is in `docs/api/REST_API_v1.md` (kept under that fil
 | GET | `/api/v3/investment-funds/:id` | AnyAuthMiddleware | InvestmentFundHandler.GetFund | Fund detail |
 | PUT | `/api/v3/investment-funds/:id` | AuthMiddleware + RequirePermission(`funds.manage`) | InvestmentFundHandler.UpdateFund | Update fund (name/description/minimum/active) |
 | POST | `/api/v3/investment-funds/:id/invest` | AnyAuthMiddleware | InvestmentFundHandler.Invest | Invest in fund (RSD or cross-currency via exchange-service) |
-| POST | `/api/v3/investment-funds/:id/redeem` | AnyAuthMiddleware | InvestmentFundHandler.Redeem | Redeem from fund (rejects with `insufficient_fund_cash` when fund cash short — liquidation TODO) |
+| POST | `/api/v3/investment-funds/:id/redeem` | AnyAuthMiddleware | InvestmentFundHandler.Redeem | Redeem from fund (sells securities when the cash is short; `insufficient_fund_cash` if that does not suffice) |
 | GET | `/api/v3/me/investment-funds` | AnyAuthMiddleware | InvestmentFundHandler.ListMyPositions | Caller's fund positions |
 | GET | `/api/v3/investment-funds/positions` | AuthMiddleware + RequirePermission(`funds.bank-position-read`) | InvestmentFundHandler.ListBankPositions | Bank-owned positions |
 | GET | `/api/v3/actuaries/performance` | AuthMiddleware + RequirePermission(`funds.bank-position-read`) | InvestmentFundHandler.ActuaryPerformance | Realised profit per acting employee |
@@ -2871,7 +2871,9 @@ Shared message: `OnBehalfOf { type: "self"|"bank"|"fund"; fund_id: uint64 }` —
 
 **Invest:** `debit_source` → `credit_fund` → `upsert_position`. Cross-currency invest converts via exchange-service.Convert before the debit. Failure of step 2 reverses step 1; failure of step 3 reverses both.
 
-**Redeem:** `debit_fund` (amount + fee) → `credit_target` → optional `credit_bank_fee` → `decrement_position`. When fund cash is short, returns `ErrInsufficientFundCash` (HTTP 409). Liquidation sub-saga that sells securities to free cash is a follow-up.
+**Shares:** An investor has `units` of the fund. They are bought and sold at the value of the fund at that moment (cash + securities at the current price, in RSD), so an investment or a withdrawal does not change what the others have. The first investor gets one unit per dinar. `percentage_fund` is the part of all units, and the current value the same part of the value of the fund. `total_contributed_rsd` is what was paid for the units that remain; a withdrawal lowers it in proportion.
+
+**Redeem:** `upsert_position` (takes the units) → `debit_fund` (amount) → `credit_target` (amount − fee) → optional `credit_bank_fee`. The amount may be up to the current value of the share, or `all`. The investor pays the fee out of the amount. When the cash of the fund is short, the fund first sells securities (market orders, oldest holding first) and waits up to 30 seconds; if that is not enough, the answer is `ErrInsufficientFundCash` (HTTP 409). Every step can be undone.
 
 ### Outbox + cross-service event flow
 

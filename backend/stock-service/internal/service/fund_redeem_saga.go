@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -26,24 +27,18 @@ type RedeemInput struct {
 	ActorUserID     uint64
 	ActorSystemType string
 	AmountRSD       decimal.Decimal
+	All             bool // the whole share instead of AmountRSD
 	TargetAccountID uint64
 	OnBehalfOfType  string // "self" | "bank"
 }
 
-// Redeem is the saga that:
-//  1. Validates the caller's position can cover the requested AmountRSD.
-//  2. Computes a redemption fee (bank pays 0; clients pay fund_redemption_fee_pct).
-//  3. Requires fund RSD account balance >= AmountRSD + Fee. Liquidation
-//     (selling securities to free cash) is invoked when the fund is short.
-//  4. Debits the fund RSD account by AmountRSD + Fee.
-//  5. Credits the target account by AmountRSD, converted to its currency.
-//  6. Credits the bank's RSD account by Fee (when fee > 0).
-//  7. Decrements the position by AmountRSD (best-effort, post-saga).
+// Redeem pays AmountRSD out of the caller's share of the fund, at what the share is worth now.
+//  1. The fund sells securities when its cash does not cover the amount.
+//  2. The saga takes the units from the position, the amount from the account of the fund,
+//     and pays the amount without the fee to the target account, in its currency. The fee
+//     (fund_redemption_fee_pct; the bank pays none) goes to the bank.
 //
-// Steps 4-6 run inside saga.Saga so any post-debit failure auto-reverses
-// prior steps. Step 7 runs outside the saga because position bookkeeping
-// failure must NOT reverse the money flow that already settled — money is
-// not recoverable, position rows are.
+// Every step can be undone and repeated.
 func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundContribution, error) {
 	if s.sagaRepo == nil || s.accounts == nil || s.contribs == nil || s.positions == nil {
 		return nil, errSagaDepsNotWired
@@ -60,7 +55,7 @@ func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundCo
 	if !fund.Active {
 		return nil, fmt.Errorf("fund is inactive: %w", ErrFundInactive)
 	}
-	if in.AmountRSD.LessThanOrEqual(decimal.Zero) {
+	if !in.All && in.AmountRSD.LessThanOrEqual(decimal.Zero) {
 		return nil, fmt.Errorf("amount_rsd must be positive: %w", ErrFundInvalidInput)
 	}
 
@@ -74,8 +69,9 @@ func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundCo
 	if err != nil {
 		return nil, fmt.Errorf("no position: %w", err)
 	}
-	if in.AmountRSD.GreaterThan(pos.TotalContributedRSD) {
-		return nil, fmt.Errorf("amount_rsd exceeds position contribution (mark-to-market reads not yet wired): %w", ErrFundExceedsPosition)
+	amount, _, err := s.redeemable(ctx, fund, pos, in)
+	if err != nil {
+		return nil, err
 	}
 
 	targetAcct, err := s.accounts.GetAccount(ctx, &accountpb.GetAccountRequest{Id: in.TargetAccountID})
@@ -87,14 +83,56 @@ func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundCo
 		return nil, err
 	}
 
-	payout := in.AmountRSD
+	fundAcct, err := s.accounts.GetAccount(ctx, &accountpb.GetAccountRequest{Id: fund.RSDAccountID})
+	if err != nil {
+		return nil, fmt.Errorf("get fund account: %w", err)
+	}
+	cash, _ := decimal.NewFromString(fundAcct.AvailableBalance)
+	if cash.LessThan(amount) {
+		// With All the shares may bring less than they are worth now (commission, price).
+		// The share is valued again below.
+		if err := s.LiquidateAndAwait(ctx, fund, amount.Sub(cash), "liq-redeem"); err != nil && !(in.All && errors.Is(err, ErrInsufficientFundCash)) {
+			return nil, err
+		}
+	}
+
+	// The price may have changed since, or another withdrawal may have come first.
+	defer lockFund(fund.ID)()
+	if pos, err = s.positions.GetByFundAndOwner(in.FundID, posOwnerType, posOwnerID); err != nil {
+		return nil, fmt.Errorf("no position: %w", err)
+	}
+	amount, units, err := s.redeemable(ctx, fund, pos, in)
+	if err != nil {
+		return nil, err
+	}
+	if cash, err = s.fundCashRSD(ctx, fund); err != nil {
+		return nil, fmt.Errorf("get fund account: %w", err)
+	}
+	if cash.LessThan(amount) {
+		return nil, ErrInsufficientFundCash
+	}
+	cost := pos.TotalContributedRSD
+	if units.LessThan(pos.Units) {
+		cost = pos.TotalContributedRSD.Mul(units).DivRound(pos.Units, 4)
+	}
+
+	feeRSD := decimal.Zero
+	// Only client owners pay redemption fees; the bank as owner exits free.
+	if posOwnerType == model.OwnerClient && s.settings != nil {
+		feePct, err := s.settings.GetDecimal("fund_redemption_fee_pct")
+		if err == nil && !feePct.IsZero() {
+			feeRSD = amount.Mul(feePct).Round(4)
+		}
+	}
+
+	payout := amount.Sub(feeRSD)
 	var fxRate *decimal.Decimal
 	if payoutCurrency != "RSD" {
 		if s.exchange == nil {
 			return nil, svcerr.New(codes.Internal, "cross-currency redeem requires exchange client")
 		}
 		conv, err := s.exchange.Convert(ctx, &exchangepb.ConvertRequest{
-			FromCurrency: "RSD", ToCurrency: payoutCurrency, Amount: in.AmountRSD.String(),
+			FromCurrency: "RSD", ToCurrency: payoutCurrency, Amount: payout.String(),
 		})
 		if err != nil {
 			return nil, fmt.Errorf("FX convert: %w", err)
@@ -104,35 +142,6 @@ func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundCo
 		}
 		if rate, err := decimal.NewFromString(conv.EffectiveRate); err == nil {
 			fxRate = &rate
-		}
-	}
-
-	feeRSD := decimal.Zero
-	// Only client owners pay redemption fees; the bank as owner exits free.
-	if posOwnerType == model.OwnerClient && s.settings != nil {
-		feePct, err := s.settings.GetDecimal("fund_redemption_fee_pct")
-		if err == nil && !feePct.IsZero() {
-			feeRSD = in.AmountRSD.Mul(feePct).Round(4)
-		}
-	}
-
-	fundAcct, err := s.accounts.GetAccount(ctx, &accountpb.GetAccountRequest{Id: fund.RSDAccountID})
-	if err != nil {
-		return nil, fmt.Errorf("get fund account: %w", err)
-	}
-	cashAvail, _ := decimal.NewFromString(fundAcct.AvailableBalance)
-	if cashAvail.LessThan(in.AmountRSD.Add(feeRSD)) {
-		// Try the liquidation sub-saga: sell fund securities (FIFO) until
-		// cash covers the deficit. Returns ErrInsufficientFundCash if the
-		// fund's holdings can't free enough cash within the timeout.
-		deficit := in.AmountRSD.Add(feeRSD).Sub(cashAvail)
-		if err := s.LiquidateAndAwait(ctx, fund, deficit, "liq-redeem"); err != nil {
-			return nil, err
-		}
-		// Re-fetch cash after liquidation — saga continues against the new balance.
-		fundAcct, err = s.accounts.GetAccount(ctx, &accountpb.GetAccountRequest{Id: fund.RSDAccountID})
-		if err != nil {
-			return nil, fmt.Errorf("get fund account post-liquidation: %w", err)
 		}
 	}
 
@@ -157,9 +166,11 @@ func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundCo
 		Direction:               model.FundDirectionRedeem,
 		AmountNative:            payout,
 		NativeCurrency:          payoutCurrency,
-		AmountRSD:               in.AmountRSD,
+		AmountRSD:               amount,
 		FxRate:                  fxRate,
 		FeeRSD:                  feeRSD,
+		Units:                   units,
+		CostRSD:                 cost,
 		SourceOrTargetAccountID: in.TargetAccountID,
 		SagaID:                  sagaID,
 		Status:                  model.FundContributionStatusPending,
@@ -173,21 +184,12 @@ func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundCo
 		posOwnerType: posOwnerType, posOwnerID: posOwnerID,
 		fundAcctNumber: fundAcct.AccountNumber, targetAcctNumber: targetAcct.AccountNumber,
 		bankRSDAcctNumber: bankRSDAcctNo,
-		amountRSD:         in.AmountRSD, feeRSD: feeRSD,
+		amountRSD:         amount, feeRSD: feeRSD, units: units, costRSD: cost,
 		payout: payout, payoutCurrency: payoutCurrency,
 	})
 	if err := sg.Execute(ctx, state); err != nil {
 		_ = s.contribs.UpdateStatus(contrib.ID, model.FundContributionStatusFailed)
 		return nil, err
-	}
-
-	// Position decrement is best-effort: money already moved, and position
-	// rows are recoverable from the saga log if this fails. Do NOT include
-	// in the saga — a decrement failure must not reverse the redemption.
-	// Fix R2 (2026-05-16): pass contrib.ID for idempotency — a retry of
-	// this best-effort step (or recovery sweep) must not double-subtract.
-	if err := s.positions.DecrementContribution(in.FundID, posOwnerType, posOwnerID, in.AmountRSD, contrib.ID); err != nil {
-		log.Printf("WARN: redeem position decrement failed for saga %s: %v (money already moved)", sagaID, err)
 	}
 
 	if err := s.contribs.UpdateStatus(contrib.ID, model.FundContributionStatusCompleted); err != nil {
@@ -202,7 +204,7 @@ func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundCo
 			FundID:          in.FundID,
 			OwnerType:       string(posOwnerType),
 			OwnerID:         posOwnerID,
-			AmountRSD:       in.AmountRSD.String(),
+			AmountRSD:       amount.String(),
 			FeeRSD:          feeRSD.String(),
 			TargetAccountID: in.TargetAccountID,
 			SagaID:          sagaID,
@@ -214,6 +216,26 @@ func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundCo
 	}
 
 	return contrib, nil
+}
+
+// redeemable returns the amount to pay out and the units it takes from the position.
+func (s *FundService) redeemable(ctx context.Context, fund *model.InvestmentFund, pos *model.ClientFundPosition, in RedeemInput) (amount, units decimal.Decimal, err error) {
+	worth, _, err := s.shareValue(ctx, fund, pos.Units)
+	if err != nil {
+		return decimal.Zero, decimal.Zero, err
+	}
+	worth = worth.RoundDown(2)
+	if in.All && worth.IsPositive() {
+		return worth, pos.Units, nil
+	}
+	if !worth.IsPositive() || in.AmountRSD.GreaterThan(worth) {
+		return decimal.Zero, decimal.Zero, fmt.Errorf("the share is worth %s RSD now: %w", worth.StringFixed(2), ErrFundExceedsPosition)
+	}
+	if in.AmountRSD.Equal(worth) {
+		return in.AmountRSD, pos.Units, nil
+	}
+	units = pos.Units.Mul(in.AmountRSD).Div(worth).RoundUp(unitPlaces)
+	return in.AmountRSD, decimal.Min(units, pos.Units), nil
 }
 
 // redeemSagaParams bundles what buildRedeemSaga needs, so Redeem (from the
@@ -228,8 +250,10 @@ type redeemSagaParams struct {
 	targetAcctNumber  string
 	bankRSDAcctNumber string
 	amountRSD         decimal.Decimal
-	feeRSD            decimal.Decimal
-	payout            decimal.Decimal // amountRSD in the currency of the target account
+	feeRSD            decimal.Decimal // part of amountRSD
+	units             decimal.Decimal
+	costRSD           decimal.Decimal
+	payout            decimal.Decimal // amountRSD without the fee, in the currency of the target account
 	payoutCurrency    string
 }
 
@@ -237,8 +261,6 @@ type redeemSagaParams struct {
 // is idempotency-keyed, so a crash-recovery forward-resume replays safely.
 // state["order_id"]=contribID so saga_logs rows carry it for recovery lookup.
 func (s *FundService) buildRedeemSaga(sagaID string, p redeemSagaParams) (*saga.Saga, *saga.State) {
-	debitTotal := p.amountRSD.Add(p.feeRSD)
-
 	debitMemo := fmt.Sprintf("Redeem fund #%d (saga=%s)", p.fundID, sagaID)
 	debitKey := fmt.Sprintf("redeem-%s-debit-fund", sagaID)
 	creditMemo := fmt.Sprintf("Redemption from fund #%d (saga=%s)", p.fundID, sagaID)
@@ -252,7 +274,9 @@ func (s *FundService) buildRedeemSaga(sagaID string, p redeemSagaParams) (*saga.
 
 	state := saga.NewState()
 	state.Set("order_id", p.contribID)
-	state.Set("step:debit_fund:amount", debitTotal)
+	state.Set("step:upsert_position:amount", p.costRSD)
+	state.Set("step:upsert_position:currency", "RSD")
+	state.Set("step:debit_fund:amount", p.amountRSD)
 	state.Set("step:debit_fund:currency", "RSD")
 	state.Set("step:credit_target:amount", p.payout)
 	state.Set("step:credit_target:currency", p.payoutCurrency)
@@ -263,13 +287,23 @@ func (s *FundService) buildRedeemSaga(sagaID string, p redeemSagaParams) (*saga.
 
 	sg := saga.NewSagaWithID(sagaID, stocksaga.NewRecorder(s.sagaRepo)).
 		Add(saga.Step{
+			// First, so that two withdrawals cannot both take the same units.
+			Name: saga.StepUpsertPosition,
+			Forward: func(context.Context, *saga.State) error {
+				return s.positions.DecrementContribution(p.fundID, p.posOwnerType, p.posOwnerID, p.costRSD, p.units, p.contribID)
+			},
+			Backward: func(context.Context, *saga.State) error {
+				return s.positions.RestoreContribution(p.contribID)
+			},
+		}).
+		Add(saga.Step{
 			Name: saga.StepDebitFund,
 			Forward: func(ctx context.Context, _ *saga.State) error {
-				_, e := s.accounts.DebitAccount(ctx, p.fundAcctNumber, debitTotal, debitMemo, debitKey)
+				_, e := s.accounts.DebitAccount(ctx, p.fundAcctNumber, p.amountRSD, debitMemo, debitKey)
 				return e
 			},
 			Backward: func(ctx context.Context, _ *saga.State) error {
-				_, e := s.accounts.CreditAccount(ctx, p.fundAcctNumber, debitTotal, compFundMemo, compFundKey)
+				_, e := s.accounts.CreditAccount(ctx, p.fundAcctNumber, p.amountRSD, compFundMemo, compFundKey)
 				return e
 			},
 		}).
@@ -296,8 +330,6 @@ func (s *FundService) buildRedeemSaga(sagaID string, p redeemSagaParams) (*saga.
 	return sg, state
 }
 
-// ErrInsufficientFundCash is returned when a redemption requires more cash
-// than the fund's RSD account holds. The follow-up liquidation sub-saga
-// (Task 15) sells securities to bridge the gap; until it lands, callers
-// receive this sentinel and clients see HTTP 409 (FailedPrecondition).
+// ErrInsufficientFundCash is returned when the fund has too little cash and could not sell
+// enough of its securities in time.
 var ErrInsufficientFundCash = svcerr.New(codes.FailedPrecondition, "insufficient_fund_cash")

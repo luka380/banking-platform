@@ -7,7 +7,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// ClientFundPosition is one (fund, owner) pair's accumulated contribution.
+// ClientFundPosition is one (fund, owner) pair's share of a fund. Units are the share: they
+// are bought and sold at the value of the fund at that moment, so the money of others is not
+// affected. TotalContributedRSD is what the owner has paid for these units.
 // owner is identified by (OwnerType, OwnerID). The bank's own stake uses
 // OwnerType="bank" with OwnerID=NULL.
 type ClientFundPosition struct {
@@ -16,6 +18,7 @@ type ClientFundPosition struct {
 	OwnerType           OwnerType       `gorm:"size:8;not null;uniqueIndex:ux_pos_fund_owner,priority:2;index:ix_pos_owner,priority:1;check:owner_type IN ('client','bank')" json:"owner_type"`
 	OwnerID             *uint64         `gorm:"uniqueIndex:ux_pos_fund_owner,priority:3;index:ix_pos_owner,priority:2" json:"owner_id"`
 	TotalContributedRSD decimal.Decimal `gorm:"type:numeric(20,4);not null;default:0" json:"total_contributed_rsd"`
+	Units               decimal.Decimal `gorm:"type:numeric(30,10);not null;default:0" json:"units"`
 	CreatedAt           time.Time       `json:"created_at"`
 	UpdatedAt           time.Time       `json:"updated_at"`
 	Version             int64           `gorm:"not null;default:0" json:"-"`

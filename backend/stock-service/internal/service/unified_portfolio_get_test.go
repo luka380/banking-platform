@@ -97,10 +97,10 @@ func TestUnifiedPortfolio_ClientWithStockAndFund_Full(t *testing.T) {
 	// another contributed 1000 → 50% each.
 	posRepo := repository.NewClientFundPositionRepository(db)
 	other := uint64(99)
-	if err := posRepo.IncrementContribution(5, model.OwnerClient, &uid, decimal.NewFromInt(1000), 1); err != nil {
+	if err := posRepo.IncrementContribution(5, model.OwnerClient, &uid, decimal.NewFromInt(1000), decimal.NewFromInt(1000), 1); err != nil {
 		t.Fatalf("increment me: %v", err)
 	}
-	if err := posRepo.IncrementContribution(5, model.OwnerClient, &other, decimal.NewFromInt(1000), 2); err != nil {
+	if err := posRepo.IncrementContribution(5, model.OwnerClient, &other, decimal.NewFromInt(1000), decimal.NewFromInt(1000), 2); err != nil {
 		t.Fatalf("increment other: %v", err)
 	}
 
@@ -168,7 +168,7 @@ func TestUnifiedPortfolio_FundHoldingFallsBackToAvgPrice(t *testing.T) {
 		t.Fatalf("create fh: %v", err)
 	}
 	posRepo := repository.NewClientFundPositionRepository(db)
-	if err := posRepo.IncrementContribution(3, model.OwnerClient, &uid, decimal.NewFromInt(100), 1); err != nil {
+	if err := posRepo.IncrementContribution(3, model.OwnerClient, &uid, decimal.NewFromInt(100), decimal.NewFromInt(100), 1); err != nil {
 		t.Fatalf("increment: %v", err)
 	}
 
@@ -307,7 +307,7 @@ func TestUnifiedPortfolio_ForeignListingsAreConvertedToRSD(t *testing.T) {
 	})
 	create(&model.InvestmentFund{ID: 5, Name: "Growth", ManagerEmployeeID: 1, RSDAccountID: 900})
 	create(&model.FundHolding{FundID: 5, SecurityType: "stock", SecurityID: 10, Quantity: 5, AveragePriceRSD: decimal.NewFromInt(3800)})
-	if err := repository.NewClientFundPositionRepository(db).IncrementContribution(5, model.OwnerClient, &uid, decimal.NewFromInt(20000), 1); err != nil {
+	if err := repository.NewClientFundPositionRepository(db).IncrementContribution(5, model.OwnerClient, &uid, decimal.NewFromInt(20000), decimal.NewFromInt(20000), 1); err != nil {
 		t.Fatalf("contribute: %v", err)
 	}
 	accounts := newFakeFundAccountClient()

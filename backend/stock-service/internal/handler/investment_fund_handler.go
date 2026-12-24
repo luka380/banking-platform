@@ -383,7 +383,7 @@ func (h *InvestmentFundHandler) InvestInFund(ctx context.Context, in *stockpb.In
 
 func (h *InvestmentFundHandler) RedeemFromFund(ctx context.Context, in *stockpb.RedeemFromFundRequest) (*stockpb.ContributionResponse, error) {
 	amt, err := decimal.NewFromString(in.AmountRsd)
-	if err != nil {
+	if err != nil && !in.All {
 		return nil, status.Error(codes.InvalidArgument, "amount_rsd is not a valid decimal")
 	}
 	obhfType := "self"
@@ -395,6 +395,7 @@ func (h *InvestmentFundHandler) RedeemFromFund(ctx context.Context, in *stockpb.
 		ActorUserID:     in.ActorUserId,
 		ActorSystemType: in.ActorSystemType,
 		AmountRSD:       amt,
+		All:             in.All,
 		TargetAccountID: in.TargetAccountId,
 		OnBehalfOfType:  obhfType,
 	})

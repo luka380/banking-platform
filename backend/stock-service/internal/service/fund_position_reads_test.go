@@ -60,7 +60,7 @@ func TestFundService_ListMyPositionsDTO_HappyPath(t *testing.T) {
 		t.Fatalf("create fund: %v", err)
 	}
 	uid := uint64(7)
-	if err := posRepo.IncrementContribution(created.ID, model.OwnerClient, &uid, decimal.NewFromInt(1000), uint64(1)); err != nil {
+	if err := posRepo.IncrementContribution(created.ID, model.OwnerClient, &uid, decimal.NewFromInt(1000), decimal.NewFromInt(1000), uint64(1)); err != nil {
 		t.Fatalf("increment: %v", err)
 	}
 	rows, err := svc.ListMyPositionsDTO(context.Background(), model.OwnerClient, &uid)

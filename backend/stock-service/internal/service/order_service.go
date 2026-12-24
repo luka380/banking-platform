@@ -1088,11 +1088,14 @@ func (defaultOrderSettings) MarketSlippagePct() decimal.Decimal {
 	return decimal.NewFromFloat(defaultMarketSlippagePct)
 }
 
+// marketCommissionUSD is the highest commission of a market order.
+var marketCommissionUSD = decimal.NewFromInt(7)
+
 // commission returns the commission of an order in the currency of the listing: 14% of
 // the price but at most 7 dollars, and for limit orders 24% but at most 12 dollars. The
 // client pays it in parts, with each fill.
 func (s *OrderService) commission(ctx context.Context, orderType string, approximatePrice decimal.Decimal, listing *model.Listing) (decimal.Decimal, error) {
-	percent, most := decimal.RequireFromString("0.14"), decimal.NewFromInt(7)
+	percent, most := decimal.RequireFromString("0.14"), marketCommissionUSD
 	if orderType == "limit" || orderType == "stop_limit" {
 		percent, most = decimal.RequireFromString("0.24"), decimal.NewFromInt(12)
 	}

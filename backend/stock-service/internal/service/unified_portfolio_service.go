@@ -302,19 +302,19 @@ func (s *UnifiedPortfolioService) composeFundPosition(ctx context.Context, fp mo
 		return PortfolioPosition{}, fmt.Errorf("get fund %d: %w", fp.FundID, err)
 	}
 
-	// Compute pct_of_fund = this owner's contribution / sum(all contributions to fund)
+	// The owner's part of all units of the fund.
 	allPositions, err := s.fundPosRepo.ListByFund(fp.FundID)
 	if err != nil {
 		return PortfolioPosition{}, fmt.Errorf("list all positions for fund %d: %w", fp.FundID, err)
 	}
-	var totalContributed decimal.Decimal
+	var allUnits decimal.Decimal
 	for _, p := range allPositions {
-		totalContributed = totalContributed.Add(p.TotalContributedRSD)
+		allUnits = allUnits.Add(p.Units)
 	}
 
 	pctOfFund := decimal.Zero
-	if !totalContributed.IsZero() {
-		pctOfFund = fp.TotalContributedRSD.Div(totalContributed).Mul(decimal.NewFromInt(100))
+	if !allUnits.IsZero() {
+		pctOfFund = fp.Units.Div(allUnits).Mul(decimal.NewFromInt(100))
 	}
 
 	fundValue, err := s.computeFundValue(ctx, fund)
