@@ -4,6 +4,7 @@ package workflows
 
 import (
 	"fmt"
+	"os/exec"
 	"sync"
 	"testing"
 	"time"
@@ -266,4 +267,82 @@ func (i *interrupted) waitForRows(t *testing.T, condition string, want int) {
 		}
 		return fmt.Sprintf("%s: %s steps with %s, want %d", i.name, got, condition, want)
 	})
+}
+
+// The database of transaction-service is killed while payments and transfers run. Each of
+// them ends as completed or not carried out at all, on every account of it.
+func TestInterruptedPayment_DatabaseRestart(t *testing.T) {
+	needsContainers(t)
+	adminC := loginAsAdmin(t)
+	payerID, _, payer, _ := setupActivatedClient(t, adminC)
+	recipientID, _, _, _ := setupActivatedClient(t, adminC)
+	bankRSD, bankEUR := bankMoney(t)
+
+	var all []*interrupted
+	for n := range 16 {
+		all = append(all, prepareInterrupted(t, adminC, payer, payerID, recipientID, []string{"payment", "transfer"}[n%2], []string{"RSD", "EUR"}[n/2%2]))
+	}
+	var requests sync.WaitGroup
+	for n, i := range all {
+		requests.Add(1)
+		go func() {
+			defer requests.Done()
+			time.Sleep(time.Duration(n*25) * time.Millisecond)
+			_, _ = payer.POST(fmt.Sprintf("/api/v3/me/%ss/%d/execute", i.kind, i.id), map[string]interface{}{"challenge_id": i.challenge})
+		}()
+	}
+	eventually(t, 30*time.Second, func() string {
+		for _, i := range all {
+			if i.status(t) == "completed" {
+				return ""
+			}
+		}
+		return "nothing completed yet"
+	})
+	killService(t, "transaction-db")
+	requests.Wait()
+	startService(t, "transaction-db")
+	eventually(t, time.Minute, func() string {
+		if out, err := exec.Command("docker", psqlArgs("transaction-db", "transactiondb")...).CombinedOutput(); err != nil {
+			return string(out)
+		}
+		return ""
+	})
+
+	eventually(t, 4*time.Minute, func() string {
+		for _, i := range all {
+			switch status := i.status(t); status {
+			case "processing":
+				return fmt.Sprintf("%s %d is processing", i.kind, i.id)
+			case "completed", "failed", "pending_verification":
+				i.refused = status != "completed"
+			default:
+				t.Fatalf("%s %d is %s", i.kind, i.id, status)
+			}
+		}
+		return ""
+	})
+	completed := 0
+	for _, i := range all {
+		debit, credit := i.debit, i.credit
+		if i.refused {
+			debit, credit = 0, 0
+		} else {
+			completed++
+			switch {
+			case len(i.steps) == 4:
+				bankRSD, bankEUR = bankRSD+debit, bankEUR-credit
+			case i.kind == "payment":
+				bankRSD += debit - 1000
+			}
+		}
+		from, to := getAccountBalance(t, adminC, i.from), getAccountBalance(t, adminC, i.to)
+		if !near(from, 5000-debit) || !near(to, 5000+credit) {
+			t.Errorf("%s %d is %s: %.4f and %.4f, want %.4f and %.4f", i.kind, i.id, i.status(t), from, to, 5000-debit, 5000+credit)
+		}
+	}
+	t.Logf("%d of %d completed", completed, len(all))
+	if rsd, eur := bankMoney(t); !near(rsd, bankRSD) || !near(eur, bankEUR) {
+		t.Errorf("the bank has %.4f RSD and %.4f EUR, want %.4f and %.4f", rsd, eur, bankRSD, bankEUR)
+	}
 }

@@ -81,7 +81,7 @@ func (s *FundService) Statistics(ctx context.Context, fund *model.InvestmentFund
 				}
 				px := s.PriceRSD(ctx, listing)
 				stat.TotalHoldingsValueRSD = stat.TotalHoldingsValueRSD.Add(
-					decimal.NewFromInt(h.Quantity).Mul(px),
+					h.Units().Mul(px),
 				)
 			}
 		}
@@ -127,7 +127,7 @@ func (s *FundService) FundHoldingsSnapshot(ctx context.Context, fund *model.Inve
 			listing, lerr := s.listingRepo.GetBySecurityIDAndType(h.SecurityID, h.SecurityType)
 			if lerr == nil && listing != nil {
 				snap.CurrentPriceRSD = s.PriceRSD(ctx, listing)
-				snap.CurrentValueRSD = decimal.NewFromInt(h.Quantity).Mul(snap.CurrentPriceRSD)
+				snap.CurrentValueRSD = h.Units().Mul(snap.CurrentPriceRSD)
 			}
 		}
 		out = append(out, snap)

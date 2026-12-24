@@ -494,7 +494,7 @@ func TestUpdateBalance_Credit(t *testing.T) {
 
 	acct := seedAccount(t, db, "111000100000001011", decimal.NewFromInt(1000), decimal.NewFromInt(1_000_000))
 
-	err := svc.UpdateBalance(acct.AccountNumber, decimal.NewFromInt(500), true)
+	err := svc.UpdateBalance(context.Background(), acct.AccountNumber, decimal.NewFromInt(500), true)
 	require.NoError(t, err)
 
 	got, err := svc.GetAccountByNumber(acct.AccountNumber)
@@ -510,7 +510,7 @@ func TestUpdateBalance_Debit(t *testing.T) {
 
 	acct := seedAccount(t, db, "111000100000002011", decimal.NewFromInt(1000), decimal.NewFromInt(1_000_000))
 
-	err := svc.UpdateBalance(acct.AccountNumber, decimal.NewFromInt(-300), true)
+	err := svc.UpdateBalance(context.Background(), acct.AccountNumber, decimal.NewFromInt(-300), true)
 	require.NoError(t, err)
 
 	got, err := svc.GetAccountByNumber(acct.AccountNumber)
@@ -527,7 +527,7 @@ func TestUpdateBalance_InsufficientFunds(t *testing.T) {
 
 	seedAccount(t, db, "111000100000003011", decimal.NewFromInt(100), decimal.NewFromInt(1_000_000))
 
-	err := svc.UpdateBalance("111000100000003011", decimal.NewFromInt(-200), true)
+	err := svc.UpdateBalance(context.Background(), "111000100000003011", decimal.NewFromInt(-200), true)
 	assert.Error(t, err)
 	// Coded sentinel (FailedPrecondition→409), not a raw 500 leaking the balance.
 	assert.ErrorIs(t, err, ErrInsufficientBalance)
@@ -539,7 +539,7 @@ func TestUpdateBalance_NotFound(t *testing.T) {
 	repo := repository.NewAccountRepository(db)
 	svc := NewAccountService(repo, db, nil)
 
-	err := svc.UpdateBalance("000000000000000000", decimal.NewFromInt(100), true)
+	err := svc.UpdateBalance(context.Background(), "000000000000000000", decimal.NewFromInt(100), true)
 	assert.Error(t, err)
 	// Coded sentinel (404), not a raw gorm error → 500.
 	assert.ErrorIs(t, err, ErrAccountNotFound)
@@ -553,7 +553,7 @@ func TestUpdateBalance_SpendingLimitExceeded(t *testing.T) {
 	// Plenty of balance, but a low daily limit.
 	seedAccount(t, db, "111000100000009011", decimal.NewFromInt(1_000_000), decimal.NewFromInt(500))
 
-	err := svc.UpdateBalance("111000100000009011", decimal.NewFromInt(-600), true)
+	err := svc.UpdateBalance(context.Background(), "111000100000009011", decimal.NewFromInt(-600), true)
 	require.Error(t, err)
 	// Maps to ResourceExhausted (429), not a 500 leaking the account number/limits.
 	assert.ErrorIs(t, err, ErrSpendingLimitExceeded)
@@ -574,11 +574,11 @@ func TestUpdateBalance_WithIdempotencyKey_RetrySafe(t *testing.T) {
 	acct := seedAccount(t, db, "111000100000010011", decimal.NewFromInt(1000), decimal.NewFromInt(1_000_000))
 
 	opts := repository.UpdateBalanceOpts{Memo: "sell proceeds", IdempotencyKey: "sell-credit-42"}
-	require.NoError(t, svc.UpdateBalanceWithOpts(acct.AccountNumber, decimal.NewFromInt(100), true, opts))
+	require.NoError(t, svc.UpdateBalanceWithOpts(context.Background(), acct.AccountNumber, decimal.NewFromInt(100), true, opts))
 
 	// Replay with same key — even with different amount, the first call wins
 	// and no further mutation happens.
-	require.NoError(t, svc.UpdateBalanceWithOpts(acct.AccountNumber, decimal.NewFromInt(500), true, opts))
+	require.NoError(t, svc.UpdateBalanceWithOpts(context.Background(), acct.AccountNumber, decimal.NewFromInt(500), true, opts))
 
 	got, err := svc.GetAccountByNumber(acct.AccountNumber)
 	require.NoError(t, err)
@@ -598,9 +598,9 @@ func TestUpdateBalance_DifferentKeys_NotDeduped(t *testing.T) {
 
 	acct := seedAccount(t, db, "111000100000011011", decimal.NewFromInt(1000), decimal.NewFromInt(1_000_000))
 
-	require.NoError(t, svc.UpdateBalanceWithOpts(acct.AccountNumber, decimal.NewFromInt(100), true,
+	require.NoError(t, svc.UpdateBalanceWithOpts(context.Background(), acct.AccountNumber, decimal.NewFromInt(100), true,
 		repository.UpdateBalanceOpts{Memo: "first", IdempotencyKey: "key-a"}))
-	require.NoError(t, svc.UpdateBalanceWithOpts(acct.AccountNumber, decimal.NewFromInt(100), true,
+	require.NoError(t, svc.UpdateBalanceWithOpts(context.Background(), acct.AccountNumber, decimal.NewFromInt(100), true,
 		repository.UpdateBalanceOpts{Memo: "second", IdempotencyKey: "key-b"}))
 
 	got, err := svc.GetAccountByNumber(acct.AccountNumber)
@@ -617,8 +617,8 @@ func TestUpdateBalance_EmptyKey_NotDeduped(t *testing.T) {
 
 	acct := seedAccount(t, db, "111000100000012011", decimal.NewFromInt(1000), decimal.NewFromInt(1_000_000))
 
-	require.NoError(t, svc.UpdateBalance(acct.AccountNumber, decimal.NewFromInt(100), true))
-	require.NoError(t, svc.UpdateBalance(acct.AccountNumber, decimal.NewFromInt(100), true))
+	require.NoError(t, svc.UpdateBalance(context.Background(), acct.AccountNumber, decimal.NewFromInt(100), true))
+	require.NoError(t, svc.UpdateBalance(context.Background(), acct.AccountNumber, decimal.NewFromInt(100), true))
 
 	got, err := svc.GetAccountByNumber(acct.AccountNumber)
 	require.NoError(t, err)
@@ -634,7 +634,7 @@ func TestUpdateBalance_Memo_PersistsToLedger(t *testing.T) {
 
 	acct := seedAccount(t, db, "111000100000013011", decimal.NewFromInt(1000), decimal.NewFromInt(1_000_000))
 
-	require.NoError(t, svc.UpdateBalanceWithOpts(acct.AccountNumber, decimal.NewFromInt(250), true,
+	require.NoError(t, svc.UpdateBalanceWithOpts(context.Background(), acct.AccountNumber, decimal.NewFromInt(250), true,
 		repository.UpdateBalanceOpts{Memo: "Commission for order #17"}))
 
 	ledgerRepo := repository.NewLedgerRepository(db)
@@ -656,7 +656,7 @@ func TestUpdateBalance_NoOpts_StillWritesLedgerEntry(t *testing.T) {
 
 	acct := seedAccount(t, db, "111000100000014011", decimal.NewFromInt(1000), decimal.NewFromInt(1_000_000))
 
-	require.NoError(t, svc.UpdateBalance(acct.AccountNumber, decimal.NewFromInt(100), true))
+	require.NoError(t, svc.UpdateBalance(context.Background(), acct.AccountNumber, decimal.NewFromInt(100), true))
 
 	ledgerRepo := repository.NewLedgerRepository(db)
 	entries, _, err := ledgerRepo.GetEntriesByAccount(acct.AccountNumber, 1, 10)

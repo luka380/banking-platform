@@ -95,6 +95,7 @@ func TestOWN1_Execute_OnlyOwnerOrEmployee(t *testing.T) {
 		{"other client", foreignClient, false},
 		{"owner", owner, true},
 		{"employee", employee, true},
+		{"employee under /me", identity.Caller{PrincipalType: identity.PrincipalEmployee, PrincipalID: 9, OwnOnly: true}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			executed := 0
@@ -112,8 +113,12 @@ func TestOWN1_Execute_OnlyOwnerOrEmployee(t *testing.T) {
 				return &verificationpb.GetChallengeStatusResponse{Status: "verified", UserId: 9, SourceService: source, SourceId: 1}, nil
 			}}
 
-			_, payErr := h.ExecutePayment(ctxAs(tc.caller), &pb.ExecutePaymentRequest{PaymentId: 1, ChallengeId: 1})
-			_, transferErr := h.ExecuteTransfer(ctxAs(tc.caller), &pb.ExecuteTransferRequest{TransferId: 1, ChallengeId: 2})
+			payment, transfer := uint64(1), uint64(2)
+			if tc.caller.IsEmployee() {
+				payment, transfer = 0, 0 // one who may skip the verification
+			}
+			_, payErr := h.ExecutePayment(ctxAs(tc.caller), &pb.ExecutePaymentRequest{PaymentId: 1, ChallengeId: payment})
+			_, transferErr := h.ExecuteTransfer(ctxAs(tc.caller), &pb.ExecuteTransferRequest{TransferId: 1, ChallengeId: transfer})
 			if tc.allowed {
 				require.NoError(t, payErr)
 				require.NoError(t, transferErr)

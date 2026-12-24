@@ -56,6 +56,12 @@ func (h *PortfolioHandler) ListHoldings(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"holdings": emptyIfNil(resp.Holdings), "total_count": resp.TotalCount})
 }
 
+// @Summary      Get portfolio summary
+// @Tags         portfolio
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/me/portfolio/summary [get]
 func (h *PortfolioHandler) GetPortfolioSummary(c *gin.Context) {
 	id := c.MustGet("identity").(*middleware.ResolvedIdentity)
 	resp, err := h.portfolioClient.GetPortfolioSummary(c.Request.Context(), &stockpb.GetPortfolioSummaryRequest{
@@ -83,7 +89,7 @@ func (h *PortfolioHandler) GetPortfolioSummary(c *gin.Context) {
 // @Failure      400  {object}  map[string]interface{}  "validation_error"
 // @Failure      401  {object}  map[string]interface{}
 // @Failure      404  {object}  map[string]interface{}  "not_found — holding does not exist or does not belong to caller"
-// @Router       /api/v2/me/holdings/{id}/transactions [get]
+// @Router       /api/v3/me/holdings/{id}/transactions [get]
 func (h *PortfolioHandler) ListHoldingTransactions(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -119,6 +125,13 @@ func (h *PortfolioHandler) ListHoldingTransactions(c *gin.Context) {
 	})
 }
 
+// @Summary      Exercise option
+// @Tags         portfolio
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/me/portfolio/{id}/exercise [post]
 func (h *PortfolioHandler) ExerciseOption(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {

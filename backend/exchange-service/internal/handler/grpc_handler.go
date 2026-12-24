@@ -18,7 +18,7 @@ type exchangeFacade interface {
 	ListRates() ([]model.ExchangeRate, error)
 	GetRate(from, to string) (*model.ExchangeRate, error)
 	Calculate(ctx context.Context, from, to string, amount decimal.Decimal) (decimal.Decimal, decimal.Decimal, decimal.Decimal, error)
-	Convert(ctx context.Context, from, to string, amount decimal.Decimal) (decimal.Decimal, decimal.Decimal, error)
+	Convert(ctx context.Context, from, to string, amount decimal.Decimal, clientBuys bool) (decimal.Decimal, decimal.Decimal, error)
 }
 
 type ExchangeGRPCHandler struct {
@@ -93,7 +93,7 @@ func (h *ExchangeGRPCHandler) Convert(ctx context.Context, req *pb.ConvertReques
 	if err := validateCurrency(req.GetToCurrency()); err != nil {
 		return nil, fmt.Errorf("Convert(to=%s): %v: %w", req.GetToCurrency(), err, service.ErrUnsupportedCurrency)
 	}
-	converted, effRate, err := h.svc.Convert(ctx, req.GetFromCurrency(), req.GetToCurrency(), amount)
+	converted, effRate, err := h.svc.Convert(ctx, req.GetFromCurrency(), req.GetToCurrency(), amount, req.GetClientBuys())
 	if err != nil {
 		return nil, err
 	}

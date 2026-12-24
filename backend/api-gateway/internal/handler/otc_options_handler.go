@@ -226,13 +226,6 @@ func (h *OTCOptionsHandler) ListNegotiationHistory(c *gin.Context) {
 }
 
 // ListMyOffers godoc
-// @Summary      List the caller's OTC offers
-// @Tags         OTCOptions
-// @Security     BearerAuth
-// @Produce      json
-// @Param        role query string false "initiator|counterparty|either"
-// @Success      200 {object} map[string]interface{}
-// @Router       /api/v3/me/otc/options [get]
 func (h *OTCOptionsHandler) ListMyOffers(c *gin.Context) {
 	identity := c.MustGet("identity").(*middleware.ResolvedIdentity)
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))

@@ -129,6 +129,14 @@ func (b *bank) self(t *testing.T) *trader {
 	return &trader{APIClient: b.admin, bank: b, wireID: fmt.Sprintf("employee-%d", jsonInt(me.Body["id"])), accountID: getBankRSDAccountID(t, b.admin), account: number}
 }
 
+func (tr *trader) clientID(t *testing.T) (id int) {
+	t.Helper()
+	if _, err := fmt.Sscanf(tr.wireID, "client-%d", &id); err != nil {
+		t.Fatalf("%s is not a client", tr.wireID)
+	}
+	return id
+}
+
 func (tr *trader) call(t *testing.T, method, path string, body map[string]interface{}, want int) map[string]interface{} {
 	t.Helper()
 	var resp *client.Response
@@ -138,6 +146,8 @@ func (tr *trader) call(t *testing.T, method, path string, body map[string]interf
 		resp, err = tr.GET(path)
 	case "DELETE":
 		resp, err = tr.DELETE(path)
+	case "PUT":
+		resp, err = tr.PUT(path, body)
 	default:
 		resp, err = tr.POST(path, body)
 	}
@@ -185,9 +195,9 @@ func waitForMoney(t *testing.T, before []float64, changes []float64, traders ...
 // holding returns how many shares of a stock the trader has.
 func (tr *trader) holding(t *testing.T, ticker string) (quantity int) {
 	t.Helper()
-	for _, h := range objects(tr.call(t, "GET", "/api/v3/me/portfolio?page_size=100", nil, 200)["holdings"]) {
-		if h["ticker"] == ticker {
-			quantity += jsonInt(h["quantity"])
+	for _, p := range objects(stockPositions(t, tr.call(t, "GET", "/api/v3/me/portfolio?page_size=100", nil, 200))) {
+		if p["symbol"] == ticker && p["asset_type"] == "stock" {
+			quantity += jsonInt(p["quantity"])
 		}
 	}
 	return quantity
@@ -368,10 +378,10 @@ func (d *deal) waitForContract(t *testing.T, status string) {
 	})
 }
 
-// containerEmails reads the e-mail topic inside the Kafka container of a bank whose Kafka
-// has no port on this machine.
-func containerEmails(container string) []byte {
+// containerTopic reads a topic inside the Kafka container of a bank, for a bank whose
+// Kafka has no port on this machine.
+func containerTopic(container, topic string) []byte {
 	out, _ := exec.Command("docker", "exec", container, "/opt/kafka/bin/kafka-console-consumer.sh",
-		"--bootstrap-server", "localhost:9092", "--topic", "notification.send-email", "--from-beginning", "--timeout-ms", "4000").Output()
+		"--bootstrap-server", "localhost:9092", "--topic", topic, "--from-beginning", "--timeout-ms", "4000").Output()
 	return out
 }

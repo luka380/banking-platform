@@ -65,10 +65,10 @@ func TestClientFundPositionRepository_UpsertIncrements(t *testing.T) {
 	uid := uint64(99)
 	// Two distinct contributions → cumulative (Fix R2 idempotency keys
 	// on contribution_id, so different ids each count).
-	if err := r.IncrementContribution(1, model.OwnerClient, &uid, delta, uint64(101)); err != nil {
+	if err := r.IncrementContribution(1, model.OwnerClient, &uid, delta, delta, uint64(101)); err != nil {
 		t.Fatalf("upsert 1: %v", err)
 	}
-	if err := r.IncrementContribution(1, model.OwnerClient, &uid, delta, uint64(102)); err != nil {
+	if err := r.IncrementContribution(1, model.OwnerClient, &uid, delta, delta, uint64(102)); err != nil {
 		t.Fatalf("upsert 2: %v", err)
 	}
 	got, err := r.GetByFundAndOwner(1, model.OwnerClient, &uid)
@@ -79,7 +79,7 @@ func TestClientFundPositionRepository_UpsertIncrements(t *testing.T) {
 		t.Errorf("got %s want 1000", got.TotalContributedRSD)
 	}
 	// Replay with the SAME contribution_id is a no-op (idempotent).
-	if err := r.IncrementContribution(1, model.OwnerClient, &uid, delta, uint64(101)); err != nil {
+	if err := r.IncrementContribution(1, model.OwnerClient, &uid, delta, delta, uint64(101)); err != nil {
 		t.Fatalf("replay: %v", err)
 	}
 	again, _ := r.GetByFundAndOwner(1, model.OwnerClient, &uid)

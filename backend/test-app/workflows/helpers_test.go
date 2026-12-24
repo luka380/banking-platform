@@ -213,7 +213,7 @@ func scanKafkaForActivationToken(t *testing.T, email string) string {
 	t.Helper()
 	if container, ok := strings.CutPrefix(cfg.KafkaBrokers, "container:"); ok {
 		token := ""
-		for _, line := range strings.Split(string(containerEmails(container)), "\n") {
+		for _, line := range strings.Split(string(containerTopic(container, "notification.send-email")), "\n") {
 			var body struct {
 				To        string            `json:"to"`
 				EmailType string            `json:"email_type"`

@@ -322,6 +322,9 @@ func main() {
 	defer auditProducer.Close()
 
 	r := router.NewRouter()
+	if err := r.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		log.Fatalf("TRUSTED_PROXIES: %v", err)
+	}
 
 	// Wire every gRPC client into the router-level Deps bundle, then
 	// build the cross-version Handlers bundle. v3 is the only live

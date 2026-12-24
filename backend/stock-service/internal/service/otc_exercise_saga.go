@@ -182,6 +182,7 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 				FromCurrency: strikeCcy,
 				ToCurrency:   buyerCcy,
 				Amount:       strikeSellerCcy.String(),
+				ClientBuys:   true,
 			})
 			if err != nil {
 				return nil, nil, fmt.Errorf("FX strike convert: %w", err)
@@ -313,7 +314,8 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 		Add(saga.Step{
 			Name: saga.StepCreditStrikeSeller,
 			Forward: func(ctx context.Context, _ *saga.State) error {
-				_, e := s.accounts.CreditAccount(ctx, sellerAcct.AccountNumber, strikeSellerCcy, creditMemo, idemSeller)
+				// The seller is bound by the contract, also when the account was closed since.
+				_, e := s.accounts.CreditAccount(saga.WithMoneyUnderWay(ctx), sellerAcct.AccountNumber, strikeSellerCcy, creditMemo, idemSeller)
 				return e
 			},
 			Backward: func(ctx context.Context, _ *saga.State) error {
@@ -425,7 +427,7 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 				premiumInStrike := c.PremiumPaid
 				if c.PremiumCurrency != c.StrikeCurrency && s.exchange != nil {
 					conv, cerr := s.exchange.Convert(ctx, &exchangepb.ConvertRequest{
-						FromCurrency: c.PremiumCurrency, ToCurrency: c.StrikeCurrency, Amount: c.PremiumPaid.String(),
+						FromCurrency: c.PremiumCurrency, ToCurrency: c.StrikeCurrency, Amount: c.PremiumPaid.String(), ClientBuys: true,
 					})
 					if cerr != nil {
 						log.Printf("WARN: OTC exercise saga=%s: premium FX convert failed (buyer gain skipped): %v", sagaID, cerr)

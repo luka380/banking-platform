@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"sync"
@@ -90,7 +91,7 @@ func TestConcurrentDebitDoesNotOverdraft(t *testing.T) {
 	for i := 0; i < workers; i++ {
 		go func() {
 			defer wg.Done()
-			_, err := repo.UpdateBalance(acctNumber, decimal.NewFromInt(-debitEach), true, repository.UpdateBalanceOpts{})
+			_, err := repo.UpdateBalance(context.Background(), acctNumber, decimal.NewFromInt(-debitEach), true, repository.UpdateBalanceOpts{})
 			mu.Lock()
 			defer mu.Unlock()
 			if err == nil {
@@ -128,7 +129,7 @@ func TestConcurrentSpendingTracking(t *testing.T) {
 	for i := 0; i < workers; i++ {
 		go func() {
 			defer wg.Done()
-			_, _ = repo.UpdateBalance(acctNumber, decimal.NewFromInt(-debitEach), true, repository.UpdateBalanceOpts{})
+			_, _ = repo.UpdateBalance(context.Background(), acctNumber, decimal.NewFromInt(-debitEach), true, repository.UpdateBalanceOpts{})
 		}()
 	}
 	wg.Wait()
@@ -161,7 +162,7 @@ func TestSpendingLimitEnforcedConcurrently(t *testing.T) {
 	for i := 0; i < workers; i++ {
 		go func() {
 			defer wg.Done()
-			_, err := repo.UpdateBalance(acctNumber, decimal.NewFromInt(-100), true, repository.UpdateBalanceOpts{})
+			_, err := repo.UpdateBalance(context.Background(), acctNumber, decimal.NewFromInt(-100), true, repository.UpdateBalanceOpts{})
 			if err == nil {
 				mu.Lock()
 				successCount++

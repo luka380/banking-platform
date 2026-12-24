@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"math/rand"
@@ -9,9 +10,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 
 	contract "github.com/exbanka/contract/kafka"
+	"github.com/exbanka/contract/shared/saga"
 	"github.com/exbanka/stock-service/internal/model"
 )
 
@@ -63,7 +66,7 @@ type OrderExecutionEngine struct {
 // NewOrderExecutionEngine constructs the engine. baseCtx MUST be a long-lived
 // context (typically the one created in cmd/main.go from context.Background()).
 // It is used as the parent of every order-execution goroutine, decoupling fill
-// execution from the lifetime of the gRPC request that triggered it.
+// execution from the lifetime of the gRPC request that triggered it..
 func NewOrderExecutionEngine(
 	baseCtx context.Context,
 	orderRepo OrderRepo,
@@ -122,31 +125,21 @@ func (e *OrderExecutionEngine) WakeAll() {
 	close(old) // broadcast: unblocks every goroutine selecting on `old`
 
 	// Resume any approved order that lost (or never had) a goroutine.
-	orders, err := e.orderRepo.ListActiveApproved()
-	if err != nil {
-		log.Printf("WARN: order engine: WakeAll list active orders: %v", err)
-		return
-	}
-	for _, order := range orders {
-		e.StartOrderExecution(e.baseCtx, order.ID) // no-op if already active
-	}
+	e.ResumeUnfinished()
 }
 
-// Start begins processing all active approved orders.
-// Should be called once at startup and whenever an order is approved.
-// The ctx passed in is ignored for goroutine lifetime; the engine uses its
-// own baseCtx. The ctx parameter is kept for signature stability.
-func (e *OrderExecutionEngine) Start(_ context.Context) {
-	orders, err := e.orderRepo.ListActiveApproved()
+// ResumeUnfinished starts the execution of every order that needs it and has none: after
+// a restart, after an order was created by a job, and when account-service was away. It
+// runs at the start of the service and then regularly.
+func (e *OrderExecutionEngine) ResumeUnfinished() {
+	ids, err := e.orderRepo.ListUnfinished()
 	if err != nil {
-		log.Printf("WARN: order engine: failed to list active orders: %v", err)
+		log.Printf("WARN: order engine: failed to list unfinished orders: %v", err)
 		return
 	}
-
-	for _, order := range orders {
-		e.StartOrderExecution(e.baseCtx, order.ID)
+	for _, id := range ids {
+		e.StartOrderExecution(e.baseCtx, id) // no-op if already active
 	}
-	log.Printf("order engine: started execution for %d active orders", len(orders))
 }
 
 // StartOrderExecution launches a background goroutine for a single order.
@@ -194,6 +187,7 @@ func (e *OrderExecutionEngine) executeOrder(ctx context.Context, orderID uint64)
 	// After maxConsecutiveFillFailures, abort the order and release its
 	// reservation. A successful fill resets the counter.
 	consecutiveFailures := 0
+	outage := fillRetryBackoff // grows while the result of a fill is not known
 
 	for {
 		select {
@@ -208,170 +202,85 @@ func (e *OrderExecutionEngine) executeOrder(ctx context.Context, orderID uint64)
 			return
 		}
 
-		if order.IsDone || order.Status != "approved" {
-			return
-		}
-
-		remaining := order.RemainingPortions
-		if remaining <= 0 {
-			e.markDone(order)
-			return
-		}
-
-		// Check if stop/stop-limit trigger conditions are met
-		if !e.isOrderTriggered(order) {
-			select {
-			case <-time.After(30 * time.Second):
-				continue
-			case <-ctx.Done():
-				return
-			}
-		}
-
-		listing, err := e.listingRepo.GetByID(order.ListingID)
+		// An unfinished transaction comes first, also when the order was cancelled
+		// meanwhile: its money or shares may have moved.
+		txn, err := e.txRepo.PendingFill(orderID)
 		if err != nil {
-			log.Printf("WARN: order engine: listing %d not found: %v", order.ListingID, err)
+			log.Printf("WARN: order engine: order %d transactions: %v", orderID, err)
+			return // ResumeUnfinished tries again
+		}
+		if txn == nil && (order.IsDone || order.Status != "approved") {
+			e.releaseClosed(order)
 			return
 		}
-
-		// Exchange-open gate. Only fill while the listing's exchange is open — the
-		// SAME predicate the API stamps onto is_open (testing mode OR within trading
-		// hours). Without this an order could fill while the FE shows is_open=false
-		// (e.g. a limit order crossing after-hours), so fills and the reported
-		// open/closed state would disagree. Testing mode forces every exchange open,
-		// so testing fills are unaffected. On a closed exchange we wait (interruptible
-		// — WakeAll on a testing-mode flip re-evaluates immediately) and re-loop
-		// rather than committing a fill. A checker error is non-fatal: fall through
-		// and let the fill proceed (fail-open) rather than wedging the order.
-		if e.exchangeChecker != nil {
-			if open, oerr := e.exchangeChecker.IsExchangeOpen(listing.ExchangeID); oerr == nil && !open {
-				wake := e.currentWake()
-				select {
-				case <-time.After(30 * time.Second):
-				case <-wake:
-				case <-ctx.Done():
-					return
-				}
-				continue
+		if txn == nil && order.RemainingPortions <= 0 {
+			order.Close(order.Status)
+			if err := e.orderRepo.Update(order); err != nil {
+				log.Printf("WARN: order engine: failed to mark order %d done: %v", order.ID, err)
+				return
+			}
+			e.releaseClosed(order)
+			return
+		}
+		if txn == nil {
+			txn = e.nextFill(ctx, order)
+			if txn == nil {
+				continue // it is not time yet
+			}
+			if err := e.txRepo.Create(txn); err != nil {
+				log.Printf("WARN: order engine: failed to record txn for order %d: %v", orderID, err)
+				return
 			}
 		}
 
-		// Testing mode (admin "testing" toggle) means: fill immediately — the
-		// whole remaining at once, with NO wait — for already-queued and new
-		// orders alike. WakeAll (below) interrupts any in-flight wait so this
-		// re-evaluation happens the instant the toggle is flipped on.
-		testingOn := e.testingModeEnabled()
-
-		// Determine portion size. Under testing mode fill the whole remainder.
-		var portionSize int64
-		if order.AllOrNone || testingOn {
-			portionSize = remaining // all at once
+		var fillErr error
+		if order.Direction == "buy" {
+			fillErr = e.fillHandler.ProcessBuyFill(order, txn)
 		} else {
-			portionSize = rand.Int63n(remaining) + 1 // random [1, remaining]
+			fillErr = e.fillHandler.ProcessSellFill(order, txn)
 		}
-
-		// Wait time. Testing mode → 0 (immediate). Otherwise re-evaluate
-		// after-hours against the CURRENT testing-mode setting rather than the
-		// value stamped on the order row at placement time.
-		var waitSeconds int64
-		if !testingOn {
-			waitSeconds = e.calculateWaitTime(listing.Volume, remaining, order.AfterHours)
-		}
-
-		if waitSeconds > 0 {
-			// Interruptible wait: WakeAll closes the broadcast channel so we
-			// re-loop immediately (e.g. testing mode just turned on) rather than
-			// finishing the timer.
-			wake := e.currentWake()
-			select {
-			case <-time.After(time.Duration(waitSeconds) * time.Second):
-			case <-wake:
-				continue
-			case <-ctx.Done():
+		if errors.Is(fillErr, saga.ErrInterrupted) {
+			log.Printf("WARN: order engine: order %d fill %d is not finished, going on in %s: %v", orderID, txn.ID, outage, fillErr)
+			if !sleep(ctx, outage) {
 				return
 			}
-		}
-
-		// Execute this portion
-		execPrice := e.getExecutionPrice(order, listing)
-
-		// Defence in depth: never commit a limit / stop_limit fill that
-		// violates the user's price condition. isOrderTriggered should
-		// have already filtered this out, but the market quote may have
-		// moved during the per-portion wait above, and we re-read the
-		// listing in any case. Skip this iteration and try again.
-		if !execPriceAllowed(order, execPrice) {
-			select {
-			case <-time.After(30 * time.Second):
-				continue
-			case <-ctx.Done():
-				return
-			}
-		}
-
-		txn := &model.OrderTransaction{
-			OrderID:      orderID,
-			Quantity:     portionSize,
-			PricePerUnit: execPrice,
-			TotalPrice:   execPrice.Mul(decimal.NewFromInt(portionSize)).Mul(decimal.NewFromInt(order.ContractSize)),
-			ExecutedAt:   time.Now(),
-		}
-
-		if err := e.txRepo.Create(txn); err != nil {
-			log.Printf("WARN: order engine: failed to record txn for order %d: %v", orderID, err)
+			outage = min(2*outage, 15*time.Second)
 			continue
 		}
-
-		// Process fill: update holdings and account balance. If the fill saga
-		// returns an error we do NOT publish order_filled and do NOT advance the
-		// order row — the saga layer handles retries/compensations internally,
-		// so the next loop iteration will attempt the fill again.
-		if e.fillHandler != nil {
-			var fillErr error
-			if order.Direction == "buy" {
-				fillErr = e.fillHandler.ProcessBuyFill(order, txn)
-			} else {
-				fillErr = e.fillHandler.ProcessSellFill(order, txn)
+		outage = fillRetryBackoff
+		if fillErr != nil {
+			// Nothing of the transaction is left, so its row goes as well. When that
+			// fails, the next round finds the row and gets the same answer.
+			if delErr := e.txRepo.Delete(txn.ID); delErr != nil {
+				log.Printf("WARN: order engine: order %d cleanup of failed-fill txn %d: %v", orderID, txn.ID, delErr)
 			}
-			if fillErr != nil {
-				// The fill saga compensated its own steps, so this txn row
-				// represents nothing that happened — delete it so a failed
-				// attempt leaves no phantom transaction.
-				if delErr := e.txRepo.Delete(txn.ID); delErr != nil {
-					log.Printf("WARN: order engine: order %d cleanup of failed-fill txn %d: %v", orderID, txn.ID, delErr)
-				}
-				consecutiveFailures++
-				if consecutiveFailures >= maxConsecutiveFillFailures {
-					log.Printf("ERROR: order engine: order %d aborting after %d consecutive fill failures (last: %v) — releasing reservation",
-						orderID, consecutiveFailures, fillErr)
-					e.abortOrder(order)
-					return
-				}
-				log.Printf("WARN: order engine: order %d fill failed (%d/%d): %v — will retry next iteration",
-					orderID, consecutiveFailures, maxConsecutiveFillFailures, fillErr)
-				// Brief backoff so a hard-down downstream isn't hammered, and
-				// so failures don't hot-spin when calculateWaitTime rolls 0.
-				select {
-				case <-time.After(fillRetryBackoff):
-				case <-ctx.Done():
-					return
-				}
-				continue
+			consecutiveFailures++
+			if consecutiveFailures >= maxConsecutiveFillFailures {
+				log.Printf("ERROR: order engine: order %d aborting after %d consecutive fill failures (last: %v) — releasing reservation",
+					orderID, consecutiveFailures, fillErr)
+				e.abortOrder(order)
+				return
 			}
-			// A fill succeeded — clear the transient-failure budget.
-			consecutiveFailures = 0
+			log.Printf("WARN: order engine: order %d fill failed (%d/%d): %v — will retry next iteration",
+				orderID, consecutiveFailures, maxConsecutiveFillFailures, fillErr)
+			// Brief backoff so failures don't hot-spin when calculateWaitTime rolls 0.
+			if !sleep(ctx, fillRetryBackoff) {
+				return
+			}
+			continue
 		}
+		consecutiveFailures = 0
 
-		// Update order
-		order.RemainingPortions -= portionSize
-		order.LastModification = time.Now()
-		if order.RemainingPortions <= 0 {
-			order.IsDone = true
-		}
-
-		if err := e.orderRepo.Update(order); err != nil {
+		finished, err := e.orderRepo.FinishFill(txn)
+		if err != nil {
 			log.Printf("WARN: order engine: failed to update order %d: %v", orderID, err)
+			if !sleep(ctx, fillRetryBackoff) {
+				return
+			}
+			continue // the transaction is still pending and is finished in the next round
 		}
+		order = finished
+		portionSize, execPrice := txn.Quantity, txn.PricePerUnit
 
 		log.Printf("order engine: order %d filled %d/%d at %s",
 			orderID, portionSize, order.Quantity, execPrice.StringFixed(4))
@@ -443,20 +352,129 @@ func (e *OrderExecutionEngine) executeOrder(ctx context.Context, orderID uint64)
 		}
 
 		if order.IsDone {
-			// Drop any slippage/commission buffer left on the reservation now
-			// that every fill has settled. Buy-only — sells don't reserve
-			// funds. Best-effort: errors are logged, not surfaced, because
-			// the trade itself is already complete. A leftover reservation
-			// can always be cleaned up on cancel or by the ledger recovery
-			// sweep.
-			if order.Direction == "buy" {
-				if err := e.fillHandler.ReleaseResidualReservation(e.baseCtx, order.ID); err != nil {
-					log.Printf("WARN: order engine: release residual reservation for order %d failed: %v", order.ID, err)
-				}
-			}
+			e.releaseClosed(order)
 			return
 		}
 	}
+}
+
+// sleep reports false when the context ended.
+func sleep(ctx context.Context, d time.Duration) bool {
+	select {
+	case <-time.After(d):
+		return true
+	case <-ctx.Done():
+		return false
+	}
+}
+
+// nextFill waits for the next portion of an approved order. It returns nil when the state
+// of the order or the market must be looked at again.
+func (e *OrderExecutionEngine) nextFill(ctx context.Context, order *model.Order) *model.OrderTransaction {
+	remaining := order.RemainingPortions
+	// Check if stop/stop-limit trigger conditions are met
+	if !e.isOrderTriggered(order) {
+		sleep(ctx, 30*time.Second)
+		return nil
+	}
+
+	listing, err := e.listingRepo.GetByID(order.ListingID)
+	if err != nil {
+		log.Printf("WARN: order engine: listing %d not found: %v", order.ListingID, err)
+		sleep(ctx, 30*time.Second)
+		return nil
+	}
+
+	// Exchange-open gate. Only fill while the listing's exchange is open — the
+	// SAME predicate the API stamps onto is_open (testing mode OR within trading
+	// hours). Without this an order could fill while the FE shows is_open=false
+	// (e.g. a limit order crossing after-hours), so fills and the reported
+	// open/closed state would disagree. Testing mode forces every exchange open,
+	// so testing fills are unaffected. On a closed exchange we wait (interruptible
+	// — WakeAll on a testing-mode flip re-evaluates immediately) and re-loop
+	// rather than committing a fill. A checker error is non-fatal: fall through
+	// and let the fill proceed (fail-open) rather than wedging the order.
+	if e.exchangeChecker != nil {
+		if open, oerr := e.exchangeChecker.IsExchangeOpen(listing.ExchangeID); oerr == nil && !open {
+			wake := e.currentWake()
+			select {
+			case <-time.After(30 * time.Second):
+			case <-wake:
+			case <-ctx.Done():
+			}
+			return nil
+		}
+	}
+
+	// Testing mode (admin "testing" toggle) means: fill immediately — the
+	// whole remaining at once, with NO wait — for already-queued and new
+	// orders alike. WakeAll (below) interrupts any in-flight wait so this
+	// re-evaluation happens the instant the toggle is flipped on.
+	testingOn := e.testingModeEnabled()
+
+	// Determine portion size. Under testing mode fill the whole remainder.
+	var portionSize int64
+	if order.AllOrNone || testingOn {
+		portionSize = remaining // all at once
+	} else {
+		portionSize = rand.Int63n(remaining) + 1 // random [1, remaining]
+	}
+
+	// Wait time. Testing mode → 0 (immediate). Otherwise re-evaluate
+	// after-hours against the CURRENT testing-mode setting rather than the
+	// value stamped on the order row at placement time.
+	var waitSeconds int64
+	if !testingOn {
+		waitSeconds = e.calculateWaitTime(listing.Volume, remaining, order.AfterHours)
+	}
+
+	if waitSeconds > 0 {
+		// Interruptible wait: WakeAll closes the broadcast channel so we
+		// re-loop immediately (e.g. testing mode just turned on) rather than
+		// finishing the timer.
+		wake := e.currentWake()
+		select {
+		case <-time.After(time.Duration(waitSeconds) * time.Second):
+		case <-wake:
+			return nil
+		case <-ctx.Done():
+			return nil
+		}
+	}
+
+	// Execute this portion
+	execPrice := e.getExecutionPrice(order, listing)
+
+	// Defence in depth: never commit a limit / stop_limit fill that
+	// violates the user's price condition. isOrderTriggered should
+	// have already filtered this out, but the market quote may have
+	// moved during the per-portion wait above, and we re-read the
+	// listing in any case. Skip this iteration and try again.
+	if !execPriceAllowed(order, execPrice) {
+		sleep(ctx, 30*time.Second)
+		return nil
+	}
+
+	return &model.OrderTransaction{
+		OrderID:      order.ID,
+		Quantity:     portionSize,
+		PricePerUnit: execPrice,
+		TotalPrice:   execPrice.Mul(decimal.NewFromInt(portionSize)).Mul(decimal.NewFromInt(order.ContractSize)),
+		Commission:   commissionPart(order, portionSize),
+		ExecutedAt:   time.Now(),
+		Pending:      true,
+		SagaID:       uuid.NewString(),
+	}
+}
+
+// commissionPart returns what the next quantity of an order pays of its commission. All
+// parts together are exactly the commission.
+func commissionPart(order *model.Order, quantity int64) decimal.Decimal {
+	upTo := func(filled int64) decimal.Decimal {
+		return order.Commission.Mul(decimal.NewFromInt(filled)).DivRound(decimal.NewFromInt(order.Quantity), 4)
+	}
+	filled := order.Quantity - order.RemainingPortions
+	return upTo(filled + quantity).Sub(upTo(filled))
 }
 
 func (e *OrderExecutionEngine) isOrderTriggered(order *model.Order) bool {
@@ -606,17 +624,18 @@ func (e *OrderExecutionEngine) calculateWaitTime(volume, remaining int64, afterH
 	return waitSeconds
 }
 
-func (e *OrderExecutionEngine) markDone(order *model.Order) {
-	order.IsDone = true
-	order.LastModification = time.Now()
-	if err := e.orderRepo.Update(order); err != nil {
-		log.Printf("WARN: order engine: failed to mark order %d done: %v", order.ID, err)
+// releaseClosed returns what a closed order still holds. When that fails,
+// ResumeUnfinished tries again.
+func (e *OrderExecutionEngine) releaseClosed(order *model.Order) {
+	if !order.ReleasePending {
+		return
 	}
-	// Same residual-release hook as the fill loop: see the comment there.
-	if order.Direction == "buy" {
-		if err := e.fillHandler.ReleaseResidualReservation(e.baseCtx, order.ID); err != nil {
-			log.Printf("WARN: order engine: release residual reservation for order %d failed: %v", order.ID, err)
-		}
+	if err := e.fillHandler.ReleaseResidualReservation(e.baseCtx, order.ID); err != nil {
+		log.Printf("WARN: order engine: release reservation of order %d: %v", order.ID, err)
+		return
+	}
+	if err := e.orderRepo.MarkReleased(order.ID); err != nil {
+		log.Printf("WARN: order engine: release reservation of order %d: %v", order.ID, err)
 	}
 }
 
@@ -626,17 +645,12 @@ func (e *OrderExecutionEngine) markDone(order *model.Order) {
 // residual reservation. The order is marked cancelled (the existing terminal
 // status) and done so the engine and any reader treat it as finished.
 func (e *OrderExecutionEngine) abortOrder(order *model.Order) {
-	order.IsDone = true
-	order.Status = "cancelled"
-	order.LastModification = time.Now()
+	order.Close("cancelled")
 	if err := e.orderRepo.Update(order); err != nil {
 		log.Printf("WARN: order engine: failed to mark order %d aborted: %v", order.ID, err)
+		return
 	}
-	if order.Direction == "buy" {
-		if err := e.fillHandler.ReleaseResidualReservation(e.baseCtx, order.ID); err != nil {
-			log.Printf("WARN: order engine: release reservation for aborted order %d failed: %v", order.ID, err)
-		}
-	}
+	e.releaseClosed(order)
 }
 
 // decStringPtr returns a string encoding of a nullable decimal pointer. Empty

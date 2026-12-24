@@ -99,7 +99,7 @@ func (m *mockAccountSvc) UpdateAccountStatus(id uint64, newStatus string, change
 	return nil
 }
 
-func (m *mockAccountSvc) UpdateBalanceWithOpts(accountNumber string, amount decimal.Decimal, updateAvailable bool, opts repository.UpdateBalanceOpts) error {
+func (m *mockAccountSvc) UpdateBalanceWithOpts(_ context.Context, accountNumber string, amount decimal.Decimal, updateAvailable bool, opts repository.UpdateBalanceOpts) error {
 	if m.updateBalanceWithOptsFn != nil {
 		return m.updateBalanceWithOptsFn(accountNumber, amount, updateAvailable, opts)
 	}

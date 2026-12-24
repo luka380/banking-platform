@@ -4,15 +4,13 @@ import (
 	"context"
 	"errors"
 	"testing"
-
-	"github.com/exbanka/stock-service/internal/model"
 )
 
-// errListOrderRepo errors on ListActiveApproved to exercise Start/WakeAll's
+// errListOrderRepo errors on ListUnfinished to exercise ResumeUnfinished/WakeAll's
 // failure branch; everything else inherits the base fake.
 type errListOrderRepo struct{ *fakeBaseCtxOrderRepo }
 
-func (*errListOrderRepo) ListActiveApproved() ([]model.Order, error) {
+func (*errListOrderRepo) ListUnfinished() ([]uint64, error) {
 	return nil, errors.New("db down")
 }
 
@@ -58,7 +56,7 @@ func TestEngine_StopOrderExecution(t *testing.T) {
 func TestEngine_WakeAll_BroadcastsAndResumes(t *testing.T) {
 	e := newTestEngine()
 	old := e.wakeCh
-	e.WakeAll() // ListActiveApproved returns nil → no resume; wakeCh replaced.
+	e.WakeAll() // ListUnfinished returns nil → no resume; wakeCh replaced.
 	select {
 	case <-old:
 		// closed as expected
@@ -72,6 +70,6 @@ func TestEngine_WakeAll_BroadcastsAndResumes(t *testing.T) {
 
 func TestEngine_Start_ListError(t *testing.T) {
 	e := newErrEngine()
-	e.Start(context.Background()) // error path: logged, returns
-	e.WakeAll()                   // error path: logged, returns
+	e.ResumeUnfinished() // error path: logged, returns
+	e.WakeAll()          // error path: logged, returns
 }

@@ -96,7 +96,7 @@ func TestInvestmentFundHandler_PayoutDividend(t *testing.T) {
 
 	// Unknown id → Internal.
 	_, err = h.PayoutDividend(ctx, &stockpb.PayoutDividendRequest{DividendPaymentId: 999999})
-	testutil.RequireGRPCCode(t, err, codes.Internal)
+	testutil.RequireGRPCCode(t, err, codes.NotFound)
 
 	// Nil service → Unimplemented.
 	bare := NewInvestmentFundHandler(nil, nil, nil)

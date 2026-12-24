@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -10,6 +11,9 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"gorm.io/driver/sqlite"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 
 	accountpb "github.com/exbanka/contract/accountpb"
 	exchangepb "github.com/exbanka/contract/exchangepb"
@@ -17,252 +21,28 @@ import (
 	"github.com/exbanka/stock-service/internal/repository"
 )
 
-// ---------------------------------------------------------------------------
-// Mock: TaxCollectionRepo
-// ---------------------------------------------------------------------------
+// The collections and the gains are kept in a real database: whether the gains are marked
+// when the money is taken is what these tests are about.
 
-type mockTaxCollectionRepo struct {
-	collections    []model.TaxCollection
-	nextID         uint64
-	usersWithGains []repository.TaxUserSummary
+type taxCollections struct {
+	*repository.TaxCollectionRepository
+	db *gorm.DB
 }
 
-func newMockTaxCollectionRepo() *mockTaxCollectionRepo {
-	return &mockTaxCollectionRepo{nextID: 1}
+// done returns the finished collections.
+func (c taxCollections) done() (rows []model.TaxCollection) {
+	c.db.Where("status = ?", model.TaxCollected).Order("id").Find(&rows)
+	return rows
 }
 
-func (m *mockTaxCollectionRepo) Create(collection *model.TaxCollection) error {
-	collection.ID = m.nextID
-	m.nextID++
-	m.collections = append(m.collections, *collection)
-	return nil
+type taxGains struct {
+	*repository.CapitalGainRepository
+	db *gorm.DB
 }
 
-func (m *mockTaxCollectionRepo) SumByOwnerYear(ownerType model.OwnerType, ownerID *uint64, year int) (decimal.Decimal, error) {
-	total := decimal.Zero
-	for _, c := range m.collections {
-		if c.OwnerType == ownerType && ownerIDEqual(c.OwnerID, ownerID) && c.Year == year {
-			total = total.Add(c.TaxAmountRSD)
-		}
-	}
-	return total, nil
-}
-
-func (m *mockTaxCollectionRepo) SumByOwnerMonth(ownerType model.OwnerType, ownerID *uint64, year, month int) (decimal.Decimal, error) {
-	total := decimal.Zero
-	for _, c := range m.collections {
-		if c.OwnerType == ownerType && ownerIDEqual(c.OwnerID, ownerID) && c.Year == year && c.Month == month {
-			total = total.Add(c.TaxAmountRSD)
-		}
-	}
-	return total, nil
-}
-
-func (m *mockTaxCollectionRepo) GetLastCollection(ownerType model.OwnerType, ownerID *uint64) (*model.TaxCollection, error) {
-	var last *model.TaxCollection
-	for i := range m.collections {
-		if m.collections[i].OwnerType == ownerType && ownerIDEqual(m.collections[i].OwnerID, ownerID) {
-			last = &m.collections[i]
-		}
-	}
-	return last, nil
-}
-
-func (m *mockTaxCollectionRepo) SumByOwnerAllTime(ownerType model.OwnerType, ownerID *uint64) (decimal.Decimal, error) {
-	total := decimal.Zero
-	for _, c := range m.collections {
-		if c.OwnerType == ownerType && ownerIDEqual(c.OwnerID, ownerID) {
-			total = total.Add(c.TaxAmountRSD)
-		}
-	}
-	return total, nil
-}
-
-func (m *mockTaxCollectionRepo) ListByOwner(ownerType model.OwnerType, ownerID *uint64, page, pageSize int) ([]model.TaxCollection, int64, error) {
-	out := []model.TaxCollection{}
-	for i := range m.collections {
-		if m.collections[i].OwnerType == ownerType && ownerIDEqual(m.collections[i].OwnerID, ownerID) {
-			out = append(out, m.collections[i])
-		}
-	}
-	return out, int64(len(out)), nil
-}
-
-func (m *mockTaxCollectionRepo) CountByKey(ownerType model.OwnerType, ownerID *uint64, year, month int, accountID uint64, currency string) (int64, error) {
-	var count int64
-	for _, c := range m.collections {
-		if c.OwnerType == ownerType && ownerIDEqual(c.OwnerID, ownerID) && c.Year == year && c.Month == month && c.AccountID == accountID && c.Currency == currency {
-			count++
-		}
-	}
-	return count, nil
-}
-
-func (m *mockTaxCollectionRepo) ListOwnersWithGains(year, month int, filter repository.TaxFilter) ([]repository.TaxUserSummary, int64, error) {
-	return m.usersWithGains, int64(len(m.usersWithGains)), nil
-}
-
-// ---------------------------------------------------------------------------
-// Mock: CapitalGainRepo (enhanced for tax tests)
-// ---------------------------------------------------------------------------
-
-type mockTaxCapitalGainRepo struct {
-	gains  []model.CapitalGain
-	nextID uint64
-}
-
-func newMockTaxCapitalGainRepo() *mockTaxCapitalGainRepo {
-	return &mockTaxCapitalGainRepo{nextID: 1}
-}
-
-func (m *mockTaxCapitalGainRepo) Create(gain *model.CapitalGain) error {
-	gain.ID = m.nextID
-	m.nextID++
-	m.gains = append(m.gains, *gain)
-	return nil
-}
-
-func (m *mockTaxCapitalGainRepo) ListByOwner(ownerType model.OwnerType, ownerID *uint64, page, pageSize int) ([]model.CapitalGain, int64, error) {
-	var result []model.CapitalGain
-	for _, g := range m.gains {
-		if g.OwnerType == ownerType && ownerIDEqual(g.OwnerID, ownerID) {
-			result = append(result, g)
-		}
-	}
-	total := int64(len(result))
-	start := (page - 1) * pageSize
-	if start >= len(result) {
-		return nil, total, nil
-	}
-	end := start + pageSize
-	if end > len(result) {
-		end = len(result)
-	}
-	return result[start:end], total, nil
-}
-
-func (m *mockTaxCapitalGainRepo) SumByOwnerMonth(ownerType model.OwnerType, ownerID *uint64, year, month int) ([]repository.AccountGainSummary, error) {
-	type key struct {
-		AccountID uint64
-		Currency  string
-	}
-	agg := make(map[key]decimal.Decimal)
-	for _, g := range m.gains {
-		if g.OwnerType == ownerType && ownerIDEqual(g.OwnerID, ownerID) && g.TaxYear == year && g.TaxMonth == month {
-			k := key{AccountID: g.AccountID, Currency: g.Currency}
-			agg[k] = agg[k].Add(g.TotalGain)
-		}
-	}
-	var result []repository.AccountGainSummary
-	for k, v := range agg {
-		result = append(result, repository.AccountGainSummary{
-			AccountID: k.AccountID,
-			Currency:  k.Currency,
-			TotalGain: v,
-		})
-	}
-	return result, nil
-}
-
-func (m *mockTaxCapitalGainRepo) SumUncollectedByOwnerMonth(ownerType model.OwnerType, ownerID *uint64, year, month int) ([]repository.AccountGainSummary, error) {
-	type key struct {
-		AccountID uint64
-		Currency  string
-	}
-	agg := make(map[key]decimal.Decimal)
-	for _, g := range m.gains {
-		if g.OwnerType == ownerType && ownerIDEqual(g.OwnerID, ownerID) && g.TaxYear == year && g.TaxMonth == month && g.TaxCollectionID == nil {
-			k := key{AccountID: g.AccountID, Currency: g.Currency}
-			agg[k] = agg[k].Add(g.TotalGain)
-		}
-	}
-	var result []repository.AccountGainSummary
-	for k, v := range agg {
-		result = append(result, repository.AccountGainSummary{
-			AccountID: k.AccountID,
-			Currency:  k.Currency,
-			TotalGain: v,
-		})
-	}
-	return result, nil
-}
-
-func (m *mockTaxCapitalGainRepo) MarkCollected(ownerType model.OwnerType, ownerID *uint64, year, month int, accountID uint64, currency string, taxCollectionID uint64) error {
-	for i := range m.gains {
-		g := &m.gains[i]
-		if g.OwnerType == ownerType && ownerIDEqual(g.OwnerID, ownerID) && g.TaxYear == year && g.TaxMonth == month && g.AccountID == accountID && g.Currency == currency && g.TaxCollectionID == nil {
-			id := taxCollectionID
-			g.TaxCollectionID = &id
-		}
-	}
-	return nil
-}
-
-func (m *mockTaxCapitalGainRepo) SumByOwnerYear(ownerType model.OwnerType, ownerID *uint64, year int) ([]repository.AccountGainSummary, error) {
-	type key struct {
-		AccountID uint64
-		Currency  string
-	}
-	agg := make(map[key]decimal.Decimal)
-	for _, g := range m.gains {
-		if g.OwnerType == ownerType && ownerIDEqual(g.OwnerID, ownerID) && g.TaxYear == year {
-			k := key{AccountID: g.AccountID, Currency: g.Currency}
-			agg[k] = agg[k].Add(g.TotalGain)
-		}
-	}
-	var result []repository.AccountGainSummary
-	for k, v := range agg {
-		result = append(result, repository.AccountGainSummary{
-			AccountID: k.AccountID,
-			Currency:  k.Currency,
-			TotalGain: v,
-		})
-	}
-	return result, nil
-}
-
-func (m *mockTaxCapitalGainRepo) SumByOwnerAllTime(ownerType model.OwnerType, ownerID *uint64) ([]repository.AccountGainSummary, error) {
-	type key struct {
-		AccountID uint64
-		Currency  string
-	}
-	agg := make(map[key]decimal.Decimal)
-	for _, g := range m.gains {
-		if g.OwnerType == ownerType && ownerIDEqual(g.OwnerID, ownerID) {
-			k := key{AccountID: g.AccountID, Currency: g.Currency}
-			agg[k] = agg[k].Add(g.TotalGain)
-		}
-	}
-	var result []repository.AccountGainSummary
-	for k, v := range agg {
-		result = append(result, repository.AccountGainSummary{
-			AccountID: k.AccountID,
-			Currency:  k.Currency,
-			TotalGain: v,
-		})
-	}
-	return result, nil
-}
-
-func (m *mockTaxCapitalGainRepo) CountByOwnerYear(ownerType model.OwnerType, ownerID *uint64, year int) (int64, error) {
-	var count int64
-	for _, g := range m.gains {
-		if g.OwnerType == ownerType && ownerIDEqual(g.OwnerID, ownerID) && g.TaxYear == year {
-			count++
-		}
-	}
-	return count, nil
-}
-
-func (m *mockTaxCapitalGainRepo) DeleteByIdempotencyKey(key string) error {
-	remaining := m.gains[:0]
-	for _, g := range m.gains {
-		if g.IdempotencyKey == nil || *g.IdempotencyKey != key {
-			remaining = append(remaining, g)
-		}
-	}
-	m.gains = remaining
-	return nil
+func (g taxGains) all() (rows []model.CapitalGain) {
+	g.db.Order("id").Find(&rows)
+	return rows
 }
 
 // ---------------------------------------------------------------------------
@@ -456,17 +236,24 @@ func (m *mockTaxAccountClient) ListAllChangelogs(context.Context, *accountpb.Lis
 // ---------------------------------------------------------------------------
 
 type taxMocks struct {
-	capitalGainRepo   *mockTaxCapitalGainRepo
-	taxCollectionRepo *mockTaxCollectionRepo
+	capitalGainRepo   taxGains
+	taxCollectionRepo taxCollections
 	holdingRepo       *mockHoldingRepo
 	accountClient     *mockTaxAccountClient
 	exchangeClient    *mockExchangeClient
 }
 
 func buildTaxService() (*TaxService, *taxMocks) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	if err == nil {
+		err = db.AutoMigrate(&model.TaxCollection{}, &model.CapitalGain{}, &model.Holding{})
+	}
+	if err != nil {
+		panic(err)
+	}
 	mocks := &taxMocks{
-		capitalGainRepo:   newMockTaxCapitalGainRepo(),
-		taxCollectionRepo: newMockTaxCollectionRepo(),
+		capitalGainRepo:   taxGains{repository.NewCapitalGainRepository(db), db},
+		taxCollectionRepo: taxCollections{repository.NewTaxCollectionRepository(db), db},
 		holdingRepo:       newMockHoldingRepo(),
 		accountClient:     newMockTaxAccountClient(),
 		exchangeClient:    newMockExchangeClient(),
@@ -572,24 +359,48 @@ func TestTaxService_GetUserTaxSummary_NegativeGain(t *testing.T) {
 // Tests: ListTaxRecords delegates to repo with year/month
 // ---------------------------------------------------------------------------
 
+// The supervisor sees the debt in RSD, whatever the currency of the gains, and a name also
+// for a client who has sold everything.
 func TestTaxService_ListTaxRecords(t *testing.T) {
 	svc, mocks := buildTaxService()
-
-	mocks.taxCollectionRepo.usersWithGains = []repository.TaxUserSummary{
-		{OwnerType: "client", OwnerID: ptrU64(1), TotalDebtRSD: decimal.NewFromInt(100)},
-		{OwnerType: "client", OwnerID: ptrU64(2), TotalDebtRSD: decimal.NewFromInt(200)},
+	svc = svc.WithNames(func(_ model.OwnerType, id *uint64) (string, string, error) {
+		return map[uint64]string{1: "Ana", 2: "Bojan", 3: "Ceca"}[*id], "Test", nil
+	})
+	mocks.exchangeClient.setRate("USD", "RSD", decimal.NewFromInt(100))
+	for _, g := range []struct {
+		owner    uint64
+		currency string
+		gain     int64
+	}{{1, "RSD", 1000}, {2, "USD", 20}, {2, "RSD", -5000}, {3, "RSD", -10}} {
+		if err := mocks.capitalGainRepo.Create(&model.CapitalGain{OwnerType: model.OwnerClient, OwnerID: ptrU64(g.owner), SecurityType: "stock", Ticker: "AAPL",
+			Quantity: 1, TotalGain: decimal.NewFromInt(g.gain), Currency: g.currency, AccountID: 1, TaxYear: 2026, TaxMonth: 4}); err != nil {
+			t.Fatal(err)
+		}
 	}
-
-	summaries, total, err := svc.ListTaxRecords(2026, 4, TaxFilter{Page: 1, PageSize: 10})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	list := func(filter TaxFilter) string {
+		t.Helper()
+		records, total, err := svc.ListTaxRecords(2026, 4, filter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := fmt.Sprintf("%d:", total)
+		for _, r := range records {
+			out += fmt.Sprintf(" %s %s", r.UserFirstName, r.TotalDebtRSD)
+		}
+		return out
 	}
-
-	if total != 2 {
-		t.Errorf("expected total 2, got %d", total)
-	}
-	if len(summaries) != 2 {
-		t.Errorf("expected 2 summaries, got %d", len(summaries))
+	for _, tc := range []struct {
+		filter TaxFilter
+		want   string
+	}{
+		{TaxFilter{Page: 1, PageSize: 10}, "3: Bojan 300 Ana 150 Ceca 0"},
+		{TaxFilter{Page: 2, PageSize: 2}, "3: Ceca 0"},
+		{TaxFilter{Page: 9, PageSize: 2}, "3:"},
+		{TaxFilter{Search: "BOJ"}, "1: Bojan 300"},
+	} {
+		if got := list(tc.filter); got != tc.want {
+			t.Errorf("%+v: %q, want %q", tc.filter, got, tc.want)
+		}
 	}
 }
 
@@ -714,11 +525,6 @@ func TestTaxService_CollectTax_PositiveGain(t *testing.T) {
 		TaxMonth:         month,
 	})
 
-	// ListUsersWithGains returns user 42 with debt
-	mocks.taxCollectionRepo.usersWithGains = []repository.TaxUserSummary{
-		{OwnerType: "client", OwnerID: ptrU64(42), TotalDebtRSD: decimal.NewFromInt(300)},
-	}
-
 	collectedCount, totalRSD, failedCount, err := svc.CollectTax(year, month)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -760,10 +566,10 @@ func TestTaxService_CollectTax_PositiveGain(t *testing.T) {
 	}
 
 	// Verify TaxCollection record created
-	if len(mocks.taxCollectionRepo.collections) != 1 {
-		t.Fatalf("expected 1 tax collection, got %d", len(mocks.taxCollectionRepo.collections))
+	if len(mocks.taxCollectionRepo.done()) != 1 {
+		t.Fatalf("expected 1 tax collection, got %d", len(mocks.taxCollectionRepo.done()))
 	}
-	tc := mocks.taxCollectionRepo.collections[0]
+	tc := mocks.taxCollectionRepo.done()[0]
 	if tc.OwnerID == nil || *tc.OwnerID != 42 {
 		t.Errorf("expected collection for owner 42, got owner_id=%v", tc.OwnerID)
 	}
@@ -773,13 +579,13 @@ func TestTaxService_CollectTax_PositiveGain(t *testing.T) {
 
 	// The capital-gain row must be stamped with the new collection ID so that
 	// a subsequent CollectTax call in the same month doesn't re-tax it.
-	if len(mocks.capitalGainRepo.gains) != 1 {
-		t.Fatalf("expected 1 capital_gain row in mock, got %d", len(mocks.capitalGainRepo.gains))
+	if len(mocks.capitalGainRepo.all()) != 1 {
+		t.Fatalf("expected 1 capital_gain row in mock, got %d", len(mocks.capitalGainRepo.all()))
 	}
-	if mocks.capitalGainRepo.gains[0].TaxCollectionID == nil {
+	if mocks.capitalGainRepo.all()[0].TaxCollectionID == nil {
 		t.Error("expected capital_gain.tax_collection_id to be set after collection")
-	} else if *mocks.capitalGainRepo.gains[0].TaxCollectionID != tc.ID {
-		t.Errorf("expected capital_gain.tax_collection_id=%d, got %d", tc.ID, *mocks.capitalGainRepo.gains[0].TaxCollectionID)
+	} else if *mocks.capitalGainRepo.all()[0].TaxCollectionID != tc.ID {
+		t.Errorf("expected capital_gain.tax_collection_id=%d, got %d", tc.ID, *mocks.capitalGainRepo.all()[0].TaxCollectionID)
 	}
 }
 
@@ -796,9 +602,6 @@ func TestTaxService_CollectTax_IncrementalNewProfit(t *testing.T) {
 	month := int(now.Month())
 
 	mocks.accountClient.addAccount(1, "USER-ACCT-001")
-	mocks.taxCollectionRepo.usersWithGains = []repository.TaxUserSummary{
-		{OwnerType: "client", OwnerID: ptrU64(42), TotalDebtRSD: decimal.NewFromInt(150)},
-	}
 
 	// First gain: 1000 RSD profit → 150 RSD tax.
 	_ = mocks.capitalGainRepo.Create(&model.CapitalGain{
@@ -841,8 +644,8 @@ func TestTaxService_CollectTax_IncrementalNewProfit(t *testing.T) {
 	}
 
 	// Two TaxCollection rows total (one per call).
-	if len(mocks.taxCollectionRepo.collections) != 2 {
-		t.Fatalf("expected 2 tax collections, got %d", len(mocks.taxCollectionRepo.collections))
+	if len(mocks.taxCollectionRepo.done()) != 2 {
+		t.Fatalf("expected 2 tax collections, got %d", len(mocks.taxCollectionRepo.done()))
 	}
 
 	// Idempotency keys for the second batch must differ from the first so
@@ -865,9 +668,6 @@ func TestTaxService_CollectTax_NoNewProfitIsNoOp(t *testing.T) {
 	month := int(now.Month())
 
 	mocks.accountClient.addAccount(1, "USER-ACCT-001")
-	mocks.taxCollectionRepo.usersWithGains = []repository.TaxUserSummary{
-		{OwnerType: "client", OwnerID: ptrU64(42), TotalDebtRSD: decimal.NewFromInt(150)},
-	}
 	_ = mocks.capitalGainRepo.Create(&model.CapitalGain{
 		OwnerType: model.OwnerClient, OwnerID: ptrU64(42), SecurityType: "stock", Ticker: "AAPL",
 		Quantity: 10, BuyPricePerUnit: decimal.NewFromInt(100), SellPricePerUnit: decimal.NewFromInt(200),
@@ -892,8 +692,8 @@ func TestTaxService_CollectTax_NoNewProfitIsNoOp(t *testing.T) {
 	if !totalRSD.IsZero() {
 		t.Errorf("expected totalRSD=0, got %s", totalRSD)
 	}
-	if len(mocks.taxCollectionRepo.collections) != 1 {
-		t.Errorf("expected exactly 1 tax_collection row after no-op second call, got %d", len(mocks.taxCollectionRepo.collections))
+	if len(mocks.taxCollectionRepo.done()) != 1 {
+		t.Errorf("expected exactly 1 tax_collection row after no-op second call, got %d", len(mocks.taxCollectionRepo.done()))
 	}
 }
 
@@ -912,9 +712,6 @@ func TestTaxService_CollectTax_CreditFailure_DoesNotLockInMissingCredit(t *testi
 	month := int(now.Month())
 
 	mocks.accountClient.addAccount(1, "USER-ACCT-001")
-	mocks.taxCollectionRepo.usersWithGains = []repository.TaxUserSummary{
-		{OwnerType: "client", OwnerID: ptrU64(42), TotalDebtRSD: decimal.NewFromInt(150)},
-	}
 	_ = mocks.capitalGainRepo.Create(&model.CapitalGain{
 		OwnerType: model.OwnerClient, OwnerID: ptrU64(42), SecurityType: "stock", Ticker: "AAPL",
 		Quantity: 10, BuyPricePerUnit: decimal.NewFromInt(100), SellPricePerUnit: decimal.NewFromInt(200),
@@ -950,23 +747,20 @@ func TestTaxService_CollectTax_CreditFailure_DoesNotLockInMissingCredit(t *testi
 		t.Errorf("second call should be state credit attempt, got %s", mocks.accountClient.updateBalCalls[1].AccountNumber)
 	}
 
-	// Critical invariants: NO TaxCollection row, NO MarkCollected stamping.
-	if len(mocks.taxCollectionRepo.collections) != 0 {
-		t.Errorf("expected 0 tax_collection rows when credit failed, got %d", len(mocks.taxCollectionRepo.collections))
+	// Critical invariants: nothing counts as paid, and the collection stays open.
+	if len(mocks.taxCollectionRepo.done()) != 0 {
+		t.Errorf("expected 0 tax_collection rows when credit failed, got %d", len(mocks.taxCollectionRepo.done()))
 	}
-	if len(mocks.capitalGainRepo.gains) != 1 {
-		t.Fatalf("expected 1 capital_gain row, got %d", len(mocks.capitalGainRepo.gains))
+	if len(mocks.capitalGainRepo.all()) != 1 {
+		t.Fatalf("expected 1 capital_gain row, got %d", len(mocks.capitalGainRepo.all()))
 	}
-	if mocks.capitalGainRepo.gains[0].TaxCollectionID != nil {
-		t.Errorf("capital_gain.tax_collection_id should remain NULL when credit failed, got %v", *mocks.capitalGainRepo.gains[0].TaxCollectionID)
+	if pending, _ := mocks.taxCollectionRepo.ListPending(); len(pending) != 1 {
+		t.Errorf("the collection must wait for its money, got %+v", pending)
 	}
 
 	// Now simulate the credit recovery: state account is healthy on retry.
 	// Account-service dedups the debit (same idempotency key) and finally
-	// applies the credit. The retry must reuse the SAME attempt number → same
-	// idempotency keys → no double-debit. We assert this by checking the
-	// TaxCollection row that lands has the same Year/Month/Account/Currency
-	// tuple and the second debit/credit pair go through cleanly.
+	// applies the credit.
 	mocks.accountClient.failOnAccountNumber = ""
 	mocks.accountClient.updateBalCalls = nil
 
@@ -983,13 +777,9 @@ func TestTaxService_CollectTax_CreditFailure_DoesNotLockInMissingCredit(t *testi
 	if !totalRSD2.Equal(decimal.NewFromInt(150)) {
 		t.Errorf("retry totalRSD: got %s, want 150", totalRSD2)
 	}
-	if len(mocks.taxCollectionRepo.collections) != 1 {
-		t.Errorf("expected 1 tax_collection row after retry, got %d", len(mocks.taxCollectionRepo.collections))
+	if len(mocks.taxCollectionRepo.done()) != 1 {
+		t.Errorf("expected 1 tax_collection row after retry, got %d", len(mocks.taxCollectionRepo.done()))
 	}
-	// Retry must use attempt=1 (because the failed run never persisted a
-	// collection row, so CountByKey is still 0). The idempotency keys must
-	// therefore end with "-a1", which is what account-service would have
-	// dedup'd against.
 	if len(mocks.accountClient.updateBalCalls) != 2 {
 		t.Fatalf("retry: expected 2 UpdateBalance calls, got %d", len(mocks.accountClient.updateBalCalls))
 	}

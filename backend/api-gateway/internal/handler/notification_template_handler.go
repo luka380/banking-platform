@@ -28,7 +28,7 @@ func templateInfoToJSON(t *notificationpb.TemplateInfo) gin.H {
 
 // ListNotificationTemplates godoc
 // @Summary      List notification templates (discovery)
-// @Description  Lists every notification template type with its supported {{variables}}, default text, and current (possibly customized) text. The discovery endpoint for the template editor.
+// @Description  Lists every notification template type with its supported variables, default text, and current (possibly customized) text. The discovery endpoint for the template editor.
 // @Tags         notification-templates
 // @Produce      json
 // @Security     BearerAuth
@@ -90,7 +90,7 @@ type setNotificationTemplateRequest struct {
 
 // SetNotificationTemplate godoc
 // @Summary      Customize a notification template
-// @Description  Sets the subject/body override for a template type. Placeholders must use {{variable_name}} and reference only that type's known variables.
+// @Description  Sets the subject/body override for a template type. Placeholders are variable names in double braces and must reference only that type's known variables.
 // @Tags         notification-templates
 // @Accept       json
 // @Produce      json

@@ -10,7 +10,6 @@ import (
 	"gorm.io/gorm/logger"
 
 	"github.com/exbanka/stock-service/internal/model"
-	"github.com/exbanka/stock-service/internal/repository"
 )
 
 // TestTaxService_CollectTax_WithDB_TransactionWrapper exercises the
@@ -39,9 +38,6 @@ func TestTaxService_CollectTax_WithDB_TransactionWrapper(t *testing.T) {
 		TotalGain: decimal.NewFromInt(2000), Currency: "RSD", AccountID: 1,
 		TaxYear: year, TaxMonth: month,
 	})
-	mocks.taxCollectionRepo.usersWithGains = []repository.TaxUserSummary{
-		{OwnerType: "client", OwnerID: ptrU64(42), TotalDebtRSD: decimal.NewFromInt(300)},
-	}
 
 	collected, totalRSD, failed, err := svc.CollectTax(year, month)
 	if err != nil {

@@ -14,7 +14,22 @@ namespaced containers/volumes/networks) that:
 Run from backend/:  python3 scripts/gen-bank-stacks.py
 """
 import copy
+import re
+
 import yaml
+
+
+class Dumper(yaml.SafeDumper):
+    """Quotes strings of digits. PyYAML writes 0000000000000099 without quotes, and
+    Docker Compose reads that as the number 99."""
+
+
+def quote_digits(dumper, value):
+    style = "'" if re.fullmatch(r"[0-9]+", value) else None
+    return dumper.represent_scalar("tag:yaml.org,2002:str", value, style=style)
+
+
+Dumper.add_representer(str, quote_digits)
 
 ROOT = "docker-compose.yml"
 
@@ -99,7 +114,7 @@ def main():
         )
         with open(path, "w") as f:
             f.write(header)
-            yaml.safe_dump(doc, f, sort_keys=False, default_flow_style=False, width=4096)
+            yaml.dump(doc, f, Dumper=Dumper, sort_keys=False, default_flow_style=False, width=4096)
         print(f"wrote {path}")
 
 

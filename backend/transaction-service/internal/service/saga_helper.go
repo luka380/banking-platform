@@ -7,8 +7,6 @@ import (
 	"time"
 
 	"github.com/shopspring/decimal"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 
 	accountpb "github.com/exbanka/contract/accountpb"
 	shared "github.com/exbanka/contract/shared"
@@ -27,18 +25,6 @@ type sagaStep struct {
 	accountNumber string
 	amount        decimal.Decimal // signed: negative = debit, positive = credit
 	execute       func(ctx context.Context) error
-}
-
-// sagaUncertain reports whether account-service may have done the work although it
-// answered with this error. Only an error that names a rule or a wrong request is a
-// clear no.
-func sagaUncertain(err error) bool {
-	switch status.Code(err) {
-	case codes.InvalidArgument, codes.NotFound, codes.AlreadyExists, codes.PermissionDenied,
-		codes.Unauthenticated, codes.FailedPrecondition, codes.ResourceExhausted, codes.OutOfRange, codes.Unimplemented:
-		return false
-	}
-	return true
 }
 
 // compensationKey is the idempotency key for undoing a step. The saga and the recovery
@@ -88,7 +74,7 @@ func executeWithSaga(
 	state.Set("transaction_id", transactionID)
 	state.Set("transaction_type", txType)
 
-	sg := sharedsaga.NewSagaWithID(sagaID, recorder).WithInterrupt(sagaUncertain)
+	sg := sharedsaga.NewSagaWithID(sagaID, recorder).WithInterrupt(sharedsaga.Uncertain)
 
 	for _, step := range steps {
 		step := step

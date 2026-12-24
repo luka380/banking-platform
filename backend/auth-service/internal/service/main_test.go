@@ -5,6 +5,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/exbanka/auth-service/internal/model"
+	"github.com/exbanka/contract/identity"
 	sqlite3 "github.com/glebarez/go-sqlite"
 )
 
@@ -18,4 +20,12 @@ func TestMain(m *testing.M) {
 		},
 	)
 	os.Exit(m.Run())
+}
+
+func aClient(id int64) identity.Caller {
+	return identity.Caller{PrincipalType: model.PrincipalTypeClient, PrincipalID: id}
+}
+
+func anEmployee(id int64) identity.Caller {
+	return identity.Caller{PrincipalType: model.PrincipalTypeEmployee, PrincipalID: id}
 }

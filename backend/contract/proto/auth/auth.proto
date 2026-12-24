@@ -71,6 +71,7 @@ message ValidateTokenResponse {
   string last_name = 11;
   bool account_active = 12;
   bool biometrics_enabled = 13; // only set when device_type == "mobile"
+  string session_id = 14;       // id of the active session, empty for old tokens
 }
 
 message GetSigningKeysRequest {}
@@ -209,8 +210,9 @@ message RefreshMobileTokenResponse {
   string refresh_token = 2;
 }
 
+// The user is the caller of the RPC (contract/identity).
 message DeactivateDeviceRequest {
-  int64 user_id = 1;
+  reserved 1;
   string device_id = 2;
 }
 
@@ -218,8 +220,9 @@ message DeactivateDeviceResponse {
   bool success = 1;
 }
 
+// The user is the caller of the RPC (contract/identity).
 message TransferDeviceRequest {
-  int64 user_id = 1;
+  reserved 1;
   string email = 2;
 }
 
@@ -241,8 +244,9 @@ message ValidateDeviceSignatureResponse {
   bool valid = 1;
 }
 
+// The user is the caller of the RPC (contract/identity).
 message GetDeviceInfoRequest {
-  int64 user_id = 1;
+  reserved 1;
 }
 
 message GetDeviceInfoResponse {
@@ -255,8 +259,9 @@ message GetDeviceInfoResponse {
 
 // --- Session management messages ---
 
+// The user is the caller of the RPC (contract/identity).
 message ListSessionsRequest {
-  int64 user_id = 1;
+  reserved 1;
 }
 
 message SessionInfo {
@@ -269,24 +274,26 @@ message SessionInfo {
   string system_type = 7;
   string last_active_at = 8;  // RFC3339
   string created_at = 9;      // RFC3339
-  bool is_current = 10;
+  reserved 10;
 }
 
 message ListSessionsResponse {
   repeated SessionInfo sessions = 1;
 }
 
+// The user is the caller of the RPC (contract/identity).
 message RevokeSessionRequest {
   int64 session_id = 1;
-  int64 caller_user_id = 2;  // The user requesting revocation (for ownership check)
+  reserved 2;
 }
 
 message RevokeSessionResponse {
   bool success = 1;
 }
 
+// The user is the caller of the RPC (contract/identity).
 message RevokeAllSessionsRequest {
-  int64 user_id = 1;
+  reserved 1;
   string current_refresh_token = 2;  // Keep this session alive
 }
 
@@ -316,8 +323,9 @@ message LoginHistoryResponse {
 
 // --- Biometrics messages ---
 
+// The user is the caller of the RPC (contract/identity).
 message SetBiometricsRequest {
-  int64 user_id = 1;
+  reserved 1;
   string device_id = 2;
   bool enabled = 3;
 }
@@ -326,8 +334,9 @@ message SetBiometricsResponse {
   bool success = 1;
 }
 
+// The user is the caller of the RPC (contract/identity).
 message GetBiometricsRequest {
-  int64 user_id = 1;
+  reserved 1;
   string device_id = 2;
 }
 

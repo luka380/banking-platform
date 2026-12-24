@@ -9,6 +9,7 @@ import (
 	"github.com/exbanka/auth-service/internal/cache"
 	"github.com/exbanka/auth-service/internal/model"
 	"github.com/exbanka/auth-service/internal/repository"
+	"github.com/exbanka/contract/identity"
 	kafkamsg "github.com/exbanka/contract/kafka"
 )
 
@@ -78,40 +79,40 @@ func (s *SessionService) Logout(ctx context.Context, refreshTokenStr string) err
 }
 
 // RevokeAllSessions revokes all sessions and refresh tokens for a principal (by account).
-func (s *SessionService) RevokeAllSessions(ctx context.Context, principalType string, accountID int64, userID int64, reason string) error {
+func (s *SessionService) RevokeAllSessions(ctx context.Context, user identity.Caller, accountID int64, reason string) error {
 	// Revoke all refresh tokens
 	if err := s.tokenRepo.RevokeAllForAccount(accountID); err != nil {
 		return err
 	}
 	// Revoke all sessions
-	if err := s.sessionRepo.RevokeAllForUser(userID); err != nil {
+	if err := s.sessionRepo.RevokeAllForUser(user); err != nil {
 		return err
 	}
 	// Hard-revoke every access token for the principal via the per-principal epoch
 	// (there is no single session to target here).
-	hardRevokeUser(ctx, s.cache, s.jwtService.AccessExpiry(), principalType, userID)
+	hardRevokeUser(ctx, s.cache, s.jwtService.AccessExpiry(), user.PrincipalType, user.PrincipalID)
 	// Publish event
 	_ = s.producer.Publish(ctx, kafkamsg.TopicAuthSessionRevoked, kafkamsg.AuthSessionRevokedMessage{
 		SessionID: 0, // 0 indicates all sessions
-		UserID:    userID,
+		UserID:    user.PrincipalID,
 		Reason:    reason,
 	})
 	return nil
 }
 
-func (s *SessionService) ListSessions(ctx context.Context, userID int64) ([]model.ActiveSession, error) {
-	return s.sessionRepo.ListByUser(userID)
+func (s *SessionService) ListSessions(ctx context.Context, user identity.Caller) ([]model.ActiveSession, error) {
+	return s.sessionRepo.ListByUser(user)
 }
 
 // RevokeSession revokes a specific session and all its linked refresh tokens.
-func (s *SessionService) RevokeSession(ctx context.Context, sessionID int64, callerUserID int64) error {
+func (s *SessionService) RevokeSession(ctx context.Context, sessionID int64, caller identity.Caller) error {
 	session, err := s.sessionRepo.GetByID(sessionID)
 	if err != nil {
 		return fmt.Errorf("RevokeSession: lookup session %d: %v: %w", sessionID, err, ErrSessionNotFound)
 	}
 	// Ensure the caller owns this session
-	if session.UserID != callerUserID {
-		return fmt.Errorf("RevokeSession: caller %d does not own session %d (owner=%d): %w", callerUserID, sessionID, session.UserID, ErrSessionForbidden)
+	if !caller.Is(session.SystemType, session.UserID) {
+		return fmt.Errorf("RevokeSession: %s %d does not own session %d: %w", caller.PrincipalType, caller.PrincipalID, sessionID, ErrSessionForbidden)
 	}
 	if session.RevokedAt != nil {
 		return fmt.Errorf("RevokeSession: session %d already revoked at %s: %w", sessionID, session.RevokedAt.Format(time.RFC3339), ErrSessionAlreadyRevoked)
@@ -137,7 +138,7 @@ func (s *SessionService) RevokeSession(ctx context.Context, sessionID int64, cal
 }
 
 // RevokeAllSessionsExceptCurrent revokes all sessions except the one tied to the given refresh token.
-func (s *SessionService) RevokeAllSessionsExceptCurrent(ctx context.Context, userID int64, currentRefreshToken string) error {
+func (s *SessionService) RevokeAllSessionsExceptCurrent(ctx context.Context, user identity.Caller, currentRefreshToken string) error {
 	rt, err := s.tokenRepo.GetRefreshToken(currentRefreshToken)
 	if err != nil {
 		return fmt.Errorf("RevokeAllSessionsExceptCurrent: current token lookup: %v: %w", err, ErrSessionNotFound)
@@ -149,15 +150,15 @@ func (s *SessionService) RevokeAllSessionsExceptCurrent(ctx context.Context, use
 	}
 
 	// Get all sessions for user to publish events
-	sessions, _ := s.sessionRepo.ListByUser(userID)
+	sessions, _ := s.sessionRepo.ListByUser(user)
 
 	// Revoke all sessions except current
 	if keepSessionID > 0 {
-		if err := s.sessionRepo.RevokeAllExcept(userID, keepSessionID); err != nil {
+		if err := s.sessionRepo.RevokeAllExcept(user, keepSessionID); err != nil {
 			return err
 		}
 	} else {
-		if err := s.sessionRepo.RevokeAllForUser(userID); err != nil {
+		if err := s.sessionRepo.RevokeAllForUser(user); err != nil {
 			return err
 		}
 	}
@@ -171,7 +172,7 @@ func (s *SessionService) RevokeAllSessionsExceptCurrent(ctx context.Context, use
 		blacklistSession(ctx, s.cache, s.jwtService.AccessExpiry(), sess.ID) // hard-revoke each session's access tokens
 		_ = s.producer.Publish(ctx, kafkamsg.TopicAuthSessionRevoked, kafkamsg.AuthSessionRevokedMessage{
 			SessionID: sess.ID,
-			UserID:    userID,
+			UserID:    user.PrincipalID,
 			Reason:    "force_revoke",
 		})
 	}

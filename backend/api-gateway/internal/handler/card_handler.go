@@ -8,6 +8,7 @@ import (
 
 	"github.com/exbanka/api-gateway/internal/middleware"
 	accountpb "github.com/exbanka/contract/accountpb"
+	"github.com/exbanka/contract/accounts"
 	cardpb "github.com/exbanka/contract/cardpb"
 )
 
@@ -56,6 +57,20 @@ type createCardRequest struct {
 	CardBrand     string `json:"card_brand"`
 }
 
+// usableAccount returns the account that a card is wanted for. When it does not exist or is
+// deactivated or expired, it answers the request and returns nil.
+func (h *CardHandler) usableAccount(c *gin.Context, number string) *accountpb.AccountResponse {
+	account, err := h.accountClient.GetAccountByNumber(c.Request.Context(), &accountpb.GetAccountByNumberRequest{AccountNumber: number})
+	if err == nil {
+		err = accounts.CheckUsable(account)
+	}
+	if err != nil {
+		handleGRPCError(c, err)
+		return nil
+	}
+	return account
+}
+
 // @Summary      Issue a card
 // @Description  Issues a new physical card for a client or authorized person. Requires cards.create permission.
 // @Tags         cards
@@ -67,7 +82,7 @@ type createCardRequest struct {
 // @Failure      400   {object}  map[string]string
 // @Failure      401   {object}  map[string]string
 // @Failure      500   {object}  map[string]string
-// @Router       /api/v2/cards [post]
+// @Router       /api/v3/cards [post]
 func (h *CardHandler) CreateCard(c *gin.Context) {
 	var req createCardRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -88,7 +103,16 @@ func (h *CardHandler) CreateCard(c *gin.Context) {
 			return
 		}
 	}
+	account := h.usableAccount(c, req.AccountNumber)
+	if account == nil {
+		return
+	}
+	if ownerType == "client" && account.GetOwnerId() != req.OwnerID {
+		apiError(c, 409, ErrBusinessRule, "the account does not belong to this client")
+		return
+	}
 	resp, err := h.cardClient.CreateCard(c.Request.Context(), &cardpb.CreateCardRequest{
+		AccountId:     account.GetId(),
 		AccountNumber: req.AccountNumber,
 		OwnerId:       req.OwnerID,
 		OwnerType:     ownerType,
@@ -109,7 +133,7 @@ func (h *CardHandler) CreateCard(c *gin.Context) {
 // @Success      200  {object}  map[string]interface{}
 // @Failure      401  {object}  map[string]string
 // @Failure      404  {object}  map[string]string
-// @Router       /api/v2/cards/{id} [get]
+// @Router       /api/v3/cards/{id} [get]
 func (h *CardHandler) GetCard(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -125,15 +149,6 @@ func (h *CardHandler) GetCard(c *gin.Context) {
 	c.JSON(http.StatusOK, cardToJSON(resp))
 }
 
-// @Summary      List cards by account
-// @Tags         cards
-// @Produce      json
-// @Param        account_number  path  string  true  "Account number"
-// @Security     BearerAuth
-// @Success      200  {object}  map[string]interface{}
-// @Failure      401  {object}  map[string]string
-// @Failure      500  {object}  map[string]string
-// @Router       /api/v2/cards/account/{account_number} [get]
 func (h *CardHandler) ListCardsByAccount(c *gin.Context) {
 	accountNumber := c.Param("account_number")
 	resp, err := h.cardClient.ListCardsByAccount(c.Request.Context(), &cardpb.ListCardsByAccountRequest{
@@ -151,16 +166,6 @@ func (h *CardHandler) ListCardsByAccount(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"cards": cards})
 }
 
-// @Summary      List cards by client
-// @Tags         cards
-// @Produce      json
-// @Param        client_id  path  int  true  "Client ID"
-// @Security     BearerAuth
-// @Success      200  {object}  map[string]interface{}
-// @Failure      400  {object}  map[string]string
-// @Failure      401  {object}  map[string]string
-// @Failure      500  {object}  map[string]string
-// @Router       /api/v2/cards/client/{client_id} [get]
 func (h *CardHandler) ListCardsByClient(c *gin.Context) {
 	clientID, err := strconv.ParseUint(c.Param("client_id"), 10, 64)
 	if err != nil {
@@ -196,7 +201,7 @@ func (h *CardHandler) ListCardsByClient(c *gin.Context) {
 // @Failure      403  {object}  map[string]string
 // @Failure      404  {object}  map[string]string
 // @Failure      500  {object}  map[string]string
-// @Router       /api/v2/cards/{id}/block [put]
+// @Router       /api/v3/cards/{id}/block [post]
 func (h *CardHandler) BlockCard(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -221,7 +226,7 @@ func (h *CardHandler) BlockCard(c *gin.Context) {
 // @Success      200  {object}  map[string]interface{}
 // @Failure      401  {object}  map[string]string
 // @Failure      500  {object}  map[string]string
-// @Router       /api/v2/cards/{id}/unblock [put]
+// @Router       /api/v3/cards/{id}/unblock [post]
 func (h *CardHandler) UnblockCard(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -246,7 +251,7 @@ func (h *CardHandler) UnblockCard(c *gin.Context) {
 // @Success      200  {object}  map[string]interface{}
 // @Failure      401  {object}  map[string]string
 // @Failure      500  {object}  map[string]string
-// @Router       /api/v2/cards/{id}/deactivate [put]
+// @Router       /api/v3/cards/{id}/deactivate [post]
 func (h *CardHandler) DeactivateCard(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -331,7 +336,7 @@ func (h *CardHandler) CreateAuthorizedPerson(c *gin.Context) {
 // @Failure      401  {object}  map[string]string       "unauthorized"
 // @Failure      404  {object}  map[string]string       "account does not belong to caller"
 // @Failure      500  {object}  map[string]string       "error"
-// @Router       /api/v2/me/cards/virtual [post]
+// @Router       /api/v3/me/cards/virtual [post]
 func (h *CardHandler) CreateVirtualCard(c *gin.Context) {
 	var body createVirtualCardBody
 	if err := c.ShouldBindJSON(&body); err != nil {
@@ -358,9 +363,8 @@ func (h *CardHandler) CreateVirtualCard(c *gin.Context) {
 	}
 
 	// Verify the account_number belongs to the caller. Body-supplied owner_id is ignored.
-	acctResp, acctErr := h.accountClient.GetAccountByNumber(c.Request.Context(), &accountpb.GetAccountByNumberRequest{AccountNumber: body.AccountNumber})
-	if acctErr != nil {
-		handleGRPCError(c, acctErr)
+	acctResp := h.usableAccount(c, body.AccountNumber)
+	if acctResp == nil {
 		return
 	}
 	if ownErr := enforceOwnership(c, acctResp.OwnerId); ownErr != nil {
@@ -397,7 +401,7 @@ func (h *CardHandler) CreateVirtualCard(c *gin.Context) {
 // @Failure      400  {object}  map[string]string       "invalid input"
 // @Failure      401  {object}  map[string]string       "unauthorized"
 // @Failure      500  {object}  map[string]string       "error"
-// @Router       /api/v2/cards/{id}/pin [post]
+// @Router       /api/v3/me/cards/{id}/pin [post]
 func (h *CardHandler) SetCardPin(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -437,7 +441,7 @@ func (h *CardHandler) SetCardPin(c *gin.Context) {
 // @Failure      400  {object}  map[string]string       "invalid input"
 // @Failure      401  {object}  map[string]string       "unauthorized"
 // @Failure      500  {object}  map[string]string       "error"
-// @Router       /api/v2/cards/{id}/verify-pin [post]
+// @Router       /api/v3/me/cards/{id}/verify-pin [post]
 func (h *CardHandler) VerifyCardPin(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -478,7 +482,7 @@ func (h *CardHandler) VerifyCardPin(c *gin.Context) {
 // @Failure      401  {object}  map[string]string       "unauthorized"
 // @Failure      404  {object}  map[string]string       "card not found"
 // @Failure      500  {object}  map[string]string       "error"
-// @Router       /api/v2/cards/{id}/temporary-block [post]
+// @Router       /api/v3/me/cards/{id}/temporary-block [post]
 func (h *CardHandler) TemporaryBlockCard(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -531,7 +535,7 @@ type rejectCardRequestBody struct {
 // @Failure      400  {object}  map[string]string       "invalid input"
 // @Failure      401  {object}  map[string]string       "unauthorized"
 // @Failure      500  {object}  map[string]string       "error"
-// @Router       /api/v2/cards/requests [post]
+// @Router       /api/v3/me/cards/requests [post]
 func (h *CardHandler) CreateCardRequest(c *gin.Context) {
 	var body createCardRequestBody
 	if err := c.ShouldBindJSON(&body); err != nil {
@@ -552,9 +556,8 @@ func (h *CardHandler) CreateCardRequest(c *gin.Context) {
 		return
 	}
 
-	acct, err := h.accountClient.GetAccountByNumber(c.Request.Context(), &accountpb.GetAccountByNumberRequest{AccountNumber: body.AccountNumber})
-	if err != nil {
-		handleGRPCError(c, err)
+	acct := h.usableAccount(c, body.AccountNumber)
+	if acct == nil {
 		return
 	}
 	if err := enforceOwnership(c, acct.GetOwnerId()); err != nil {
@@ -634,7 +637,7 @@ func (h *CardHandler) ListMyCardRequests(c *gin.Context) {
 // @Failure      401  {object}  map[string]string       "unauthorized"
 // @Failure      403  {object}  map[string]string       "forbidden"
 // @Failure      500  {object}  map[string]string       "error"
-// @Router       /api/v2/cards/requests [get]
+// @Router       /api/v3/cards/requests [get]
 func (h *CardHandler) ListCardRequests(c *gin.Context) {
 	statusFilter := c.Query("status")
 	if statusFilter != "" {
@@ -684,7 +687,7 @@ func (h *CardHandler) ListCardRequests(c *gin.Context) {
 // @Failure      401  {object}  map[string]string       "unauthorized"
 // @Failure      404  {object}  map[string]string       "not found"
 // @Failure      500  {object}  map[string]string       "error"
-// @Router       /api/v2/cards/requests/{id} [get]
+// @Router       /api/v3/cards/requests/{id} [get]
 func (h *CardHandler) GetCardRequest(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -738,7 +741,7 @@ func (h *CardHandler) GetMyCardRequest(c *gin.Context) {
 // @Failure      404  {object}  map[string]string       "not found"
 // @Failure      422  {object}  map[string]string       "already processed"
 // @Failure      500  {object}  map[string]string       "error"
-// @Router       /api/v2/cards/requests/{id}/approve [post]
+// @Router       /api/v3/cards/requests/{id}/approve [post]
 func (h *CardHandler) ApproveCardRequest(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -750,6 +753,16 @@ func (h *CardHandler) ApproveCardRequest(c *gin.Context) {
 	employeeID, ok := uid.(int64)
 	if !ok || employeeID <= 0 {
 		apiError(c, 401, ErrUnauthorized, "invalid employee identity")
+		return
+	}
+
+	// The account may have been deactivated since the request.
+	request, err := h.cardRequestClient.GetCardRequest(c.Request.Context(), &cardpb.GetCardRequestRequest{Id: id})
+	if err != nil {
+		handleGRPCError(c, err)
+		return
+	}
+	if h.usableAccount(c, request.GetAccountNumber()) == nil {
 		return
 	}
 
@@ -783,7 +796,7 @@ func (h *CardHandler) ApproveCardRequest(c *gin.Context) {
 // @Failure      404  {object}  map[string]string       "not found"
 // @Failure      422  {object}  map[string]string       "already processed"
 // @Failure      500  {object}  map[string]string       "error"
-// @Router       /api/v2/cards/requests/{id}/reject [post]
+// @Router       /api/v3/cards/requests/{id}/reject [post]
 func (h *CardHandler) RejectCardRequest(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -817,6 +830,13 @@ func (h *CardHandler) RejectCardRequest(c *gin.Context) {
 }
 
 // ListMyCards serves GET /api/me/cards.
+//
+// @Summary      List my cards
+// @Tags         cards
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/me/cards [get]
 func (h *CardHandler) ListMyCards(c *gin.Context) {
 	userID, _ := c.Get("principal_id")
 	uid, ok := userID.(int64)
@@ -839,6 +859,14 @@ func (h *CardHandler) ListMyCards(c *gin.Context) {
 // GetMyCard serves GET /api/me/cards/:id. OWN-1: card-service enforces ownership
 // (it returns 404 for a foreign card because the gateway forwards the caller
 // identity). The gateway just surfaces it; permissions stay gateway-side.
+//
+// @Summary      Get my card
+// @Tags         cards
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/me/cards/{id} [get]
 func (h *CardHandler) GetMyCard(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {

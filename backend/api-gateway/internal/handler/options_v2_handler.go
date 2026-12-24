@@ -59,7 +59,7 @@ type createOptionOrderRequest struct {
 // @Success      201  {object}  map[string]interface{}
 // @Failure      400  {object}  map[string]interface{}
 // @Failure      409  {object}  map[string]interface{}
-// @Router       /api/v2/options/{option_id}/orders [post]
+// @Router       /api/v3/options/{option_id}/orders [post]
 func (h *OptionsV2Handler) CreateOrder(c *gin.Context) {
 	optionID, err := strconv.ParseUint(c.Param("option_id"), 10, 64)
 	if err != nil || optionID == 0 {
@@ -163,7 +163,7 @@ type exerciseOptionRequest struct {
 // @Success      200  {object}  map[string]interface{}
 // @Failure      400  {object}  map[string]interface{}
 // @Failure      404  {object}  map[string]interface{}
-// @Router       /api/v2/options/{option_id}/exercise [post]
+// @Router       /api/v3/options/{option_id}/exercise [post]
 func (h *OptionsV2Handler) Exercise(c *gin.Context) {
 	optionID, err := strconv.ParseUint(c.Param("option_id"), 10, 64)
 	if err != nil || optionID == 0 {

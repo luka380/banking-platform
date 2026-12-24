@@ -66,3 +66,20 @@ func TestAbsentIdentity_IsService(t *testing.T) {
 		t.Fatalf("service caller should inject no metadata, got %v", md)
 	}
 }
+
+// Under /me an employee stands for the bank and must not get the things of the client
+// with the same number.
+func TestOwnOnly_EmployeeStandsForTheBank(t *testing.T) {
+	ctx := Inject(context.Background(), Caller{PrincipalType: PrincipalEmployee, PrincipalID: 2})
+	if !FromIncoming(roundTrip(ctx)).OwnsResource(2) {
+		t.Error("the routes for employees must reach the things of clients")
+	}
+	c := FromIncoming(roundTrip(Inject(ctx, Caller{PrincipalType: PrincipalEmployee, PrincipalID: 2, OwnOnly: true})))
+	if c.OwnsResource(2) || !c.OwnsResource(BankOwnerID) || c.OwnerID() != BankOwnerID {
+		t.Errorf("employee 2 under /me: %+v", c)
+	}
+	client := Caller{PrincipalType: PrincipalClient, PrincipalID: 2, OwnOnly: true}
+	if !client.OwnsResource(2) || client.OwnsResource(3) || client.OwnsResource(BankOwnerID) || client.OwnerID() != 2 {
+		t.Errorf("client 2 under /me: %+v", client)
+	}
+}

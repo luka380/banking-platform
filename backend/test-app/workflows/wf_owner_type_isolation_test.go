@@ -32,14 +32,6 @@ import (
 // collision is the COMMON case. The fix keys the WHERE clause on
 // (owner_type, owner_id) so colliding ids are still isolated.
 func TestWF_OrderAccessIsolatedByOwnerType(t *testing.T) {
-	// Surfaces a Phase-3 stock-service gap: order_handler.resolveOrderOwner
-	// rejects (ActingEmployeeID != 0 && OnBehalfOfClientID == 0), but the
-	// new ResolveIdentity middleware on /me/orders sends exactly that pair
-	// for an employee acting as bank. The test scaffold is correct; the
-	// underlying handler must be updated to accept "employee acting for
-	// bank" as a valid resolved-owner case before this can be un-skipped.
-	t.Skip("blocked on stock-service order_handler.resolveOrderOwner: must accept (acting_employee_id set, on_behalf_of_client_id=0) when resolved owner is bank — separate fix")
-
 	adminC := loginAsAdmin(t)
 
 	// Employee (EmployeeAgent) places a /me/order — resolves to owner=bank.

@@ -30,7 +30,9 @@ type FundContribution struct {
 	NativeCurrency          string           `gorm:"size:8;not null" json:"native_currency"`
 	AmountRSD               decimal.Decimal  `gorm:"type:numeric(20,4);not null" json:"amount_rsd"`
 	FxRate                  *decimal.Decimal `gorm:"type:numeric(20,10)" json:"fx_rate,omitempty"`
-	FeeRSD                  decimal.Decimal  `gorm:"type:numeric(20,4);not null;default:0" json:"fee_rsd"`
+	FeeRSD                  decimal.Decimal  `gorm:"type:numeric(20,4);not null;default:0" json:"fee_rsd"` // part of AmountRSD
+	Units                   decimal.Decimal  `gorm:"type:numeric(30,10);not null;default:0" json:"units"`
+	CostRSD                 decimal.Decimal  `gorm:"type:numeric(20,4);not null;default:0" json:"cost_rsd"` // change of the contributed amount
 	SourceOrTargetAccountID uint64           `gorm:"not null" json:"source_or_target_account_id"`
 	SagaID                  string           `gorm:"size:36;not null;index:ix_contrib_saga" json:"saga_id"`
 	Status                  string           `gorm:"size:12;not null" json:"status"`

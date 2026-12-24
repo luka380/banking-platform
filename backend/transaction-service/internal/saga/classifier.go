@@ -96,6 +96,7 @@ func (c *Classifier) Retry(ctx context.Context, step sharedsaga.StuckStep) error
 	idemKey := sharedsaga.IdempotencyKey(step.SagaID, sharedsaga.StepKind(step.StepName))
 	if step.Compensation {
 		idemKey += ":compensate"
+		ctx = sharedsaga.WithMoneyUnderWay(ctx)
 	}
 
 	return shared.Retry(ctx, c.retryConfig, func() error {

@@ -35,6 +35,8 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/exbanka/contract/shared"
 )
@@ -290,12 +292,23 @@ func (s *Saga) WithRetry(cfg shared.RetryConfig) *Saga {
 
 // WithInterrupt makes Execute stop with ErrInterrupted, instead of rolling back, when
 // it cannot know whether a step took effect. A rollback would skip that step and
-// leave its effect behind. uncertain reports this for the error of a step. A
-// cancelled context and a failed write to the recorder count as uncertain as well.
-// The steps must be safe to repeat.
+// leave its effect behind. uncertain reports this for the error of a step; a cancelled
+// context and a failed write to the recorder count as uncertain as well. A rollback that
+// is not complete also ends with ErrInterrupted. The steps must be safe to repeat.
 func (s *Saga) WithInterrupt(uncertain func(error) bool) *Saga {
 	s.uncertain = uncertain
 	return s
+}
+
+// Uncertain reports whether another service may have done the work although it answered
+// with this error. Only an error that names a rule or a wrong request is a clear no.
+func Uncertain(err error) bool {
+	switch status.Code(err) {
+	case codes.InvalidArgument, codes.NotFound, codes.AlreadyExists, codes.PermissionDenied,
+		codes.Unauthenticated, codes.FailedPrecondition, codes.ResourceExhausted, codes.OutOfRange, codes.Unimplemented:
+		return false
+	}
+	return true
 }
 
 func interrupted(step StepKind, err error) error {
@@ -432,8 +445,11 @@ func (s *Saga) Execute(ctx context.Context, state *State) error {
 			if mErr := s.recorder.MarkFailed(ctx, handle, fwdErr.Error()); mErr != nil {
 				s.logf("saga=%s step=%s mark failed: %v", s.id, step.Name, mErr)
 			}
-			compensated, _ := s.rollback(ctx, state, done)
+			compensated, stuck := s.rollback(ctx, state, done)
 			s.publisher.OnRolledBack(ctx, s.id, string(step.Name), fwdErr.Error(), compensated)
+			if stuck && s.uncertain != nil {
+				return interrupted(step.Name, fwdErr)
+			}
 			return fwdErr
 		}
 
@@ -540,7 +556,7 @@ func (s *Saga) runBackward(ctx context.Context, step Step, state *State) error {
 		if err := faultCompensate(ctx, s.id, step.Name); err != nil {
 			return err
 		}
-		return step.Backward(ctx, state)
+		return step.Backward(WithMoneyUnderWay(ctx), state)
 	}
 	if s.retry.MaxAttempts > 0 {
 		return shared.Retry(ctx, s.retry, do)

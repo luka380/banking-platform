@@ -11,6 +11,7 @@ const (
 	keySagaID ctxKey = iota
 	keySagaStep
 	keyActingEmployeeID
+	keyMoneyUnderWay
 )
 
 // WithSagaID returns a context carrying the given saga ID. Side-effect
@@ -28,6 +29,20 @@ func WithSagaStep(ctx context.Context, step StepKind) context.Context {
 // initiated the saga (for audit trails on side-effect rows).
 func WithActingEmployeeID(ctx context.Context, id uint64) context.Context {
 	return context.WithValue(ctx, keyActingEmployeeID, id)
+}
+
+// WithMoneyUnderWay says that the call moves money that has already left somebody's account:
+// it is returned, or it belongs to a trade that has happened. account-service accepts such
+// a call also for an account that was deactivated or expired in the meantime. The undoing
+// of a saga step is always such a call.
+func WithMoneyUnderWay(ctx context.Context) context.Context {
+	return context.WithValue(ctx, keyMoneyUnderWay, true)
+}
+
+// MoneyUnderWay reports whether ctx carries the mark of WithMoneyUnderWay.
+func MoneyUnderWay(ctx context.Context) bool {
+	v, _ := ctx.Value(keyMoneyUnderWay).(bool)
+	return v
 }
 
 // SagaIDFromContext returns the saga ID stored on ctx, if any.

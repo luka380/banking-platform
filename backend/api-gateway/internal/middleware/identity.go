@@ -50,6 +50,24 @@ const (
 	OwnerFromURLParam
 )
 
+// OwnResourcesOnly marks the routes under /me: the services then show an employee only
+// what belongs to the bank, never the things of the client with the same number.
+func OwnResourcesOnly() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		caller := identity.Caller{
+			PrincipalType: c.GetString("principal_type"),
+			PrincipalID:   int64(readPrincipalID(c)),
+			OwnOnly:       true,
+		}
+		if caller.PrincipalType == "" || caller.PrincipalID == 0 {
+			abortWithError(c, http.StatusUnauthorized, "unauthorized", "principal not set")
+			return
+		}
+		c.Request = c.Request.WithContext(identity.Inject(c.Request.Context(), caller))
+		c.Next()
+	}
+}
+
 // ResolveIdentity is a per-route middleware that builds a ResolvedIdentity
 // from the JWT principal (set upstream by AuthMiddleware / AnyAuthMiddleware)
 // and stores it in the gin context under the key "identity".

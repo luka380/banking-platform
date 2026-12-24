@@ -18,6 +18,12 @@ func NewSecuritiesHandler(client stockpb.SecurityGRPCServiceClient) *SecuritiesH
 
 // --- Stocks ---
 
+// @Summary      List stocks
+// @Tags         securities
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/securities/stocks [get]
 func (h *SecuritiesHandler) ListStocks(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "10"))
@@ -54,6 +60,13 @@ func (h *SecuritiesHandler) ListStocks(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"stocks": emptyIfNil(resp.Stocks), "total_count": resp.TotalCount})
 }
 
+// @Summary      Get stock
+// @Tags         securities
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/securities/stocks/{id} [get]
 func (h *SecuritiesHandler) GetStock(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -68,6 +81,13 @@ func (h *SecuritiesHandler) GetStock(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
+// @Summary      Get stock history
+// @Tags         securities
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/securities/stocks/{id}/history [get]
 func (h *SecuritiesHandler) GetStockHistory(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -94,6 +114,12 @@ func (h *SecuritiesHandler) GetStockHistory(c *gin.Context) {
 
 // --- Futures ---
 
+// @Summary      List futures
+// @Tags         securities
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/securities/futures [get]
 func (h *SecuritiesHandler) ListFutures(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "10"))
@@ -119,6 +145,13 @@ func (h *SecuritiesHandler) ListFutures(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"futures": emptyIfNil(resp.Futures), "total_count": resp.TotalCount})
 }
 
+// @Summary      Get futures
+// @Tags         securities
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/securities/futures/{id} [get]
 func (h *SecuritiesHandler) GetFutures(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -133,6 +166,13 @@ func (h *SecuritiesHandler) GetFutures(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
+// @Summary      Get futures history
+// @Tags         securities
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/securities/futures/{id}/history [get]
 func (h *SecuritiesHandler) GetFuturesHistory(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -155,6 +195,12 @@ func (h *SecuritiesHandler) GetFuturesHistory(c *gin.Context) {
 
 // --- Forex ---
 
+// @Summary      List forex pairs
+// @Tags         securities
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/securities/forex [get]
 func (h *SecuritiesHandler) ListForexPairs(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "10"))
@@ -184,6 +230,13 @@ func (h *SecuritiesHandler) ListForexPairs(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"forex_pairs": emptyIfNil(resp.ForexPairs), "total_count": resp.TotalCount})
 }
 
+// @Summary      Get forex pair
+// @Tags         securities
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/securities/forex/{id} [get]
 func (h *SecuritiesHandler) GetForexPair(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -198,6 +251,13 @@ func (h *SecuritiesHandler) GetForexPair(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
+// @Summary      Get forex pair history
+// @Tags         securities
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/securities/forex/{id}/history [get]
 func (h *SecuritiesHandler) GetForexPairHistory(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -220,6 +280,12 @@ func (h *SecuritiesHandler) GetForexPairHistory(c *gin.Context) {
 
 // --- Options ---
 
+// @Summary      List options
+// @Tags         securities
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/securities/options [get]
 func (h *SecuritiesHandler) ListOptions(c *gin.Context) {
 	stockIDStr := c.Query("stock_id")
 	if stockIDStr == "" {
@@ -259,6 +325,13 @@ func (h *SecuritiesHandler) ListOptions(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"options": emptyIfNil(resp.Options), "total_count": resp.TotalCount})
 }
 
+// @Summary      Get option
+// @Tags         securities
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/securities/options/{id} [get]
 func (h *SecuritiesHandler) GetOption(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -275,6 +348,12 @@ func (h *SecuritiesHandler) GetOption(c *gin.Context) {
 
 // --- Candles ---
 
+// @Summary      Get candles
+// @Tags         securities
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/securities/candles [get]
 func (h *SecuritiesHandler) GetCandles(c *gin.Context) {
 	listingIDStr := c.Query("listing_id")
 	if listingIDStr == "" {

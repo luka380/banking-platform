@@ -374,10 +374,14 @@ func (x *CalculateResponse) GetEffectiveRate() string {
 }
 
 type ConvertRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	FromCurrency  string                 `protobuf:"bytes,1,opt,name=from_currency,json=fromCurrency,proto3" json:"from_currency,omitempty"`
-	ToCurrency    string                 `protobuf:"bytes,2,opt,name=to_currency,json=toCurrency,proto3" json:"to_currency,omitempty"`
-	Amount        string                 `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	FromCurrency string                 `protobuf:"bytes,1,opt,name=from_currency,json=fromCurrency,proto3" json:"from_currency,omitempty"`
+	ToCurrency   string                 `protobuf:"bytes,2,opt,name=to_currency,json=toCurrency,proto3" json:"to_currency,omitempty"`
+	Amount       string                 `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	// false: the client gives amount in from_currency; the answer is what it gets.
+	// true: the client needs amount in from_currency, for example a price; the answer is
+	// what it pays for that in to_currency.
+	ClientBuys    bool `protobuf:"varint,4,opt,name=client_buys,json=clientBuys,proto3" json:"client_buys,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -431,6 +435,13 @@ func (x *ConvertRequest) GetAmount() string {
 		return x.Amount
 	}
 	return ""
+}
+
+func (x *ConvertRequest) GetClientBuys() bool {
+	if x != nil {
+		return x.ClientBuys
+	}
+	return false
 }
 
 type ConvertResponse struct {
@@ -517,12 +528,14 @@ const file_exchange_exchange_proto_rawDesc = "" +
 	"\finput_amount\x18\x03 \x01(\tR\vinputAmount\x12)\n" +
 	"\x10converted_amount\x18\x04 \x01(\tR\x0fconvertedAmount\x12'\n" +
 	"\x0fcommission_rate\x18\x05 \x01(\tR\x0ecommissionRate\x12%\n" +
-	"\x0eeffective_rate\x18\x06 \x01(\tR\reffectiveRate\"n\n" +
+	"\x0eeffective_rate\x18\x06 \x01(\tR\reffectiveRate\"\x8f\x01\n" +
 	"\x0eConvertRequest\x12#\n" +
 	"\rfrom_currency\x18\x01 \x01(\tR\ffromCurrency\x12\x1f\n" +
 	"\vto_currency\x18\x02 \x01(\tR\n" +
 	"toCurrency\x12\x16\n" +
-	"\x06amount\x18\x03 \x01(\tR\x06amount\"c\n" +
+	"\x06amount\x18\x03 \x01(\tR\x06amount\x12\x1f\n" +
+	"\vclient_buys\x18\x04 \x01(\bR\n" +
+	"clientBuys\"c\n" +
 	"\x0fConvertResponse\x12)\n" +
 	"\x10converted_amount\x18\x01 \x01(\tR\x0fconvertedAmount\x12%\n" +
 	"\x0eeffective_rate\x18\x02 \x01(\tR\reffectiveRate2\x9a\x02\n" +

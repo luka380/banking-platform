@@ -9,6 +9,8 @@ import (
 
 	"github.com/shopspring/decimal"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -276,8 +278,8 @@ func (m *mockCapitalGainRepo) CountByOwnerYear(ownerType model.OwnerType, ownerI
 	return 0, nil
 }
 
-func (m *mockCapitalGainRepo) MarkCollected(ownerType model.OwnerType, ownerID *uint64, year, month int, accountID uint64, currency string, taxCollectionID uint64) error {
-	return nil
+func (m *mockCapitalGainRepo) SumUncollectedByOwner(model.OwnerType, *uint64) ([]repository.AccountGainSummary, error) {
+	return nil, nil
 }
 
 func (m *mockCapitalGainRepo) DeleteByIdempotencyKey(key string) error {
@@ -2138,6 +2140,10 @@ func newMockHoldingReservationSvc(holdingRepo *mockHoldingRepo) *mockHoldingRese
 	return &mockHoldingReservationSvc{holdingRepo: holdingRepo}
 }
 
+func (m *mockHoldingReservationSvc) Release(context.Context, uint64) (*ReleaseHoldingResult, error) {
+	return &ReleaseHoldingResult{}, nil
+}
+
 func (m *mockHoldingReservationSvc) PartialSettle(_ context.Context, orderID, txnID uint64, qty int64) (*PartialSettleHoldingResult, error) {
 	if m.partialSettleErr != nil {
 		return nil, m.partialSettleErr
@@ -2181,7 +2187,6 @@ type fillSagaMocks struct {
 	exchangeClient        *mockExchangeClient
 	fillClient            *mockFillAccountClient
 	holdingReservationSvc *mockHoldingReservationSvc
-	settings              *fakeOrderSettings
 }
 
 // buildPortfolioServiceWithSaga builds a PortfolioService wired with all
@@ -2201,9 +2206,8 @@ func buildPortfolioServiceWithSaga(accountCurrency, listingCurrency string) (*Po
 	exchangeClient := newMockExchangeClient()
 	fillClient := newMockFillAccountClient(mocks.accountClient)
 	holdingResSvc := newMockHoldingReservationSvc(mocks.holdingRepo)
-	settings := newFakeOrderSettings()
 
-	svc := base.WithFillSaga(sagaRepo, txRepo, exchangeClient, fillClient, holdingResSvc, settings)
+	svc := base.WithFillSaga(sagaRepo, txRepo, exchangeClient, fillClient, holdingResSvc)
 
 	fsm := &fillSagaMocks{
 		portfolioMocks:        *mocks,
@@ -2212,7 +2216,6 @@ func buildPortfolioServiceWithSaga(accountCurrency, listingCurrency string) (*Po
 		exchangeClient:        exchangeClient,
 		fillClient:            fillClient,
 		holdingReservationSvc: holdingResSvc,
-		settings:              settings,
 	}
 	// Align listing currency on seeded listings helper.
 	_ = listingCurrency
@@ -2232,6 +2235,7 @@ func TestProcessBuyFill_SameCurrency_HappyPath(t *testing.T) {
 		ID: 900, OrderID: 1, Quantity: 3,
 		PricePerUnit: decimal.NewFromInt(100),
 		TotalPrice:   decimal.NewFromInt(300),
+		Commission:   decimal.RequireFromString("0.75"),
 	}
 	_ = mocks.txRepo.Create(txn)
 
@@ -2257,7 +2261,7 @@ func TestProcessBuyFill_SameCurrency_HappyPath(t *testing.T) {
 		t.Errorf("expected no Convert calls for same-currency fill, got %d", len(mocks.exchangeClient.convertCalls))
 	}
 
-	// Partial settle should be called with trade + commission (300 + 0.25% = 300.75).
+	// Partial settle should be called with trade + commission (300 + 0.75).
 	// The reservation was sized to cover both, so settlement consumes trade plus
 	// commission and the bank credit below has a user-side source.
 	if len(mocks.fillClient.partialSettleCalls) != 1 {
@@ -2340,6 +2344,7 @@ func TestProcessBuyFill_MultiplePortions_AggregatesHolding(t *testing.T) {
 			ID: txnID, OrderID: 1, Quantity: 3,
 			PricePerUnit: decimal.NewFromInt(100),
 			TotalPrice:   decimal.NewFromInt(300),
+			Commission:   decimal.RequireFromString("0.75"),
 		}
 		if err := mocks.txRepo.Create(txn); err != nil {
 			t.Fatalf("portion %d: create txn: %v", i+1, err)
@@ -2379,6 +2384,7 @@ func TestProcessBuyFill_CrossCurrency_ConvertsAmount(t *testing.T) {
 		ID: 900, OrderID: 1, Quantity: 3,
 		PricePerUnit: decimal.NewFromInt(100),
 		TotalPrice:   decimal.NewFromInt(300), // USD
+		Commission:   decimal.RequireFromString("0.75"),
 	}
 	_ = mocks.txRepo.Create(txn)
 
@@ -2408,7 +2414,7 @@ func TestProcessBuyFill_CrossCurrency_ConvertsAmount(t *testing.T) {
 		t.Errorf("Convert direction: got %s→%s want USD→RSD", call.From, call.To)
 	}
 
-	// Settle amount = converted trade (30000) + commission (0.25% = 75) = 30075.
+	// Settle amount = converted trade (30000) + commission (0.75 USD = 75) = 30075.
 	if len(mocks.fillClient.partialSettleCalls) != 1 {
 		t.Fatalf("expected 1 settle call, got %d", len(mocks.fillClient.partialSettleCalls))
 	}
@@ -2442,6 +2448,7 @@ func TestProcessBuyFill_HoldingFails_RollsBackSettlement(t *testing.T) {
 		ID: 900, OrderID: 1, Quantity: 3,
 		PricePerUnit: decimal.NewFromInt(100),
 		TotalPrice:   decimal.NewFromInt(300),
+		Commission:   decimal.RequireFromString("0.75"),
 	}
 	_ = mocks.txRepo.Create(txn)
 
@@ -2452,7 +2459,7 @@ func TestProcessBuyFill_HoldingFails_RollsBackSettlement(t *testing.T) {
 	}
 
 	// Force the holding upsert to fail.
-	mocks.holdingRepo.failNextUpsert = errors.New("disk full")
+	mocks.holdingRepo.failNextUpsert = status.Error(codes.FailedPrecondition, "refused")
 
 	err := svc.ProcessBuyFill(order, txn)
 	if err == nil {
@@ -2591,6 +2598,7 @@ func TestProcessSellFill_SameCurrency_HappyPath(t *testing.T) {
 		ID: 900, OrderID: 10, Quantity: 5,
 		PricePerUnit: decimal.NewFromFloat(60.00),
 		TotalPrice:   decimal.NewFromFloat(300.00),
+		Commission:   decimal.RequireFromString("0.75"),
 	}
 	_ = mocks.txRepo.Create(txn)
 
@@ -2609,7 +2617,7 @@ func TestProcessSellFill_SameCurrency_HappyPath(t *testing.T) {
 		t.Errorf("expected no Convert calls for same-currency fill, got %d", len(mocks.exchangeClient.convertCalls))
 	}
 
-	// credit_proceeds: seller receives NET of commission (300 − 0.25% = 299.25).
+	// credit_proceeds: seller receives NET of commission (300 − 0.75).
 	// Bank collects the 0.75 commission in the separate credit_commission step.
 	if len(mocks.fillClient.creditAccountCalls) != 1 {
 		t.Fatalf("expected 1 credit_proceeds call, got %d", len(mocks.fillClient.creditAccountCalls))
@@ -2695,6 +2703,7 @@ func TestProcessSellFill_CrossCurrency_ConvertsAmount(t *testing.T) {
 		ID: 900, OrderID: 10, Quantity: 5,
 		PricePerUnit: decimal.NewFromFloat(60.00),
 		TotalPrice:   decimal.NewFromFloat(300.00), // USD
+		Commission:   decimal.RequireFromString("0.75"),
 	}
 	_ = mocks.txRepo.Create(txn)
 
@@ -2756,6 +2765,7 @@ func TestProcessSellFill_HoldingDecrementFails_RollsBackCredit(t *testing.T) {
 		ID: 900, OrderID: 10, Quantity: 5,
 		PricePerUnit: decimal.NewFromFloat(60.00),
 		TotalPrice:   decimal.NewFromFloat(300.00),
+		Commission:   decimal.RequireFromString("0.75"),
 	}
 	_ = mocks.txRepo.Create(txn)
 
@@ -2766,7 +2776,7 @@ func TestProcessSellFill_HoldingDecrementFails_RollsBackCredit(t *testing.T) {
 	}
 
 	// Force PartialSettle to fail — the credit must be reversed.
-	mocks.holdingReservationSvc.partialSettleErr = errors.New("holding locked")
+	mocks.holdingReservationSvc.partialSettleErr = status.Error(codes.FailedPrecondition, "holding locked")
 
 	err := svc.ProcessSellFill(order, txn)
 	if err == nil {

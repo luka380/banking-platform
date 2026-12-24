@@ -558,6 +558,7 @@ type VerificationChallengeVerifiedMessage struct {
 type VerificationChallengeFailedMessage struct {
 	ChallengeID   uint64 `json:"challenge_id"`
 	UserID        uint64 `json:"user_id"`
+	UserType      string `json:"user_type"` // "client" or "employee"
 	SourceService string `json:"source_service"`
 	SourceID      uint64 `json:"source_id"`
 	Reason        string `json:"reason"` // "max_attempts_exceeded", "expired"

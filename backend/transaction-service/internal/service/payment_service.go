@@ -12,6 +12,7 @@ import (
 	"gorm.io/gorm"
 
 	accountpb "github.com/exbanka/contract/accountpb"
+	"github.com/exbanka/contract/accounts"
 	kafkamsg "github.com/exbanka/contract/kafka"
 	shared "github.com/exbanka/contract/shared"
 	sharedsaga "github.com/exbanka/contract/shared/saga"
@@ -151,6 +152,9 @@ func (s *PaymentService) CreatePayment(ctx context.Context, payment *model.Payme
 		}); err != nil {
 			return fmt.Errorf("failed to fetch sender account %s: %w", payment.FromAccountNumber, err)
 		}
+		if err := accounts.CheckUsable(fromAccount); err != nil {
+			return err
+		}
 		if payment.CurrencyCode == "" {
 			payment.CurrencyCode = fromAccount.GetCurrencyCode()
 		}
@@ -182,6 +186,9 @@ func (s *PaymentService) CreatePayment(ctx context.Context, payment *model.Payme
 			return e
 		}); err != nil {
 			return fmt.Errorf("failed to fetch recipient account %s: %w", payment.ToAccountNumber, err)
+		}
+		if err := accounts.CheckUsable(toAccount); err != nil {
+			return err
 		}
 		if fromAccount.OwnerId == toAccount.OwnerId {
 			return fmt.Errorf("payments must be between accounts of different clients; use transfers for same-client transactions")
@@ -551,7 +558,7 @@ func (s *PaymentService) awaitExecution(ctx context.Context, id uint64) error {
 // CancelUnverified cancels a payment that still waits for its code. It does nothing
 // when the payment belongs to somebody else than the owner of the code, or does not
 // wait any more.
-func (s *PaymentService) CancelUnverified(ctx context.Context, id, userID uint64, reason string) error {
+func (s *PaymentService) CancelUnverified(ctx context.Context, id, ownerID uint64, reason string) error {
 	payment, err := s.paymentRepo.GetByID(id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil
@@ -559,7 +566,7 @@ func (s *PaymentService) CancelUnverified(ctx context.Context, id, userID uint64
 	if err != nil {
 		return fmt.Errorf("cancel payment %d: %w", id, err)
 	}
-	if payment.ClientID != userID {
+	if payment.ClientID != ownerID {
 		return nil
 	}
 	cancelled, err := s.paymentRepo.Transition(id, "pending_verification", "cancelled", reason)

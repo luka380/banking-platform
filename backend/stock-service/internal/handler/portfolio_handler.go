@@ -117,7 +117,7 @@ func (h *PortfolioHandler) GetPortfolioSummary(ctx context.Context, req *pb.GetP
 		if priceErr != nil {
 			continue
 		}
-		profit := currentPrice.Sub(holding.AveragePrice).Mul(decimal.NewFromInt(holding.Quantity))
+		profit := currentPrice.Sub(holding.AveragePrice).Mul(holding.Units())
 		if h.unifiedSvc != nil {
 			profit = h.unifiedSvc.ToRSD(ctx, profit, currency)
 		}

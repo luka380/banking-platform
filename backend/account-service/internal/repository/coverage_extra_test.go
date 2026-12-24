@@ -346,7 +346,7 @@ func TestAccountRepo_UpdateBalance_DailyLimitExceeded(t *testing.T) {
 	a.DailyLimit = decimal.NewFromInt(100)
 	require.NoError(t, repo.Create(a))
 
-	_, err := repo.UpdateBalance(a.AccountNumber, decimal.NewFromInt(-200), true, UpdateBalanceOpts{})
+	_, err := repo.UpdateBalance(context.Background(), a.AccountNumber, decimal.NewFromInt(-200), true, UpdateBalanceOpts{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "daily spending limit exceeded")
 }
@@ -360,7 +360,7 @@ func TestAccountRepo_UpdateBalance_MonthlyLimitExceeded(t *testing.T) {
 	a.MonthlyLimit = decimal.NewFromInt(50)
 	require.NoError(t, repo.Create(a))
 
-	_, err := repo.UpdateBalance(a.AccountNumber, decimal.NewFromInt(-100), true, UpdateBalanceOpts{})
+	_, err := repo.UpdateBalance(context.Background(), a.AccountNumber, decimal.NewFromInt(-100), true, UpdateBalanceOpts{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "monthly spending limit exceeded")
 }
@@ -369,7 +369,7 @@ func TestAccountRepo_UpdateBalance_NotFound(t *testing.T) {
 	db := newTestDB(t)
 	repo := NewAccountRepository(db)
 
-	_, err := repo.UpdateBalance("missing-account", decimal.NewFromInt(100), true, UpdateBalanceOpts{})
+	_, err := repo.UpdateBalance(context.Background(), "missing-account", decimal.NewFromInt(100), true, UpdateBalanceOpts{})
 	require.Error(t, err)
 }
 
@@ -381,13 +381,13 @@ func TestAccountRepo_UpdateBalance_IdempotencyReplay(t *testing.T) {
 	require.NoError(t, repo.Create(a))
 
 	// First call writes ledger entry.
-	entry1, err := repo.UpdateBalance(a.AccountNumber, decimal.NewFromInt(100), true,
+	entry1, err := repo.UpdateBalance(context.Background(), a.AccountNumber, decimal.NewFromInt(100), true,
 		UpdateBalanceOpts{Memo: "first", IdempotencyKey: "ub-replay-1"})
 	require.NoError(t, err)
 	require.NotNil(t, entry1)
 
 	// Second call returns cached entry without mutating account.
-	entry2, err := repo.UpdateBalance(a.AccountNumber, decimal.NewFromInt(500), true,
+	entry2, err := repo.UpdateBalance(context.Background(), a.AccountNumber, decimal.NewFromInt(500), true,
 		UpdateBalanceOpts{Memo: "second", IdempotencyKey: "ub-replay-1"})
 	require.NoError(t, err)
 	assert.Equal(t, entry1.ID, entry2.ID)

@@ -7,7 +7,6 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/exbanka/stock-service/internal/model"
-	"github.com/exbanka/stock-service/internal/repository"
 )
 
 func seedTaxGain(t *testing.T, mocks *taxMocks, currency string, year, month int) {
@@ -19,9 +18,6 @@ func seedTaxGain(t *testing.T, mocks *taxMocks, currency string, year, month int
 		TotalGain: decimal.NewFromInt(1000), Currency: currency, AccountID: 1,
 		TaxYear: year, TaxMonth: month,
 	})
-	mocks.taxCollectionRepo.usersWithGains = []repository.TaxUserSummary{
-		{OwnerType: "client", OwnerID: ptrU64(42), TotalDebtRSD: decimal.NewFromInt(100)},
-	}
 }
 
 // Account currency differs from BOTH the gain currency and RSD → the debit is
@@ -34,7 +30,7 @@ func TestTaxService_CollectTax_DebitConvertedToForeignAccount(t *testing.T) {
 	mocks.accountClient.addAccount(1, "USER-EUR")
 	mocks.accountClient.accounts[1].CurrencyCode = "EUR"
 	mocks.exchangeClient.convertRate["USD/RSD"] = decimal.NewFromInt(117)
-	mocks.exchangeClient.convertRate["USD/EUR"] = decimal.NewFromFloat(0.9)
+	mocks.exchangeClient.convertRate["RSD/EUR"] = decimal.RequireFromString("0.0076923077")
 	seedTaxGain(t, mocks, "USD", year, month)
 
 	collected, _, failed, err := svc.CollectTax(year, month)
@@ -44,7 +40,7 @@ func TestTaxService_CollectTax_DebitConvertedToForeignAccount(t *testing.T) {
 	// The user debit ran in EUR (the account currency), credit in RSD.
 	debit := mocks.accountClient.updateBalCalls[0]
 	debitAmt, _ := decimal.NewFromString(debit.Amount)
-	// 150 USD × 0.9 = -135 EUR.
+	// 150 USD are 17550 RSD, and these cost 135 EUR.
 	if !debitAmt.Equal(decimal.NewFromFloat(-135).Round(4)) {
 		t.Errorf("debit = %s, want -135 EUR", debitAmt)
 	}
@@ -85,7 +81,7 @@ func TestTaxService_CollectTax_StateCreditFails_NotRecorded(t *testing.T) {
 	if collected != 0 || failed != 1 {
 		t.Errorf("collect=%d failed=%d, want 0/1", collected, failed)
 	}
-	if len(mocks.taxCollectionRepo.collections) != 0 {
+	if len(mocks.taxCollectionRepo.done()) != 0 {
 		t.Errorf("no collection should be recorded when the state credit fails")
 	}
 }

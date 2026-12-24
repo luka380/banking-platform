@@ -101,23 +101,9 @@ func TestWF_StockBuy_CrossCurrency_ConvertedDebit(t *testing.T) {
 	}
 	helpers.RequireStatus(t, orderResp, 200)
 
-	// The response may be flat (just order fields) or wrap transactions. Both
-	// shapes appear in existing tests — mirror orderFilledOrHasTxn's tolerance.
-	var txns []interface{}
-	if arr, ok := orderResp.Body["transactions"].([]interface{}); ok {
-		txns = arr
-	} else if inner, ok := orderResp.Body["order"].(map[string]interface{}); ok {
-		if arr, ok := inner["transactions"].([]interface{}); ok {
-			txns = arr
-		}
-	}
-
+	txns, _ := orderResp.Body["order_transactions"].([]interface{})
 	if len(txns) == 0 {
-		// Spec: "verify RSD ledger entries equal native × placement_rate
-		// within rounding". Without per-transaction details we cannot do that
-		// precisely. Skip the stricter assertion but keep the balance-drop
-		// check above as a minimum guarantee.
-		t.Skipf("no transactions returned on /me/orders/%d — skipping strict converted-amount match (TODO: expose transactions in this response)", orderID)
+		t.Fatalf("no transactions on order %d: %v", orderID, orderResp.Body)
 	}
 
 	var sumConverted float64
@@ -126,23 +112,17 @@ func TestWF_StockBuy_CrossCurrency_ConvertedDebit(t *testing.T) {
 		if !ok {
 			continue
 		}
-		// converted_amount is the account-currency debit per fill slice. For
-		// same-currency fills it equals total_price.
-		if v := m["converted_amount"]; v != nil {
-			sumConverted += parseAmountAny(v)
-		} else if v := m["total_price"]; v != nil {
-			sumConverted += parseAmountAny(v)
+		// converted_amount is the price in the currency of the account. The commission
+		// is in the currency of the listing and is converted at the same rate.
+		converted, native := parseAmountAny(m["converted_amount"]), parseAmountAny(m["native_amount"])
+		if converted <= 0 || native <= 0 {
+			t.Fatalf("the transaction does not say what was paid: %v", m)
 		}
+		sumConverted += converted + parseAmountAny(m["commission"])*converted/native
 	}
 
-	// Allow 1% rounding slack (fee rounding, spread, per-slice rounding).
-	tolerance := debit * 0.01
-	if tolerance < 0.01 {
-		tolerance = 0.01
-	}
-	if fDiff(sumConverted, debit) > tolerance {
-		t.Errorf("debit %.4f does not match summed converted_amount %.4f (tolerance %.4f) — bug #4 ledger-divergence regression",
-			debit, sumConverted, tolerance)
+	if fDiff(sumConverted, debit) > 0.001 {
+		t.Errorf("debit %.4f does not match the converted price and commission %.4f — bug #4 ledger-divergence regression", debit, sumConverted)
 	}
 }
 

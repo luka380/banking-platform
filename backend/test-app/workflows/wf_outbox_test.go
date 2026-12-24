@@ -2,33 +2,79 @@
 
 package workflows
 
-import "testing"
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+)
 
-// TestOutbox_KillBeforeDrainerPublishes — kill stock-service after the
-// outbox row commits but before the drainer publishes; restart; verify
-// the row eventually publishes.
-//
-// Spec: §21.2 — saga-published Kafka events route through
-// contract/shared/outbox. The Enqueue(tx, topic, payload, saga_id) write
-// goes into the same DB transaction as the saga step's business action.
-// A per-service OutboxDrainer goroutine reads pending rows, publishes
-// to Kafka, marks published_at. Crash between commit and publish is
-// safe: the drainer picks up unpublished rows on restart.
-//
-// What this test should verify (when implemented):
-//  1. Configure stock-service with a controllable drainer (e.g.
-//     env-toggle to disable the goroutine).
-//  2. Run an OTC accept saga to completion. Assert outbox row exists
-//     with published_at = NULL.
-//  3. Re-enable the drainer / restart the service.
-//  4. Poll Kafka for the otc.contract-created event; assert it
-//     eventually arrives.
-//  5. Assert the outbox row's published_at is now non-NULL.
-//
-// This is currently a t.Skip placeholder because the test-app harness
-// can't yet kill / restart individual docker-compose services mid-test.
-// Filling this in is tracked in the future-ideas backlog under
-// "docker-compose service restart helper for resilience tests".
+// stock-service dies after it stored a change of a fund together with its event, and before Kafka got
+// the event. After the restart the event is published.
 func TestOutbox_KillBeforeDrainerPublishes(t *testing.T) {
-	t.Skip("requires docker-compose mid-test service restart helper (future-ideas backlog item)")
+	needsContainers(t)
+	b := ownBank(t)
+	name := fmt.Sprintf("Outbox %d", time.Now().UnixNano())
+
+	fund := (&trader{APIClient: b.admin}).call(t, "POST", "/api/v3/investment-funds", map[string]interface{}{"name": name, "minimum_contribution_rsd": "0"}, 201)["fund"].(map[string]interface{})
+	id := jsonInt(fund["id"])
+	name += " changed"
+
+	kafka := containerOf("kafka")
+	paused := true
+	dockerMust(t, "pause", kafka)
+	resume := func() {
+		if paused {
+			paused = false
+			dockerMust(t, "unpause", kafka)
+		}
+	}
+	t.Cleanup(resume)
+	changed := make(chan struct{})
+	go func() {
+		defer close(changed)
+		_, _ = b.admin.PUT(fmt.Sprintf("/api/v3/investment-funds/%d", id), map[string]interface{}{"name": name})
+	}()
+	event := func(columns string) string {
+		return dbQuery(t, "stock-db", "stockdb", fmt.Sprintf(
+			"SELECT %s FROM outbox_events WHERE topic = 'stock.fund-updated' AND convert_from(payload, 'UTF8') LIKE '%%\"fund_id\":%d,%%'", columns, id))
+	}
+	eventually(t, 30*time.Second, func() string {
+		if event("count(*)") != "1" {
+			return "the event is not stored"
+		}
+		return ""
+	})
+	killService(t, "stock-service")
+	<-changed
+	if event("published_at IS NULL") != "t" {
+		t.Fatal("the event was published before the crash")
+	}
+	resume()
+	startService(t, "stock-service")
+
+	eventually(t, 90*time.Second, func() string {
+		if event("published_at IS NULL") != "f" {
+			return "the event is still not published: " + event("attempt || ' ' || last_error")
+		}
+		return ""
+	})
+	messages := containerTopic(kafka, "stock.fund-updated")
+	if n := strings.Count(string(messages), fmt.Sprintf(`"fund_id":%d,`, id)); n != 1 {
+		t.Errorf("the event is %d times in Kafka, want once", n)
+	}
+	eventually(t, 60*time.Second, func() string {
+		resp, err := b.admin.GET(fmt.Sprintf("/api/v3/investment-funds/%d", id))
+		if err != nil || resp.StatusCode != 200 {
+			return "stock-service is not back"
+		}
+		// The gateway has a connection for each group of its routes.
+		if resp, err := b.admin.GET("/api/v3/stock-exchanges/testing-mode"); err != nil || resp.StatusCode != 200 {
+			return "stock-service is not back"
+		}
+		if got := resp.Body["fund"].(map[string]interface{})["name"]; got != name {
+			return fmt.Sprintf("the fund is called %v, want %s", got, name)
+		}
+		return ""
+	})
 }

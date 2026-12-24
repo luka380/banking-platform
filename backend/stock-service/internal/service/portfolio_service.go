@@ -9,12 +9,14 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
+	"google.golang.org/grpc/codes"
 	"gorm.io/gorm"
 
 	accountpb "github.com/exbanka/contract/accountpb"
 	exchangepb "github.com/exbanka/contract/exchangepb"
 	"github.com/exbanka/contract/shared/orderkind"
 	"github.com/exbanka/contract/shared/saga"
+	"github.com/exbanka/contract/shared/svcerr"
 	"github.com/exbanka/stock-service/internal/model"
 	"github.com/exbanka/stock-service/internal/repository"
 	stocksaga "github.com/exbanka/stock-service/internal/saga"
@@ -58,6 +60,7 @@ type FillAccountClient interface {
 // settlements table.
 type FillHoldingReservationAPI interface {
 	PartialSettle(ctx context.Context, orderID, orderTransactionID uint64, qty int64) (*PartialSettleHoldingResult, error)
+	Release(ctx context.Context, orderID uint64) (*ReleaseHoldingResult, error)
 }
 
 // FillSagaLogRepo extends SagaLogRepo with the lookup the fill saga needs
@@ -67,6 +70,7 @@ type FillHoldingReservationAPI interface {
 type FillSagaLogRepo interface {
 	SagaLogRepo
 	GetByStepName(orderID uint64, stepName string) (*model.SagaLog, error)
+	HasCompensations(sagaID string) (bool, error)
 }
 
 type PortfolioService struct {
@@ -78,15 +82,11 @@ type PortfolioService struct {
 	accountClient   accountpb.AccountServiceClient
 	nameResolver    UserNameResolver
 	// stateAccountNo is retained ONLY for the legacy ExerciseOption path
-	// (line 1024) which still credits the bank's RSD account. New fill-saga
-	// commission credits route through bankCommissionRecipient instead so
-	// commissions go to the bank's RSD account and taxes can go to the
-	// state/country account separately.
+	// (line 1024) which still credits the bank's RSD account. The commissions of
+	// fills go to bankAccounts.
 	stateAccountNo string
-	// bankCommissionRecipient resolves the bank's RSD account number at
-	// call time. Set via WithFillSaga. When nil (legacy tests) the service
-	// falls back to stateAccountNo so old fixtures keep working.
-	bankCommissionRecipient BankCommissionRecipient
+	// bankAccounts receive the commissions. Without them (in tests) stateAccountNo does.
+	bankAccounts BankAccounts
 	// Phase-2 fill-saga dependencies (Task 13 / Task 14). All optional: when
 	// nil the service falls back to the legacy (pre-saga) behaviour so tests
 	// that target ExerciseOption and legacy fill paths don't need to thread
@@ -96,7 +96,6 @@ type PortfolioService struct {
 	exchangeClient        exchangepb.ExchangeServiceClient
 	fillClient            FillAccountClient
 	holdingReservationSvc FillHoldingReservationAPI
-	settings              OrderSettings
 	// forexFillSvc handles forex buy fills (debit quote, credit base). When
 	// nil, forex fills short-circuit with a warning — this matches the
 	// pre-Task-15 behaviour and keeps legacy tests compiling without the
@@ -122,7 +121,7 @@ type FundHoldingUpserter interface {
 }
 
 // WithFundHoldings wires the fund-holdings repo. Call this on the same
-// receiver returned by WithFillSaga / WithBankCommissionRecipient builders.
+// receiver returned by WithFillSaga / WithBankAccounts builders.
 func (s *PortfolioService) WithFundHoldings(repo FundHoldingUpserter) *PortfolioService {
 	cp := *s
 	cp.fundHoldingRepo = repo
@@ -157,8 +156,8 @@ func NewPortfolioService(
 
 // WithFillSaga returns a shallow copy of the receiver with the fill-saga
 // dependencies populated. Call sites in cmd/main.go that have the saga
-// repository, exchange client, fill client, holding-reservation service, and
-// settings available use this to upgrade the service to the Phase-2
+// repository, exchange client, fill client and holding-reservation service
+// available use this to upgrade the service to the Phase-2
 // ProcessBuyFill / ProcessSellFill paths. The holdingReservationSvc is only
 // required by ProcessSellFill (Task 14); ProcessBuyFill ignores it.
 func (s *PortfolioService) WithFillSaga(
@@ -167,7 +166,6 @@ func (s *PortfolioService) WithFillSaga(
 	exchangeClient exchangepb.ExchangeServiceClient,
 	fillClient FillAccountClient,
 	holdingReservationSvc FillHoldingReservationAPI,
-	settings OrderSettings,
 ) *PortfolioService {
 	cp := *s
 	cp.sagaRepo = sagaRepo
@@ -175,17 +173,14 @@ func (s *PortfolioService) WithFillSaga(
 	cp.exchangeClient = exchangeClient
 	cp.fillClient = fillClient
 	cp.holdingReservationSvc = holdingReservationSvc
-	cp.settings = settings
 	return &cp
 }
 
-// WithBankCommissionRecipient routes fill-saga commission credits through
-// the given recipient (typically a dynamic adapter that calls
-// account-service.GetBankRSDAccount). When nil the service falls back to
-// stateAccountNo for commission — matching pre-split behaviour.
-func (s *PortfolioService) WithBankCommissionRecipient(r BankCommissionRecipient) *PortfolioService {
+// WithBankAccounts sets where the commissions go: to the bank's account in the currency in
+// which the client has paid.
+func (s *PortfolioService) WithBankAccounts(accounts BankAccounts) *PortfolioService {
 	cp := *s
-	cp.bankCommissionRecipient = r
+	cp.bankAccounts = accounts
 	return &cp
 }
 
@@ -233,63 +228,89 @@ func (s *PortfolioService) ProcessBuyFill(order *model.Order, txn *model.OrderTr
 	return s.processBuyFillSaga(order, txn)
 }
 
-// processBuyFillSaga is the Phase-2 fill-saga implementation, driven by
-// saga.Saga: each step declares Forward + Backward; on any forward
-// failure the executor walks completed steps in reverse running their
-// Backward. The commission step runs as a separate best-effort sub-saga
-// AFTER the main saga completes so its failure doesn't unwind a valid
-// trade.
+// processBuyFillSaga runs the saga of one transaction (see FillHandler) and then credits
+// the bank's commission.
 func (s *PortfolioService) processBuyFillSaga(order *model.Order, txn *model.OrderTransaction) error {
 	ctx := context.Background()
-
-	// Each partial fill is its own saga lifecycle. Reusing order.SagaID
-	// across portions caused the saga executor's IsCompleted check
-	// (saga.go:Execute) to skip update_holding / settle_reservation /
-	// convert_amount / record_transaction on every fill after the first,
-	// because those step names had already been recorded as completed
-	// under the placement-saga's saga_id. Symptom: holding row stuck at
-	// the first portion's quantity; later portions debited nothing yet
-	// still produced order_transactions rows (the engine creates those
-	// outside the saga at order_execution.go).
-	sagaID := uuid.New().String()
-
-	sg, state, sh, err := s.buildBuyFillSaga(ctx, sagaID, order, txn)
-	if err != nil {
+	sg, state, sh, err := s.buildBuyFillSaga(ctx, fillSagaID(txn), order, txn)
+	if err := runFillSaga(ctx, s.sagaRepo, sg, state, txn, err); err != nil {
 		return err
 	}
-	if err := sg.Execute(ctx, state); err != nil {
-		return err
-	}
+	return s.creditFillCommission(ctx, sg, order, txn, sh)
+}
 
-	// Best-effort commission credit. Failure here logs but does NOT unwind
-	// the trade — the user already paid commission via the settle step;
-	// this credits the bank-side leg.
-	commissionAmount := s.computeCommission(sh.convertedAmount)
-	if commissionAmount.Sign() > 0 {
-		commSaga := sg.NewSubSaga("commission").
-			Add(saga.Step{
-				Name: saga.StepCreditCommission,
-				Forward: func(ctx context.Context, _ *saga.State) error {
-					feeAcct, raErr := s.commissionRecipientAccount(ctx)
-					if raErr != nil {
-						return raErr
-					}
-					memo := fmt.Sprintf("Commission for order #%d fill #%d", order.ID, txn.ID)
-					_, ferr := s.fillClient.CreditAccount(ctx, feeAcct, commissionAmount, memo, recoveryKeyFor("credit_commission", txn.ID))
-					return ferr
-				},
-			})
-		commState := saga.NewState()
-		commState.Set("order_id", order.ID)
-		commState.Set("order_transaction_id", txn.ID)
-		commState.Set("step:credit_commission:amount", commissionAmount)
-		commState.Set("step:credit_commission:currency", sh.accountCurrency)
-		if cerr := commSaga.Execute(ctx, commState); cerr != nil {
-			log.Printf("WARN: commission credit failed for order %d fill %d: %v (recovery will retry)",
-				order.ID, txn.ID, cerr)
+// fillSagaID returns the saga of a transaction. Every transaction has its own: with the
+// saga of the order, the second one would count as done.
+func fillSagaID(txn *model.OrderTransaction) string {
+	if txn.SagaID == "" {
+		txn.SagaID = uuid.NewString()
+	}
+	return txn.SagaID
+}
+
+// runFillSaga runs a fill saga, or completes its rollback when that had started. Its
+// errors are the ones FillHandler describes. buildErr is the error of the function that
+// built the saga.
+func runFillSaga(ctx context.Context, sagaRepo FillSagaLogRepo, sg *saga.Saga, state *saga.State, txn *model.OrderTransaction, buildErr error) error {
+	if buildErr != nil {
+		// Without a converted amount no step has run yet.
+		if txn.ConvertedAmount == nil && !saga.Uncertain(buildErr) {
+			return buildErr
 		}
+		return fmt.Errorf("%w: %w", saga.ErrInterrupted, buildErr)
 	}
+	undoing, err := sagaRepo.HasCompensations(sg.ID())
+	if err != nil {
+		return fmt.Errorf("%w: %w", saga.ErrInterrupted, err)
+	}
+	if undoing {
+		if err := sg.Compensate(ctx, state); err != nil {
+			return fmt.Errorf("%w: %w", saga.ErrInterrupted, err)
+		}
+		return errFillUndone
+	}
+	return sg.WithInterrupt(saga.Uncertain).Execute(ctx, state)
+}
 
+var errFillUndone = errors.New("fill undone")
+
+func (s *PortfolioService) creditFillCommission(ctx context.Context, sg *saga.Saga, order *model.Order, txn *model.OrderTransaction, sh *fillShared) error {
+	return creditCommission(ctx, sg, order, txn, fillCommission(txn, sh.convertedAmount), sh.accountCurrency, s.fillClient, s.commissionRecipientAccount)
+}
+
+// creditCommission pays the bank the commission that the client has paid with the fill.
+// It does not undo or hold up the trade when it fails: its row stays pending and
+// SagaRecovery repeats it.
+func creditCommission(ctx context.Context, sg *saga.Saga, order *model.Order, txn *model.OrderTransaction, amount decimal.Decimal, currency string,
+	accounts FillAccountClient, recipient func(ctx context.Context, currency string) (string, error)) error {
+	if !amount.IsPositive() {
+		return nil
+	}
+	state := saga.NewState()
+	state.Set("order_id", order.ID)
+	state.Set("order_transaction_id", txn.ID)
+	state.Set("step:credit_commission:amount", amount)
+	state.Set("step:credit_commission:currency", currency)
+	recorded := false
+	err := sg.NewSubSaga("commission").WithInterrupt(func(error) bool { return true }).Add(saga.Step{
+		Name: saga.StepCreditCommission,
+		Forward: func(ctx context.Context, _ *saga.State) error {
+			recorded = true
+			account, err := recipient(ctx, currency)
+			if err != nil {
+				return err
+			}
+			memo := fmt.Sprintf("Commission for order #%d fill #%d", order.ID, txn.ID)
+			_, err = accounts.CreditAccount(ctx, account, amount, memo, recoveryKeyFor("credit_commission", txn.ID))
+			return err
+		},
+	}).Execute(ctx, state)
+	if err != nil && !recorded {
+		return err // nobody would repeat it
+	}
+	if err != nil {
+		log.Printf("WARN: commission credit failed for order %d fill %d: %v (recovery will retry)", order.ID, txn.ID, err)
+	}
 	return nil
 }
 
@@ -328,6 +349,7 @@ func (s *PortfolioService) resolveFillConversion(ctx context.Context, order *mod
 	convCtx, convCancel := context.WithTimeout(ctx, 10*time.Second)
 	resp, cerr := s.exchangeClient.Convert(convCtx, &exchangepb.ConvertRequest{
 		FromCurrency: listingCurrency, ToCurrency: sh.accountCurrency, Amount: txn.TotalPrice.String(),
+		ClientBuys: order.Direction == "buy",
 	})
 	convCancel()
 	if cerr != nil {
@@ -396,7 +418,7 @@ func (s *PortfolioService) buildBuyFillSaga(ctx context.Context, sagaID string, 
 		Add(saga.Step{
 			Name: saga.StepSettleReservation,
 			Forward: func(ctx context.Context, st *saga.State) error {
-				commissionAmount := s.computeCommission(sh.convertedAmount)
+				commissionAmount := fillCommission(txn, sh.convertedAmount)
 				settleAmount := sh.convertedAmount.Add(commissionAmount)
 				memo := fmt.Sprintf("Order #%d partial fill (txn #%d)", order.ID, txn.ID)
 				st.Set("step:settle_reservation:amount", settleAmount)
@@ -407,7 +429,7 @@ func (s *PortfolioService) buildBuyFillSaga(ctx context.Context, sagaID string, 
 			},
 			Backward: func(ctx context.Context, _ *saga.State) error {
 				// Reverse-credit the settle amount to the user's account.
-				commissionAmount := s.computeCommission(sh.convertedAmount)
+				commissionAmount := fillCommission(txn, sh.convertedAmount)
 				settleAmount := sh.convertedAmount.Add(commissionAmount)
 				reverseMemo := fmt.Sprintf("Compensating order #%d fill #%d", order.ID, txn.ID)
 				acct, gerr := s.fillClient.Stub().GetAccount(ctx, &accountpb.GetAccountRequest{Id: order.AccountID})
@@ -466,6 +488,7 @@ func (s *PortfolioService) upsertHoldingForBuy(ctx context.Context, order *model
 			SecurityID:      listing.SecurityID,
 			Quantity:        txn.Quantity,
 			AveragePriceRSD: avgPriceRSD,
+			ContractSize:    order.ContractSize,
 		}
 		return s.fundHoldingRepo.UpsertIdempotent(fh, holdingKey)
 	}
@@ -496,32 +519,29 @@ func (s *PortfolioService) upsertHoldingForBuy(ctx context.Context, order *model
 		Name:          securityName,
 		Quantity:      txn.Quantity,
 		AveragePrice:  txn.PricePerUnit,
+		ContractSize:  order.ContractSize,
 		AccountID:     order.AccountID,
 	}
 	return s.holdingRepo.UpsertIdempotent(ctx, holding, holdingKey)
 }
 
-// commissionRecipientAccount returns the account number that should receive
-// fee/commission credits for THIS fill. Prefers the dynamic recipient (bank's
-// RSD account via account-service.GetBankRSDAccount) when wired, else falls
-// back to stateAccountNo for legacy test compatibility.
-func (s *PortfolioService) commissionRecipientAccount(ctx context.Context) (string, error) {
-	if s.bankCommissionRecipient != nil {
-		return s.bankCommissionRecipient.BankCommissionAccountNumber(ctx)
+// commissionRecipientAccount returns the bank's account in the currency of the commission,
+// which is the currency the client has paid in. Without the accounts of the bank (in
+// tests) it is stateAccountNo.
+func (s *PortfolioService) commissionRecipientAccount(ctx context.Context, currency string) (string, error) {
+	if s.bankAccounts != nil {
+		return s.bankAccounts.BankAccountNumber(ctx, currency)
 	}
 	return s.stateAccountNo, nil
 }
 
-// computeCommission returns the commission amount for a trade value, using
-// the injected OrderSettings. Falls back to 0.25% when settings is nil
-// (mirrors defaultOrderSettings) so the fill saga still collects commission
-// even if the caller didn't wire settings through.
-func (s *PortfolioService) computeCommission(tradeValue decimal.Decimal) decimal.Decimal {
-	rate := decimal.NewFromFloat(defaultCommissionRate)
-	if s.settings != nil && s.settings.CommissionRate().Sign() > 0 {
-		rate = s.settings.CommissionRate()
+// fillCommission returns the commission of a transaction in the currency of the account.
+// converted is the price of the transaction in that currency.
+func fillCommission(txn *model.OrderTransaction, converted decimal.Decimal) decimal.Decimal {
+	if !txn.TotalPrice.IsPositive() {
+		return decimal.Zero
 	}
-	return tradeValue.Mul(rate)
+	return txn.Commission.Mul(converted).DivRound(txn.TotalPrice, 4)
 }
 
 // accountCurrency resolves an account's currency_code via account-service.
@@ -581,6 +601,7 @@ func (s *PortfolioService) processBuyFillLegacy(order *model.Order, txn *model.O
 		Name:          securityName,
 		Quantity:      txn.Quantity,
 		AveragePrice:  txn.PricePerUnit,
+		ContractSize:  order.ContractSize,
 		AccountID:     order.AccountID,
 	}
 
@@ -635,73 +656,20 @@ func (s *PortfolioService) ProcessSellFill(order *model.Order, txn *model.OrderT
 	return s.processSellFillSaga(order, txn)
 }
 
-// processSellFillSaga is the Phase-2 sell-fill saga implementation. Credits
-// the seller first, then consumes the holding reservation; on
-// holding-decrement failure the credit is reversed via DebitAccount.
-// processSellFillSaga is the sell-side fill saga, driven by saga.Saga.
-// On any post-credit failure, the executor walks back to credit_proceeds
-// and reverses it via DebitAccount. Commission runs as a separate
-// best-effort sub-saga so its failure cannot unwind a valid trade.
+// processSellFillSaga runs the saga of one transaction (see FillHandler), records the
+// capital gain and credits the bank's commission.
 func (s *PortfolioService) processSellFillSaga(order *model.Order, txn *model.OrderTransaction) error {
 	ctx := context.Background()
-
-	// Fresh sagaID per fill — see the comment in processBuyFillSaga.
-	// Reusing order.SagaID caused later portions of multi-portion sells
-	// to skip credit_proceeds / decrement_holding because those step
-	// names were already marked completed under the placement saga_id.
-	sagaID := uuid.New().String()
-
-	sg, state, sh, err := s.buildSellFillSaga(ctx, sagaID, order, txn)
-	if err != nil {
+	sg, state, sh, err := s.buildSellFillSaga(ctx, fillSagaID(txn), order, txn)
+	if err := runFillSaga(ctx, s.sagaRepo, sg, state, txn, err); err != nil {
 		return err
 	}
-	listing := sh.listing
-
-	if err := sg.Execute(ctx, state); err != nil {
-		return err
+	// The gain comes after the saga, because a sale is not undone for it. The gain has a
+	// key, so it can be repeated until it is stored.
+	if err := s.recordCapitalGain(order, txn, sh.listing); err != nil {
+		return fmt.Errorf("%w: capital gain: %w", saga.ErrInterrupted, err)
 	}
-
-	// Fix R4 (2026-05-16): recordCapitalGain runs HERE (post-saga, best-
-	// effort), not inside StepDecrementHolding. Previously a capital-gain
-	// failure caused the saga to roll back AFTER PartialSettle had already
-	// decremented the holding (PartialSettle has no Backward), leaving the
-	// seller with shares missing AND a reversed-credit on the buyer — an
-	// inconsistent intermediate state. Logging the gain is a separate
-	// audit concern and must not be allowed to flip money flows that have
-	// already committed.
-	if cgErr := s.recordCapitalGain(order, txn, listing); cgErr != nil {
-		log.Printf("WARN: capital gain record failed for sell order %d fill %d: %v (money/shares already moved)",
-			order.ID, txn.ID, cgErr)
-	}
-
-	// Best-effort commission credit (separate sub-saga).
-	commissionAmount := s.computeCommission(sh.convertedAmount)
-	if commissionAmount.Sign() > 0 {
-		commSaga := sg.NewSubSaga("commission").
-			Add(saga.Step{
-				Name: saga.StepCreditCommission,
-				Forward: func(ctx context.Context, _ *saga.State) error {
-					feeAcct, raErr := s.commissionRecipientAccount(ctx)
-					if raErr != nil {
-						return raErr
-					}
-					commissionMemo := fmt.Sprintf("Commission for order #%d fill #%d", order.ID, txn.ID)
-					_, ferr := s.fillClient.CreditAccount(ctx, feeAcct, commissionAmount, commissionMemo, recoveryKeyFor("credit_commission", txn.ID))
-					return ferr
-				},
-			})
-		commState := saga.NewState()
-		commState.Set("order_id", order.ID)
-		commState.Set("order_transaction_id", txn.ID)
-		commState.Set("step:credit_commission:amount", commissionAmount)
-		commState.Set("step:credit_commission:currency", sh.accountCurrency)
-		if cerr := commSaga.Execute(ctx, commState); cerr != nil {
-			log.Printf("WARN: commission credit failed for sell order %d fill %d: %v (recovery will retry)",
-				order.ID, txn.ID, cerr)
-		}
-	}
-
-	return nil
+	return s.creditFillCommission(ctx, sg, order, txn, sh)
 }
 
 // buildSellFillSaga assembles the stock sell-fill saga under sagaID. Pure
@@ -760,16 +728,17 @@ func (s *PortfolioService) buildSellFillSaga(ctx context.Context, sagaID string,
 		Add(saga.Step{
 			Name: saga.StepCreditProceeds,
 			Forward: func(ctx context.Context, st *saga.State) error {
-				commissionAmount := s.computeCommission(sh.convertedAmount)
+				commissionAmount := fillCommission(txn, sh.convertedAmount)
 				netProceeds := sh.convertedAmount.Sub(commissionAmount)
 				st.Set("step:credit_proceeds:amount", netProceeds)
 				st.Set("step:credit_proceeds:currency", sh.accountCurrency)
 				creditMemo := fmt.Sprintf("Sell fill for order #%d (txn #%d) — net of commission", order.ID, txn.ID)
-				_, cerr := s.fillClient.CreditAccount(ctx, sh.accountNumber, netProceeds, creditMemo, recoveryKeyFor("credit_proceeds", txn.ID))
+				// The shares are sold, so the money must reach the account whatever its status.
+				_, cerr := s.fillClient.CreditAccount(saga.WithMoneyUnderWay(ctx), sh.accountNumber, netProceeds, creditMemo, recoveryKeyFor("credit_proceeds", txn.ID))
 				return cerr
 			},
 			Backward: func(ctx context.Context, _ *saga.State) error {
-				commissionAmount := s.computeCommission(sh.convertedAmount)
+				commissionAmount := fillCommission(txn, sh.convertedAmount)
 				netProceeds := sh.convertedAmount.Sub(commissionAmount)
 				reverseMemo := fmt.Sprintf("Compensating sell order #%d fill #%d", order.ID, txn.ID)
 				_, derr := s.fillClient.DebitAccount(ctx, sh.accountNumber, netProceeds, reverseMemo, recoveryKeyFor("compensate_credit_via_debit", txn.ID))
@@ -807,10 +776,9 @@ func (s *PortfolioService) recordCapitalGain(order *model.Order, txn *model.Orde
 		order.OwnerType, order.OwnerID, order.SecurityType, listing.SecurityID,
 	)
 	if err != nil {
-		// PartialSettle deletes the row when Quantity hits zero; in that
-		// case we can't look it up here. A missing holding after a
-		// successful PartialSettle is benign — capital gain is best-
-		// effort at the saga layer. Log and continue.
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
 		log.Printf("WARN: capital gain skipped for order %d fill %d (holding not found after partial settle): %v",
 			order.ID, txn.ID, err)
 		return nil
@@ -819,7 +787,8 @@ func (s *PortfolioService) recordCapitalGain(order *model.Order, txn *model.Orde
 	if listing != nil {
 		currency = listing.Exchange.Currency
 	}
-	gain := txn.PricePerUnit.Sub(holding.AveragePrice).Mul(decimal.NewFromInt(txn.Quantity))
+	gain := txn.PricePerUnit.Sub(holding.AveragePrice).Mul(decimal.NewFromInt(txn.Quantity * max(order.ContractSize, 1)))
+	key := fmt.Sprintf("fill-gain-%d", txn.ID)
 	capitalGain := &model.CapitalGain{
 		OwnerType:          order.OwnerType,
 		OwnerID:            order.OwnerID,
@@ -836,25 +805,24 @@ func (s *PortfolioService) recordCapitalGain(order *model.Order, txn *model.Orde
 		TaxYear:            time.Now().Year(),
 		TaxMonth:           int(time.Now().Month()),
 		ActingEmployeeID:   order.ActingEmployeeID,
+		IdempotencyKey:     &key,
 	}
 	return s.capitalGainRepo.Create(capitalGain)
 }
 
-// ReleaseResidualReservation drops any held balance left on the reservation
-// after a buy order has fully filled. Reservation at placement includes a
-// slippage buffer (market/stop) and a commission buffer; settlement consumes
-// only the actual fill amount, leaving the buffer held. Without this call,
-// a user who buys N then sells N will still see a stuck reserved_balance.
-//
-// Idempotent by design: when nothing is reserved, account-service returns a
-// no-op response. Safe to call for legacy sagas or when fillClient is nil.
+// ReleaseResidualReservation returns the money or the shares that a closed order still
+// holds. A buy order holds more than it costs, because the price may rise. Repeating it
+// is safe.
 func (s *PortfolioService) ReleaseResidualReservation(ctx context.Context, orderID uint64) error {
+	if s.holdingReservationSvc != nil {
+		if _, err := s.holdingReservationSvc.Release(ctx, orderID); err != nil {
+			return err
+		}
+	}
 	if s.fillClient == nil {
 		return nil
 	}
-	// Stable per-order key — repeated calls hit the cache and become no-ops.
-	releaseKey := fmt.Sprintf("release-residual-%d", orderID)
-	_, err := s.fillClient.ReleaseReservation(ctx, orderID, releaseKey, orderkind.StockOrder)
+	_, err := s.fillClient.ReleaseReservation(ctx, orderID, fmt.Sprintf("release-residual-%d", orderID), orderkind.StockOrder)
 	return err
 }
 
@@ -878,7 +846,7 @@ func (s *PortfolioService) processSellFillLegacy(order *model.Order, txn *model.
 		return fmt.Errorf("insufficient holding quantity for sell: %w", ErrInsufficientHolding)
 	}
 
-	gain := txn.PricePerUnit.Sub(holding.AveragePrice).Mul(decimal.NewFromInt(txn.Quantity))
+	gain := txn.PricePerUnit.Sub(holding.AveragePrice).Mul(decimal.NewFromInt(txn.Quantity * max(order.ContractSize, 1)))
 	capitalGain := &model.CapitalGain{
 		OwnerType:          order.OwnerType,
 		OwnerID:            order.OwnerID,
@@ -1032,7 +1000,7 @@ func (s *PortfolioService) ExerciseOption(holdingID uint64, ownerType model.Owne
 		return nil, fmt.Errorf("stock listing not found for option's underlying: %w", ErrListingNotFound)
 	}
 
-	sharesAffected := holding.Quantity * 100 // 1 option = 100 shares
+	sharesAffected := holding.Quantity * option.ContractSizeValue()
 	var profit decimal.Decimal
 
 	// Per-holding deterministic idempotency keys for the option-exercise
@@ -1056,7 +1024,10 @@ func (s *PortfolioService) ExerciseOption(holdingID uint64, ownerType model.Owne
 		profit = stockListing.Price.Sub(option.StrikePrice).Mul(decimal.NewFromInt(sharesAffected))
 
 		// Debit account by strike × shares (buying stock at strike price)
-		debitAmount := option.StrikePrice.Mul(decimal.NewFromInt(sharesAffected))
+		debitAmount, err := s.strikeInAccountCurrency(holding.AccountID, option, sharesAffected, stockListing.Exchange.Currency)
+		if err != nil {
+			return nil, err
+		}
 		if err := s.debitAccount(holding.AccountID, debitAmount, exDebitKey); err != nil {
 			return nil, err
 		}
@@ -1101,12 +1072,15 @@ func (s *PortfolioService) ExerciseOption(holdingID uint64, ownerType model.Owne
 			return nil, err
 		}
 		stockHolding, err := s.holdingRepo.GetByOwnerAndSecurity(holding.OwnerType, holding.OwnerID, "stock", option.StockID)
-		if err != nil || stockHolding.Quantity < sharesAffected {
+		if err != nil || stockHolding.Quantity-stockHolding.ReservedQuantity < sharesAffected {
 			return nil, fmt.Errorf("insufficient stock holdings to exercise put option: %w", ErrInsufficientStockForPut)
 		}
 
 		// Credit account by strike × shares (selling stock at strike price)
-		creditAmount := option.StrikePrice.Mul(decimal.NewFromInt(sharesAffected))
+		creditAmount, err := s.strikeInAccountCurrency(holding.AccountID, option, sharesAffected, stockListing.Exchange.Currency)
+		if err != nil {
+			return nil, err
+		}
 		if err := s.creditAccount(holding.AccountID, creditAmount, exCreditKey); err != nil {
 			return nil, err
 		}
@@ -1166,6 +1140,30 @@ func (s *PortfolioService) ExerciseOption(holdingID uint64, ownerType model.Owne
 		SharesAffected:    sharesAffected,
 		Profit:            profit,
 	}, nil
+}
+
+// strikeInAccountCurrency returns the strike price of the shares in the currency of the
+// account that pays it (call) or gets it (put).
+func (s *PortfolioService) strikeInAccountCurrency(accountID uint64, option *model.Option, shares int64, currency string) (decimal.Decimal, error) {
+	ctx := context.Background()
+	amount := option.StrikePrice.Mul(decimal.NewFromInt(shares))
+	account, err := s.accountClient.GetAccount(ctx, &accountpb.GetAccountRequest{Id: accountID})
+	if err != nil {
+		return decimal.Zero, err
+	}
+	if account.CurrencyCode == "" || currency == "" || account.CurrencyCode == currency {
+		return amount, nil
+	}
+	if s.exchangeClient == nil {
+		return decimal.Zero, svcerr.New(codes.Internal, "exercising in another currency requires exchange-service")
+	}
+	resp, err := s.exchangeClient.Convert(ctx, &exchangepb.ConvertRequest{
+		FromCurrency: currency, ToCurrency: account.CurrencyCode, Amount: amount.String(), ClientBuys: option.OptionType == "call",
+	})
+	if err != nil {
+		return decimal.Zero, fmt.Errorf("convert the strike price: %w", err)
+	}
+	return decimal.NewFromString(resp.GetConvertedAmount())
 }
 
 // ExerciseOptionByOptionID exercises an option identified by its option_id.

@@ -204,6 +204,13 @@ var (
 	// ErrFundExceedsPosition — redemption exceeds the contributor's position.
 	ErrFundExceedsPosition = svcerr.New(codes.InvalidArgument, "redemption exceeds position")
 
+	// ErrFundValueUnknown — a price or a rate is missing, so the share cannot
+	// be bought or sold now.
+	ErrFundValueUnknown = svcerr.New(codes.Unavailable, "the value of the fund is not known at the moment")
+
+	// ErrFundWorthless — nothing can be bought at a price of zero.
+	ErrFundWorthless = svcerr.New(codes.FailedPrecondition, "the fund has no value")
+
 	// ErrFundAccountNotFound — the account does not belong to the investor. Same
 	// answer as for a missing account, so existence does not leak.
 	ErrFundAccountNotFound = svcerr.New(codes.NotFound, "account not found")

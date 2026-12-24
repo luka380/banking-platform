@@ -1,5 +1,5 @@
 // Tests for miscellaneous previously-uncovered repository methods:
-//   - CapitalGainRepository.DeleteByIdempotencyKey, MarkCollected
+//   - CapitalGainRepository.DeleteByIdempotencyKey
 //   - ClientFundPositionRepository.DecrementContribution, ListByFund
 //   - FundContributionRepository.GetBySagaID
 //   - FundHoldingRepository.ListBySecurityID
@@ -23,7 +23,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// CapitalGainRepository — DeleteByIdempotencyKey, MarkCollected
+// CapitalGainRepository — DeleteByIdempotencyKey
 // ---------------------------------------------------------------------------
 
 func TestCapitalGainRepository_DeleteByIdempotencyKey(t *testing.T) {
@@ -62,42 +62,6 @@ func TestCapitalGainRepository_DeleteByIdempotencyKey(t *testing.T) {
 	}
 }
 
-func TestCapitalGainRepository_MarkCollected(t *testing.T) {
-	db := newTestDB(t)
-	if err := db.AutoMigrate(&model.CapitalGain{}); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-	r := NewCapitalGainRepository(db)
-
-	uid := uint64(2)
-	now := time.Now()
-	_ = r.Create(&model.CapitalGain{
-		OwnerType:        model.OwnerClient,
-		OwnerID:          &uid,
-		SecurityType:     "stock",
-		Ticker:           "GOOG",
-		Quantity:         2,
-		BuyPricePerUnit:  decimal.NewFromInt(100),
-		SellPricePerUnit: decimal.NewFromInt(200),
-		TotalGain:        decimal.NewFromInt(200),
-		Currency:         "RSD",
-		AccountID:        10,
-		TaxYear:          now.Year(),
-		TaxMonth:         int(now.Month()),
-	})
-
-	if err := r.MarkCollected(model.OwnerClient, &uid, now.Year(), int(now.Month()), 10, "RSD", 99); err != nil {
-		t.Fatalf("mark collected: %v", err)
-	}
-
-	// verify tax_collection_id is set
-	var rows []model.CapitalGain
-	db.Where("owner_id = ? AND account_id = ?", uid, 10).Find(&rows)
-	if len(rows) == 0 || rows[0].TaxCollectionID == nil {
-		t.Error("expected tax_collection_id to be set")
-	}
-}
-
 // ---------------------------------------------------------------------------
 // ClientFundPositionRepository — DecrementContribution, ListByFund
 // ---------------------------------------------------------------------------
@@ -111,12 +75,12 @@ func TestClientFundPositionRepository_DecrementContribution(t *testing.T) {
 
 	uid := uint64(1)
 	// increment first to create the row
-	if err := r.IncrementContribution(1, model.OwnerClient, &uid, decimal.NewFromInt(1000), 1); err != nil {
+	if err := r.IncrementContribution(1, model.OwnerClient, &uid, decimal.NewFromInt(1000), decimal.NewFromInt(1000), 1); err != nil {
 		t.Fatalf("increment: %v", err)
 	}
 
 	// decrement using a different contributionID (2) so the settlement is new
-	if err := r.DecrementContribution(1, model.OwnerClient, &uid, decimal.NewFromInt(300), 2); err != nil {
+	if err := r.DecrementContribution(1, model.OwnerClient, &uid, decimal.NewFromInt(300), decimal.NewFromInt(300), 2); err != nil {
 		t.Fatalf("decrement: %v", err)
 	}
 
@@ -138,7 +102,7 @@ func TestClientFundPositionRepository_ListByFund(t *testing.T) {
 
 	for i := uint64(1); i <= 3; i++ {
 		uid := i
-		if err := r.IncrementContribution(5, model.OwnerClient, &uid, decimal.NewFromInt(100), 1); err != nil {
+		if err := r.IncrementContribution(5, model.OwnerClient, &uid, decimal.NewFromInt(100), decimal.NewFromInt(100), 1); err != nil {
 			t.Fatalf("increment %d: %v", i, err)
 		}
 	}

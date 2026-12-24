@@ -18,7 +18,7 @@ func TestPortfolioService_ReleaseResidualReservation_NoFillClient(t *testing.T) 
 // covers the fallback branch where no dynamic recipient is wired.
 func TestPortfolioService_CommissionRecipientAccount_FallbackToStateAccount(t *testing.T) {
 	svc := NewPortfolioService(nil, nil, nil, nil, nil, nil, nil, "STATE-ACCT-1")
-	got, err := svc.commissionRecipientAccount(context.Background())
+	got, err := svc.commissionRecipientAccount(context.Background(), "RSD")
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}

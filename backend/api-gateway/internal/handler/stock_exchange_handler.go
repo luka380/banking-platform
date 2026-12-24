@@ -52,6 +52,12 @@ func toExchangeResponse(o *stockpb.Exchange) exchangeResponse {
 	}
 }
 
+// @Summary      List exchanges
+// @Tags         stock-exchanges
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/stock-exchanges [get]
 func (h *StockExchangeHandler) ListExchanges(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "10"))
@@ -76,6 +82,13 @@ func (h *StockExchangeHandler) ListExchanges(c *gin.Context) {
 	})
 }
 
+// @Summary      Get exchange
+// @Tags         stock-exchanges
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/stock-exchanges/{id} [get]
 func (h *StockExchangeHandler) GetExchange(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -91,6 +104,12 @@ func (h *StockExchangeHandler) GetExchange(c *gin.Context) {
 	c.JSON(http.StatusOK, toExchangeResponse(resp))
 }
 
+// @Summary      Set testing mode
+// @Tags         stock-exchanges
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/stock-exchanges/testing-mode [post]
 func (h *StockExchangeHandler) SetTestingMode(c *gin.Context) {
 	var req struct {
 		Enabled bool `json:"enabled"`
@@ -110,6 +129,12 @@ func (h *StockExchangeHandler) SetTestingMode(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"testing_mode": resp.TestingMode})
 }
 
+// @Summary      Get testing mode
+// @Tags         stock-exchanges
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/stock-exchanges/testing-mode [get]
 func (h *StockExchangeHandler) GetTestingMode(c *gin.Context) {
 	resp, err := h.client.GetTestingMode(c.Request.Context(), &stockpb.GetTestingModeRequest{})
 	if err != nil {

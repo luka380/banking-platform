@@ -73,6 +73,11 @@ func (h *CardGRPCHandler) resolveClientEmail(ctx context.Context, ownerID uint64
 }
 
 func (h *CardGRPCHandler) CreateCard(ctx context.Context, req *pb.CreateCardRequest) (*pb.CardResponse, error) {
+	if req.OwnerType == "authorized_person" {
+		if err := h.cardService.CheckAuthorizedPerson(req.OwnerId, req.AccountId); err != nil {
+			return nil, err
+		}
+	}
 	card, cvv, err := h.cardService.CreateCard(ctx, req.AccountNumber, req.OwnerId, req.OwnerType, req.CardBrand)
 	if err != nil {
 		return nil, err

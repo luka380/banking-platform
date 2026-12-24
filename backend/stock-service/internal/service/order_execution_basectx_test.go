@@ -59,7 +59,15 @@ func (r *fakeBaseCtxOrderRepo) ListByOwner(_ model.OwnerType, _ *uint64, _ repos
 func (r *fakeBaseCtxOrderRepo) ListAll(_ repository.OrderFilter) ([]model.Order, int64, error) {
 	return nil, 0, nil
 }
-func (r *fakeBaseCtxOrderRepo) ListActiveApproved() ([]model.Order, error) { return nil, nil }
+func (r *fakeBaseCtxOrderRepo) ListUnfinished() ([]uint64, error) { return nil, nil }
+func (r *fakeBaseCtxOrderRepo) FinishFill(txn *model.OrderTransaction) (*model.Order, error) {
+	finishFill(r.order, txn)
+	return r.order, nil
+}
+func (r *fakeBaseCtxOrderRepo) MarkReleased(uint64) error {
+	r.order.ReleasePending = false
+	return nil
+}
 
 type fakeBaseCtxTxRepo struct{ created chan uint64 }
 
@@ -73,8 +81,9 @@ func (r *fakeBaseCtxTxRepo) Create(txn *model.OrderTransaction) error {
 func (r *fakeBaseCtxTxRepo) GetByID(_ uint64) (*model.OrderTransaction, error) {
 	return nil, errors.New("not found")
 }
-func (r *fakeBaseCtxTxRepo) Update(_ *model.OrderTransaction) error { return nil }
-func (r *fakeBaseCtxTxRepo) Delete(_ uint64) error                  { return nil }
+func (r *fakeBaseCtxTxRepo) Update(_ *model.OrderTransaction) error              { return nil }
+func (r *fakeBaseCtxTxRepo) Delete(_ uint64) error                               { return nil }
+func (r *fakeBaseCtxTxRepo) PendingFill(uint64) (*model.OrderTransaction, error) { return nil, nil }
 func (r *fakeBaseCtxTxRepo) ListByOrderID(_ uint64) ([]model.OrderTransaction, error) {
 	return nil, nil
 }

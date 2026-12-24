@@ -253,7 +253,7 @@ func (h *CreditHandler) RejectLoanRequest(c *gin.Context) {
 // @Failure      401  {object}  map[string]string
 // @Failure      403  {object}  map[string]string
 // @Failure      404  {object}  map[string]string
-// @Router       /api/v2/loans/{id} [get]
+// @Router       /api/v3/loans/{id} [get]
 func (h *CreditHandler) GetLoan(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -269,18 +269,6 @@ func (h *CreditHandler) GetLoan(c *gin.Context) {
 	c.JSON(http.StatusOK, loanToJSON(resp))
 }
 
-// @Summary      List loans by client
-// @Tags         loans
-// @Produce      json
-// @Param        client_id  path   int  true   "Client ID"
-// @Param        page       query  int  false  "Page number (default 1)"
-// @Param        page_size  query  int  false  "Items per page (default 20)"
-// @Security     BearerAuth
-// @Success      200  {object}  map[string]interface{}
-// @Failure      400  {object}  map[string]string
-// @Failure      401  {object}  map[string]string
-// @Failure      500  {object}  map[string]string
-// @Router       /api/v2/loans/client/{client_id} [get]
 func (h *CreditHandler) ListLoansByClient(c *gin.Context) {
 	clientID, err := strconv.ParseUint(c.Param("client_id"), 10, 64)
 	if err != nil {
@@ -396,7 +384,7 @@ func (h *CreditHandler) ListLoansByClientPath(c *gin.Context) {
 // @Failure      400  {object}  map[string]string
 // @Failure      401  {object}  map[string]string
 // @Failure      500  {object}  map[string]string
-// @Router       /api/v2/loans/{id}/installments [get]
+// @Router       /api/v3/loans/{id}/installments [get]
 func (h *CreditHandler) GetInstallmentsByLoan(c *gin.Context) {
 	loanID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -426,19 +414,6 @@ func (h *CreditHandler) GetInstallmentsByLoan(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"installments": installments})
 }
 
-// @Summary      List loan requests by client
-// @Tags         loans
-// @Produce      json
-// @Param        client_id  path   int  true   "Client ID"
-// @Param        page       query  int  false  "Page number (default 1)"
-// @Param        page_size  query  int  false  "Items per page (default 20)"
-// @Security     BearerAuth
-// @Success      200  {object}  map[string]interface{}
-// @Failure      400  {object}  map[string]string
-// @Failure      401  {object}  map[string]string
-// @Failure      403  {object}  map[string]string
-// @Failure      500  {object}  map[string]string
-// @Router       /api/v2/loans/requests/client/{client_id} [get]
 func (h *CreditHandler) ListLoanRequestsByClient(c *gin.Context) {
 	clientID, err := strconv.ParseUint(c.Param("client_id"), 10, 64)
 	if err != nil {
@@ -498,7 +473,7 @@ func loanRequestToJSON(r *creditpb.LoanRequestResponse) gin.H {
 // @Success      200  {object}  map[string]interface{}
 // @Failure      401  {object}  map[string]string
 // @Failure      500  {object}  map[string]string
-// @Router       /api/v2/interest-rate-tiers [get]
+// @Router       /api/v3/interest-rate-tiers [get]
 func (h *CreditHandler) ListInterestRateTiers(c *gin.Context) {
 	resp, err := h.creditClient.ListInterestRateTiers(c.Request.Context(), &creditpb.ListInterestRateTiersRequest{})
 	if err != nil {
@@ -531,7 +506,7 @@ type createInterestRateTierBody struct {
 // @Failure      400  {object}  map[string]string
 // @Failure      401  {object}  map[string]string
 // @Failure      500  {object}  map[string]string
-// @Router       /api/v2/interest-rate-tiers [post]
+// @Router       /api/v3/interest-rate-tiers [post]
 func (h *CreditHandler) CreateInterestRateTier(c *gin.Context) {
 	var req createInterestRateTierBody
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -588,7 +563,7 @@ type updateInterestRateTierBody struct {
 // @Failure      401  {object}  map[string]string
 // @Failure      404  {object}  map[string]string
 // @Failure      500  {object}  map[string]string
-// @Router       /api/v2/interest-rate-tiers/{id} [put]
+// @Router       /api/v3/interest-rate-tiers/{id} [put]
 func (h *CreditHandler) UpdateInterestRateTier(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -643,7 +618,7 @@ func (h *CreditHandler) UpdateInterestRateTier(c *gin.Context) {
 // @Failure      401  {object}  map[string]string
 // @Failure      404  {object}  map[string]string
 // @Failure      500  {object}  map[string]string
-// @Router       /api/v2/interest-rate-tiers/{id} [delete]
+// @Router       /api/v3/interest-rate-tiers/{id} [delete]
 func (h *CreditHandler) DeleteInterestRateTier(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -669,7 +644,7 @@ func (h *CreditHandler) DeleteInterestRateTier(c *gin.Context) {
 // @Success      200  {object}  map[string]interface{}
 // @Failure      401  {object}  map[string]string
 // @Failure      500  {object}  map[string]string
-// @Router       /api/v2/bank-margins [get]
+// @Router       /api/v3/bank-margins [get]
 func (h *CreditHandler) ListBankMargins(c *gin.Context) {
 	resp, err := h.creditClient.ListBankMargins(c.Request.Context(), &creditpb.ListBankMarginsRequest{})
 	if err != nil {
@@ -701,7 +676,7 @@ type updateBankMarginBody struct {
 // @Failure      401  {object}  map[string]string
 // @Failure      404  {object}  map[string]string
 // @Failure      500  {object}  map[string]string
-// @Router       /api/v2/bank-margins/{id} [put]
+// @Router       /api/v3/bank-margins/{id} [put]
 func (h *CreditHandler) UpdateBankMargin(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -741,7 +716,7 @@ func (h *CreditHandler) UpdateBankMargin(c *gin.Context) {
 // @Failure      401  {object}  map[string]string
 // @Failure      404  {object}  map[string]string
 // @Failure      500  {object}  map[string]string
-// @Router       /api/v2/interest-rate-tiers/{id}/apply [post]
+// @Router       /api/v3/interest-rate-tiers/{id}/apply [post]
 func (h *CreditHandler) ApplyVariableRateUpdate(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -782,6 +757,13 @@ func bankMarginToJSON(m *creditpb.BankMarginResponse) gin.H {
 }
 
 // ListMyLoans serves GET /api/me/loans.
+//
+// @Summary      List my loans
+// @Tags         loans
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/me/loans [get]
 func (h *CreditHandler) ListMyLoans(c *gin.Context) {
 	userID, _ := c.Get("principal_id")
 	uid, ok := userID.(int64)
@@ -808,6 +790,14 @@ func (h *CreditHandler) ListMyLoans(c *gin.Context) {
 }
 
 // GetMyLoan serves GET /api/me/loans/:id.
+//
+// @Summary      Get my loan
+// @Tags         loans
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/me/loans/{id} [get]
 func (h *CreditHandler) GetMyLoan(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -823,6 +813,14 @@ func (h *CreditHandler) GetMyLoan(c *gin.Context) {
 }
 
 // GetMyInstallments serves GET /api/me/loans/:id/installments.
+//
+// @Summary      Get my installments
+// @Tags         loans
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/me/loans/{id}/installments [get]
 func (h *CreditHandler) GetMyInstallments(c *gin.Context) {
 	loanID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -875,6 +873,13 @@ func (h *CreditHandler) GetMyLoanRequest(c *gin.Context) {
 }
 
 // ListMyLoanRequests serves GET /api/me/loan-requests.
+//
+// @Summary      List my loan requests
+// @Tags         loans
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/me/loan-requests [get]
 func (h *CreditHandler) ListMyLoanRequests(c *gin.Context) {
 	userID, _ := c.Get("principal_id")
 	uid, ok := userID.(int64)

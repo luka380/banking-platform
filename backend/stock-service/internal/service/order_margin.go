@@ -123,7 +123,7 @@ func (s *OrderService) marginCover(ctx context.Context, amount, currency string,
 	}
 	if currency != costCurrency {
 		resp, err := s.exchangeClient.Convert(ctx, &exchangepb.ConvertRequest{
-			FromCurrency: costCurrency, ToCurrency: currency, Amount: cost.StringFixed(4),
+			FromCurrency: costCurrency, ToCurrency: currency, Amount: cost.StringFixed(4), ClientBuys: true,
 		})
 		if err != nil {
 			return cover, fmt.Errorf("convert the margin cost: %w", err)

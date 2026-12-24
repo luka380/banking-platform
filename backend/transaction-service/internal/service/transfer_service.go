@@ -11,6 +11,7 @@ import (
 	"gorm.io/gorm"
 
 	accountpb "github.com/exbanka/contract/accountpb"
+	"github.com/exbanka/contract/accounts"
 	"github.com/exbanka/contract/cronreg"
 	kafkamsg "github.com/exbanka/contract/kafka"
 	shared "github.com/exbanka/contract/shared"
@@ -155,6 +156,11 @@ func (s *TransferService) CreateTransfer(ctx context.Context, transfer *model.Tr
 			return e
 		}); err != nil {
 			return fmt.Errorf("failed to fetch recipient account %s: %w", transfer.ToAccountNumber, err)
+		}
+		for _, account := range []*accountpb.AccountResponse{fromAccount, toAccount} {
+			if err := accounts.CheckUsable(account); err != nil {
+				return err
+			}
 		}
 		if fromAccount.OwnerId != toAccount.OwnerId {
 			return fmt.Errorf("transfers must be between accounts of the same client; use payments for different-client transactions")
@@ -503,7 +509,7 @@ func (s *TransferService) awaitExecution(ctx context.Context, id uint64) error {
 // CancelUnverified cancels a transfer that still waits for its code. It does nothing
 // when the transfer belongs to somebody else than the owner of the code, or does not
 // wait any more.
-func (s *TransferService) CancelUnverified(ctx context.Context, id, userID uint64, reason string) error {
+func (s *TransferService) CancelUnverified(ctx context.Context, id, ownerID uint64, reason string) error {
 	transfer, err := s.transferRepo.GetByID(id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil
@@ -511,7 +517,7 @@ func (s *TransferService) CancelUnverified(ctx context.Context, id, userID uint6
 	if err != nil {
 		return fmt.Errorf("cancel transfer %d: %w", id, err)
 	}
-	if transfer.ClientID != userID {
+	if transfer.ClientID != ownerID {
 		return nil
 	}
 	cancelled, err := s.transferRepo.Transition(id, "pending_verification", "cancelled", reason)
@@ -560,7 +566,7 @@ func (s *TransferService) runRecoveryTick(ctx context.Context) {
 			})
 			return e
 		})
-		if retryErr != nil && sagaUncertain(retryErr) {
+		if retryErr != nil && sharedsaga.Uncertain(retryErr) {
 			// account-service is away; that is no reason to give up on the money.
 			log.Printf("saga recovery: compensation %d for account %s: %v", comp.ID, comp.AccountNumber, retryErr)
 		} else if retryErr != nil {

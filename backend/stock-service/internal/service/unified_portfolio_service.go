@@ -269,7 +269,7 @@ func (s *UnifiedPortfolioService) computeFundValue(ctx context.Context, fund *mo
 			if !ok {
 				price = h.AveragePriceRSD
 			}
-			holdingsValue = holdingsValue.Add(price.Mul(decimal.NewFromInt(h.Quantity)))
+			holdingsValue = holdingsValue.Add(price.Mul(h.Units()))
 		}
 	}
 
@@ -302,19 +302,19 @@ func (s *UnifiedPortfolioService) composeFundPosition(ctx context.Context, fp mo
 		return PortfolioPosition{}, fmt.Errorf("get fund %d: %w", fp.FundID, err)
 	}
 
-	// Compute pct_of_fund = this owner's contribution / sum(all contributions to fund)
+	// The owner's part of all units of the fund.
 	allPositions, err := s.fundPosRepo.ListByFund(fp.FundID)
 	if err != nil {
 		return PortfolioPosition{}, fmt.Errorf("list all positions for fund %d: %w", fp.FundID, err)
 	}
-	var totalContributed decimal.Decimal
+	var allUnits decimal.Decimal
 	for _, p := range allPositions {
-		totalContributed = totalContributed.Add(p.TotalContributedRSD)
+		allUnits = allUnits.Add(p.Units)
 	}
 
 	pctOfFund := decimal.Zero
-	if !totalContributed.IsZero() {
-		pctOfFund = fp.TotalContributedRSD.Div(totalContributed).Mul(decimal.NewFromInt(100))
+	if !allUnits.IsZero() {
+		pctOfFund = fp.Units.Div(allUnits).Mul(decimal.NewFromInt(100))
 	}
 
 	fundValue, err := s.computeFundValue(ctx, fund)
@@ -361,9 +361,9 @@ func (s *UnifiedPortfolioService) composeHoldingPosition(ctx context.Context, h 
 	currency := listing.Exchange.Currency
 	currentPrice := toRSD(ctx, s.exchange, listing.Price, currency)
 	avgCost := toRSD(ctx, s.exchange, h.AveragePrice, currency)
-	qty := decimal.NewFromInt(h.Quantity)
-	currentValue := currentPrice.Mul(qty)
-	totalCost := avgCost.Mul(qty)
+	units := h.Units()
+	currentValue := currentPrice.Mul(units)
+	totalCost := avgCost.Mul(units)
 	pl := currentValue.Sub(totalCost)
 
 	return PortfolioPosition{
@@ -405,7 +405,7 @@ func pctCalc(numerator, denominator decimal.Decimal) decimal.Decimal {
 func totalInvested(s PortfolioGroup, f PortfolioGroup) decimal.Decimal {
 	sum := decimal.Zero
 	for _, p := range s.Positions {
-		sum = sum.Add(p.AvgCostRSD.Mul(decimal.NewFromInt(p.Quantity)))
+		sum = sum.Add(p.CurrentValueRSD.Sub(p.PLRSD))
 	}
 	for _, p := range f.Positions {
 		sum = sum.Add(p.AmountInvestedRSD)

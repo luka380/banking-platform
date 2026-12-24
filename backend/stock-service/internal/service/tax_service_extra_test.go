@@ -75,45 +75,58 @@ func TestTaxService_SumGainsInRSD_WithConversion(t *testing.T) {
 	}
 }
 
-// computeUnpaidTax exercises a few branch scenarios: positive gain over
-// already-collected, equal, and a multi-currency mix.
-func TestTaxService_ComputeUnpaidTax_PositiveGainPartiallyCollected(t *testing.T) {
-	svc, _ := buildTaxService()
-	gains := []AccountGainSummary{
-		{AccountID: 1, Currency: "RSD", TotalGain: decimal.NewFromInt(1000)},
+// Only the profit since the last collection is owed. A loss never makes a debt negative.
+func TestTaxService_UnpaidTax_AfterACollection(t *testing.T) {
+	svc, mocks := buildTaxService()
+	mocks.accountClient.addAccount(1, "USER-RSD")
+	now := time.Now()
+	gain := func(amount int64) {
+		if err := mocks.capitalGainRepo.Create(&model.CapitalGain{OwnerType: model.OwnerClient, OwnerID: ptrU64(42), SecurityType: "stock", Ticker: "AAPL",
+			Quantity: 1, TotalGain: decimal.NewFromInt(amount), Currency: "RSD", AccountID: 1, TaxYear: now.Year(), TaxMonth: int(now.Month())}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	// 15% of 1000 = 150 RSD, minus 50 already collected = 100 unpaid.
-	got := svc.computeUnpaidTax(gains, decimal.NewFromInt(50))
-	if !got.Equal(decimal.NewFromInt(100)) {
-		t.Errorf("got %s want 100", got)
+	check := func(step string, wantPaid, wantOwed int64) {
+		t.Helper()
+		paid, owed, err := svc.GetUserTaxSummary(model.OwnerClient, ptrU64(42))
+		if err != nil {
+			t.Fatal(err)
+		}
+		all, err := svc.GetUserGainsAndTax(model.OwnerClient, ptrU64(42))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !paid.Equal(decimal.NewFromInt(wantPaid)) || !owed.Equal(decimal.NewFromInt(wantOwed)) {
+			t.Errorf("%s: paid %s and owes %s, want %d and %d", step, paid, owed, wantPaid, wantOwed)
+		}
+		if !all.TaxPaidThisYearRSD.Equal(paid) || !all.TaxUnpaidThisMonthRSD.Equal(owed) || !all.TaxUnpaidTotalRSD.Equal(owed) {
+			t.Errorf("%s: the portfolio says %+v", step, all)
+		}
 	}
+	gain(1000)
+	check("profit", 0, 150)
+	if _, _, failed, err := svc.CollectTax(now.Year(), int(now.Month())); err != nil || failed != 0 {
+		t.Fatalf("collect: %d failed, %v", failed, err)
+	}
+	check("collected", 150, 0)
+	gain(-500)
+	check("loss", 150, 0)
+	gain(700)
+	check("profit again", 150, 30)
 }
 
-func TestTaxService_ComputeUnpaidTax_GainNegativeOrZero_Skipped(t *testing.T) {
+func TestTaxService_UnpaidTax_LossesAreSkipped(t *testing.T) {
 	svc, _ := buildTaxService()
-	gains := []AccountGainSummary{
+	got := svc.unpaidTax([]AccountGainSummary{
 		{AccountID: 1, Currency: "RSD", TotalGain: decimal.NewFromInt(-500)},
 		{AccountID: 2, Currency: "RSD", TotalGain: decimal.Zero},
-	}
-	got := svc.computeUnpaidTax(gains, decimal.Zero)
-	if !got.IsZero() {
-		t.Errorf("got %s want 0 (negative/zero gains skipped)", got)
-	}
-}
-
-func TestTaxService_ComputeUnpaidTax_OverCollectedFloorsAtZero(t *testing.T) {
-	svc, _ := buildTaxService()
-	gains := []AccountGainSummary{
-		{AccountID: 1, Currency: "RSD", TotalGain: decimal.NewFromInt(100)},
-	}
-	// 15 RSD owed, 50 collected → unpaid floored at 0.
-	got := svc.computeUnpaidTax(gains, decimal.NewFromInt(50))
-	if !got.IsZero() {
-		t.Errorf("got %s want 0", got)
+		{AccountID: 3, Currency: "RSD", TotalGain: decimal.NewFromInt(100)},
+	})
+	if !got.Equal(decimal.NewFromInt(15)) {
+		t.Errorf("got %s, want 15", got)
 	}
 }
 
-// ListUserTaxCollections smoke test.
 func TestTaxService_ListUserTaxCollections_Empty(t *testing.T) {
 	svc, _ := buildTaxService()
 	uid := uint64(42)

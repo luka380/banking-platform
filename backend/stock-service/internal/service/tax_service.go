@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -11,8 +13,12 @@ import (
 
 	accountpb "github.com/exbanka/contract/accountpb"
 	exchangepb "github.com/exbanka/contract/exchangepb"
+	"github.com/exbanka/contract/shared/saga"
 	"github.com/exbanka/stock-service/internal/model"
 )
+
+// taxRate is the tax on capital gains.
+var taxRate = decimal.RequireFromString("0.15")
 
 type TaxService struct {
 	capitalGainRepo   CapitalGainRepo
@@ -21,6 +27,8 @@ type TaxService struct {
 	accountClient     accountpb.AccountServiceClient
 	exchangeClient    exchangepb.ExchangeServiceClient
 	stateAccountNo    string
+	bankAccounts      BankAccounts
+	names             UserNameResolver
 	// db is optional — when wired, CollectTax uses it to acquire a
 	// pg_advisory_xact_lock so two concurrent admin invocations for the
 	// same (year, month) serialize instead of racing. Nil in tests that
@@ -55,9 +63,54 @@ func (s *TaxService) WithDB(db *gorm.DB) *TaxService {
 	return &cp
 }
 
-// ListTaxRecords returns users with their tax debt for supervisor portal.
+// WithBankAccounts lets the bank change the currency: it takes what the owner pays and
+// pays the state in RSD.
+func (s *TaxService) WithBankAccounts(accounts BankAccounts) *TaxService {
+	cp := *s
+	cp.bankAccounts = accounts
+	return &cp
+}
+
+// WithNames finds the names of owners who have no holding any more.
+func (s *TaxService) WithNames(names UserNameResolver) *TaxService {
+	cp := *s
+	cp.names = names
+	return &cp
+}
+
+// ListTaxRecords returns the clients with gains in the month and what they still owe, the
+// highest debt first.
 func (s *TaxService) ListTaxRecords(year, month int, filter TaxFilter) ([]TaxUserSummary, int64, error) {
-	return s.taxCollectionRepo.ListOwnersWithGains(year, month, filter)
+	owners, err := s.taxCollectionRepo.ListOwnersWithGains(year, month)
+	if err != nil {
+		return nil, 0, err
+	}
+	search := strings.ToLower(filter.Search)
+	found := make([]TaxUserSummary, 0, len(owners))
+	for _, o := range owners {
+		if o.UserFirstName == "" && o.UserLastName == "" && s.names != nil {
+			if o.UserFirstName, o.UserLastName, err = s.names(model.OwnerType(o.OwnerType), o.OwnerID); err != nil {
+				log.Printf("WARN: tax: name of %s %d: %v", o.OwnerType, model.OwnerIDOrZero(o.OwnerID), err)
+			}
+		}
+		if !strings.Contains(strings.ToLower(o.UserFirstName), search) && !strings.Contains(strings.ToLower(o.UserLastName), search) {
+			continue
+		}
+		gains, err := s.capitalGainRepo.SumUncollectedByOwnerMonth(model.OwnerType(o.OwnerType), o.OwnerID, year, month)
+		if err != nil {
+			return nil, 0, err
+		}
+		o.TotalDebtRSD = s.unpaidTax(gains)
+		found = append(found, o)
+	}
+	sort.SliceStable(found, func(i, j int) bool { return found[i].TotalDebtRSD.GreaterThan(found[j].TotalDebtRSD) })
+
+	total := int64(len(found))
+	if filter.PageSize > 0 {
+		from := min(max(filter.Page-1, 0)*filter.PageSize, len(found))
+		found = found[from:min(from+filter.PageSize, len(found))]
+	}
+	return found, total, nil
 }
 
 // GetUserTaxSummary returns tax summary for an (owner_type, owner_id) owner's
@@ -73,40 +126,11 @@ func (s *TaxService) GetUserTaxSummary(ownerType model.OwnerType, ownerID *uint6
 		return decimal.Zero, decimal.Zero, err
 	}
 
-	// Tax owed this month (uncollected)
-	gainSummaries, err := s.capitalGainRepo.SumByOwnerMonth(ownerType, ownerID, year, month)
+	gains, err := s.capitalGainRepo.SumUncollectedByOwnerMonth(ownerType, ownerID, year, month)
 	if err != nil {
 		return decimal.Zero, decimal.Zero, err
 	}
-
-	// Already collected this month
-	collectedThisMonth, err := s.taxCollectionRepo.SumByOwnerMonth(ownerType, ownerID, year, month)
-	if err != nil {
-		return decimal.Zero, decimal.Zero, err
-	}
-
-	// Compute uncollected tax in RSD
-	taxRate := decimal.NewFromFloat(0.15)
-	totalUnpaidRSD := decimal.Zero
-	for _, gs := range gainSummaries {
-		if gs.TotalGain.IsPositive() {
-			taxInCurrency := gs.TotalGain.Mul(taxRate)
-			taxInRSD := taxInCurrency
-			if gs.Currency != "RSD" {
-				converted, convErr := s.convertToRSD(gs.Currency, taxInCurrency)
-				if convErr == nil {
-					taxInRSD = converted
-				}
-			}
-			totalUnpaidRSD = totalUnpaidRSD.Add(taxInRSD)
-		}
-	}
-	taxUnpaidThisMonth = totalUnpaidRSD.Sub(collectedThisMonth).Round(2)
-	if taxUnpaidThisMonth.IsNegative() {
-		taxUnpaidThisMonth = decimal.Zero
-	}
-
-	return taxPaidThisYear, taxUnpaidThisMonth, nil
+	return taxPaidThisYear, s.unpaidTax(gains), nil
 }
 
 // ListUserTaxRecords returns paginated capital gain records for a single
@@ -164,23 +188,17 @@ func (s *TaxService) GetUserGainsAndTax(ownerType model.OwnerType, ownerID *uint
 	}
 	out.TaxPaidThisYearRSD = paidYear
 
-	paidLife, err := s.taxCollectionRepo.SumByOwnerAllTime(ownerType, ownerID)
+	owedMonth, err := s.capitalGainRepo.SumUncollectedByOwnerMonth(ownerType, ownerID, year, month)
 	if err != nil {
 		return out, err
 	}
+	out.TaxUnpaidThisMonthRSD = s.unpaidTax(owedMonth)
 
-	// Tax unpaid (this month): same formula the existing GetUserTaxSummary uses.
-	collectedThisMonth, err := s.taxCollectionRepo.SumByOwnerMonth(ownerType, ownerID, year, month)
+	owed, err := s.capitalGainRepo.SumUncollectedByOwner(ownerType, ownerID)
 	if err != nil {
 		return out, err
 	}
-	out.TaxUnpaidThisMonthRSD = s.computeUnpaidTax(monthGains, collectedThisMonth)
-
-	// Tax unpaid (lifetime): 15% of every positive monthly gain ever minus
-	// everything collected. Using lifetime gains × 0.15 doesn't match per-
-	// month rounding/accumulation exactly but is close enough for the summary
-	// display and always ≥ 0.
-	out.TaxUnpaidTotalRSD = s.computeUnpaidTax(lifeGains, paidLife)
+	out.TaxUnpaidTotalRSD = s.unpaidTax(owed)
 
 	count, err := s.capitalGainRepo.CountByOwnerYear(ownerType, ownerID, year)
 	if err != nil {
@@ -214,30 +232,20 @@ func (s *TaxService) sumGainsInRSD(gains []AccountGainSummary) decimal.Decimal {
 	return total.Round(2)
 }
 
-// computeUnpaidTax replicates the existing GetUserTaxSummary math: 15% of
-// positive gains minus already-collected tax, floored at zero. Applied over
-// whatever window of gains the caller passes in.
-func (s *TaxService) computeUnpaidTax(gains []AccountGainSummary, alreadyCollected decimal.Decimal) decimal.Decimal {
-	taxRate := decimal.NewFromFloat(0.15)
-	totalUnpaid := decimal.Zero
+// unpaidTax is the tax in RSD on gains that are not taxed yet.
+func (s *TaxService) unpaidTax(gains []AccountGainSummary) decimal.Decimal {
+	total := decimal.Zero
 	for _, g := range gains {
 		if !g.TotalGain.IsPositive() {
 			continue
 		}
-		taxInCurrency := g.TotalGain.Mul(taxRate)
-		taxInRSD := taxInCurrency
-		if g.Currency != "RSD" {
-			if converted, err := s.convertToRSD(g.Currency, taxInCurrency); err == nil {
-				taxInRSD = converted
-			}
+		tax := g.TotalGain.Mul(taxRate).Round(4)
+		if converted, err := s.convertToRSD(g.Currency, tax); err == nil {
+			tax = converted
 		}
-		totalUnpaid = totalUnpaid.Add(taxInRSD)
+		total = total.Add(tax)
 	}
-	result := totalUnpaid.Sub(alreadyCollected).Round(2)
-	if result.IsNegative() {
-		return decimal.Zero
-	}
-	return result
+	return total.Round(2)
 }
 
 // ListUserTaxCollections returns the full collection history for a single
@@ -248,268 +256,189 @@ func (s *TaxService) ListUserTaxCollections(ownerType model.OwnerType, ownerID *
 	return rows, err
 }
 
-// CollectTax collects tax from all users for the given month. Both the
-// monthly cron and the admin "Collect Tax" button call this method.
-// Returns the number of users collected, total RSD, and failures.
+// CollectTax takes the tax on the gains of a month that are not taxed yet, from every
+// client. The monthly job and the button of the supervisor both call it, any number of
+// times: each run takes only what was earned since the last one. It returns how many
+// owners paid, how much in RSD, and for how many it failed.
 //
-// Incremental semantics: every call taxes ONLY the capital-gain rows whose
-// tax_collection_id is still NULL. On success the rows are stamped with the
-// newly-created TaxCollection ID. An admin who clicks "Collect Tax" twice in
-// the same month taxes the first batch of profit on the first click and only
-// the new profit on the second click (not the old profit re-charged, not
-// silently skipped).
-//
-// F.1 per-(user, account, currency) attempt numbering: the account-service
-// idempotency key for debit/credit includes an "attempt" suffix equal to the
-// count of prior TaxCollection rows for the same tuple + 1. Two successive
-// incremental collections produce distinct keys (so both go through), while a
-// crashed-and-retried single batch produces the same key (so account-service
-// safely deduplicates).
-//
-// F.2 advisory lock: when db is wired (production), CollectTax runs inside a
-// transaction that acquires pg_advisory_xact_lock(year*100 + month) as its
-// first statement. Two concurrent invocations for the same month serialize.
+// A collection first takes its gains and is stored as pending, then moves the money with
+// keys made of its number, and is finished when the state has the money. One that stops in
+// between is continued by FinishPending with the same amounts.
 func (s *TaxService) CollectTax(year, month int) (collectedCount int64, totalRSD decimal.Decimal, failedCount int64, err error) {
-	if s.db == nil {
-		// No DB handle wired (unit tests). Run without the advisory lock;
-		// the idempotency guard below still prevents double-collection
-		// within a single invocation.
-		return s.collectTaxInner(year, month)
-	}
-	lockKey := int64(year)*100 + int64(month)
-	err = s.db.Transaction(func(tx *gorm.DB) error {
-		// Advisory lock is Postgres-specific; skip on other dialects
-		// (SQLite in tests) so the path still exercises the inner logic.
-		if tx.Dialector.Name() == "postgres" {
-			if lerr := tx.Exec("SELECT pg_advisory_xact_lock(?)", lockKey).Error; lerr != nil {
-				return lerr
-			}
-		}
-		var innerErr error
-		collectedCount, totalRSD, failedCount, innerErr = s.collectTaxInner(year, month)
-		return innerErr
+	err = s.alone(func() error {
+		late, lateRSD, stuck := s.finishPending()
+		collectedCount, totalRSD, failedCount, err = s.collect(year, month)
+		collectedCount, totalRSD, failedCount = collectedCount+late, totalRSD.Add(lateRSD), failedCount+stuck
+		return err
 	})
 	return collectedCount, totalRSD, failedCount, err
 }
 
-// collectTaxInner is the bulk of CollectTax, extracted so the advisory-lock
-// wrapper can call it inside a TX. Keeps the two paths in sync.
-func (s *TaxService) collectTaxInner(year, month int) (collectedCount int64, totalRSD decimal.Decimal, failedCount int64, err error) {
-	StockTaxCollectedTotal.Inc()
-	// Get all users with gains this month (broad filter, all pages)
-	summaries, _, err := s.taxCollectionRepo.ListOwnersWithGains(year, month, TaxFilter{
-		Page:     1,
-		PageSize: 10000, // collect all
+// FinishPending moves the rest of the money of collections that were interrupted.
+func (s *TaxService) FinishPending() error {
+	return s.alone(func() error { s.finishPending(); return nil })
+}
+
+// alone runs fn while no other collection runs, in this or another instance.
+func (s *TaxService) alone(fn func() error) error {
+	if s.db == nil {
+		return fn()
+	}
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		if tx.Name() == "postgres" {
+			if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext('tax-collection'))").Error; err != nil {
+				return err
+			}
+		}
+		return fn()
 	})
+}
+
+func (s *TaxService) finishPending() (paid int64, totalRSD decimal.Decimal, failed int64) {
+	pending, err := s.taxCollectionRepo.ListPending()
+	if err != nil {
+		log.Printf("WARN: tax: list the unfinished collections: %v", err)
+		return 0, decimal.Zero, 0
+	}
+	for i := range pending {
+		if err := s.settle(&pending[i]); err != nil {
+			log.Printf("WARN: tax: collection %d: %v", pending[i].ID, err)
+			failed++
+			continue
+		}
+		paid++
+		totalRSD = totalRSD.Add(pending[i].TaxAmountRSD)
+	}
+	return paid, totalRSD.Round(2), failed
+}
+
+func (s *TaxService) collect(year, month int) (paid int64, totalRSD decimal.Decimal, failed int64, err error) {
+	StockTaxCollectedTotal.Inc()
+	owners, err := s.taxCollectionRepo.ListOwnersWithGains(year, month)
 	if err != nil {
 		return 0, decimal.Zero, 0, err
 	}
-
-	taxRate := decimal.NewFromFloat(0.15)
-
-	for _, summary := range summaries {
-		if summary.TotalDebtRSD.IsZero() || summary.TotalDebtRSD.IsNegative() {
+	for _, owner := range owners {
+		gains, err := s.capitalGainRepo.SumUncollectedByOwnerMonth(model.OwnerType(owner.OwnerType), owner.OwnerID, year, month)
+		if err != nil {
+			failed++
+			log.Printf("WARN: tax: gains of %s %d: %v", owner.OwnerType, model.OwnerIDOrZero(owner.OwnerID), err)
 			continue
 		}
-
-		// Resolve the owner pair for this summary row. Repository surfaces it
-		// as (OwnerType string, OwnerID *uint64); cast to the model type.
-		summaryOwnerType := model.OwnerType(summary.OwnerType)
-		summaryOwnerID := summary.OwnerID
-		// Idempotency keys + log identifiers preserve the legacy
-		// (user_id, system_type) projection so retries after the Task 9
-		// rename in plan 2026-04-27-owner-type-schema.md still match
-		// previously persisted keys.
-		legacyUserID := model.OwnerIDOrZero(summaryOwnerID)
-		legacySystemType := string(summaryOwnerType)
-
-		// Get UNCOLLECTED gains per (account, currency), scoped to this
-		// (owner_type, owner_id) pair. Rows already linked to a prior
-		// TaxCollection are excluded, so this call returns only the profit
-		// realised since the last collection — exactly what we should tax.
-		gainSummaries, gainErr := s.capitalGainRepo.SumUncollectedByOwnerMonth(summaryOwnerType, summaryOwnerID, year, month)
-		if gainErr != nil {
-			failedCount++
-			log.Printf("WARN: tax: failed to get gains for owner %s/%d: %v", legacySystemType, legacyUserID, gainErr)
-			continue
+		didPay, didFail := false, false
+		for _, g := range gains {
+			c := &model.TaxCollection{
+				OwnerType: model.OwnerType(owner.OwnerType), OwnerID: owner.OwnerID,
+				Year: year, Month: month, AccountID: g.AccountID, Currency: g.Currency, CollectedAt: time.Now(),
+			}
+			claimed, err := s.taxCollectionRepo.Claim(c, s.price)
+			if err == nil && !claimed {
+				continue // no profit
+			}
+			if err == nil {
+				err = s.settle(c)
+			}
+			if err != nil {
+				didFail = true
+				log.Printf("WARN: tax: %s %d, account %d: %v", owner.OwnerType, model.OwnerIDOrZero(owner.OwnerID), g.AccountID, err)
+				continue
+			}
+			didPay = true
+			totalRSD = totalRSD.Add(c.TaxAmountRSD)
 		}
-
-		userFailed := false
-		userDidCollect := false
-		for _, gs := range gainSummaries {
-			if !gs.TotalGain.IsPositive() {
-				continue
-			}
-
-			taxInCurrency := gs.TotalGain.Mul(taxRate).Round(4)
-			taxInRSD := taxInCurrency
-
-			// Convert to RSD if needed
-			if gs.Currency != "RSD" {
-				converted, convErr := s.convertToRSD(gs.Currency, taxInCurrency)
-				if convErr != nil {
-					log.Printf("WARN: tax: currency conversion failed for owner %s/%d: %v", legacySystemType, legacyUserID, convErr)
-					userFailed = true
-					continue
-				}
-				taxInRSD = converted
-			}
-
-			// Debit user's account
-			acctResp, acctErr := s.accountClient.GetAccount(context.Background(), &accountpb.GetAccountRequest{Id: gs.AccountID})
-			if acctErr != nil {
-				log.Printf("WARN: tax: account lookup failed for owner %s/%d account %d: %v", legacySystemType, legacyUserID, gs.AccountID, acctErr)
-				userFailed = true
-				continue
-			}
-
-			// The debit must be in the user's ACCOUNT currency, not the gain's
-			// native currency. Previously this debited `taxInCurrency` (e.g.
-			// $1.05 USD for a $7 gain) against an RSD account literally as 1.05
-			// RSD — the state then received the FX-converted 105.68 RSD and
-			// ~104 RSD was minted. Convert to account currency here to keep
-			// double-entry balanced.
-			debitAmount := taxInCurrency
-			if gs.Currency != acctResp.CurrencyCode {
-				if acctResp.CurrencyCode == "RSD" {
-					debitAmount = taxInRSD
-				} else {
-					converted, convErr := s.convertCurrency(gs.Currency, acctResp.CurrencyCode, taxInCurrency)
-					if convErr != nil {
-						log.Printf("WARN: tax: FX convert %s->%s failed for owner %s/%d: %v — falling back to native-currency debit (may mismatch state credit)",
-							gs.Currency, acctResp.CurrencyCode, legacySystemType, legacyUserID, convErr)
-					} else {
-						debitAmount = converted
-					}
-				}
-			}
-
-			// Attempt number = 1 + prior collections for this exact tuple.
-			// Keeps each incremental batch's idempotency keys distinct while
-			// letting a crash-and-retry of a single batch reuse the same key.
-			priorAttempts, cntErr := s.taxCollectionRepo.CountByKey(summaryOwnerType, summaryOwnerID, year, month, gs.AccountID, gs.Currency)
-			if cntErr != nil {
-				log.Printf("WARN: tax: CountByKey failed for owner %s/%d: %v — assuming 0", legacySystemType, legacyUserID, cntErr)
-				priorAttempts = 0
-			}
-			attempt := priorAttempts + 1
-
-			debitMemo := fmt.Sprintf("Capital-gains tax collection %04d-%02d", year, month)
-			debitKey := fmt.Sprintf("tax-debit-%s-%d-%04d-%02d-%d-a%d", legacySystemType, legacyUserID, year, month, gs.AccountID, attempt)
-			_, debitErr := s.accountClient.UpdateBalance(context.Background(), &accountpb.UpdateBalanceRequest{
-				AccountNumber:   acctResp.AccountNumber,
-				Amount:          debitAmount.Neg().StringFixed(4),
-				UpdateAvailable: true,
-				Memo:            debitMemo,
-				IdempotencyKey:  debitKey,
-			})
-			if debitErr != nil {
-				log.Printf("WARN: tax: debit failed for owner %s/%d account %s: %v", legacySystemType, legacyUserID, acctResp.AccountNumber, debitErr)
-				userFailed = true
-				continue
-			}
-
-			// Credit state's RSD account
-			creditMemo := fmt.Sprintf("Capital-gains tax from %s #%d (%s %s)", legacySystemType, legacyUserID, gs.Currency, taxInCurrency.StringFixed(2))
-			creditKey := fmt.Sprintf("tax-credit-%s-%d-%04d-%02d-%d-a%d", legacySystemType, legacyUserID, year, month, gs.AccountID, attempt)
-			_, creditErr := s.accountClient.UpdateBalance(context.Background(), &accountpb.UpdateBalanceRequest{
-				AccountNumber:   s.stateAccountNo,
-				Amount:          taxInRSD.StringFixed(4),
-				UpdateAvailable: true,
-				Memo:            creditMemo,
-				IdempotencyKey:  creditKey,
-			})
-			if creditErr != nil {
-				// User was already debited but the state RSD account did not
-				// receive the credit. We must NOT persist the TaxCollection
-				// row or stamp the capital_gain rows — doing so would lock in
-				// the missing credit forever, because the next CollectTax run
-				// would see the gains as already collected and never retry.
-				//
-				// By skipping persistence we leave the gains uncollected for
-				// the same attempt number. On retry, account-service safely
-				// dedups the user-debit (same idempotency key) and the credit
-				// is re-issued with the same key — so we eventually land both
-				// halves of the double-entry without double-charging the user.
-				log.Printf("WARN: tax: credit state account failed for owner %s/%v account %d %s: %v — skipping collection record so retry can re-issue the credit (user-debit will safely dedup)", summary.OwnerType, summary.OwnerID, gs.AccountID, gs.Currency, creditErr)
-				userFailed = true
-				continue
-			}
-
-			// Record collection
-			collection := &model.TaxCollection{
-				OwnerType:    model.OwnerType(summary.OwnerType),
-				OwnerID:      summary.OwnerID,
-				Year:         year,
-				Month:        month,
-				AccountID:    gs.AccountID,
-				Currency:     gs.Currency,
-				TotalGain:    gs.TotalGain,
-				TaxAmount:    taxInCurrency,
-				TaxAmountRSD: taxInRSD,
-				CollectedAt:  time.Now(),
-			}
-			// Persist the TaxCollection row AND stamp the contributing
-			// capital_gain rows atomically. If we recorded the collection
-			// without stamping the gains, the next CollectTax run would see
-			// the gains as still uncollected (NULL) and double-debit. The
-			// transactional path is the production behavior; the s.db == nil
-			// branch keeps the existing test mocks working.
-			if s.db == nil {
-				if createErr := s.taxCollectionRepo.Create(collection); createErr != nil {
-					log.Printf("WARN: tax: failed to record collection for owner %s/%v: %v", summary.OwnerType, summary.OwnerID, createErr)
-				} else if markErr := s.capitalGainRepo.MarkCollected(model.OwnerType(summary.OwnerType), summary.OwnerID, year, month, gs.AccountID, gs.Currency, collection.ID); markErr != nil {
-					log.Printf("WARN: tax: MarkCollected failed for owner %s/%v account %d %s: %v", summary.OwnerType, summary.OwnerID, gs.AccountID, gs.Currency, markErr)
-				}
-			} else {
-				if persistErr := s.db.Transaction(func(tx *gorm.DB) error {
-					if err := tx.Create(collection).Error; err != nil {
-						return err
-					}
-					return tx.Model(&model.CapitalGain{}).
-						Where("owner_type = ? AND owner_id IS NOT DISTINCT FROM ? AND tax_year = ? AND tax_month = ? AND account_id = ? AND currency = ? AND tax_collection_id IS NULL",
-							summary.OwnerType, summary.OwnerID, year, month, gs.AccountID, gs.Currency).
-						Update("tax_collection_id", collection.ID).Error
-				}); persistErr != nil {
-					log.Printf("WARN: tax: failed to atomically record+stamp collection for owner %s/%v account %d %s: %v — money was moved; next run will retry under the same attempt number", summary.OwnerType, summary.OwnerID, gs.AccountID, gs.Currency, persistErr)
-				}
-			}
-
-			totalRSD = totalRSD.Add(taxInRSD)
-			userDidCollect = true
-		}
-
 		switch {
-		case userFailed:
-			failedCount++
-		case userDidCollect:
-			collectedCount++
+		case didFail:
+			failed++
+		case didPay:
+			paid++
 		}
 	}
+	return paid, totalRSD.Round(2), failed, nil
+}
 
-	return collectedCount, totalRSD.Round(2), failedCount, nil
+// price sets the amounts of a collection from its gain: the tax in the currency of the
+// gain and in RSD, and what the owner pays in the currency of the account.
+func (s *TaxService) price(c *model.TaxCollection) error {
+	account, err := s.accountClient.GetAccount(context.Background(), &accountpb.GetAccountRequest{Id: c.AccountID})
+	if err != nil {
+		return fmt.Errorf("account %d: %w", c.AccountID, err)
+	}
+	c.TaxAmount = c.TotalGain.Mul(taxRate).Round(4)
+	if c.TaxAmountRSD, err = s.convertToRSD(c.Currency, c.TaxAmount); err != nil {
+		return fmt.Errorf("convert the tax: %w", err)
+	}
+	if c.DebitCurrency = account.CurrencyCode; c.DebitCurrency == "" {
+		c.DebitCurrency = c.Currency
+	}
+	switch c.DebitCurrency {
+	case c.Currency:
+		c.DebitAmount = c.TaxAmount
+	case "RSD":
+		c.DebitAmount = c.TaxAmountRSD
+	default:
+		c.DebitAmount, err = s.convert("RSD", c.DebitCurrency, c.TaxAmountRSD, true)
+	}
+	return err
+}
+
+// settle moves the money of a pending collection. It can be repeated. When the owner
+// cannot pay, the gains are given back for a later collection.
+func (s *TaxService) settle(c *model.TaxCollection) error {
+	ctx := context.Background()
+	account, err := s.accountClient.GetAccount(ctx, &accountpb.GetAccountRequest{Id: c.AccountID})
+	if err != nil {
+		return fmt.Errorf("account %d: %w", c.AccountID, err)
+	}
+	move := func(step, number string, amount decimal.Decimal, memo string) error {
+		_, err := s.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
+			AccountNumber: number, Amount: amount.StringFixed(4), UpdateAvailable: true, Memo: memo,
+			IdempotencyKey: fmt.Sprintf("tax-%d-%s", c.ID, step),
+		})
+		return err
+	}
+	if err := move("debit", account.AccountNumber, c.DebitAmount.Neg(), fmt.Sprintf("Capital-gains tax collection %04d-%02d", c.Year, c.Month)); err != nil {
+		if saga.Uncertain(err) {
+			return fmt.Errorf("debit, will be repeated: %w", err)
+		}
+		if releaseErr := s.taxCollectionRepo.Release(c.ID); releaseErr != nil {
+			log.Printf("WARN: tax: release collection %d: %v", c.ID, releaseErr)
+		}
+		return fmt.Errorf("debit: %w", err)
+	}
+	memo := fmt.Sprintf("Capital-gains tax from %s #%d (%s %s)", c.OwnerType, model.OwnerIDOrZero(c.OwnerID), c.Currency, c.TaxAmount.StringFixed(2))
+	if c.DebitCurrency != "RSD" && s.bankAccounts != nil {
+		for _, leg := range []struct {
+			step, currency string
+			amount         decimal.Decimal
+		}{{"bank-in", c.DebitCurrency, c.DebitAmount}, {"bank-out", "RSD", c.TaxAmountRSD.Neg()}} {
+			number, err := s.bankAccounts.BankAccountNumber(ctx, leg.currency)
+			if err != nil {
+				return fmt.Errorf("account of the bank in %s: %w", leg.currency, err)
+			}
+			if err := move(leg.step, number, leg.amount, memo); err != nil {
+				return fmt.Errorf("account of the bank in %s: %w", leg.currency, err)
+			}
+		}
+	}
+	if err := move("state", s.stateAccountNo, c.TaxAmountRSD, memo); err != nil {
+		return fmt.Errorf("credit the state: %w", err)
+	}
+	return s.taxCollectionRepo.Finish(c.ID)
 }
 
 // convertToRSD converts an amount from a foreign currency to RSD.
 func (s *TaxService) convertToRSD(fromCurrency string, amount decimal.Decimal) (decimal.Decimal, error) {
-	return s.convertCurrency(fromCurrency, "RSD", amount)
+	return s.convert(fromCurrency, "RSD", amount, false)
 }
 
-// convertCurrency converts an amount between arbitrary currencies. A no-op
-// (returns amount unchanged) when from == to. exchange-service takes positive
-// amounts only, so a loss is converted without its sign.
-func (s *TaxService) convertCurrency(fromCurrency, toCurrency string, amount decimal.Decimal) (decimal.Decimal, error) {
-	if fromCurrency == toCurrency {
+// convert changes the currency of an amount; clientBuys as in exchange-service. That
+// takes positive amounts only, so a loss is converted without its sign.
+func (s *TaxService) convert(from, to string, amount decimal.Decimal, clientBuys bool) (decimal.Decimal, error) {
+	if from == to || amount.IsZero() {
 		return amount, nil
 	}
-	if amount.IsNegative() {
-		converted, err := s.convertCurrency(fromCurrency, toCurrency, amount.Neg())
-		return converted.Neg(), err
-	}
 	resp, err := s.exchangeClient.Convert(context.Background(), &exchangepb.ConvertRequest{
-		FromCurrency: fromCurrency,
-		ToCurrency:   toCurrency,
-		Amount:       amount.StringFixed(4),
+		FromCurrency: from, ToCurrency: to, Amount: amount.Abs().StringFixed(4), ClientBuys: clientBuys,
 	})
 	if err != nil {
 		return decimal.Zero, err
@@ -517,6 +446,9 @@ func (s *TaxService) convertCurrency(fromCurrency, toCurrency string, amount dec
 	converted, err := decimal.NewFromString(resp.ConvertedAmount)
 	if err != nil {
 		return decimal.Zero, err
+	}
+	if amount.IsNegative() {
+		converted = converted.Neg()
 	}
 	return converted, nil
 }

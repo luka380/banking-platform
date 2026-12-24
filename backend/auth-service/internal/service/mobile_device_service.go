@@ -17,6 +17,7 @@ import (
 	kafkaprod "github.com/exbanka/auth-service/internal/kafka"
 	"github.com/exbanka/auth-service/internal/model"
 	"github.com/exbanka/auth-service/internal/repository"
+	"github.com/exbanka/contract/identity"
 	kafkamsg "github.com/exbanka/contract/kafka"
 )
 
@@ -118,8 +119,9 @@ func (s *MobileDeviceService) RequestActivation(ctx context.Context, email strin
 	// the password_changed notification in auth_account.go. Best-effort: a publish
 	// failure must not fail the activation request (the email already went out).
 	_ = s.producer.Publish(ctx, kafkamsg.TopicGeneralNotification, kafkamsg.GeneralNotificationMessage{
-		UserID: uint64(account.PrincipalID),
-		Type:   "MOBILE_ACTIVATION_REQUESTED",
+		UserID:     uint64(account.PrincipalID),
+		SystemType: account.PrincipalType,
+		Type:       "MOBILE_ACTIVATION_REQUESTED",
 		// Data (not literal Title/Message) so notification-service renders the
 		// admin-customizable "MOBILE_ACTIVATION_REQUESTED" push template. The
 		// notification consumer drops the message if Data is set but the template
@@ -184,7 +186,7 @@ func (s *MobileDeviceService) ActivateDevice(ctx context.Context, email, code, d
 		}
 
 		// Deactivate existing devices atomically within the transaction
-		if err := s.deviceRepo.DeactivateAllForUserInTx(tx, account.PrincipalID); err != nil {
+		if err := s.deviceRepo.DeactivateAllForUserInTx(tx, account.User()); err != nil {
 			return fmt.Errorf("failed to deactivate existing devices: %w", err)
 		}
 
@@ -298,11 +300,11 @@ func (s *MobileDeviceService) ValidateDeviceSignature(deviceID, timestamp, metho
 }
 
 // GetDeviceInfo returns the active device for a user.
-func (s *MobileDeviceService) GetDeviceInfo(userID int64) (*model.MobileDevice, error) {
-	device, err := s.deviceRepo.GetActiveByUserID(userID)
+func (s *MobileDeviceService) GetDeviceInfo(user identity.Caller) (*model.MobileDevice, error) {
+	device, err := s.deviceRepo.GetActiveByUserID(user)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fmt.Errorf("GetDeviceInfo: no active device for user %d: %w", userID, ErrDeviceNotFound)
+			return nil, fmt.Errorf("GetDeviceInfo: no active device for %s %d: %w", user.PrincipalType, user.PrincipalID, ErrDeviceNotFound)
 		}
 		return nil, err
 	}
@@ -310,13 +312,13 @@ func (s *MobileDeviceService) GetDeviceInfo(userID int64) (*model.MobileDevice, 
 }
 
 // DeactivateDevice deactivates a user's device and revokes associated refresh tokens.
-func (s *MobileDeviceService) DeactivateDevice(userID int64, deviceID string) error {
+func (s *MobileDeviceService) DeactivateDevice(user identity.Caller, deviceID string) error {
 	device, err := s.deviceRepo.GetByDeviceID(deviceID)
 	if err != nil {
 		return fmt.Errorf("DeactivateDevice: lookup device %q: %v: %w", deviceID, err, ErrDeviceNotFound)
 	}
-	if device.UserID != userID {
-		return fmt.Errorf("DeactivateDevice: device %q owner=%d caller=%d: %w", deviceID, device.UserID, userID, ErrDeviceMismatch)
+	if !user.Is(device.SystemType, device.UserID) {
+		return fmt.Errorf("DeactivateDevice: device %q owner=%d caller=%d: %w", deviceID, device.UserID, user.PrincipalID, ErrDeviceMismatch)
 	}
 	if device.Status != "active" {
 		return fmt.Errorf("DeactivateDevice: device %q status=%s: %w", deviceID, device.Status, ErrDeviceInactive)
@@ -339,9 +341,9 @@ func (s *MobileDeviceService) DeactivateDevice(userID int64, deviceID string) er
 }
 
 // TransferDevice deactivates the current device and sends a new activation code.
-func (s *MobileDeviceService) TransferDevice(ctx context.Context, userID int64, email string) error {
+func (s *MobileDeviceService) TransferDevice(ctx context.Context, user identity.Caller, email string) error {
 	// Deactivate all existing devices
-	_ = s.deviceRepo.DeactivateAllForUser(userID)
+	_ = s.deviceRepo.DeactivateAllForUser(user)
 
 	// Revoke refresh tokens
 	account, err := s.accountRepo.GetByEmail(email)
@@ -360,14 +362,14 @@ func (s *MobileDeviceService) UpdateLastSeen(deviceID string) {
 }
 
 // SetBiometricsEnabled enables or disables biometric verification for the user's active device.
-// Validates ownership (device belongs to userID) and that the device is active.
-func (s *MobileDeviceService) SetBiometricsEnabled(userID int64, deviceID string, enabled bool) error {
+// Validates ownership (the device belongs to the user) and that the device is active.
+func (s *MobileDeviceService) SetBiometricsEnabled(user identity.Caller, deviceID string, enabled bool) error {
 	device, err := s.deviceRepo.GetByDeviceID(deviceID)
 	if err != nil {
 		return fmt.Errorf("SetBiometricsEnabled: lookup device %q: %v: %w", deviceID, err, ErrDeviceNotFound)
 	}
-	if device.UserID != userID {
-		return fmt.Errorf("SetBiometricsEnabled: device %q owner=%d caller=%d: %w", deviceID, device.UserID, userID, ErrDeviceMismatch)
+	if !user.Is(device.SystemType, device.UserID) {
+		return fmt.Errorf("SetBiometricsEnabled: device %q owner=%d caller=%d: %w", deviceID, device.UserID, user.PrincipalID, ErrDeviceMismatch)
 	}
 	if device.Status != "active" {
 		return fmt.Errorf("SetBiometricsEnabled: device %q status=%s: %w", deviceID, device.Status, ErrDeviceInactive)
@@ -381,13 +383,13 @@ func (s *MobileDeviceService) SetBiometricsEnabled(userID int64, deviceID string
 }
 
 // GetBiometricsEnabled returns the biometrics enabled status for the user's active device.
-func (s *MobileDeviceService) GetBiometricsEnabled(userID int64, deviceID string) (bool, error) {
+func (s *MobileDeviceService) GetBiometricsEnabled(user identity.Caller, deviceID string) (bool, error) {
 	device, err := s.deviceRepo.GetByDeviceID(deviceID)
 	if err != nil {
 		return false, fmt.Errorf("GetBiometricsEnabled: lookup device %q: %v: %w", deviceID, err, ErrDeviceNotFound)
 	}
-	if device.UserID != userID {
-		return false, fmt.Errorf("GetBiometricsEnabled: device %q owner=%d caller=%d: %w", deviceID, device.UserID, userID, ErrDeviceMismatch)
+	if !user.Is(device.SystemType, device.UserID) {
+		return false, fmt.Errorf("GetBiometricsEnabled: device %q owner=%d caller=%d: %w", deviceID, device.UserID, user.PrincipalID, ErrDeviceMismatch)
 	}
 	if device.Status != "active" {
 		return false, fmt.Errorf("GetBiometricsEnabled: device %q status=%s: %w", deviceID, device.Status, ErrDeviceInactive)

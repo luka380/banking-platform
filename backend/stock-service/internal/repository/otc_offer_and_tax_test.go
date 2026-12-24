@@ -170,27 +170,6 @@ func TestTaxCollectionRepository_Ops(t *testing.T) {
 	if !yr.Equal(decimal.NewFromInt(15)) {
 		t.Errorf("yr=%s", yr)
 	}
-	mo, err := r.SumByOwnerMonth(model.OwnerClient, &uid, 2026, 5)
-	if err != nil {
-		t.Fatalf("month: %v", err)
-	}
-	if !mo.Equal(decimal.NewFromInt(15)) {
-		t.Errorf("mo=%s", mo)
-	}
-	all, err := r.SumByOwnerAllTime(model.OwnerClient, &uid)
-	if err != nil {
-		t.Fatalf("all: %v", err)
-	}
-	if !all.Equal(decimal.NewFromInt(15)) {
-		t.Errorf("all=%s", all)
-	}
-	cnt, err := r.CountByKey(model.OwnerClient, &uid, 2026, 5, 1, "RSD")
-	if err != nil {
-		t.Fatalf("count: %v", err)
-	}
-	if cnt != 1 {
-		t.Errorf("cnt=%d", cnt)
-	}
 	last, err := r.GetLastCollection(model.OwnerClient, &uid)
 	if err != nil {
 		t.Fatalf("last: %v", err)
@@ -234,7 +213,7 @@ func TestListOwnersWithGains_ExcludesBankOwners(t *testing.T) {
 		t.Fatalf("seed bank: %v", err)
 	}
 
-	rows, _, err := repo.ListOwnersWithGains(2026, 6, TaxFilter{Page: 1, PageSize: 100})
+	rows, err := repo.ListOwnersWithGains(2026, 6)
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
@@ -280,5 +259,77 @@ func TestSagaLogRepository_WithTxAndIsForwardCompleted(t *testing.T) {
 	}
 	if got {
 		t.Errorf("expected completed=false for unknown step")
+	}
+}
+
+// A collection takes the gains of its own account, currency, month and owner, once, and
+// gives them back when no money was taken.
+func TestTaxCollectionRepository_ClaimFinishRelease(t *testing.T) {
+	db := newTestDB(t)
+	if err := db.AutoMigrate(&model.CapitalGain{}, &model.TaxCollection{}); err != nil {
+		t.Fatal(err)
+	}
+	repo, gains := NewTaxCollectionRepository(db), NewCapitalGainRepository(db)
+	me, other := uint64(5), uint64(6)
+	add := func(owner uint64, account uint64, currency string, month int, gain int64) {
+		if err := gains.Create(&model.CapitalGain{OwnerType: model.OwnerClient, OwnerID: &owner, SecurityType: "stock", Ticker: "AAPL",
+			Quantity: 1, TotalGain: decimal.NewFromInt(gain), Currency: currency, AccountID: account, TaxYear: 2026, TaxMonth: month}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add(me, 1, "USD", 6, 100)
+	add(me, 1, "USD", 6, -30)
+	add(me, 1, "RSD", 6, 1)
+	add(me, 2, "USD", 6, 1)
+	add(me, 1, "USD", 5, 1)
+	add(other, 1, "USD", 6, 1)
+	add(me, 3, "USD", 6, -5)
+
+	claim := func(account uint64) (*model.TaxCollection, bool) {
+		c := &model.TaxCollection{OwnerType: model.OwnerClient, OwnerID: &me, Year: 2026, Month: 6, AccountID: account, Currency: "USD"}
+		ok, err := repo.Claim(c, func(c *model.TaxCollection) error { c.TaxAmountRSD = c.TotalGain; return nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c, ok
+	}
+	paid := func() string {
+		sum, err := repo.SumByOwnerYear(model.OwnerClient, &me, 2026)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sum.String()
+	}
+
+	c, ok := claim(1)
+	if !ok || !c.TotalGain.Equal(decimal.NewFromInt(70)) {
+		t.Fatalf("claimed %v, gain %s, want 70", ok, c.TotalGain)
+	}
+	if _, ok := claim(1); ok {
+		t.Error("the same gains were claimed twice")
+	}
+	if _, ok := claim(3); ok {
+		t.Error("a loss was claimed")
+	}
+	if paid() != "0" {
+		t.Errorf("%s counts as paid before the money has moved", paid())
+	}
+	if err := repo.Release(c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if c, ok = claim(1); !ok || !c.TotalGain.Equal(decimal.NewFromInt(70)) {
+		t.Fatalf("after the release: claimed %v, gain %s, want 70", ok, c.TotalGain)
+	}
+	if err := repo.Finish(c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if paid() != "70" {
+		t.Errorf("paid %s, want 70", paid())
+	}
+	if err := repo.Release(c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := claim(1); ok {
+		t.Error("a finished collection was given back")
 	}
 }

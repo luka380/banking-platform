@@ -131,6 +131,13 @@ func TestCreateCard_EmitsCardCreatedNotification(t *testing.T) {
 	assert.Empty(t, n.Message)
 }
 
+// A person who is authorized for one account gets no card for another one.
+func TestCreateCard_AuthorizedPersonOfAnotherAccount(t *testing.T) {
+	h := &CardGRPCHandler{cardService: &stubCardService{authorizedFor: 5}, producer: &stubProducer{}}
+	_, err := h.CreateCard(context.Background(), &pb.CreateCardRequest{OwnerId: 1, OwnerType: "authorized_person", CardBrand: "visa", AccountId: 6})
+	require.ErrorIs(t, err, service.ErrNotAuthorizedPerson)
+}
+
 func TestCreateCard_AuthorizedPerson_NoNotification(t *testing.T) {
 	cardSvc := &stubCardService{
 		createCardFn: func(_ context.Context, _ string, _ uint64, _, _ string) (*model.Card, string, error) {

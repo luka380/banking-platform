@@ -47,6 +47,13 @@ func (s *FundService) RecoverFundSaga(ctx context.Context, sagaID string, contri
 		return fmt.Errorf("recover fund saga %s: get counterparty account: %w", sagaID, err)
 	}
 
+	defer lockFund(fund.ID)()
+
+	// From before the units existed: one unit per dinar.
+	if contrib.Units.IsZero() {
+		contrib.Units, contrib.CostRSD = contrib.AmountRSD, contrib.AmountRSD
+	}
+
 	rollingBack := false
 	if chk, ok := s.sagaRepo.(sagaCompensationChecker); ok {
 		has, herr := chk.HasCompensations(sagaID)
@@ -63,7 +70,7 @@ func (s *FundService) RecoverFundSaga(ctx context.Context, sagaID string, contri
 			posOwnerType: contrib.OwnerType, posOwnerID: contrib.OwnerID,
 			srcAcctNumber: counterAcct.AccountNumber, fundAcctNumber: fundAcct.AccountNumber,
 			amountNative: contrib.AmountNative, nativeCurrency: contrib.NativeCurrency,
-			amountRSD: contrib.AmountRSD,
+			amountRSD: contrib.AmountRSD, units: contrib.Units,
 		})
 		if rollingBack {
 			if cerr := sg.Compensate(ctx, state); cerr != nil {
@@ -94,7 +101,7 @@ func (s *FundService) RecoverFundSaga(ctx context.Context, sagaID string, contri
 			posOwnerType: contrib.OwnerType, posOwnerID: contrib.OwnerID,
 			fundAcctNumber: fundAcct.AccountNumber, targetAcctNumber: counterAcct.AccountNumber,
 			bankRSDAcctNumber: bankRSDAcctNo,
-			amountRSD:         contrib.AmountRSD, feeRSD: contrib.FeeRSD,
+			amountRSD:         contrib.AmountRSD, feeRSD: contrib.FeeRSD, units: contrib.Units, costRSD: contrib.CostRSD,
 			payout: contrib.AmountNative, payoutCurrency: contrib.NativeCurrency,
 		})
 		if rollingBack {
@@ -105,12 +112,6 @@ func (s *FundService) RecoverFundSaga(ctx context.Context, sagaID string, contri
 		}
 		if eerr := sg.Execute(ctx, state); eerr != nil {
 			return eerr
-		}
-		// Best-effort, idempotent position decrement (mirrors Redeem's
-		// post-saga step), then mark the contribution completed.
-		if derr := s.positions.DecrementContribution(contrib.FundID, contrib.OwnerType, contrib.OwnerID, contrib.AmountRSD, contrib.ID); derr != nil {
-			// Non-fatal: money already moved; the position row is recoverable.
-			return s.contribs.UpdateStatus(contrib.ID, model.FundContributionStatusCompleted)
 		}
 		return s.contribs.UpdateStatus(contrib.ID, model.FundContributionStatusCompleted)
 

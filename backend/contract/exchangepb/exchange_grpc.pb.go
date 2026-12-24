@@ -34,10 +34,11 @@ type ExchangeServiceClient interface {
 	// GetRate returns the rate for a single currency pair.
 	GetRate(ctx context.Context, in *GetRateRequest, opts ...grpc.CallOption) (*RateResponse, error)
 	// Calculate is informational: returns the converted amount after applying
-	// the bank's selling rate and the configured commission (default 0.5%).
+	// the bank's rate and the configured commission (default 0.5%).
 	Calculate(ctx context.Context, in *CalculateRequest, opts ...grpc.CallOption) (*CalculateResponse, error)
-	// Convert performs a raw sell-rate conversion with no commission.
-	// Used internally by the transaction service.
+	// Convert converts an amount without commission. The client bears the spread in every
+	// leg: what the bank buys from it counts at the buying rate, and what it buys from the
+	// bank at the selling rate.
 	Convert(ctx context.Context, in *ConvertRequest, opts ...grpc.CallOption) (*ConvertResponse, error)
 }
 
@@ -98,10 +99,11 @@ type ExchangeServiceServer interface {
 	// GetRate returns the rate for a single currency pair.
 	GetRate(context.Context, *GetRateRequest) (*RateResponse, error)
 	// Calculate is informational: returns the converted amount after applying
-	// the bank's selling rate and the configured commission (default 0.5%).
+	// the bank's rate and the configured commission (default 0.5%).
 	Calculate(context.Context, *CalculateRequest) (*CalculateResponse, error)
-	// Convert performs a raw sell-rate conversion with no commission.
-	// Used internally by the transaction service.
+	// Convert converts an amount without commission. The client bears the spread in every
+	// leg: what the bank buys from it counts at the buying rate, and what it buys from the
+	// bank at the selling rate.
 	Convert(context.Context, *ConvertRequest) (*ConvertResponse, error)
 	mustEmbedUnimplementedExchangeServiceServer()
 }

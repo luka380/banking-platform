@@ -118,6 +118,9 @@ func (s *ReservationService) ReserveFunds(ctx context.Context, orderID, accountI
 			return err
 		}
 		accNumber = acc.AccountNumber
+		if err := acc.CheckUsable(ctx); err != nil {
+			return err
+		}
 		if acc.CurrencyCode != currencyCode {
 			return status.Errorf(codes.FailedPrecondition, "currency mismatch: account=%s reserve=%s", acc.CurrencyCode, currencyCode)
 		}

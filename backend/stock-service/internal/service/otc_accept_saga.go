@@ -72,7 +72,7 @@ func (s *OTCOfferService) buildAcceptSaga(ctx context.Context, sagaID string, co
 			}
 			conv, err := s.exchange.Convert(ctx, &exchangepb.ConvertRequest{
 				FromCurrency: premiumCcy, ToCurrency: buyerCcy,
-				Amount: premiumSellerCcy.String(),
+				Amount: premiumSellerCcy.String(), ClientBuys: true,
 			})
 			if err != nil {
 				return nil, nil, fmt.Errorf("FX premium convert: %w", err)

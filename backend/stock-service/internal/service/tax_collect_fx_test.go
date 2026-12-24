@@ -7,7 +7,6 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/exbanka/stock-service/internal/model"
-	"github.com/exbanka/stock-service/internal/repository"
 )
 
 // TestTaxService_CollectTax_ForeignCurrencyGain exercises collectTaxInner's
@@ -31,9 +30,6 @@ func TestTaxService_CollectTax_ForeignCurrencyGain(t *testing.T) {
 		TotalGain: decimal.NewFromInt(1000), Currency: "USD", AccountID: 1,
 		TaxYear: year, TaxMonth: month,
 	})
-	mocks.taxCollectionRepo.usersWithGains = []repository.TaxUserSummary{
-		{OwnerType: "client", OwnerID: ptrU64(42), TotalDebtRSD: decimal.NewFromInt(100)},
-	}
 
 	collected, totalRSD, failed, err := svc.CollectTax(year, month)
 	if err != nil {
@@ -52,10 +48,10 @@ func TestTaxService_CollectTax_ForeignCurrencyGain(t *testing.T) {
 		t.Errorf("expected an FX convert call for the USD gain")
 	}
 	// The state RSD credit equals the converted figure.
-	if len(mocks.taxCollectionRepo.collections) != 1 {
-		t.Fatalf("expected 1 collection, got %d", len(mocks.taxCollectionRepo.collections))
+	if len(mocks.taxCollectionRepo.done()) != 1 {
+		t.Fatalf("expected 1 collection, got %d", len(mocks.taxCollectionRepo.done()))
 	}
-	if !mocks.taxCollectionRepo.collections[0].TaxAmountRSD.Equal(wantRSD) {
-		t.Errorf("collection TaxAmountRSD = %s, want %s", mocks.taxCollectionRepo.collections[0].TaxAmountRSD, wantRSD)
+	if !mocks.taxCollectionRepo.done()[0].TaxAmountRSD.Equal(wantRSD) {
+		t.Errorf("collection TaxAmountRSD = %s, want %s", mocks.taxCollectionRepo.done()[0].TaxAmountRSD, wantRSD)
 	}
 }

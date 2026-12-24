@@ -35,7 +35,7 @@ func NewStockOrderHandler(client stockpb.OrderGRPCServiceClient, accountClient a
 // @Failure      403 {object} map[string]interface{}
 // @Failure      404 {object} map[string]interface{}
 // @Failure      409 {object} map[string]interface{} "business_rule_violation — insufficient available balance"
-// @Router       /api/v2/me/orders [post]
+// @Router       /api/v3/me/orders [post]
 func (h *StockOrderHandler) CreateOrder(c *gin.Context) {
 	var req struct {
 		SecurityType     string  `json:"security_type"`
@@ -220,6 +220,12 @@ func (h *StockOrderHandler) CreateOrder(c *gin.Context) {
 	c.JSON(http.StatusCreated, resp)
 }
 
+// @Summary      List my orders
+// @Tags         orders
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/me/orders [get]
 func (h *StockOrderHandler) ListMyOrders(c *gin.Context) {
 	identity := c.MustGet("identity").(*middleware.ResolvedIdentity)
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
@@ -241,6 +247,13 @@ func (h *StockOrderHandler) ListMyOrders(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"orders": emptyIfNil(resp.Orders), "total_count": resp.TotalCount})
 }
 
+// @Summary      Get my order
+// @Tags         orders
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/me/orders/{id} [get]
 func (h *StockOrderHandler) GetMyOrder(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -277,6 +290,13 @@ func (h *StockOrderHandler) GetMyOrder(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
+// @Summary      Cancel order
+// @Tags         orders
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/me/orders/{id}/cancel [post]
 func (h *StockOrderHandler) CancelOrder(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -310,7 +330,7 @@ func (h *StockOrderHandler) CancelOrder(c *gin.Context) {
 // @Failure      403 {object} map[string]interface{}
 // @Failure      404 {object} map[string]interface{}
 // @Failure      409 {object} map[string]interface{}
-// @Router       /api/v2/orders [post]
+// @Router       /api/v3/orders [post]
 func (h *StockOrderHandler) CreateOrderOnBehalf(c *gin.Context) {
 	var req struct {
 		ClientID         uint64  `json:"client_id"`
@@ -485,6 +505,12 @@ func (h *StockOrderHandler) CreateOrderOnBehalf(c *gin.Context) {
 	c.JSON(http.StatusCreated, resp)
 }
 
+// @Summary      List orders
+// @Tags         orders
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/orders [get]
 func (h *StockOrderHandler) ListOrders(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "10"))
@@ -504,6 +530,13 @@ func (h *StockOrderHandler) ListOrders(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"orders": emptyIfNil(resp.Orders), "total_count": resp.TotalCount})
 }
 
+// @Summary      Approve order
+// @Tags         orders
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/orders/{id}/approve [post]
 func (h *StockOrderHandler) ApproveOrder(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -524,6 +557,13 @@ func (h *StockOrderHandler) ApproveOrder(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
+// @Summary      Reject order
+// @Tags         orders
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/orders/{id}/reject [post]
 func (h *StockOrderHandler) RejectOrder(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {

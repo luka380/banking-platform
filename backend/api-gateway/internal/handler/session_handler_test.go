@@ -12,6 +12,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/exbanka/api-gateway/internal/handler"
+	"github.com/exbanka/api-gateway/internal/middleware"
 	authpb "github.com/exbanka/contract/authpb"
 )
 
@@ -21,6 +22,7 @@ func sessionRouter(h *handler.SessionHandler) *gin.Engine {
 	withCtx := func(c *gin.Context) {
 		c.Set("principal_id", int64(42))
 		c.Set("email", "user@x.com")
+		c.Set("session_id", "2")
 	}
 	r.GET("/api/v3/me/sessions", withCtx, h.ListMySessions)
 	r.DELETE("/api/v3/me/sessions/:id", withCtx, h.RevokeSession)
@@ -32,9 +34,8 @@ func sessionRouter(h *handler.SessionHandler) *gin.Engine {
 func TestSession_ListMySessions_Success(t *testing.T) {
 	st := &stubAuthClient{
 		listSessionsFn: func(req *authpb.ListSessionsRequest) (*authpb.ListSessionsResponse, error) {
-			require.Equal(t, int64(42), req.UserId)
 			return &authpb.ListSessionsResponse{
-				Sessions: []*authpb.SessionInfo{{Id: 1, IsCurrent: true}},
+				Sessions: []*authpb.SessionInfo{{Id: 1}, {Id: 2}},
 			}, nil
 		},
 	}
@@ -44,17 +45,15 @@ func TestSession_ListMySessions_Success(t *testing.T) {
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
-	require.Contains(t, rec.Body.String(), `"is_current":true`)
+	require.Contains(t, rec.Body.String(), `"id":1,"ip_address":"","is_current":false`)
+	require.Contains(t, rec.Body.String(), `"id":2,"ip_address":"","is_current":true`)
 }
 
 func TestSession_ListMySessions_BadUserContext(t *testing.T) {
 	h := handler.NewSessionHandler(&stubAuthClient{})
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	r.GET("/api/v3/me/sessions", func(c *gin.Context) {
-		c.Set("principal_id", "not-an-int") // wrong type
-		h.ListMySessions(c)
-	})
+	r.GET("/api/v3/me/sessions", func(c *gin.Context) { c.Set("principal_id", "not-an-int") }, middleware.OwnResourcesOnly(), h.ListMySessions)
 	req := httptest.NewRequest("GET", "/api/v3/me/sessions", nil)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -79,7 +78,6 @@ func TestSession_RevokeSession_Success(t *testing.T) {
 	st := &stubAuthClient{
 		revokeSessionFn: func(req *authpb.RevokeSessionRequest) (*authpb.RevokeSessionResponse, error) {
 			require.Equal(t, int64(7), req.SessionId)
-			require.Equal(t, int64(42), req.CallerUserId)
 			return &authpb.RevokeSessionResponse{}, nil
 		},
 	}
@@ -118,7 +116,6 @@ func TestSession_RevokeSession_NotFound(t *testing.T) {
 func TestSession_RevokeAllSessions_Success(t *testing.T) {
 	st := &stubAuthClient{
 		revokeAllFn: func(req *authpb.RevokeAllSessionsRequest) (*authpb.RevokeAllSessionsResponse, error) {
-			require.Equal(t, int64(42), req.UserId)
 			require.Equal(t, "rt-token", req.CurrentRefreshToken)
 			return &authpb.RevokeAllSessionsResponse{}, nil
 		},

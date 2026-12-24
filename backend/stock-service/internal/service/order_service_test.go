@@ -28,6 +28,7 @@ import (
 
 // mockOrderRepo is an in-memory order repository mock.
 type mockOrderRepo struct {
+	finished   func(txnID uint64) // called by FinishFill
 	orders     map[uint64]*model.Order
 	nextID     uint64
 	deletedIDs []uint64
@@ -141,14 +142,43 @@ func (m *mockOrderRepo) ListAll(filter repository.OrderFilter) ([]model.Order, i
 	return result, int64(len(result)), nil
 }
 
-func (m *mockOrderRepo) ListActiveApproved() ([]model.Order, error) {
-	var result []model.Order
+func (m *mockOrderRepo) ListUnfinished() ([]uint64, error) {
+	var ids []uint64
 	for _, o := range m.orders {
-		if o.Status == "approved" && !o.IsDone {
-			result = append(result, *o)
+		if (o.Status == "approved" && !o.IsDone) || o.ReleasePending {
+			ids = append(ids, o.ID)
 		}
 	}
-	return result, nil
+	return ids, nil
+}
+
+func (m *mockOrderRepo) FinishFill(txn *model.OrderTransaction) (*model.Order, error) {
+	o, ok := m.orders[txn.OrderID]
+	if !ok {
+		return nil, gorm.ErrRecordNotFound
+	}
+	finishFill(o, txn)
+	if m.finished != nil {
+		m.finished(txn.ID)
+	}
+	copy := *o
+	return &copy, nil
+}
+
+func (m *mockOrderRepo) MarkReleased(id uint64) error {
+	if o, ok := m.orders[id]; ok {
+		o.ReleasePending = false
+	}
+	return nil
+}
+
+// finishFill does what OrderRepository.FinishFill does.
+func finishFill(o *model.Order, txn *model.OrderTransaction) {
+	txn.Pending = false
+	o.RemainingPortions -= txn.Quantity
+	if o.RemainingPortions <= 0 && !o.IsDone {
+		o.Close(o.Status)
+	}
 }
 
 // mockOrderTxRepo is an in-memory order transaction repo.
@@ -198,6 +228,15 @@ func (m *mockOrderTxRepo) Delete(id uint64) error {
 		}
 	}
 	return nil
+}
+
+func (m *mockOrderTxRepo) PendingFill(orderID uint64) (*model.OrderTransaction, error) {
+	for _, t := range m.txns {
+		if t.OrderID == orderID && t.Pending {
+			return &t, nil
+		}
+	}
+	return nil, nil
 }
 
 func (m *mockOrderTxRepo) ListByOrderID(orderID uint64) ([]model.OrderTransaction, error) {
@@ -303,10 +342,18 @@ type mockSecurityLookupRepo struct {
 	settlementDate time.Time
 	err            error
 	ticker         string
+	futuresSize    int64
 }
 
 func (m *mockSecurityLookupRepo) GetFuturesSettlementDate(securityID uint64) (time.Time, error) {
 	return m.settlementDate, m.err
+}
+
+func (m *mockSecurityLookupRepo) ContractSize(securityType string, _ uint64) (int64, error) {
+	if size := map[string]int64{"forex": 1000, "option": 100, "futures": m.futuresSize}[securityType]; size != 0 {
+		return size, nil
+	}
+	return 1, nil
 }
 
 func (m *mockSecurityLookupRepo) GetSecurityTicker(_ string, _ uint64) (string, error) {
@@ -792,21 +839,18 @@ func (f *fakeActuaryClient) DecrementUsedLimit(_ context.Context, actuaryID uint
 	return nil
 }
 
-// fakeOrderSettings returns deterministic values for commission/slippage so the
+// fakeOrderSettings returns deterministic slippage so the
 // tests can assert exact reserved amounts.
 type fakeOrderSettings struct {
-	commission decimal.Decimal
-	slippage   decimal.Decimal
+	slippage decimal.Decimal
 }
 
 func newFakeOrderSettings() *fakeOrderSettings {
 	return &fakeOrderSettings{
-		commission: decimal.NewFromFloat(0.0025),
-		slippage:   decimal.NewFromFloat(0.05),
+		slippage: decimal.NewFromFloat(0.05),
 	}
 }
 
-func (f *fakeOrderSettings) CommissionRate() decimal.Decimal    { return f.commission }
 func (f *fakeOrderSettings) MarketSlippagePct() decimal.Decimal { return f.slippage }
 
 // ---------------------------------------------------------------------------
@@ -974,8 +1018,8 @@ func TestCreateOrder_Buy_Stock_SameCurrency_ReservesFunds(t *testing.T) {
 	if rc.AccountID != 77 || rc.Currency != "USD" {
 		t.Errorf("unexpected reserve call: %+v", rc)
 	}
-	// Limit order: 10 * 100 * 1 * (1+0.0025) = 1002.5 USD (no slippage applied to limit orders).
-	want := decimal.NewFromInt(1000).Mul(decimal.NewFromFloat(1.0025))
+	// Limit order: 10 * 100 and a commission of 12 USD (no slippage applied to limit orders).
+	want := decimal.NewFromInt(1012)
 	if !rc.Amount.Equal(want) {
 		t.Errorf("reserve amount: got %s want %s", rc.Amount.String(), want.String())
 	}
@@ -994,7 +1038,7 @@ func TestCreateOrder_Buy_Stock_CrossCurrency_CallsConvert(t *testing.T) {
 	fx.listingRepo.addListing(defaultListing(1)) // USD listing
 	fx.accountClient.stub.accountCcy[77] = "RSD" // cross-currency account
 	// Listing.High is 100. Market buy, qty=10, contractSize=1:
-	// native = 10 * 100 * 1 * (1+0.05) * (1+0.0025) = 1000 * 1.05 * 1.0025 = 1102.625 USD.
+	// native = 10 * 100 * 1 * (1+0.05) + 7 = 1057 USD.
 	// Configure exchange to return 110,262.5 RSD @ rate 100 RSD/USD.
 	fx.exchangeClient.setRate("USD", "RSD", decimal.NewFromFloat(110262.5), decimal.NewFromInt(100))
 
@@ -1099,9 +1143,8 @@ func TestCreateOrder_Forex_BuyHappyPath_NoConvertCall(t *testing.T) {
 	if order.BaseAccountID == nil || *order.BaseAccountID != 88 {
 		t.Errorf("base_account_id on order: got %v want 88", order.BaseAccountID)
 	}
-	// Expected native: qty=3 * price=1.10 * contractSize=1000 * (1+0.05) * (1+0.0025)
-	// = 3300 * 1.05 * 1.0025 = 3473.6625
-	expected := decimal.NewFromInt(3300).Mul(decimal.NewFromFloat(1.05)).Mul(decimal.NewFromFloat(1.0025))
+	// Expected native: qty=3 * price=1.10 * contractSize=1000 * (1+0.05), and 7 USD commission.
+	expected := decimal.NewFromInt(3300).Mul(decimal.NewFromFloat(1.05)).Add(decimal.NewFromInt(7))
 	if !rc.Amount.Equal(expected) {
 		t.Errorf("reserve amount: got %s want %s", rc.Amount.String(), expected.String())
 	}
@@ -1744,6 +1787,7 @@ func TestGetOrder_WrongUser(t *testing.T) {
 func TestCreateOrder_Employee_LimitSpent_RemainsPending(t *testing.T) {
 	fx := newOrderServiceFixture()
 	fx.listingRepo.addListing(rsdListing(1))
+	fx.exchangeClient.setRate("USD", "RSD", decimal.NewFromInt(1200), decimal.NewFromInt(100)) // 12 dollars
 	// Account is denominated in RSD so reservation → RSD path is same-currency
 	// and no exchange call is needed.
 	fx.accountClient.stub.accountCcy[77] = "RSD"
@@ -1787,9 +1831,10 @@ func TestCreateOrder_Employee_LimitSpent_RemainsPending(t *testing.T) {
 func TestCreateOrder_Employee_WouldOverflow_RequiresApproval(t *testing.T) {
 	fx := newOrderServiceFixture()
 	fx.listingRepo.addListing(rsdListing(1))
+	fx.exchangeClient.setRate("USD", "RSD", decimal.NewFromInt(1200), decimal.NewFromInt(100)) // 12 dollars
 	fx.accountClient.stub.accountCcy[77] = "RSD"
 	actuary := newFakeActuaryClient()
-	// Limit 1_000, UsedLimit 0. The incoming order is 10_025 RSD (well past
+	// Limit 1_000, UsedLimit 0. The incoming order is 11_200 RSD (well past
 	// the limit) so pre-check triggers approval.
 	actuary.setInfo(21, 99, decimal.NewFromInt(1000), decimal.Zero, true)
 	fx.svc.WithActuaryClient(actuary)
@@ -1816,6 +1861,7 @@ func TestCreateOrder_Employee_WouldOverflow_RequiresApproval(t *testing.T) {
 func TestCreateOrder_Employee_LimitNotConfigured_AutoApproves(t *testing.T) {
 	fx := newOrderServiceFixture()
 	fx.listingRepo.addListing(rsdListing(1))
+	fx.exchangeClient.setRate("USD", "RSD", decimal.NewFromInt(1200), decimal.NewFromInt(100)) // 12 dollars
 	fx.accountClient.stub.accountCcy[77] = "RSD"
 	actuary := newFakeActuaryClient()
 	actuary.setInfo(21, 99, decimal.Zero /* Limit */, decimal.Zero /* UsedLimit */, false /* NeedApproval */)
@@ -1839,13 +1885,14 @@ func TestCreateOrder_Employee_LimitNotConfigured_AutoApproves(t *testing.T) {
 func TestCreateOrder_Employee_UnderLimit_AutoApproves(t *testing.T) {
 	fx := newOrderServiceFixture()
 	fx.listingRepo.addListing(rsdListing(1))
+	fx.exchangeClient.setRate("USD", "RSD", decimal.NewFromInt(1200), decimal.NewFromInt(100)) // 12 dollars
 	fx.accountClient.stub.accountCcy[77] = "RSD"
 	actuary := newFakeActuaryClient()
 	// Non-flagged agent, comfortably under limit → auto-approve.
 	actuary.setInfo(21, 99, decimal.NewFromInt(1_000_000), decimal.Zero, false)
 	fx.svc.WithActuaryClient(actuary)
 
-	// Small 5-share order: 5 * 100 * (1+0.0025) = 501.25 RSD — well under 1_000_000.
+	// Small 5-share order: 5 * 100 and 24% commission = 620 RSD — well under 1_000_000.
 	order, err := fx.svc.CreateOrder(context.Background(), CreateOrderRequest{
 		UserID: 21, SystemType: "employee", ListingID: 1, Direction: "buy",
 		OrderType: "limit", Quantity: 5, LimitValue: ptrDec(100), AccountID: 77,
@@ -1864,7 +1911,7 @@ func TestCreateOrder_Employee_UnderLimit_AutoApproves(t *testing.T) {
 	if call.ActuaryID != 99 {
 		t.Errorf("increment ActuaryID: got %d want 99", call.ActuaryID)
 	}
-	expected := decimal.NewFromInt(500).Mul(decimal.NewFromFloat(1.0025))
+	expected := decimal.NewFromInt(620)
 	if !call.Amount.Equal(expected) {
 		t.Errorf("increment amount: got %s want %s", call.Amount.String(), expected.String())
 	}
@@ -1878,10 +1925,11 @@ func TestCreateOrder_Employee_UnderLimit_AutoApproves(t *testing.T) {
 func TestCreateOrder_Employee_OverLimit_RequiresApproval_EvenWhenNeedApprovalFalse(t *testing.T) {
 	fx := newOrderServiceFixture()
 	fx.listingRepo.addListing(rsdListing(1))
+	fx.exchangeClient.setRate("USD", "RSD", decimal.NewFromInt(1200), decimal.NewFromInt(100)) // 12 dollars
 	fx.accountClient.stub.accountCcy[77] = "RSD"
 	actuary := newFakeActuaryClient()
-	// need_approval=false, but limit=1000 and the order reserves 100*100*1.0025
-	// = 10025 RSD — well over the limit.
+	// need_approval=false, but limit=1000 and the order reserves 100*100 and
+	// 1200 commission = 11200 RSD — well over the limit.
 	actuary.setInfo(21, 99, decimal.NewFromInt(1000), decimal.Zero, false)
 	fx.svc.WithActuaryClient(actuary)
 
@@ -1905,6 +1953,7 @@ func TestCreateOrder_Employee_OverLimit_RequiresApproval_EvenWhenNeedApprovalFal
 func TestCreateOrder_Employee_NeedApprovalTrue_RequiresApproval_UnderLimit(t *testing.T) {
 	fx := newOrderServiceFixture()
 	fx.listingRepo.addListing(rsdListing(1))
+	fx.exchangeClient.setRate("USD", "RSD", decimal.NewFromInt(1200), decimal.NewFromInt(100)) // 12 dollars
 	fx.accountClient.stub.accountCcy[77] = "RSD"
 	actuary := newFakeActuaryClient()
 	// Flagged agent, huge limit, tiny order (well under limit) → still pending.
@@ -1984,6 +2033,7 @@ func TestCreateOrder_Employee_NotAnActuary_PassesThrough(t *testing.T) {
 func TestApproveOrder_IncrementsUsedLimit(t *testing.T) {
 	fx := newOrderServiceFixture()
 	fx.listingRepo.addListing(rsdListing(1))
+	fx.exchangeClient.setRate("USD", "RSD", decimal.NewFromInt(1200), decimal.NewFromInt(100)) // 12 dollars
 	fx.accountClient.stub.accountCcy[77] = "RSD"
 	actuary := newFakeActuaryClient()
 	// Limit fully spent → new orders require supervisor approval.
@@ -2021,8 +2071,8 @@ func TestApproveOrder_IncrementsUsedLimit(t *testing.T) {
 	if call.ActuaryID != 99 {
 		t.Errorf("increment ActuaryID: got %d want 99", call.ActuaryID)
 	}
-	// Expected amount = 100 * 100 * (1+0.0025) = 10025
-	expected := decimal.NewFromInt(10000).Mul(decimal.NewFromFloat(1.0025))
+	// 100 * 100 and 1200 commission
+	expected := decimal.NewFromInt(11200)
 	if !call.Amount.Equal(expected) {
 		t.Errorf("increment amount: got %s want %s", call.Amount.String(), expected.String())
 	}
@@ -2031,6 +2081,7 @@ func TestApproveOrder_IncrementsUsedLimit(t *testing.T) {
 func TestCancelOrder_Approved_DecrementsUnfilledPortion(t *testing.T) {
 	fx := newOrderServiceFixture()
 	fx.listingRepo.addListing(rsdListing(1))
+	fx.exchangeClient.setRate("USD", "RSD", decimal.NewFromInt(1200), decimal.NewFromInt(100)) // 12 dollars
 	fx.accountClient.stub.accountCcy[77] = "RSD"
 	actuary := newFakeActuaryClient()
 	// Non-flagged agent, under limit → order auto-approves (precondition).
@@ -2065,8 +2116,8 @@ func TestCancelOrder_Approved_DecrementsUnfilledPortion(t *testing.T) {
 		t.Fatalf("expected 1 decrement call, got %d", len(actuary.decrementCalls))
 	}
 	call := actuary.decrementCalls[0]
-	// Original amount: 10*100*(1+0.0025) = 1002.5. Half = 501.25.
-	expected := decimal.NewFromInt(1000).Mul(decimal.NewFromFloat(1.0025)).Mul(decimal.NewFromFloat(0.5))
+	// Original amount: 10*100 and 240 commission = 1240. Half = 620.
+	expected := decimal.NewFromInt(620)
 	if !call.Amount.Equal(expected) {
 		t.Errorf("decrement amount: got %s want %s", call.Amount.String(), expected.String())
 	}
@@ -2080,6 +2131,7 @@ func TestCancelOrder_Pending_NoDecrement(t *testing.T) {
 	// used_limit) must NOT decrement.
 	fx := newOrderServiceFixture()
 	fx.listingRepo.addListing(rsdListing(1))
+	fx.exchangeClient.setRate("USD", "RSD", decimal.NewFromInt(1200), decimal.NewFromInt(100)) // 12 dollars
 	fx.accountClient.stub.accountCcy[77] = "RSD"
 	actuary := newFakeActuaryClient()
 	// Limit already fully spent → new order lands in pending.
@@ -2109,11 +2161,11 @@ func TestCancelOrder_Pending_NoDecrement(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// Tests: calculateCommission
+// Tests: commission
 // ---------------------------------------------------------------------------
 
 func TestCalculateCommission_MarketOrder(t *testing.T) {
-	c := calculateCommission("market", decimal.NewFromInt(30))
+	c := commissionInDollars(t, "market", decimal.NewFromInt(30))
 	expected := decimal.NewFromFloat(4.20)
 	if !c.Equal(expected) {
 		t.Errorf("expected commission %s, got %s", expected, c)
@@ -2121,7 +2173,7 @@ func TestCalculateCommission_MarketOrder(t *testing.T) {
 }
 
 func TestCalculateCommission_MarketOrder_Cap(t *testing.T) {
-	c := calculateCommission("market", decimal.NewFromInt(100))
+	c := commissionInDollars(t, "market", decimal.NewFromInt(100))
 	expected := decimal.NewFromFloat(7)
 	if !c.Equal(expected) {
 		t.Errorf("expected commission %s (cap), got %s", expected, c)
@@ -2129,7 +2181,7 @@ func TestCalculateCommission_MarketOrder_Cap(t *testing.T) {
 }
 
 func TestCalculateCommission_LimitOrder(t *testing.T) {
-	c := calculateCommission("limit", decimal.NewFromInt(30))
+	c := commissionInDollars(t, "limit", decimal.NewFromInt(30))
 	expected := decimal.NewFromFloat(7.20)
 	if !c.Equal(expected) {
 		t.Errorf("expected commission %s, got %s", expected, c)
@@ -2137,7 +2189,7 @@ func TestCalculateCommission_LimitOrder(t *testing.T) {
 }
 
 func TestCalculateCommission_LimitOrder_Cap(t *testing.T) {
-	c := calculateCommission("limit", decimal.NewFromInt(100))
+	c := commissionInDollars(t, "limit", decimal.NewFromInt(100))
 	expected := decimal.NewFromFloat(12)
 	if !c.Equal(expected) {
 		t.Errorf("expected commission %s (cap), got %s", expected, c)

@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -14,8 +15,10 @@ import (
 	"github.com/exbanka/account-service/internal/repository"
 	"github.com/exbanka/account-service/internal/service"
 	pb "github.com/exbanka/contract/accountpb"
+	"github.com/exbanka/contract/approval"
 	"github.com/exbanka/contract/changelog"
 	"github.com/exbanka/contract/identity"
+	"github.com/exbanka/contract/verificationpb"
 )
 
 // ownsAccount reports whether the gRPC caller (from identity metadata) may access
@@ -36,7 +39,7 @@ type accountSvcFacade interface {
 	UpdateAccountName(id, clientID uint64, newName string, changedBy int64) error
 	UpdateAccountLimits(id uint64, dailyLimit, monthlyLimit *string, changedBy int64) error
 	UpdateAccountStatus(id uint64, newStatus string, changedBy int64) error
-	UpdateBalanceWithOpts(accountNumber string, amount decimal.Decimal, updateAvailable bool, opts repository.UpdateBalanceOpts) error
+	UpdateBalanceWithOpts(ctx context.Context, accountNumber string, amount decimal.Decimal, updateAvailable bool, opts repository.UpdateBalanceOpts) error
 }
 
 // companySvcFacade is the subset of *service.CompanyService used by AccountGRPCHandler.
@@ -70,8 +73,10 @@ type AccountGRPCHandler struct {
 	// db + idem wire saga-step idempotency for handlers that follow the
 	// IdempotencyRepository.Run pattern (UpdateBalance is the lighthouse
 	// case). Other RPCs leave them nil and use their existing dedup paths.
-	db   *gorm.DB
-	idem *repository.IdempotencyRepository
+	db            *gorm.DB
+	idem          *repository.IdempotencyRepository
+	verification  verificationpb.VerificationGRPCServiceClient
+	limitPolicies *repository.ClientLimitPolicyRepository
 }
 
 func NewAccountGRPCHandler(
@@ -533,6 +538,10 @@ func (h *AccountGRPCHandler) ListAllAccounts(ctx context.Context, req *pb.ListAl
 }
 
 func (h *AccountGRPCHandler) UpdateAccountName(ctx context.Context, req *pb.UpdateAccountNameRequest) (*pb.AccountResponse, error) {
+	caller := identity.FromIncoming(ctx)
+	if caller.IsClient() && uint64(caller.PrincipalID) != req.ClientId {
+		return nil, service.ErrAccountNotFound
+	}
 	changedBy := changelog.ExtractChangedBy(ctx)
 	if err := h.accountService.UpdateAccountName(req.Id, req.ClientId, req.NewName, changedBy); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -549,7 +558,64 @@ func (h *AccountGRPCHandler) UpdateAccountName(ctx context.Context, req *pb.Upda
 	return toAccountResponse(account), nil
 }
 
+// WithClientLimits lets clients change the limits of their accounts: with an approval, and
+// up to the limits that the bank has set for them.
+func (h *AccountGRPCHandler) WithClientLimits(verification verificationpb.VerificationGRPCServiceClient, policies *repository.ClientLimitPolicyRepository) *AccountGRPCHandler {
+	h.verification, h.limitPolicies = verification, policies
+	return h
+}
+
+// checkClientLimits returns an error unless the client may set these limits. An approval is
+// good for one change.
+func (h *AccountGRPCHandler) checkClientLimits(ctx context.Context, req *pb.UpdateAccountLimitsRequest) error {
+	if h.verification == nil || h.limitPolicies == nil {
+		return status.Error(codes.Internal, "limits of clients are not wired")
+	}
+	account, err := h.accountService.GetAccount(req.Id)
+	if err != nil {
+		return err
+	}
+	if !ownsAccount(ctx, account.OwnerID) {
+		return service.ErrAccountNotFound
+	}
+	if err := account.CheckUsable(ctx); err != nil {
+		return err
+	}
+	policy, err := h.limitPolicies.GetByClientID(ctx, account.OwnerID)
+	if err != nil && !errors.Is(err, repository.ErrClientLimitPolicyNotFound) {
+		return err
+	}
+	for _, limit := range []struct {
+		name  string
+		value *string
+		most  decimal.Decimal
+	}{{"daily", req.DailyLimit, policy.DailyLimit}, {"monthly", req.MonthlyLimit, policy.MonthlyLimit}} {
+		if limit.value == nil || !limit.most.IsPositive() {
+			continue
+		}
+		if value, err := decimal.NewFromString(*limit.value); err == nil && value.GreaterThan(limit.most) {
+			return status.Errorf(codes.FailedPrecondition, "the bank allows a %s limit of at most %s", limit.name, limit.most.StringFixed(2))
+		}
+	}
+	if err := approval.Check(ctx, h.verification, req.ChallengeId, approval.Account, req.Id); err != nil {
+		return err
+	}
+	used, err := h.idem.Claim(fmt.Sprintf("account-limits-challenge-%d", req.ChallengeId))
+	if err != nil {
+		return err
+	}
+	if used {
+		return status.Error(codes.FailedPrecondition, "the verification was already used")
+	}
+	return nil
+}
+
 func (h *AccountGRPCHandler) UpdateAccountLimits(ctx context.Context, req *pb.UpdateAccountLimitsRequest) (*pb.AccountResponse, error) {
+	if identity.FromIncoming(ctx).IsClient() {
+		if err := h.checkClientLimits(ctx, req); err != nil {
+			return nil, err
+		}
+	}
 	changedBy := changelog.ExtractChangedBy(ctx)
 	if err := h.accountService.UpdateAccountLimits(req.Id, req.DailyLimit, req.MonthlyLimit, changedBy); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -631,13 +697,12 @@ func (h *AccountGRPCHandler) UpdateBalance(ctx context.Context, req *pb.UpdateBa
 // the IdempotencyRepository.Run wrapper above can call it as the cached
 // fn. It opens its own balance transaction inside the service layer.
 func (h *AccountGRPCHandler) executeUpdateBalance(ctx context.Context, req *pb.UpdateBalanceRequest) (*pb.AccountResponse, error) {
-	_ = ctx
 	amount, _ := decimal.NewFromString(req.Amount)
 	opts := repository.UpdateBalanceOpts{
 		Memo:           req.GetMemo(),
 		IdempotencyKey: req.GetIdempotencyKey(),
 	}
-	if err := h.accountService.UpdateBalanceWithOpts(req.AccountNumber, amount, req.UpdateAvailable, opts); err != nil {
+	if err := h.accountService.UpdateBalanceWithOpts(ctx, req.AccountNumber, amount, req.UpdateAvailable, opts); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Errorf(codes.NotFound, "account not found")
 		}
@@ -852,7 +917,7 @@ func toAccountResponse(a *model.Account) *pb.AccountResponse {
 		CreatedAt:        a.CreatedAt.Format("2006-01-02T15:04:05Z"),
 		ExpiresAt:        a.ExpiresAt.Format("2006-01-02T15:04:05Z"),
 		CurrencyCode:     a.CurrencyCode,
-		Status:           a.Status,
+		Status:           a.CurrentStatus(),
 		AccountKind:      a.AccountKind,
 		AccountType:      a.AccountType,
 		AccountCategory:  a.AccountCategory,

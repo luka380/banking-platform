@@ -3217,14 +3217,23 @@ func (x *Order) GetExchangeStatus() string {
 }
 
 type OrderTransaction struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Quantity      int64                  `protobuf:"varint,2,opt,name=quantity,proto3" json:"quantity,omitempty"`
-	PricePerUnit  string                 `protobuf:"bytes,3,opt,name=price_per_unit,json=pricePerUnit,proto3" json:"price_per_unit,omitempty"`
-	TotalPrice    string                 `protobuf:"bytes,4,opt,name=total_price,json=totalPrice,proto3" json:"total_price,omitempty"`
-	ExecutedAt    string                 `protobuf:"bytes,5,opt,name=executed_at,json=executedAt,proto3" json:"executed_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Id           uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Quantity     int64                  `protobuf:"varint,2,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	PricePerUnit string                 `protobuf:"bytes,3,opt,name=price_per_unit,json=pricePerUnit,proto3" json:"price_per_unit,omitempty"`
+	TotalPrice   string                 `protobuf:"bytes,4,opt,name=total_price,json=totalPrice,proto3" json:"total_price,omitempty"`
+	ExecutedAt   string                 `protobuf:"bytes,5,opt,name=executed_at,json=executedAt,proto3" json:"executed_at,omitempty"`
+	// The part of the order's commission that is paid with this transaction, in the
+	// currency of the listing.
+	Commission string `protobuf:"bytes,6,opt,name=commission,proto3" json:"commission,omitempty"`
+	// The price in the currency of the listing and in the currency of the account.
+	NativeAmount    string `protobuf:"bytes,7,opt,name=native_amount,json=nativeAmount,proto3" json:"native_amount,omitempty"`
+	NativeCurrency  string `protobuf:"bytes,8,opt,name=native_currency,json=nativeCurrency,proto3" json:"native_currency,omitempty"`
+	ConvertedAmount string `protobuf:"bytes,9,opt,name=converted_amount,json=convertedAmount,proto3" json:"converted_amount,omitempty"`
+	AccountCurrency string `protobuf:"bytes,10,opt,name=account_currency,json=accountCurrency,proto3" json:"account_currency,omitempty"`
+	FxRate          string `protobuf:"bytes,11,opt,name=fx_rate,json=fxRate,proto3" json:"fx_rate,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *OrderTransaction) Reset() {
@@ -3288,6 +3297,48 @@ func (x *OrderTransaction) GetTotalPrice() string {
 func (x *OrderTransaction) GetExecutedAt() string {
 	if x != nil {
 		return x.ExecutedAt
+	}
+	return ""
+}
+
+func (x *OrderTransaction) GetCommission() string {
+	if x != nil {
+		return x.Commission
+	}
+	return ""
+}
+
+func (x *OrderTransaction) GetNativeAmount() string {
+	if x != nil {
+		return x.NativeAmount
+	}
+	return ""
+}
+
+func (x *OrderTransaction) GetNativeCurrency() string {
+	if x != nil {
+		return x.NativeCurrency
+	}
+	return ""
+}
+
+func (x *OrderTransaction) GetConvertedAmount() string {
+	if x != nil {
+		return x.ConvertedAmount
+	}
+	return ""
+}
+
+func (x *OrderTransaction) GetAccountCurrency() string {
+	if x != nil {
+		return x.AccountCurrency
+	}
+	return ""
+}
+
+func (x *OrderTransaction) GetFxRate() string {
+	if x != nil {
+		return x.FxRate
 	}
 	return ""
 }
@@ -7963,6 +8014,7 @@ type RedeemFromFundRequest struct {
 	AmountRsd       string                 `protobuf:"bytes,4,opt,name=amount_rsd,json=amountRsd,proto3" json:"amount_rsd,omitempty"`
 	TargetAccountId uint64                 `protobuf:"varint,5,opt,name=target_account_id,json=targetAccountId,proto3" json:"target_account_id,omitempty"`
 	OnBehalfOf      *OnBehalfOf            `protobuf:"bytes,6,opt,name=on_behalf_of,json=onBehalfOf,proto3" json:"on_behalf_of,omitempty"`
+	All             bool                   `protobuf:"varint,7,opt,name=all,proto3" json:"all,omitempty"` // the whole share; amount_rsd is not used
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -8037,6 +8089,13 @@ func (x *RedeemFromFundRequest) GetOnBehalfOf() *OnBehalfOf {
 		return x.OnBehalfOf
 	}
 	return nil
+}
+
+func (x *RedeemFromFundRequest) GetAll() bool {
+	if x != nil {
+		return x.All
+	}
+	return false
 }
 
 type ContributionResponse struct {
@@ -17743,7 +17802,7 @@ const file_stock_stock_proto_rawDesc = "" +
 	"\x0ffilled_quantity\x18\x1c \x01(\x03R\x0efilledQuantity\x12'\n" +
 	"\x0fexchange_status\x18\x1d \x01(\tR\x0eexchangeStatusB\x0e\n" +
 	"\f_limit_valueB\r\n" +
-	"\v_stop_value\"\xa6\x01\n" +
+	"\v_stop_value\"\x83\x03\n" +
 	"\x10OrderTransaction\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1a\n" +
 	"\bquantity\x18\x02 \x01(\x03R\bquantity\x12$\n" +
@@ -17751,7 +17810,16 @@ const file_stock_stock_proto_rawDesc = "" +
 	"\vtotal_price\x18\x04 \x01(\tR\n" +
 	"totalPrice\x12\x1f\n" +
 	"\vexecuted_at\x18\x05 \x01(\tR\n" +
-	"executedAt\"n\n" +
+	"executedAt\x12\x1e\n" +
+	"\n" +
+	"commission\x18\x06 \x01(\tR\n" +
+	"commission\x12#\n" +
+	"\rnative_amount\x18\a \x01(\tR\fnativeAmount\x12'\n" +
+	"\x0fnative_currency\x18\b \x01(\tR\x0enativeCurrency\x12)\n" +
+	"\x10converted_amount\x18\t \x01(\tR\x0fconvertedAmount\x12)\n" +
+	"\x10account_currency\x18\n" +
+	" \x01(\tR\x0faccountCurrency\x12\x17\n" +
+	"\afx_rate\x18\v \x01(\tR\x06fxRate\"n\n" +
 	"\vOrderDetail\x12\"\n" +
 	"\x05order\x18\x01 \x01(\v2\f.stock.OrderR\x05order\x12;\n" +
 	"\ftransactions\x18\x02 \x03(\v2\x17.stock.OrderTransactionR\ftransactions\"\xf8\x04\n" +
@@ -18226,7 +18294,7 @@ const file_stock_stock_proto_rawDesc = "" +
 	"\x06amount\x18\x05 \x01(\tR\x06amount\x12\x1a\n" +
 	"\bcurrency\x18\x06 \x01(\tR\bcurrency\x123\n" +
 	"\fon_behalf_of\x18\a \x01(\v2\x11.stock.OnBehalfOfR\n" +
-	"onBehalfOf\"\x80\x02\n" +
+	"onBehalfOf\"\x92\x02\n" +
 	"\x15RedeemFromFundRequest\x12\x17\n" +
 	"\afund_id\x18\x01 \x01(\x04R\x06fundId\x12\"\n" +
 	"\ractor_user_id\x18\x02 \x01(\x04R\vactorUserId\x12*\n" +
@@ -18235,7 +18303,8 @@ const file_stock_stock_proto_rawDesc = "" +
 	"amount_rsd\x18\x04 \x01(\tR\tamountRsd\x12*\n" +
 	"\x11target_account_id\x18\x05 \x01(\x04R\x0ftargetAccountId\x123\n" +
 	"\fon_behalf_of\x18\x06 \x01(\v2\x11.stock.OnBehalfOfR\n" +
-	"onBehalfOf\"\xad\x02\n" +
+	"onBehalfOf\x12\x10\n" +
+	"\x03all\x18\a \x01(\bR\x03all\"\xad\x02\n" +
 	"\x14ContributionResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
 	"\afund_id\x18\x02 \x01(\x04R\x06fundId\x12\x1c\n" +

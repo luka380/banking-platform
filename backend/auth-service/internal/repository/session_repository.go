@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/exbanka/auth-service/internal/model"
+	"github.com/exbanka/contract/identity"
 	"gorm.io/gorm"
 )
 
@@ -30,18 +31,18 @@ func (r *SessionRepository) GetByID(id int64) (*model.ActiveSession, error) {
 }
 
 // ListByUser returns all non-revoked sessions for a user, ordered by most recent first.
-func (r *SessionRepository) ListByUser(userID int64) ([]model.ActiveSession, error) {
+func (r *SessionRepository) ListByUser(user identity.Caller) ([]model.ActiveSession, error) {
 	var sessions []model.ActiveSession
-	err := r.db.Where("user_id = ? AND revoked_at IS NULL", userID).
+	err := r.db.Where("system_type = ? AND user_id = ? AND revoked_at IS NULL", user.PrincipalType, user.PrincipalID).
 		Order("last_active_at DESC").
 		Find(&sessions).Error
 	return sessions, err
 }
 
 // ListAllByUser returns all sessions (including revoked) for a user, ordered by creation time descending.
-func (r *SessionRepository) ListAllByUser(userID int64) ([]model.ActiveSession, error) {
+func (r *SessionRepository) ListAllByUser(user identity.Caller) ([]model.ActiveSession, error) {
 	var sessions []model.ActiveSession
-	err := r.db.Where("user_id = ?", userID).
+	err := r.db.Where("system_type = ? AND user_id = ?", user.PrincipalType, user.PrincipalID).
 		Order("created_at DESC").
 		Find(&sessions).Error
 	return sessions, err
@@ -63,18 +64,18 @@ func (r *SessionRepository) Revoke(sessionID int64) error {
 }
 
 // RevokeAllForUser revokes all active sessions for a given user.
-func (r *SessionRepository) RevokeAllForUser(userID int64) error {
+func (r *SessionRepository) RevokeAllForUser(user identity.Caller) error {
 	now := time.Now()
 	return r.db.Model(&model.ActiveSession{}).
-		Where("user_id = ? AND revoked_at IS NULL", userID).
+		Where("system_type = ? AND user_id = ? AND revoked_at IS NULL", user.PrincipalType, user.PrincipalID).
 		Update("revoked_at", &now).Error
 }
 
 // RevokeAllExcept revokes all active sessions for a user except the given session ID.
-func (r *SessionRepository) RevokeAllExcept(userID int64, keepSessionID int64) error {
+func (r *SessionRepository) RevokeAllExcept(user identity.Caller, keepSessionID int64) error {
 	now := time.Now()
 	return r.db.Model(&model.ActiveSession{}).
-		Where("user_id = ? AND id != ? AND revoked_at IS NULL", userID, keepSessionID).
+		Where("system_type = ? AND user_id = ? AND id != ? AND revoked_at IS NULL", user.PrincipalType, user.PrincipalID, keepSessionID).
 		Update("revoked_at", &now).Error
 }
 
@@ -87,10 +88,10 @@ func (r *SessionRepository) RevokeByDeviceID(deviceID string) error {
 }
 
 // CountActiveByUser returns the number of non-revoked sessions for a user.
-func (r *SessionRepository) CountActiveByUser(userID int64) (int64, error) {
+func (r *SessionRepository) CountActiveByUser(user identity.Caller) (int64, error) {
 	var count int64
 	err := r.db.Model(&model.ActiveSession{}).
-		Where("user_id = ? AND revoked_at IS NULL", userID).
+		Where("system_type = ? AND user_id = ? AND revoked_at IS NULL", user.PrincipalType, user.PrincipalID).
 		Count(&count).Error
 	return count, err
 }

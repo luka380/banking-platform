@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -27,14 +28,24 @@ type PositionDTO struct {
 
 // toRSD converts an amount in a listing's currency to RSD through
 // exchange-service. If the rate is unavailable the amount is returned
-// unconverted, so a read never fails because of a missing rate. exchange-service
-// takes positive amounts only, so a loss is converted without its sign.
+// unconverted, so a read never fails because of a missing rate.
 func toRSD(ctx context.Context, exchange FundExchangeClient, amount decimal.Decimal, currency string) decimal.Decimal {
-	if currency == "" || currency == "RSD" || exchange == nil || amount.IsZero() {
+	converted, err := convertToRSD(ctx, exchange, amount, currency)
+	if err != nil {
 		return amount
 	}
+	return converted
+}
+
+// convertToRSD is toRSD with the error. exchange-service takes positive amounts only, so a
+// loss is converted without its sign.
+func convertToRSD(ctx context.Context, exchange FundExchangeClient, amount decimal.Decimal, currency string) (decimal.Decimal, error) {
+	if currency == "" || currency == "RSD" || exchange == nil || amount.IsZero() {
+		return amount, nil
+	}
 	if amount.IsNegative() {
-		return toRSD(ctx, exchange, amount.Neg(), currency).Neg()
+		converted, err := convertToRSD(ctx, exchange, amount.Neg(), currency)
+		return converted.Neg(), err
 	}
 	resp, err := exchange.Convert(ctx, &exchangepb.ConvertRequest{
 		FromCurrency: currency,
@@ -42,13 +53,9 @@ func toRSD(ctx context.Context, exchange FundExchangeClient, amount decimal.Deci
 		Amount:       amount.String(),
 	})
 	if err != nil {
-		return amount
+		return decimal.Zero, err
 	}
-	converted, err := decimal.NewFromString(resp.ConvertedAmount)
-	if err != nil {
-		return amount
-	}
-	return converted
+	return decimal.NewFromString(resp.ConvertedAmount)
 }
 
 // PriceRSD returns a listing's current price in RSD.
@@ -56,36 +63,65 @@ func (s *FundService) PriceRSD(ctx context.Context, listing *model.Listing) deci
 	return toRSD(ctx, s.exchange, listing.Price, listing.Exchange.Currency)
 }
 
-// fundValueRSD returns fund cash + Σ holding (qty × current_price_rsd).
-// Holdings priced in non-RSD listings are converted via exchange-service.
-// Falls back to cash-only when the position-reads deps aren't fully wired.
+// fundValueRSD returns the cash of the fund and the value of its securities in RSD. It is for
+// reading: what cannot be priced is left out.
 func (s *FundService) fundValueRSD(ctx context.Context, fund *model.InvestmentFund) (decimal.Decimal, error) {
-	cash := decimal.Zero
+	return s.fundValue(ctx, fund, false)
+}
+
+// fundValue is fundValueRSD. With exact it returns an error if a part cannot be priced, as
+// money depends on the answer.
+func (s *FundService) fundValue(ctx context.Context, fund *model.InvestmentFund, exact bool) (decimal.Decimal, error) {
+	total := decimal.Zero
 	if s.accounts != nil {
 		acct, err := s.accounts.GetAccount(ctx, &accountpb.GetAccountRequest{Id: fund.RSDAccountID})
 		if err == nil {
-			if d, perr := decimal.NewFromString(acct.Balance); perr == nil {
-				cash = d
-			}
+			total, err = decimal.NewFromString(acct.Balance)
+		}
+		if err != nil && exact {
+			return decimal.Zero, fmt.Errorf("%v: %w", err, ErrFundValueUnknown)
 		}
 	}
 	if s.holdings == nil || s.listingRepo == nil {
-		return cash, nil
+		return total, nil
 	}
 	holdings, err := s.holdings.ListByFundFIFO(fund.ID)
 	if err != nil {
-		return cash, err
+		return total, err
 	}
-	total := cash
 	for _, h := range holdings {
-		listing, err := s.listingRepo.GetBySecurityIDAndType(h.SecurityID, h.SecurityType)
-		if err != nil {
+		if h.Quantity == 0 {
 			continue
 		}
-		px := s.PriceRSD(ctx, listing)
-		total = total.Add(decimal.NewFromInt(h.Quantity).Mul(px))
+		var price decimal.Decimal
+		listing, err := s.listingRepo.GetBySecurityIDAndType(h.SecurityID, h.SecurityType)
+		if err == nil {
+			price, err = convertToRSD(ctx, s.exchange, listing.Price, listing.Exchange.Currency)
+		}
+		if err != nil {
+			if exact {
+				return decimal.Zero, fmt.Errorf("%v: %w", err, ErrFundValueUnknown)
+			}
+			if listing == nil {
+				continue
+			}
+			price = listing.Price
+		}
+		total = total.Add(h.Units().Mul(price))
 	}
 	return total, nil
+}
+
+// shareValue returns what the units are worth now, and the value of the whole fund.
+func (s *FundService) shareValue(ctx context.Context, fund *model.InvestmentFund, units decimal.Decimal) (share, value decimal.Decimal, err error) {
+	if value, err = s.fundValue(ctx, fund, true); err != nil {
+		return decimal.Zero, decimal.Zero, err
+	}
+	all, err := s.positions.SumUnits(fund.ID)
+	if err != nil || !all.IsPositive() {
+		return decimal.Zero, value, err
+	}
+	return value.Mul(units).Div(all), value, nil
 }
 
 // ListMyPositionsDTO returns rich position rows for (ownerType, ownerID).
@@ -119,12 +155,12 @@ func (s *FundService) ListMyPositionsDTO(ctx context.Context, ownerType model.Ow
 			out = append(out, dto)
 			continue
 		}
-		totalContrib, err := s.positions.SumTotalContributed(p.FundID)
-		if err != nil || totalContrib.IsZero() {
+		allUnits, err := s.positions.SumUnits(p.FundID)
+		if err != nil || allUnits.IsZero() {
 			out = append(out, dto)
 			continue
 		}
-		pct := p.TotalContributedRSD.Div(totalContrib)
+		pct := p.Units.Div(allUnits)
 		curVal := fundValue.Mul(pct)
 		profit := curVal.Sub(p.TotalContributedRSD)
 		if p.TotalContributedRSD.IsZero() && curVal.IsZero() {

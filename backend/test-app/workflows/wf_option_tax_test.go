@@ -24,6 +24,7 @@ import (
 //	POST /otc/contracts/:id/exercise
 func TestWF_OptionExerciseTaxCycle(t *testing.T) {
 	adminC := loginAsAdmin(t)
+	enableTestingMode(t, adminC)
 
 	sellerID, _, sellerC, _ := setupActivatedClient(t, adminC)
 	buyerID, _, buyerC, _ := setupActivatedClient(t, adminC)

@@ -631,7 +631,7 @@ func TestClientFundPositionRepository_IncrementContribution_Replay(t *testing.T)
 	delta := decimal.NewFromInt(500)
 	const contribID = uint64(1001)
 
-	if err := r.IncrementContribution(2, model.OwnerClient, &uid, delta, contribID); err != nil {
+	if err := r.IncrementContribution(2, model.OwnerClient, &uid, delta, delta, contribID); err != nil {
 		t.Fatalf("first increment: %v", err)
 	}
 	pos, _ := r.GetByFundAndOwner(2, model.OwnerClient, &uid)
@@ -640,7 +640,7 @@ func TestClientFundPositionRepository_IncrementContribution_Replay(t *testing.T)
 	}
 
 	// Second call with same contribID → settlement already exists → no-op.
-	if err := r.IncrementContribution(2, model.OwnerClient, &uid, delta, contribID); err != nil {
+	if err := r.IncrementContribution(2, model.OwnerClient, &uid, delta, delta, contribID); err != nil {
 		t.Fatalf("replay increment: %v", err)
 	}
 	posAfter, _ := r.GetByFundAndOwner(2, model.OwnerClient, &uid)

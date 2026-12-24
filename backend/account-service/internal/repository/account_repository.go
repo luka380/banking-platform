@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -213,7 +214,7 @@ type UpdateBalanceOpts struct {
 //
 // Returns the ledger entry (nil when none was written) so the handler can
 // surface BalanceAfter / ledger ID to the RPC caller.
-func (r *AccountRepository) UpdateBalance(accountNumber string, amount decimal.Decimal, updateAvailable bool, opts UpdateBalanceOpts) (*model.LedgerEntry, error) {
+func (r *AccountRepository) UpdateBalance(ctx context.Context, accountNumber string, amount decimal.Decimal, updateAvailable bool, opts UpdateBalanceOpts) (*model.LedgerEntry, error) {
 	var entry *model.LedgerEntry
 	err := r.db.Transaction(func(tx *gorm.DB) error {
 		// Idempotency short-circuit: if a ledger entry with this key already
@@ -235,6 +236,10 @@ func (r *AccountRepository) UpdateBalance(accountNumber string, amount decimal.D
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			Where("account_number = ?", accountNumber).
 			First(&acct).Error; err != nil {
+			return err
+		}
+
+		if err := acct.CheckUsable(ctx); err != nil {
 			return err
 		}
 

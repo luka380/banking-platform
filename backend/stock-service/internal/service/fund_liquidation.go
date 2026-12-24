@@ -76,42 +76,31 @@ func (s *FundService) LiquidateAndAwait(ctx context.Context, fund *model.Investm
 		return ErrInsufficientFundCash
 	}
 
-	remaining := deficitRSD
+	// Each sale costs at most 7 dollars, and the price can fall until it is filled. What is
+	// sold in excess stays in the fund as cash.
+	commission, err := s.saleCommissionRSD(ctx)
+	if err != nil {
+		return err
+	}
+	remaining := deficitRSD.Mul(decimal.RequireFromString("1.1"))
 	for _, h := range holdings {
-		if remaining.LessThanOrEqual(decimal.Zero) {
+		if !remaining.IsPositive() {
 			break
 		}
 		listing, err := s.listingRepo.GetBySecurityIDAndType(h.SecurityID, h.SecurityType)
-		if err != nil || listing.Price.IsZero() {
-			log.Printf("liquidation saga=%s: skip holding %d (listing lookup or zero price): %v", sagaID, h.ID, err)
+		if err != nil {
+			log.Printf("liquidation saga=%s: skip holding %d: %v", sagaID, h.ID, err)
 			continue
 		}
-		priceRSD := listing.Price
-		if listing.Exchange.Currency != "" && listing.Exchange.Currency != "RSD" && s.exchange != nil {
-			conv, cerr := s.exchange.Convert(ctx, &exchangepb.ConvertRequest{
-				FromCurrency: listing.Exchange.Currency,
-				ToCurrency:   "RSD",
-				Amount:       priceRSD.String(),
-			})
-			if cerr == nil {
-				if d, perr := decimal.NewFromString(conv.ConvertedAmount); perr == nil {
-					priceRSD = d
-				}
-			}
-		}
-		if priceRSD.IsZero() {
+		price, err := convertToRSD(ctx, s.exchange, listing.Price, listing.Exchange.Currency)
+		if err != nil || !price.IsPositive() {
+			log.Printf("liquidation saga=%s: skip holding %d (no price): %v", sagaID, h.ID, err)
 			continue
 		}
-		// Quantity to sell from this holding: ceil(remaining / priceRSD), capped
-		// at h.Quantity. Round up so partial fills don't undershoot the target.
-		qtyDecimal := remaining.Div(priceRSD).Ceil()
-		qty := qtyDecimal.IntPart()
-		if qty <= 0 {
-			qty = 1
-		}
-		if qty > h.Quantity {
-			qty = h.Quantity
-		}
+		one := h
+		one.Quantity = 1
+		price = price.Mul(one.Units())
+		qty := min(remaining.Add(commission).Div(price).Ceil().IntPart(), h.Quantity-h.ReservedQuantity)
 		if qty <= 0 {
 			continue
 		}
@@ -129,9 +118,7 @@ func (s *FundService) LiquidateAndAwait(ctx context.Context, fund *model.Investm
 			log.Printf("liquidation saga=%s: place sell order for holding %d failed: %v", sagaID, h.ID, err)
 			continue
 		}
-		// Optimistic projection — actual fill may differ; we re-poll the
-		// fund balance below to confirm.
-		remaining = remaining.Sub(decimal.NewFromInt(qty).Mul(priceRSD))
+		remaining = remaining.Sub(price.Mul(decimal.NewFromInt(qty)).Sub(commission))
 	}
 
 	// Poll the fund's RSD account until cash >= target or timeout.
@@ -151,6 +138,20 @@ func (s *FundService) LiquidateAndAwait(ctx context.Context, fund *model.Investm
 			return ctx.Err()
 		}
 	}
+}
+
+// saleCommissionRSD returns the highest commission of a market order.
+func (s *FundService) saleCommissionRSD(ctx context.Context) (decimal.Decimal, error) {
+	if s.exchange == nil {
+		return decimal.Zero, nil
+	}
+	resp, err := s.exchange.Convert(ctx, &exchangepb.ConvertRequest{
+		FromCurrency: "USD", ToCurrency: "RSD", Amount: marketCommissionUSD.String(), ClientBuys: true,
+	})
+	if err != nil {
+		return decimal.Zero, fmt.Errorf("%v: %w", err, ErrFundValueUnknown)
+	}
+	return decimal.NewFromString(resp.GetConvertedAmount())
 }
 
 // fundCashRSD reads the fund's RSD account available balance.

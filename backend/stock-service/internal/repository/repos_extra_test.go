@@ -574,7 +574,7 @@ func TestClientFundPositionRepository_Ops(t *testing.T) {
 	}
 	r := NewClientFundPositionRepository(db)
 	uid := uint64(7)
-	if err := r.IncrementContribution(1, model.OwnerClient, &uid, decimal.NewFromInt(1000), uint64(1)); err != nil {
+	if err := r.IncrementContribution(1, model.OwnerClient, &uid, decimal.NewFromInt(1000), decimal.NewFromInt(1000), uint64(1)); err != nil {
 		t.Fatalf("increment: %v", err)
 	}
 	rows, err := r.ListByOwner(model.OwnerClient, &uid)
@@ -584,7 +584,7 @@ func TestClientFundPositionRepository_Ops(t *testing.T) {
 	if len(rows) != 1 {
 		t.Errorf("got %d", len(rows))
 	}
-	total, err := r.SumTotalContributed(1)
+	total, err := r.SumUnits(1)
 	if err != nil {
 		t.Fatalf("sum: %v", err)
 	}

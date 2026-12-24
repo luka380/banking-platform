@@ -180,6 +180,18 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	if banks, err := bankClient.ListBankAccounts(ctx, &accountpb.ListBankAccountsRequest{}); err != nil {
+		log.Printf("warn: old payments of the bank are checked at the next start: %v", err)
+	} else {
+		numbers := make([]string, 0, len(banks.GetAccounts()))
+		for _, a := range banks.GetAccounts() {
+			numbers = append(numbers, a.GetAccountNumber())
+		}
+		if err := repository.AssignToBank(db, numbers); err != nil {
+			log.Printf("warn: old payments of the bank: %v", err)
+		}
+	}
+
 	paymentSvc := service.NewPaymentService(paymentRepo, accountClient, feeSvc, producer, bankRSDAccountNumber, sagaLogRepo).
 		WithBankAccounts(bankClient).
 		WithExchange(exchangeClient).

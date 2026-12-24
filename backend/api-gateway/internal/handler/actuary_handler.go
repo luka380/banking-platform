@@ -18,6 +18,12 @@ func NewActuaryHandler(client userpb.ActuaryServiceClient) *ActuaryHandler {
 	return &ActuaryHandler{client: client}
 }
 
+// @Summary      List actuaries
+// @Tags         actuaries
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/actuaries [get]
 func (h *ActuaryHandler) ListActuaries(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "10"))
@@ -35,6 +41,13 @@ func (h *ActuaryHandler) ListActuaries(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"actuaries": emptyIfNil(resp.Actuaries), "total_count": resp.TotalCount})
 }
 
+// @Summary      Set actuary limit
+// @Tags         actuaries
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/actuaries/{id}/limit [put]
 func (h *ActuaryHandler) SetActuaryLimit(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -60,6 +73,13 @@ func (h *ActuaryHandler) SetActuaryLimit(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
+// @Summary      Reset actuary limit
+// @Tags         actuaries
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/actuaries/{id}/reset-limit [post]
 func (h *ActuaryHandler) ResetActuaryLimit(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -98,12 +118,28 @@ func (h *ActuaryHandler) setActuaryApproval(c *gin.Context, needApproval bool) {
 
 // RequireApproval marks an actuary as requiring supervisor approval for orders.
 // Idempotent.
+//
+// @Summary      Require approval
+// @Tags         actuaries
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/actuaries/{id}/require-approval [post]
 func (h *ActuaryHandler) RequireApproval(c *gin.Context) {
 	h.setActuaryApproval(c, true)
 }
 
 // SkipApproval marks an actuary as not requiring supervisor approval for orders.
 // Idempotent.
+//
+// @Summary      Skip approval
+// @Tags         actuaries
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/actuaries/{id}/skip-approval [post]
 func (h *ActuaryHandler) SkipApproval(c *gin.Context) {
 	h.setActuaryApproval(c, false)
 }

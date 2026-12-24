@@ -151,6 +151,9 @@ func TestRecoverFundSaga_RedeemWithFee(t *testing.T) {
 	if err := fx.contribs.Create(c); err != nil {
 		t.Fatalf("seed fee contrib: %v", err)
 	}
+	if err := fx.pos.IncrementContribution(fx.fund.ID, model.OwnerClient, &uid, decimal.NewFromInt(1000), decimal.NewFromInt(1000), 777); err != nil {
+		t.Fatalf("seed position: %v", err)
+	}
 	svc := fx.svc.WithSaga(fx.saga, fx.accounts, nil,
 		fx.contribs, fx.pos, fx.holdings, nil, bankFn)
 	if err := svc.RecoverFundSaga(context.Background(), "red-fee", c.ID); err != nil {
@@ -168,7 +171,7 @@ func TestRecoverFundSaga_RedeemForwardResume(t *testing.T) {
 	uid := uint64(99)
 	// Use a distinct settlement id so it doesn't collide with the redeem
 	// contribution's own id (which drives the post-saga decrement).
-	if err := fx.pos.IncrementContribution(fx.fund.ID, model.OwnerClient, &uid, decimal.NewFromInt(1000), 777); err != nil {
+	if err := fx.pos.IncrementContribution(fx.fund.ID, model.OwnerClient, &uid, decimal.NewFromInt(1000), decimal.NewFromInt(1000), 777); err != nil {
 		t.Fatalf("seed position: %v", err)
 	}
 	c := fx.seedContrib(t, model.FundDirectionRedeem, "red-1")

@@ -24,5 +24,12 @@ type OrderTransaction struct {
 	ConvertedAmount *decimal.Decimal `gorm:"type:numeric(18,4)" json:"converted_amount,omitempty"`
 	AccountCurrency string           `gorm:"size:3" json:"account_currency,omitempty"`
 	FxRate          *decimal.Decimal `gorm:"type:numeric(18,8)" json:"fx_rate,omitempty"`
-	ExecutedAt      time.Time        `gorm:"not null" json:"executed_at"`
+	// Commission is this transaction's part of the commission of the order, in the
+	// currency of the listing. The client pays it with the fill.
+	Commission decimal.Decimal `gorm:"type:numeric(18,4);not null;default:0" json:"commission"`
+	ExecutedAt time.Time       `gorm:"not null" json:"executed_at"`
+	// Pending is set while the shares and the money are being moved. After a crash the
+	// execution engine goes on with the saga SagaID.
+	Pending bool   `gorm:"not null;default:false;index" json:"-"`
+	SagaID  string `gorm:"size:36" json:"-"`
 }

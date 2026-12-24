@@ -245,8 +245,8 @@ The following events create an in-app item but send **no email** (the requiremen
 
 ### 7.5 Verification not required on all sensitive actions — **PARTIAL** · P2
 - **Wants:** Verification is required for client-initiated money/limit actions — payments, transfers, and **limit changes**; `TODO_final` Quick Approve "se primenjuje na sve akcije koje zahtevaju verifikaciju". (Celina 2/3.)
-- **Current:** Only payment and transfer are gated; limit changes and OTC exercise are not.
-- **TC:** TC-VERIF gated-action matrix. **Build:** gate limit-change (and any other spec'd sensitive action).
+- **Current:** Payments, transfers and changes of the limits by a client (`PUT /api/v3/me/accounts/:id/limits`) are gated; OTC exercise is not.
+- **TC:** TC-VERIF gated-action matrix. **Build:** gate any other spec'd sensitive action.
 
 ### 7.6 Quick Approve from push — **MISSING** · P3 (if-time-permits)
 - **Wants:** Approve a verification-required action directly from the **push notification** (no code typed); the request **expires after 5 minutes** with no response; applies to all verification actions. (`TODO_final` mobile item 7.)

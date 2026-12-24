@@ -14,6 +14,7 @@ import (
 
 	"github.com/exbanka/api-gateway/internal/middleware"
 	accountpb "github.com/exbanka/contract/accountpb"
+	"github.com/exbanka/contract/identity"
 	perms "github.com/exbanka/contract/permissions"
 )
 
@@ -153,28 +154,31 @@ func enforceClientSelf(c *gin.Context, pathClientID uint64) bool {
 	return true
 }
 
-// enforceOwnership verifies that a fetched resource belongs to the caller.
-// Used inside /api/me/* handlers AFTER fetching a resource by an ID provided
-// in the URL or body. If the caller is a client (principal_type == "client") and
-// the resource owner does not match their JWT principal_id, a 404 not_found
-// response is written and a non-nil error is returned — callers must return
-// immediately. Employees bypass the check because their permissions gate
-// access at the middleware layer.
+// callerOwnerID returns the number under which the caller owns accounts, payments and
+// recipients. See identity.Caller.OwnerID.
+func callerOwnerID(c *gin.Context) uint64 {
+	return uint64(identity.Caller{
+		PrincipalType: c.GetString("principal_type"),
+		PrincipalID:   c.GetInt64("principal_id"),
+	}.OwnerID())
+}
+
+// enforceOwnership verifies that a fetched resource belongs to the caller: to the client
+// itself, or to the bank when the caller is an employee. Otherwise it writes the answer
+// and returns an error, and the handler must return.
 //
-// We return 404 (not 403) because confirming existence of another client's
-// resource is itself a data leak.
+// A client gets 404 and not 403, because confirming that somebody else's resource exists
+// is itself a leak.
 func enforceOwnership(c *gin.Context, ownerID uint64) error {
-	pType, _ := c.Get("principal_type")
-	if pType != "client" {
+	if ownerID == callerOwnerID(c) {
 		return nil
 	}
-	uid, _ := c.Get("principal_id")
-	userID, ok := uid.(int64)
-	if !ok || uint64(userID) != ownerID {
+	if c.GetString("principal_type") == identity.PrincipalEmployee {
+		apiError(c, http.StatusForbidden, ErrForbidden, "employees may only use bank accounts")
+	} else {
 		apiError(c, 404, ErrNotFound, "resource not found")
-		return fmt.Errorf("ownership mismatch: resource owner %d does not match caller %d", ownerID, userID)
 	}
-	return nil
+	return fmt.Errorf("the resource of owner %d does not belong to the caller", ownerID)
 }
 
 // mayUseMargin refuses a margin order of an employee without the permission. For
@@ -188,24 +192,9 @@ func mayUseMargin(c *gin.Context, margin bool) bool {
 	return false
 }
 
-// checkSourceAccount verifies that the caller may move money out of acct: a
-// client only out of its own account (404 otherwise, see enforceOwnership), an
-// employee only out of a bank account.
-func checkSourceAccount(c *gin.Context, acct *accountpb.AccountResponse) error {
-	if err := enforceOwnership(c, acct.GetOwnerId()); err != nil {
-		return err
-	}
-	isBank := acct.GetAccountKind() == "bank" || acct.GetOwnerId() == bankSentinelOwnerID
-	if c.GetString("principal_type") == "employee" && !isBank {
-		apiError(c, http.StatusForbidden, ErrForbidden, "employees may only use bank accounts")
-		return fmt.Errorf("account %d is not a bank account", acct.GetId())
-	}
-	return nil
-}
-
 // bankSentinelOwnerID is the owner_id account-service stamps on bank-owned
 // accounts (mirrors account-service's is_bank_account sentinel).
-const bankSentinelOwnerID uint64 = 1_000_000_000
+const bankSentinelOwnerID = uint64(identity.BankOwnerID)
 
 // ResolveAndCheckAccount fetches the account and verifies it belongs to the
 // party the caller is acting as, to verify resource ownership:

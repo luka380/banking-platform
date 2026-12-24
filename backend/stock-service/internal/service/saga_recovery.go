@@ -113,7 +113,16 @@ type SagaRecovery struct {
 	// log-for-review.
 	fillRecoverer FillSagaRecoverer
 	txnGetter     OrderTransactionGetter
-	entry         *cronreg.Entry
+	// commissionRecipient names the account a repeated commission goes to. Without it
+	// (tests) stateAccountNo is used.
+	bankAccounts BankAccounts
+	entry        *cronreg.Entry
+}
+
+// WithBankAccounts sets the accounts of the bank for repeated commissions.
+func (r *SagaRecovery) WithBankAccounts(accounts BankAccounts) *SagaRecovery {
+	r.bankAccounts = accounts
+	return r
 }
 
 // FillSagaRecoverer drives a crash-stranded fill saga (stock buy/sell or forex)
@@ -245,6 +254,9 @@ func (r *SagaRecovery) Reconcile(ctx context.Context) error {
 		return err
 	}
 	for _, step := range stuck {
+		if r.engineOwns(step) {
+			continue
+		}
 		if step.RetryCount >= maxSagaRecoveryRetries {
 			// Exhausted all recovery retries. Transition to dead_letter and
 			// notify operators via Kafka so alerting systems can page on-call.
@@ -286,6 +298,16 @@ func (r *SagaRecovery) Reconcile(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// engineOwns reports whether the step belongs to an unfinished transaction. The order
+// execution engine finishes those itself.
+func (r *SagaRecovery) engineOwns(step model.SagaLog) bool {
+	if r.txnGetter == nil || step.OrderTransactionID == nil {
+		return false
+	}
+	txn, err := r.txnGetter.GetByID(*step.OrderTransactionID)
+	return err == nil && txn.Pending
 }
 
 // reconcileStep dispatches on the step name. The dispatch is split into two
@@ -716,13 +738,17 @@ func (r *SagaRecovery) reconcileCreditDebit(ctx context.Context, step model.Saga
 	}
 
 	// Resolve the target account number for this step. Commission credits
-	// go to the state (bank) account; base credits go to the user's base
+	// go to the bank's account; base credits go to the user's base
 	// account; everything else goes to the user's main (quote) account.
 	var accountNumber string
 	switch step.StepName {
 	case "credit_commission":
-		accountNumber = r.stateAccountNo
-		if accountNumber == "" {
+		if r.bankAccounts != nil {
+			accountNumber, err = r.bankAccounts.BankAccountNumber(ctx, step.CurrencyCode)
+			if err != nil {
+				return fmt.Errorf("recovery: bank account for the commission: %w", err)
+			}
+		} else if accountNumber = r.stateAccountNo; accountNumber == "" {
 			// No state account wired (test path). Fall back to the order's
 			// main account so the retry still exercises a valid path.
 			accountNumber, err = r.lookupAccountNumber(ctx, order.AccountID)
@@ -746,6 +772,7 @@ func (r *SagaRecovery) reconcileCreditDebit(ctx context.Context, step model.Saga
 	}
 
 	memo := fmt.Sprintf("Recovery of %s for order #%d txn #%d", step.StepName, order.ID, txnID)
+	ctx = saga.WithMoneyUnderWay(ctx)
 	switch step.StepName {
 	case "compensate_credit_via_debit":
 		// The sell-side compensation is a debit (reverses the earlier credit_proceeds).

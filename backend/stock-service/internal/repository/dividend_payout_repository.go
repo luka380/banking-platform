@@ -24,6 +24,13 @@ func (r *DividendPayoutRepository) Create(tx *gorm.DB, dp *model.DividendPayout)
 	return tx.Create(dp).Error
 }
 
+// MarkPaid says that all the money of a payout has moved. It is false when that was known
+// already.
+func (r *DividendPayoutRepository) MarkPaid(tx *gorm.DB, id uint64) (bool, error) {
+	res := tx.Model(&model.DividendPayout{}).Where("id = ? AND status = ?", id, model.DividendPending).Update("status", model.DividendPaid)
+	return res.RowsAffected == 1, res.Error
+}
+
 // GetByIdempotencyKey returns an existing payout by its idempotency key.
 func (r *DividendPayoutRepository) GetByIdempotencyKey(key string) (*model.DividendPayout, error) {
 	var dp model.DividendPayout
@@ -38,7 +45,7 @@ func (r *DividendPayoutRepository) GetByIdempotencyKey(key string) (*model.Divid
 func (r *DividendPayoutRepository) ListByOwner(ownerType string, ownerID *uint64, page, pageSize int) ([]model.DividendPayout, int64, error) {
 	var rows []model.DividendPayout
 	var total int64
-	q := r.db.Model(&model.DividendPayout{}).Where("holding_owner_type = ? AND holding_owner_id IS NOT DISTINCT FROM ?", ownerType, ownerID)
+	q := r.db.Model(&model.DividendPayout{}).Where("holding_owner_type = ? AND holding_owner_id IS NOT DISTINCT FROM ? AND status = ?", ownerType, ownerID, model.DividendPaid)
 	if err := q.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
@@ -55,7 +62,7 @@ func (r *DividendPayoutRepository) SumNetByOwner(ownerType string, ownerID *uint
 	var result struct{ Total decimal.Decimal }
 	err := r.db.Model(&model.DividendPayout{}).
 		Select("COALESCE(SUM(net_amount_rsd), 0) as total").
-		Where("holding_owner_type = ? AND holding_owner_id IS NOT DISTINCT FROM ?", ownerType, ownerID).
+		Where("holding_owner_type = ? AND holding_owner_id IS NOT DISTINCT FROM ? AND status = ?", ownerType, ownerID, model.DividendPaid).
 		Scan(&result).Error
 	return result.Total, err
 }

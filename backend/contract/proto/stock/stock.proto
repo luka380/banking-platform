@@ -422,6 +422,15 @@ message OrderTransaction {
   string price_per_unit = 3;
   string total_price = 4;
   string executed_at = 5;
+  // The part of the order's commission that is paid with this transaction, in the
+  // currency of the listing.
+  string commission = 6;
+  // The price in the currency of the listing and in the currency of the account.
+  string native_amount = 7;
+  string native_currency = 8;
+  string converted_amount = 9;
+  string account_currency = 10;
+  string fx_rate = 11;
 }
 
 message OrderDetail {
@@ -1136,6 +1145,7 @@ message RedeemFromFundRequest {
   string amount_rsd = 4;
   uint64 target_account_id = 5;
   OnBehalfOf on_behalf_of = 6;
+  bool all = 7; // the whole share; amount_rsd is not used
 }
 
 message ContributionResponse {

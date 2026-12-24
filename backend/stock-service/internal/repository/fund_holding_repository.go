@@ -117,11 +117,11 @@ func (r *FundHoldingRepository) ListByFundFIFO(fundID uint64) ([]model.FundHoldi
 	return out, err
 }
 
-// ListBySecurityID returns all fund holdings with quantity > 0 for a security.
+// ListBySecurityID returns all fund holdings with quantity > 0 of a stock.
 // Used by DividendService.Payout to identify fund-owned holdings.
 func (r *FundHoldingRepository) ListBySecurityID(securityID uint64) ([]model.FundHolding, error) {
 	var out []model.FundHolding
-	if err := r.db.Where("security_id = ? AND quantity > 0", securityID).Find(&out).Error; err != nil {
+	if err := r.db.Where("security_type = 'stock' AND security_id = ? AND quantity > 0", securityID).Find(&out).Error; err != nil {
 		return nil, err
 	}
 	return out, nil

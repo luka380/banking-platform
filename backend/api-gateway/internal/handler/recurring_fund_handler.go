@@ -6,7 +6,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/exbanka/api-gateway/internal/middleware"
 	accountpb "github.com/exbanka/contract/accountpb"
 	stockpb "github.com/exbanka/contract/stockpb"
 )
@@ -57,11 +56,6 @@ func (h *RecurringFundHandler) Create(c *gin.Context) {
 		apiError(c, http.StatusBadRequest, ErrValidation, "day_of_month must be 1..28")
 		return
 	}
-	clientID := callerClientID(c)
-	if clientID == 0 {
-		apiError(c, http.StatusForbidden, ErrForbidden, "only clients can create recurring fund investments")
-		return
-	}
 	if h.accounts != nil {
 		acct, err := h.accounts.GetAccount(c.Request.Context(), &accountpb.GetAccountRequest{Id: req.SourceAccountID})
 		if err != nil {
@@ -73,7 +67,7 @@ func (h *RecurringFundHandler) Create(c *gin.Context) {
 		}
 	}
 	resp, err := h.client.Create(c.Request.Context(), &stockpb.CreateRecurringFundRequest{
-		ClientId:        clientID,
+		ClientId:        callerOwnerID(c),
 		FundId:          req.FundID,
 		AmountRsd:       req.AmountRSD,
 		SourceAccountId: req.SourceAccountID,
@@ -99,8 +93,7 @@ func (h *RecurringFundHandler) Get(c *gin.Context) {
 	if !ok {
 		return
 	}
-	clientID := callerClientID(c)
-	resp, err := h.client.Get(c.Request.Context(), &stockpb.GetRecurringFundRequest{Id: id, ClientId: clientID})
+	resp, err := h.client.Get(c.Request.Context(), &stockpb.GetRecurringFundRequest{Id: id, ClientId: callerOwnerID(c)})
 	if err != nil {
 		handleGRPCError(c, err)
 		return
@@ -121,8 +114,7 @@ func (h *RecurringFundHandler) Pause(c *gin.Context) {
 	if !ok {
 		return
 	}
-	clientID := callerClientID(c)
-	resp, err := h.client.Pause(c.Request.Context(), &stockpb.GetRecurringFundRequest{Id: id, ClientId: clientID})
+	resp, err := h.client.Pause(c.Request.Context(), &stockpb.GetRecurringFundRequest{Id: id, ClientId: callerOwnerID(c)})
 	if err != nil {
 		handleGRPCError(c, err)
 		return
@@ -143,8 +135,7 @@ func (h *RecurringFundHandler) Resume(c *gin.Context) {
 	if !ok {
 		return
 	}
-	clientID := callerClientID(c)
-	resp, err := h.client.Resume(c.Request.Context(), &stockpb.GetRecurringFundRequest{Id: id, ClientId: clientID})
+	resp, err := h.client.Resume(c.Request.Context(), &stockpb.GetRecurringFundRequest{Id: id, ClientId: callerOwnerID(c)})
 	if err != nil {
 		handleGRPCError(c, err)
 		return
@@ -165,8 +156,7 @@ func (h *RecurringFundHandler) Cancel(c *gin.Context) {
 	if !ok {
 		return
 	}
-	clientID := callerClientID(c)
-	if _, err := h.client.Cancel(c.Request.Context(), &stockpb.GetRecurringFundRequest{Id: id, ClientId: clientID}); err != nil {
+	if _, err := h.client.Cancel(c.Request.Context(), &stockpb.GetRecurringFundRequest{Id: id, ClientId: callerOwnerID(c)}); err != nil {
 		handleGRPCError(c, err)
 		return
 	}
@@ -181,8 +171,7 @@ func (h *RecurringFundHandler) Cancel(c *gin.Context) {
 // @Success      200 {object} map[string]interface{}
 // @Router       /api/v3/me/recurring-funds [get]
 func (h *RecurringFundHandler) ListMy(c *gin.Context) {
-	clientID := callerClientID(c)
-	resp, err := h.client.ListMy(c.Request.Context(), &stockpb.ListMyRecurringFundsRequest{ClientId: clientID})
+	resp, err := h.client.ListMy(c.Request.Context(), &stockpb.ListMyRecurringFundsRequest{ClientId: callerOwnerID(c)})
 	if err != nil {
 		handleGRPCError(c, err)
 		return
@@ -197,21 +186,4 @@ func parseRecurringFundID(c *gin.Context) (uint64, bool) {
 		return 0, false
 	}
 	return id, true
-}
-
-// callerClientID extracts the caller's principal_id when the JWT is a
-// client token. Employees get 0 (recurring fund investments are
-// personal to clients).
-func callerClientID(c *gin.Context) uint64 {
-	identity, ok := c.Get("identity")
-	if ok {
-		if id, ok := identity.(*middleware.ResolvedIdentity); ok && id.OwnerType == "client" && id.OwnerID != nil {
-			return *id.OwnerID
-		}
-	}
-	pid, _ := c.Get("principal_id")
-	if v, ok := pid.(int64); ok && v > 0 {
-		return uint64(v)
-	}
-	return 0
 }

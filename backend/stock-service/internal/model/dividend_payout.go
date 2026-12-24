@@ -6,6 +6,11 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const (
+	DividendPending = "pending"
+	DividendPaid    = "paid"
+)
+
 // DividendPayout records the per-holding credit from a DividendPayment.
 // One row per (dividend_payment_id, holding_id); idempotency_key is UNIQUE so
 // double-payout attempts are safely rejected.
@@ -26,6 +31,12 @@ type DividendPayout struct {
 	TaxAmountRSD      decimal.Decimal `gorm:"type:numeric(20,4);not null;default:0"`
 	NetAmountRSD      decimal.Decimal `gorm:"type:numeric(20,4);not null"`
 	CreditedAccountID uint64          `gorm:"not null"`
+	// What the account gets for the net amount, in its own currency. Stored before any
+	// money moves, so that a repeated payout moves the same.
+	CreditedAmount   decimal.Decimal `gorm:"type:numeric(20,4);not null;default:0"`
+	CreditedCurrency string          `gorm:"size:3;not null;default:'RSD'"`
+	// Status is DividendPending until all the money has moved.
+	Status string `gorm:"size:10;not null;default:'paid'"`
 	// "dividend-<payment_id>-<holding_id>" — unique to prevent double-payout
 	IdempotencyKey string `gorm:"size:128;not null;uniqueIndex"`
 	CreatedAt      time.Time

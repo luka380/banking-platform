@@ -46,6 +46,7 @@ var validSourceServices = map[string]bool{
 	"transaction": true,
 	"payment":     true,
 	"transfer":    true,
+	"account":     true, // new limits of an account
 }
 
 type VerificationService struct {
@@ -97,7 +98,7 @@ func (s *VerificationService) CreateChallenge(ctx context.Context, userID uint64
 		return nil, fmt.Errorf("invalid verification method: %s (must be one of: code_pull): %w", method, ErrInvalidMethod)
 	}
 	if !validSourceServices[sourceService] {
-		return nil, fmt.Errorf("invalid source_service: %s (must be one of: transaction, payment, transfer): %w", sourceService, ErrInvalidSourceService)
+		return nil, fmt.Errorf("invalid source_service: %s (must be one of: transaction, payment, transfer, account): %w", sourceService, ErrInvalidSourceService)
 	}
 	if sourceID == 0 {
 		return nil, fmt.Errorf("source_id must be greater than 0: %w", ErrInvalidArguments)
@@ -462,6 +463,7 @@ func (s *VerificationService) publishClosed(ctx context.Context, vc *model.Verif
 	if err := s.producer.PublishChallengeFailed(ctx, kafkamsg.VerificationChallengeFailedMessage{
 		ChallengeID:   vc.ID,
 		UserID:        vc.UserID,
+		UserType:      vc.UserType,
 		SourceService: vc.SourceService,
 		SourceID:      vc.SourceID,
 		Reason:        reason,

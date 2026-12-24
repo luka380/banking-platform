@@ -25,6 +25,9 @@ type Holding struct {
 	Name          string          `gorm:"size:200;not null" json:"name"`
 	Quantity      int64           `gorm:"not null" json:"quantity"`
 	AveragePrice  decimal.Decimal `gorm:"type:numeric(18,4);not null" json:"average_price"`
+	// ContractSize is how many units one contract covers: 100 shares for an option, 1 for
+	// a stock. The prices are per unit.
+	ContractSize int64 `gorm:"not null;default:1" json:"contract_size"`
 	// ReservedQuantity is the running total of units locked by active sell-side
 	// HoldingReservations. AvailableQuantity = Quantity - ReservedQuantity.
 	ReservedQuantity int64 `gorm:"not null;default:0" json:"reserved_quantity"`
@@ -44,6 +47,13 @@ type Holding struct {
 	SagaStep  *string   `gorm:"size:64" json:"saga_step,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// Units returns how many units the holding covers. Its value is Units times the price.
+func (h *Holding) Units() decimal.Decimal { return units(h.Quantity, h.ContractSize) }
+
+func units(quantity, contractSize int64) decimal.Decimal {
+	return decimal.NewFromInt(quantity).Mul(decimal.NewFromInt(max(contractSize, 1)))
 }
 
 func (h *Holding) BeforeSave(tx *gorm.DB) error {

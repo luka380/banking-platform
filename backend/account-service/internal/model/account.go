@@ -1,8 +1,11 @@
 package model
 
 import (
+	"context"
 	"time"
 
+	"github.com/exbanka/contract/accounts"
+	"github.com/exbanka/contract/shared/saga"
 	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
 )
@@ -35,6 +38,24 @@ type errAccountCurrencyImmutableT struct{}
 
 func (errAccountCurrencyImmutableT) Error() string {
 	return "account currency_code is immutable post-creation (Fix R9 invariant)"
+}
+
+// CurrentStatus is the stored status, or "expired" when an active account is past its date.
+func (a *Account) CurrentStatus() string {
+	if a.Status == accounts.Active && !a.ExpiresAt.IsZero() && time.Now().After(a.ExpiresAt) {
+		return "expired"
+	}
+	return a.Status
+}
+
+// CheckUsable is the one place that decides whether money may be taken from, put on or
+// held on an account. Money that is already under way passes: it must reach the account or
+// come back to it.
+func (a *Account) CheckUsable(ctx context.Context) error {
+	if a.CurrentStatus() != accounts.Active && !saga.MoneyUnderWay(ctx) {
+		return accounts.ErrUnusable
+	}
+	return nil
 }
 
 type Account struct {

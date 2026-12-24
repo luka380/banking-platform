@@ -140,3 +140,23 @@ func TestCompensate_HaltsAtPivot(t *testing.T) {
 		t.Fatalf("compensated %v, want %v (pivot must halt the walk)", order, want)
 	}
 }
+
+// Money that a step gives back is under way: account-service must accept it also for an
+// account that was closed since. A step that starts is not.
+func TestExecute_OnlyUndoingMovesMoneyUnderWay(t *testing.T) {
+	var forward, backward bool
+	sg := NewSaga(nil).Add(Step{
+		Name:     "pay",
+		Forward:  func(ctx context.Context, _ *State) error { forward = MoneyUnderWay(ctx); return nil },
+		Backward: func(ctx context.Context, _ *State) error { backward = MoneyUnderWay(ctx); return nil },
+	}).Add(Step{
+		Name:    "fail",
+		Forward: func(context.Context, *State) error { return errors.New("refused") },
+	})
+	if err := sg.Execute(context.Background(), NewState()); err == nil {
+		t.Fatal("the saga succeeded")
+	}
+	if forward || !backward {
+		t.Errorf("under way: forward %v, backward %v", forward, backward)
+	}
+}

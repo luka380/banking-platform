@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -39,7 +40,7 @@ type InvestInput struct {
 //  2. Validates the minimum-contribution threshold.
 //  3. Debits the source account.
 //  4. Credits the fund's RSD account.
-//  5. Upserts the (fund, owner) position by +AmountRSD.
+//  5. Adds the units bought, and AmountRSD, to the (fund, owner) position.
 //
 // Failure of step (4) reverses (3). Failure of step (5) reverses (4) and (3).
 // Driven by saga.Saga: each step declares its Forward + Backward; the
@@ -112,6 +113,12 @@ func (s *FundService) Invest(ctx context.Context, in InvestInput) (*model.FundCo
 		return nil, fmt.Errorf("get fund account: %w", err)
 	}
 
+	defer lockFund(fund.ID)()
+	units, err := s.unitsFor(ctx, fund, amountRSD)
+	if err != nil {
+		return nil, err
+	}
+
 	sagaID := uuid.NewString()
 
 	// Pending contribution row up-front so we can flip its status as the
@@ -126,6 +133,8 @@ func (s *FundService) Invest(ctx context.Context, in InvestInput) (*model.FundCo
 		AmountRSD:               amountRSD,
 		FxRate:                  fxRate,
 		FeeRSD:                  decimal.Zero,
+		Units:                   units,
+		CostRSD:                 amountRSD,
 		SourceOrTargetAccountID: in.SourceAccountID,
 		SagaID:                  sagaID,
 		Status:                  model.FundContributionStatusPending,
@@ -138,7 +147,7 @@ func (s *FundService) Invest(ctx context.Context, in InvestInput) (*model.FundCo
 		fundID: in.FundID, contribID: contrib.ID,
 		posOwnerType: posOwnerType, posOwnerID: posOwnerID,
 		srcAcctNumber: srcAcct.AccountNumber, fundAcctNumber: fundAcct.AccountNumber,
-		amountNative: in.Amount, nativeCurrency: in.Currency, amountRSD: amountRSD,
+		amountNative: in.Amount, nativeCurrency: in.Currency, amountRSD: amountRSD, units: units,
 	})
 	if err := sg.Execute(ctx, state); err != nil {
 		_ = s.contribs.UpdateStatus(contrib.ID, model.FundContributionStatusFailed)
@@ -175,6 +184,35 @@ func (s *FundService) Invest(ctx context.Context, in InvestInput) (*model.FundCo
 	return contrib, nil
 }
 
+// fundLocks has a *sync.Mutex per fund. Money comes into a fund and leaves it one operation at
+// a time, as the value of the fund counts the money before its units are booked.
+var fundLocks sync.Map
+
+func lockFund(fundID uint64) (unlock func()) {
+	lock, _ := fundLocks.LoadOrStore(fundID, &sync.Mutex{})
+	lock.(*sync.Mutex).Lock()
+	return lock.(*sync.Mutex).Unlock
+}
+
+// unitsFor returns the units that the amount buys at the value of the fund now. The first
+// investor gets one unit per dinar.
+func (s *FundService) unitsFor(ctx context.Context, fund *model.InvestmentFund, amountRSD decimal.Decimal) (decimal.Decimal, error) {
+	all, err := s.positions.SumUnits(fund.ID)
+	if err != nil || !all.IsPositive() {
+		return amountRSD, err
+	}
+	value, err := s.fundValue(ctx, fund, true)
+	if err != nil {
+		return decimal.Zero, err
+	}
+	if !value.IsPositive() {
+		return decimal.Zero, ErrFundWorthless
+	}
+	return amountRSD.Mul(all).Div(value).RoundDown(unitPlaces), nil
+}
+
+const unitPlaces = 10
+
 // investSagaParams bundles what buildInvestSaga needs, so Invest (from the
 // request) and RecoverInvestSaga (from the persisted contribution) build the
 // identical saga.
@@ -188,6 +226,7 @@ type investSagaParams struct {
 	amountNative   decimal.Decimal
 	nativeCurrency string
 	amountRSD      decimal.Decimal
+	units          decimal.Decimal
 }
 
 // buildInvestSaga assembles the fund-invest saga under sagaID. All three steps
@@ -242,7 +281,7 @@ func (s *FundService) buildInvestSaga(sagaID string, p investSagaParams) (*saga.
 				// Fix R2 (2026-05-16): pass contrib.ID so the repository's
 				// idempotency ledger (fund_position_settlements) can
 				// short-circuit a retry instead of double-counting.
-				return s.positions.IncrementContribution(p.fundID, p.posOwnerType, p.posOwnerID, p.amountRSD, p.contribID)
+				return s.positions.IncrementContribution(p.fundID, p.posOwnerType, p.posOwnerID, p.amountRSD, p.units, p.contribID)
 			},
 			// Last step: nothing to roll back to, so no Backward needed.
 		})

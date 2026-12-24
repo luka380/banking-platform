@@ -580,7 +580,7 @@ The mapping from principal to owner is a per-route policy enforced by `api-gatew
 
 | Rule | Used by | Mapping |
 |---|---|---|
-| `OwnerIsPrincipal` | `/api/me/profile`, `/api/me/cards`, etc. | Owner == Principal verbatim. |
+| `OwnerIsPrincipal` | `/api/me/profile`, `/api/me/cards`, etc. | Owner == Principal verbatim (kind and number). |
 | `OwnerIsBankIfEmployee` | `/api/me/orders`, `/api/me/holdings`, `/api/me/funds`, `/api/me/otc/*` | Employee → bank ownership (`OwnerType=bank`, `OwnerID=nil`). Client → self ownership. |
 | `OwnerFromURLParam("client_id")` | Admin-acts-on-client routes | Owner is the URL-named client. Requires the principal to be an employee with the relevant `*.on_behalf.*` permission. |
 
@@ -1278,7 +1278,7 @@ api-gateway:
 
 ### User's Own Resources (/api/me/* — AnyAuthMiddleware)
 
-> **Ownership lockdown (as of 2026-04-13):** The following `/api/me/*` routes enforce that the requested resource belongs to the JWT caller. Mismatches return `404 not_found` to avoid leaking existence: `GET /api/me/loans/:id`, `GET /api/me/payments/:id`, `GET /api/me/transfers/:id`, `POST /api/me/cards/:id/pin`, `POST /api/me/cards/:id/verify-pin`, `POST /api/me/cards/:id/temporary-block`, `PUT /api/me/payment-recipients/:id`, `DELETE /api/me/payment-recipients/:id`, `POST /api/me/loan-requests` (body `client_id` is ignored; JWT `user_id` is used), `POST /api/me/cards/virtual` (owner derived from JWT), `POST /api/me/orders`, `POST /api/me/otc/offers/:id/buy` (account ownership verified against JWT caller).
+> **Ownership:** Under `/api/v3/me/*` the caller only reaches what is its own. The number alone says nothing, because client 2 and employee 2 are different people, so every check compares the kind of user too (`contract/identity`). `middleware.OwnResourcesOnly` marks each request of the group; for such a request the services let an employee only at what belongs to the bank (`identity.BankOwnerID`). The gateway checks the accounts named in a body or path with `enforceOwnership`. Others get `404`, or `403` for an employee. Cards, loans and recurring investments are closed to employees, and the bank's accounts and payments need `bank_accounts.manage.any`. `test-app/workflows/ownership_matrix_test.go` calls every route as another client and as an employee with the same number, and fails for a new route that is in none of its lists.
 
 > **Securities reservation flow (Phase 2, 2026-04-22):**
 > - `POST /api/v3/me/orders` accepts an optional `security_type` (`stock`|`futures`|`forex`|`option`) and — required when `security_type=forex` — a `base_account_id` (must differ from `account_id` and be owned by the JWT caller). Forex orders must be `direction=buy`. New 400 cases: `forex orders must be direction=buy`, `forex orders require base_account_id`, `base_account_id must differ from account_id`. New 409 case: insufficient available balance on the reservation account.
@@ -2041,7 +2041,7 @@ High, Low, Change, Volume, OutstandingShares, DividendYield, LastRefresh,
 Version(int64), CreatedAt, UpdatedAt
 ```
 
-**Option** — A stock option contract (call or put). Contract size = 100 shares.
+**Option** — A stock option contract (call or put). Contract size = 100 shares: the premium is per share, so one contract costs 100 times the premium. Holdings store the contract size, and values and gains count it.
 ```
 ID(uint64), Ticker(unique), Name, StockID(→Stock, indexed), OptionType(call|put),
 StrikePrice(numeric 18,4), ImpliedVolatility(numeric 10,6), Premium(numeric 18,4),
@@ -2486,6 +2486,12 @@ Keep these synchronized across API Gateway validation, protobuf definitions, and
 
 ### Key Business Rules
 
+**Accounts, cards and addresses:**
+- **Deactivated and expired accounts:** `account-service` checks the status and the expiry date in one place (`model.Account.CheckUsable`) for every debit, credit and hold; `AccountResponse.status` is `active`, `inactive` or `expired`. New payments, orders, cards and loans on such an account are refused with `409`. Money under way still arrives: holds are settled or released, refunds and the proceeds of sold shares are credited. A caller marks such a call with `saga.WithMoneyUnderWay`; the undoing of a saga step always has the mark.
+- **Limits of an account:** The owner changes them through `PUT /api/v3/me/accounts/:id/limits` with an approved challenge (`source_service` `account`) that is good for one change, up to the limits that the bank has set for the client.
+- **Card owner:** A card is issued to the owner of its account, or to a person authorized for this account.
+- **Client address:** The rate limits count per address of the client. The api-gateway accepts `X-Forwarded-For` only from the networks in `TRUSTED_PROXIES`.
+
 **Cross-bank protocol canonical prefix (2026-05-29):**
 - Cross-bank wire-protocol routes are served EXCLUSIVELY at the canonical prefix `/api/v3/cross-bank-protocol/<route>`. Legacy paths (`/api/v3/interbank`, `/api/v3/public-stock`, `/api/v3/negotiations/*`, `/api/v3/user/*`) were removed on 2026-05-29 and return 404.
 - Cohort banks MUST register this bank's `base_url` ending in `/api/v3/cross-bank-protocol` in their `peer_banks` table to interoperate. Any bank still registered with the old prefix will receive 404 and must update immediately.
@@ -2507,7 +2513,7 @@ Keep these synchronized across API Gateway validation, protobuf definitions, and
 - **OTC buy on behalf of fund (E2 — 2026-05-28):** `POST /api/v3/me/otc/options/:id/negotiations/:nid/accept` and `POST /api/v3/otc/contracts/:id/exercise` now accept `on_behalf_of_fund_id`. When set, debit comes from fund's RSD account; resulting holding lands in `fund_holdings`. Manager-only (`acting_employee_id == fund.manager_employee_id`).
 - **Sell from a fund's portfolio (2026-06-12, VERSION 4.6.0):** `POST /api/v3/me/orders` and `POST /api/v3/orders` with `on_behalf_of_fund_id` + `direction=sell` now correctly draw the shares from the fund's `fund_holdings` position — the mirror of the buy fill that credits `fund_holdings`. Previously the sell-side reserve/settle ran against the bank-sentinel `holdings` table (the order's resolved owner), so a fund sell either failed with "insufficient holding" or drew down the bank's own book; both are fixed. Implementation: the placement `reserve_holding` step calls `HoldingReservationService.ReserveFund` (locks `fund_holdings.ReservedQuantity` under a row lock, recording a `HoldingReservation` with `FundHoldingID` set); the fill's `PartialSettle` and the cancel/compensation `Release` branch on that `FundHoldingID` to mutate `fund_holdings`. Proceeds credit the fund's RSD account. No `CapitalGain` row is written for a fund sell (funds are CG tax-deferred, and the `CapitalGain` owner CHECK admits only `client`/`bank`). This also repairs `FundService.LiquidateAndAwait` (fund-redemption liquidation), which places fund sell orders through the same path.
 - **Fund-order account auto-resolve (2026-06-12, VERSION 4.6.0):** For any order with `on_behalf_of_fund_id`, `account_id` is OPTIONAL. When omitted (0) stock-service resolves it to the fund's RSD account; when supplied it must equal that account (else `InvalidArgument`). The api-gateway skips the caller-account ownership check for fund orders (the account is the fund's, bound and re-validated in stock-service against the manager). The employee-only gate still fires before the gRPC call, so a client passing `on_behalf_of_fund_id` is rejected `403 forbidden`.
-- **Dividend pass-through (E4 — 2026-05-28):** Dividends from securities held directly by clients go to the client's RSD account (15% tax withheld, net = 85% of gross). Dividends from securities held by the bank go to the bank's RSD account (no tax). Dividends from securities held by an investment fund flow into the fund's RSD account (no tax at payout time); a `FundDividendPayment` snapshot records the per-investor share at the moment of payout so that each investor's `dividends_received_rsd` in the portfolio response can be computed correctly. Tax on fund-dividend pass-through is realized at the investor's redemption time, not at payout time.
+- **Dividend pass-through (E4 — 2026-05-28):** Dividends from securities held directly by clients go to the account that holds the shares (15% tax withheld for the state, the rest converted to the currency of the account). Dividends from securities held by the bank go to the bank's RSD account (no tax). Dividends from securities held by an investment fund flow into the fund's RSD account (no tax at payout time); a `FundDividendPayment` snapshot records the per-investor share at the moment of payout so that each investor's `dividends_received_rsd` in the portfolio response can be computed correctly. Tax on fund-dividend pass-through is realized at the investor's redemption time, not at payout time.
 - **Portfolio dividend visibility (E3 — 2026-05-28):** `GET /api/v3/me/portfolio` (and all portfolio routes) return two new fields on each `PortfolioPosition`: `dividends_received_rsd` (the caller's pro-rata share of dividends paid, based on the per-investor snapshot for fund positions or direct `dividend_payouts.net_amount_rsd` for security positions) and `fund_status` (the fund's lifecycle status for `investment_fund` type positions).
 
 **Client Limits Ownership (SP-4, 2026-06-08):**
@@ -2602,7 +2608,7 @@ Keep these synchronized across API Gateway validation, protobuf definitions, and
 - Sell orders for securities reserve holdings at placement; sells are rejected if `AvailableQuantity = Quantity - ReservedQuantity` is insufficient. Filling decrements both `Quantity` and `ReservedQuantity` atomically via the holding reservation ledger.
 - Forex orders are **buy-only**, reserve on the quote-currency account, and credit the base-currency account on fill. No holdings are created; exchange-service is NOT called — stock-service computes the debit/credit using the forex listing's own price.
 - Forex `listing.Price`/`High`/`Low` for a pair represent the price of 1 base-currency unit denominated in quote-currency. Changing this convention breaks forex settlement math.
-- Securities order commissions are charged to the bank's commission account as a separate saga step per fill. Commission failures are logged and retried by the saga recovery reconciler; the underlying trade remains valid.
+- The commission of a securities order is 14% of its price but at most 7 USD (market and stop orders), or 24% but at most 12 USD (limit and stop-limit orders); for listings in other currencies the maximum is converted. The client sees it when placing the order and pays exactly that: every fill takes its share together with the price. It is credited to the bank's own account in the currency of the client's account, as a separate saga step per fill. Commission failures are logged and retried by the saga recovery reconciler; the underlying trade remains valid.
 - Kafka fill events (`stock.order-filled`) are published synchronously, only after the fill saga's final step commits. Failed fills do NOT emit events.
 - Fill saga steps are idempotent: account settlements are keyed on `order_transaction_id` (`AccountReservationSettlement.order_transaction_id` unique); holding decrements are keyed on `order_transaction_id` (`HoldingReservationSettlement.order_transaction_id` unique). Recovery retries after crashes are safe no-ops if the step already committed on the target service.
 - `GetReservation` returns the authoritative list of `settled_transaction_ids` so stock-service's saga recovery can distinguish "step already committed remotely" from "step never ran."
@@ -2796,7 +2802,7 @@ The full endpoint reference is in `docs/api/REST_API_v1.md` (kept under that fil
 | GET | `/api/v3/investment-funds/:id` | AnyAuthMiddleware | InvestmentFundHandler.GetFund | Fund detail |
 | PUT | `/api/v3/investment-funds/:id` | AuthMiddleware + RequirePermission(`funds.manage`) | InvestmentFundHandler.UpdateFund | Update fund (name/description/minimum/active) |
 | POST | `/api/v3/investment-funds/:id/invest` | AnyAuthMiddleware | InvestmentFundHandler.Invest | Invest in fund (RSD or cross-currency via exchange-service) |
-| POST | `/api/v3/investment-funds/:id/redeem` | AnyAuthMiddleware | InvestmentFundHandler.Redeem | Redeem from fund (rejects with `insufficient_fund_cash` when fund cash short — liquidation TODO) |
+| POST | `/api/v3/investment-funds/:id/redeem` | AnyAuthMiddleware | InvestmentFundHandler.Redeem | Redeem from fund (sells securities when the cash is short; `insufficient_fund_cash` if that does not suffice) |
 | GET | `/api/v3/me/investment-funds` | AnyAuthMiddleware | InvestmentFundHandler.ListMyPositions | Caller's fund positions |
 | GET | `/api/v3/investment-funds/positions` | AuthMiddleware + RequirePermission(`funds.bank-position-read`) | InvestmentFundHandler.ListBankPositions | Bank-owned positions |
 | GET | `/api/v3/actuaries/performance` | AuthMiddleware + RequirePermission(`funds.bank-position-read`) | InvestmentFundHandler.ActuaryPerformance | Realised profit per acting employee |
@@ -2865,7 +2871,9 @@ Shared message: `OnBehalfOf { type: "self"|"bank"|"fund"; fund_id: uint64 }` —
 
 **Invest:** `debit_source` → `credit_fund` → `upsert_position`. Cross-currency invest converts via exchange-service.Convert before the debit. Failure of step 2 reverses step 1; failure of step 3 reverses both.
 
-**Redeem:** `debit_fund` (amount + fee) → `credit_target` → optional `credit_bank_fee` → `decrement_position`. When fund cash is short, returns `ErrInsufficientFundCash` (HTTP 409). Liquidation sub-saga that sells securities to free cash is a follow-up.
+**Shares:** An investor has `units` of the fund. They are bought and sold at the value of the fund at that moment (cash + securities at the current price, in RSD), so an investment or a withdrawal does not change what the others have. The first investor gets one unit per dinar. `percentage_fund` is the part of all units, and the current value the same part of the value of the fund. `total_contributed_rsd` is what was paid for the units that remain; a withdrawal lowers it in proportion.
+
+**Redeem:** `upsert_position` (takes the units) → `debit_fund` (amount) → `credit_target` (amount − fee) → optional `credit_bank_fee`. The amount may be up to the current value of the share, or `all`. The investor pays the fee out of the amount. When the cash of the fund is short, the fund first sells securities (market orders, oldest holding first) and waits up to 30 seconds; if that is not enough, the answer is `ErrInsufficientFundCash` (HTTP 409). Every step can be undone.
 
 ### Outbox + cross-service event flow
 

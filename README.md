@@ -119,6 +119,8 @@ It does not build the iOS app.
 - This is a university project, not a certified bank. `scripts/init-env.sh` prepares it for local use:
   it sets `VERIFICATION_DEV_CODE`, a fixed code that approves every payment. Leave that variable empty
   anywhere else.
+- Behind a proxy, set `TRUSTED_PROXIES` to its address or network. The login limit counts per client, and the
+  gateway takes `X-Forwarded-For` from no one else.
 - The iOS app has no tests.
 - [Known gaps](backend/docs/MISSING_FEATURES.md) lists what the specification asks for and the project
   does not have yet.

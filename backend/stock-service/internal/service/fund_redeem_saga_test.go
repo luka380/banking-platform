@@ -78,7 +78,7 @@ func newRedeemFixture(t *testing.T, settings FundSettings, withBankFn bool) *red
 	if err := repo.Create(fund); err != nil {
 		t.Fatalf("seed fund: %v", err)
 	}
-	accounts.addAccount(4001, "FUND", "10000")
+	accounts.addAccount(4001, "FUND", "1000")
 	accounts.addAccount(5001, "USER", "0")
 	accounts.setOwner(5001, 99, "RSD")
 	accounts.addAccount(9001, "BANK-RSD", "0")
@@ -88,7 +88,7 @@ func newRedeemFixture(t *testing.T, settings FundSettings, withBankFn bool) *red
 
 func seedPosition(t *testing.T, pos *repository.ClientFundPositionRepository, fundID, uid uint64, amount decimal.Decimal) {
 	t.Helper()
-	if err := pos.IncrementContribution(fundID, model.OwnerClient, &uid, amount, fundID*1000+uid); err != nil {
+	if err := pos.IncrementContribution(fundID, model.OwnerClient, &uid, amount, amount, fundID*1000+uid); err != nil {
 		t.Fatalf("seed position: %v", err)
 	}
 }
@@ -135,9 +135,12 @@ func TestRedeem_HappyPath_WithFee(t *testing.T) {
 	if err != nil {
 		t.Fatalf("redeem: %v", err)
 	}
-	// Fee = 400 * 0.01 = 4. Fund debited 404; bank credited 4.
-	if !fx.accounts.sumDebited("FUND").Equal(decimal.NewFromInt(404)) {
-		t.Errorf("fund debit = %s, want 404", fx.accounts.sumDebited("FUND"))
+	// Fee = 400 * 0.01 = 4, paid by the client.
+	if !fx.accounts.sumDebited("FUND").Equal(decimal.NewFromInt(400)) {
+		t.Errorf("fund debit = %s, want 400", fx.accounts.sumDebited("FUND"))
+	}
+	if !fx.accounts.sumCredited("USER").Equal(decimal.NewFromInt(396)) {
+		t.Errorf("user credit = %s, want 396", fx.accounts.sumCredited("USER"))
 	}
 	if !fx.accounts.sumCredited("BANK-RSD").Equal(decimal.NewFromInt(4)) {
 		t.Errorf("bank fee credit = %s, want 4", fx.accounts.sumCredited("BANK-RSD"))
@@ -183,7 +186,7 @@ func TestRedeem_ExceedsPosition(t *testing.T) {
 	seedPosition(t, fx.pos, fx.fund.ID, 99, decimal.NewFromInt(100))
 	_, err := fx.svc.Redeem(context.Background(), RedeemInput{
 		FundID: fx.fund.ID, ActorUserID: 99, ActorSystemType: "client",
-		AmountRSD: decimal.NewFromInt(500), TargetAccountID: 5001,
+		AmountRSD: decimal.NewFromInt(1001), TargetAccountID: 5001,
 	})
 	if !errors.Is(err, ErrFundExceedsPosition) {
 		t.Fatalf("want ErrFundExceedsPosition, got %v", err)

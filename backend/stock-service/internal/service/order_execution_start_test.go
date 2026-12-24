@@ -17,7 +17,7 @@ func TestEngine_Start_NoActiveOrders(t *testing.T) {
 		fakeBaseCtxPublisher{},
 		&fakeBaseCtxFillHandler{},
 	)
-	engine.Start(context.Background())
+	engine.ResumeUnfinished()
 }
 
 // TestEngine_StopOrderExecution_NoOpForUnknownOrder covers the no-op branch

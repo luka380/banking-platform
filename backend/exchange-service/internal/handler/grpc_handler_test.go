@@ -36,7 +36,7 @@ type mockExchangeFacade struct {
 	listRatesFn func() ([]model.ExchangeRate, error)
 	getRateFn   func(from, to string) (*model.ExchangeRate, error)
 	calculateFn func(ctx context.Context, from, to string, amount decimal.Decimal) (decimal.Decimal, decimal.Decimal, decimal.Decimal, error)
-	convertFn   func(ctx context.Context, from, to string, amount decimal.Decimal) (decimal.Decimal, decimal.Decimal, error)
+	convertFn   func(ctx context.Context, from, to string, amount decimal.Decimal, clientBuys bool) (decimal.Decimal, decimal.Decimal, error)
 }
 
 func (m *mockExchangeFacade) ListRates() ([]model.ExchangeRate, error) {
@@ -51,8 +51,8 @@ func (m *mockExchangeFacade) Calculate(ctx context.Context, from, to string, amo
 	return m.calculateFn(ctx, from, to, amount)
 }
 
-func (m *mockExchangeFacade) Convert(ctx context.Context, from, to string, amount decimal.Decimal) (decimal.Decimal, decimal.Decimal, error) {
-	return m.convertFn(ctx, from, to, amount)
+func (m *mockExchangeFacade) Convert(ctx context.Context, from, to string, amount decimal.Decimal, clientBuys bool) (decimal.Decimal, decimal.Decimal, error) {
+	return m.convertFn(ctx, from, to, amount, clientBuys)
 }
 
 // ---------------------------------------------------------------------------
@@ -373,7 +373,7 @@ func TestConvert_Success(t *testing.T) {
 	effRate := decimal.NewFromFloat(118.0)
 
 	mock := &mockExchangeFacade{
-		convertFn: func(_ context.Context, from, to string, amount decimal.Decimal) (decimal.Decimal, decimal.Decimal, error) {
+		convertFn: func(_ context.Context, from, to string, amount decimal.Decimal, _ bool) (decimal.Decimal, decimal.Decimal, error) {
 			assert.Equal(t, "EUR", from)
 			assert.Equal(t, "RSD", to)
 			assert.True(t, decimal.NewFromFloat(100).Equal(amount))
@@ -432,7 +432,7 @@ func TestConvert_UnsupportedCurrency(t *testing.T) {
 
 func TestConvert_NotFound(t *testing.T) {
 	mock := &mockExchangeFacade{
-		convertFn: func(_ context.Context, from, to string, amount decimal.Decimal) (decimal.Decimal, decimal.Decimal, error) {
+		convertFn: func(_ context.Context, from, to string, amount decimal.Decimal, _ bool) (decimal.Decimal, decimal.Decimal, error) {
 			return decimal.Zero, decimal.Zero, fmt.Errorf("Convert(%s/%s): %w", from, to, service.ErrRateNotFound)
 		},
 	}
@@ -453,7 +453,7 @@ func TestConvert_NotFound(t *testing.T) {
 
 func TestConvert_ServiceError(t *testing.T) {
 	mock := &mockExchangeFacade{
-		convertFn: func(_ context.Context, from, to string, amount decimal.Decimal) (decimal.Decimal, decimal.Decimal, error) {
+		convertFn: func(_ context.Context, from, to string, amount decimal.Decimal, _ bool) (decimal.Decimal, decimal.Decimal, error) {
 			return decimal.Zero, decimal.Zero, fmt.Errorf("Convert db: %w", service.ErrRateLookupFailed)
 		},
 	}

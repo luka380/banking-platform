@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
@@ -57,31 +58,64 @@ func TestOrderRepository_CrudAndList(t *testing.T) {
 	}
 }
 
-func TestOrderRepository_ListActiveApproved(t *testing.T) {
-	r, _, _ := newOrderTestDB(t)
+func TestOrderRepository_UnfinishedOrders(t *testing.T) {
+	r, tr, _ := newOrderTestDB(t)
 	uid := uint64(7)
-	_ = r.Create(&model.Order{
-		OwnerType: model.OwnerClient, OwnerID: &uid,
-		ListingID: 1, SecurityType: "stock", Ticker: "AAPL",
-		Direction: "buy", OrderType: "market", Quantity: 10,
-		PricePerUnit:     decimal.NewFromInt(150),
-		ApproximatePrice: decimal.NewFromInt(1500),
-		Status:           "approved", IsDone: false,
-	})
-	_ = r.Create(&model.Order{
-		OwnerType: model.OwnerClient, OwnerID: &uid,
-		ListingID: 1, SecurityType: "stock", Ticker: "AAPL",
-		Direction: "buy", OrderType: "market", Quantity: 10,
-		PricePerUnit:     decimal.NewFromInt(150),
-		ApproximatePrice: decimal.NewFromInt(1500),
-		Status:           "approved", IsDone: true,
-	})
-	rows, err := r.ListActiveApproved()
-	if err != nil {
-		t.Fatalf("list active approved: %v", err)
+	add := func(status string, done, release, pendingFill bool) uint64 {
+		o := &model.Order{
+			OwnerType: model.OwnerClient, OwnerID: &uid,
+			ListingID: 1, SecurityType: "stock", Ticker: "AAPL",
+			Direction: "buy", OrderType: "market", Quantity: 10, RemainingPortions: 10,
+			PricePerUnit:     decimal.NewFromInt(150),
+			ApproximatePrice: decimal.NewFromInt(1500),
+			Status:           status, IsDone: done, ReleasePending: release,
+		}
+		if err := r.Create(o); err != nil {
+			t.Fatal(err)
+		}
+		if err := tr.Create(&model.OrderTransaction{OrderID: o.ID, Quantity: 4, Pending: pendingFill, ExecutedAt: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+		return o.ID
 	}
-	if len(rows) != 1 {
-		t.Errorf("expected 1, got %d", len(rows))
+	open := add("approved", false, false, false)
+	add("approved", true, false, false)
+	add("pending", false, false, false)
+	add("cancelled", true, false, false)
+	held := add("declined", true, true, false)
+	moving := add("cancelled", true, false, true)
+
+	ids, err := r.ListUnfinished()
+	if err != nil || !reflect.DeepEqual(ids, []uint64{open, held, moving}) {
+		t.Fatalf("unfinished = %v (%v), want %v", ids, err, []uint64{open, held, moving})
+	}
+
+	// Finishing a transaction twice takes its shares off the order once, and does not
+	// reopen a cancelled order.
+	txn, err := tr.PendingFill(moving)
+	if err != nil || txn == nil {
+		t.Fatalf("pending fill: %v, %v", txn, err)
+	}
+	again := *txn
+	for _, x := range []*model.OrderTransaction{txn, &again} {
+		o, err := r.FinishFill(x)
+		if err != nil || o.RemainingPortions != 6 || o.Status != "cancelled" {
+			t.Fatalf("after the fill: %+v, %v", o, err)
+		}
+	}
+	if err := r.MarkReleased(held); err != nil {
+		t.Fatal(err)
+	}
+	if ids, _ = r.ListUnfinished(); !reflect.DeepEqual(ids, []uint64{open}) {
+		t.Errorf("unfinished = %v, want only %d", ids, open)
+	}
+	// The last portion closes the order.
+	last := &model.OrderTransaction{OrderID: open, Quantity: 10, Pending: true, ExecutedAt: time.Now()}
+	if err := tr.Create(last); err != nil {
+		t.Fatal(err)
+	}
+	if o, err := r.FinishFill(last); err != nil || !o.IsDone || !o.ReleasePending || o.Status != "approved" {
+		t.Errorf("after the last portion: %+v, %v", o, err)
 	}
 }
 

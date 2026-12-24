@@ -14,7 +14,6 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/exbanka/api-gateway/internal/handler"
-	"github.com/exbanka/api-gateway/internal/middleware"
 	stockpb "github.com/exbanka/contract/stockpb"
 )
 
@@ -79,25 +78,6 @@ func recurringFundRouter(h *handler.RecurringFundHandler) *gin.Engine {
 	return r
 }
 
-// recurringFundEmployeeRouter wires the Create route with a bank-owner
-// identity and no client principal, so callerClientID resolves to 0 and the
-// "only clients" guard fires.
-func recurringFundEmployeeRouter(h *handler.RecurringFundHandler) *gin.Engine {
-	gin.SetMode(gin.TestMode)
-	r := gin.New()
-	bankNoPrincipal := func(c *gin.Context) {
-		c.Set("identity", &middleware.ResolvedIdentity{
-			PrincipalType: "employee",
-			OwnerType:     "bank",
-			OwnerID:       nil,
-		})
-		c.Set("principal_id", int64(0))
-		c.Next()
-	}
-	r.POST("/api/v3/me/recurring-funds", bankNoPrincipal, h.Create)
-	return r
-}
-
 func rfDo(r *gin.Engine, method, path, body string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
@@ -138,13 +118,6 @@ func TestRecurringFund_Create_BadDayOfMonth(t *testing.T) {
 	rec := rfDo(r, "POST", "/api/v3/me/recurring-funds", `{"fund_id":3,"amount_rsd":"5000","source_account_id":9,"day_of_month":31}`)
 	require.Equal(t, http.StatusBadRequest, rec.Code)
 	require.Contains(t, rec.Body.String(), "day_of_month must be 1..28")
-}
-
-func TestRecurringFund_Create_EmployeeForbidden(t *testing.T) {
-	r := recurringFundEmployeeRouter(handler.NewRecurringFundHandler(&stubRecurringFundClient{}))
-	rec := rfDo(r, "POST", "/api/v3/me/recurring-funds", `{"fund_id":3,"amount_rsd":"5000","source_account_id":9,"day_of_month":10}`)
-	require.Equal(t, http.StatusForbidden, rec.Code)
-	require.Contains(t, rec.Body.String(), "only clients can create recurring fund investments")
 }
 
 func TestRecurringFund_Get_Success(t *testing.T) {

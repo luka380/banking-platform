@@ -18,6 +18,7 @@ import (
 
 	"github.com/exbanka/auth-service/internal/model"
 	"github.com/exbanka/auth-service/internal/repository"
+	"github.com/exbanka/contract/identity"
 	kafkamsg "github.com/exbanka/contract/kafka"
 	userpb "github.com/exbanka/contract/userpb"
 )
@@ -564,7 +565,7 @@ func TestRevokeAllSessions_RevokesTokensAndSessions(t *testing.T) {
 		require.NoError(t, f.db.Create(rt).Error)
 	}
 
-	require.NoError(t, f.svc.RevokeAllSessions(context.Background(), acct.PrincipalType, acct.ID, acct.PrincipalID, "test_reason"))
+	require.NoError(t, f.svc.RevokeAllSessions(context.Background(), identity.Caller{PrincipalType: acct.PrincipalType, PrincipalID: acct.PrincipalID}, acct.ID, "test_reason"))
 
 	var revokedTokens int64
 	require.NoError(t, f.db.Model(&model.RefreshToken{}).Where("account_id = ? AND revoked = true", acct.ID).Count(&revokedTokens).Error)
@@ -897,7 +898,7 @@ func TestListSessions_ReturnsActive(t *testing.T) {
 		}
 		require.NoError(t, f.db.Create(s).Error)
 	}
-	got, err := f.svc.ListSessions(context.Background(), 100)
+	got, err := f.svc.ListSessions(context.Background(), anEmployee(100))
 	require.NoError(t, err)
 	assert.Len(t, got, 2)
 }
@@ -911,7 +912,7 @@ func TestRevokeSession_Success(t *testing.T) {
 	}
 	require.NoError(t, f.db.Create(s).Error)
 
-	require.NoError(t, f.svc.RevokeSession(context.Background(), s.ID, 100))
+	require.NoError(t, f.svc.RevokeSession(context.Background(), s.ID, anEmployee(100)))
 
 	var updated model.ActiveSession
 	require.NoError(t, f.db.First(&updated, s.ID).Error)
@@ -927,14 +928,14 @@ func TestRevokeSession_WrongOwner(t *testing.T) {
 	}
 	require.NoError(t, f.db.Create(s).Error)
 
-	err := f.svc.RevokeSession(context.Background(), s.ID, 999)
+	err := f.svc.RevokeSession(context.Background(), s.ID, anEmployee(999))
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrSessionForbidden)
 }
 
 func TestRevokeSession_NotFound(t *testing.T) {
 	f := newAuthFlowFixture(t)
-	err := f.svc.RevokeSession(context.Background(), 9999, 100)
+	err := f.svc.RevokeSession(context.Background(), 9999, anEmployee(100))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "session not found")
 }
@@ -950,7 +951,7 @@ func TestRevokeSession_AlreadyRevoked(t *testing.T) {
 	}
 	require.NoError(t, f.db.Create(s).Error)
 
-	err := f.svc.RevokeSession(context.Background(), s.ID, 100)
+	err := f.svc.RevokeSession(context.Background(), s.ID, anEmployee(100))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "already revoked")
 }
@@ -985,7 +986,7 @@ func TestRevokeAllSessionsExceptCurrent_KeepsCurrent(t *testing.T) {
 	}
 	require.NoError(t, f.db.Create(rt).Error)
 
-	require.NoError(t, f.svc.RevokeAllSessionsExceptCurrent(context.Background(), 50, "current-rt"))
+	require.NoError(t, f.svc.RevokeAllSessionsExceptCurrent(context.Background(), anEmployee(50), "current-rt"))
 
 	var updatedKeep model.ActiveSession
 	require.NoError(t, f.db.First(&updatedKeep, keep.ID).Error)
@@ -998,7 +999,7 @@ func TestRevokeAllSessionsExceptCurrent_KeepsCurrent(t *testing.T) {
 
 func TestRevokeAllSessionsExceptCurrent_TokenNotFound(t *testing.T) {
 	f := newAuthFlowFixture(t)
-	err := f.svc.RevokeAllSessionsExceptCurrent(context.Background(), 1, "missing-token")
+	err := f.svc.RevokeAllSessionsExceptCurrent(context.Background(), anEmployee(1), "missing-token")
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrSessionNotFound)
 }

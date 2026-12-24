@@ -5,6 +5,8 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 
@@ -55,7 +57,7 @@ type createAccountRequest struct {
 // @Failure      400   {object}  map[string]string
 // @Failure      401   {object}  map[string]string
 // @Failure      500   {object}  map[string]string
-// @Router       /api/v2/accounts [post]
+// @Router       /api/v3/accounts [post]
 func (h *AccountHandler) CreateAccount(c *gin.Context) {
 	var req createAccountRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -239,7 +241,7 @@ func (h *AccountHandler) ListAccountsByClientPath(c *gin.Context) {
 // @Success      200  {object}  map[string]interface{}
 // @Failure      401  {object}  map[string]string
 // @Failure      404  {object}  map[string]string
-// @Router       /api/v2/accounts/{id} [get]
+// @Router       /api/v3/accounts/{id} [get]
 func (h *AccountHandler) GetAccount(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -255,18 +257,6 @@ func (h *AccountHandler) GetAccount(c *gin.Context) {
 	c.JSON(http.StatusOK, accountToJSON(resp))
 }
 
-// @Summary      List accounts by client
-// @Tags         accounts
-// @Produce      json
-// @Param        client_id  path   int  true   "Client ID"
-// @Param        page       query  int  false  "Page number (default 1)"
-// @Param        page_size  query  int  false  "Items per page (default 20)"
-// @Security     BearerAuth
-// @Success      200  {object}  map[string]interface{}
-// @Failure      400  {object}  map[string]string
-// @Failure      401  {object}  map[string]string
-// @Failure      500  {object}  map[string]string
-// @Router       /api/v2/accounts/client/{client_id} [get]
 func (h *AccountHandler) ListAccountsByClient(c *gin.Context) {
 	clientID, err := strconv.ParseUint(c.Param("client_id"), 10, 64)
 	if err != nil {
@@ -314,7 +304,7 @@ type updateAccountNameRequest struct {
 // @Failure      400   {object}  map[string]string
 // @Failure      401   {object}  map[string]string
 // @Failure      500   {object}  map[string]string
-// @Router       /api/v2/accounts/{id}/name [put]
+// @Router       /api/v3/accounts/{id}/name [put]
 func (h *AccountHandler) UpdateAccountName(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -357,17 +347,99 @@ type updateAccountLimitsRequest struct {
 // @Failure      400   {object}  map[string]string
 // @Failure      401   {object}  map[string]string
 // @Failure      500   {object}  map[string]string
-// @Router       /api/v2/accounts/{id}/limits [put]
+// @Router       /api/v3/accounts/{id}/limits [put]
 func (h *AccountHandler) UpdateAccountLimits(c *gin.Context) {
+	var req updateAccountLimitsRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		apiError(c, 400, ErrValidation, err.Error())
+		return
+	}
+	h.updateLimits(c, req, 0)
+}
+
+type updateMyAccountNameRequest struct {
+	NewName string `json:"new_name" binding:"required"`
+}
+
+// @Summary      Rename my account
+// @Description  Changes the name of an account of the client.
+// @Tags         me
+// @Accept       json
+// @Produce      json
+// @Param        id    path  int                         true  "Account ID"
+// @Param        body  body  updateMyAccountNameRequest  true  "New name"
+// @Security     BearerAuth
+// @Success      200   {object}  map[string]interface{}
+// @Failure      400   {object}  map[string]string
+// @Failure      401   {object}  map[string]string
+// @Failure      403   {object}  map[string]string
+// @Failure      404   {object}  map[string]string
+// @Failure      409   {object}  map[string]string
+// @Router       /api/v3/me/accounts/{id}/name [put]
+func (h *AccountHandler) UpdateMyAccountName(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
 		apiError(c, 400, ErrValidation, "invalid id")
 		return
 	}
-
-	var req updateAccountLimitsRequest
+	var req updateMyAccountNameRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		apiError(c, 400, ErrValidation, err.Error())
+		return
+	}
+	name := strings.TrimSpace(req.NewName)
+	if name == "" || utf8.RuneCountInString(name) > 100 {
+		apiError(c, 400, ErrValidation, "new_name must have 1 to 100 characters")
+		return
+	}
+	resp, err := h.accountClient.UpdateAccountName(middleware.GRPCContextWithChangedBy(c), &accountpb.UpdateAccountNameRequest{
+		Id: id, ClientId: uint64(c.GetInt64("principal_id")), NewName: name,
+	})
+	if err != nil {
+		handleGRPCError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, accountToJSON(resp))
+}
+
+type updateMyAccountLimitsRequest struct {
+	updateAccountLimitsRequest
+	VerificationCode string `json:"verification_code"`
+	ChallengeID      uint64 `json:"challenge_id" binding:"required"`
+}
+
+// @Summary      Change the limits of my account
+// @Description  Changes the daily and the monthly limit of an account of the client. It needs a verified challenge created with source_service "account" and the id of the account as source_id; each challenge is good for one change. The limits cannot exceed those that the bank has set for the client.
+// @Tags         me
+// @Accept       json
+// @Produce      json
+// @Param        id    path  int                           true  "Account ID"
+// @Param        body  body  updateMyAccountLimitsRequest  true  "Limits and challenge"
+// @Security     BearerAuth
+// @Success      200   {object}  map[string]interface{}
+// @Failure      400   {object}  map[string]string
+// @Failure      401   {object}  map[string]string
+// @Failure      403   {object}  map[string]string
+// @Failure      404   {object}  map[string]string
+// @Failure      409   {object}  map[string]string
+// @Router       /api/v3/me/accounts/{id}/limits [put]
+func (h *AccountHandler) UpdateMyAccountLimits(c *gin.Context) {
+	var req updateMyAccountLimitsRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		apiError(c, 400, ErrValidation, err.Error())
+		return
+	}
+	if req.DailyLimit == nil && req.MonthlyLimit == nil {
+		apiError(c, 400, ErrValidation, "daily_limit or monthly_limit is required")
+		return
+	}
+	h.updateLimits(c, req.updateAccountLimitsRequest, req.ChallengeID)
+}
+
+func (h *AccountHandler) updateLimits(c *gin.Context, req updateAccountLimitsRequest, challengeID uint64) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		apiError(c, 400, ErrValidation, "invalid id")
 		return
 	}
 
@@ -384,7 +456,7 @@ func (h *AccountHandler) UpdateAccountLimits(c *gin.Context) {
 		}
 	}
 
-	pbLimitsReq := &accountpb.UpdateAccountLimitsRequest{Id: id}
+	pbLimitsReq := &accountpb.UpdateAccountLimitsRequest{Id: id, ChallengeId: challengeID}
 	if req.DailyLimit != nil {
 		s := fmt.Sprintf("%.4f", *req.DailyLimit)
 		pbLimitsReq.DailyLimit = &s
@@ -462,7 +534,7 @@ func (h *AccountHandler) DeactivateAccount(c *gin.Context) {
 // @Success      200  {object}  map[string]interface{}
 // @Failure      401  {object}  map[string]string
 // @Failure      500  {object}  map[string]string
-// @Router       /api/v2/currencies [get]
+// @Router       /api/v3/currencies [get]
 func (h *AccountHandler) ListCurrencies(c *gin.Context) {
 	resp, err := h.accountClient.ListCurrencies(c.Request.Context(), &accountpb.ListCurrenciesRequest{})
 	if err != nil {
@@ -500,7 +572,7 @@ type createCompanyRequest struct {
 // @Failure      400   {object}  map[string]string
 // @Failure      401   {object}  map[string]string
 // @Failure      500   {object}  map[string]string
-// @Router       /api/v2/companies [post]
+// @Router       /api/v3/companies [post]
 func (h *AccountHandler) CreateCompany(c *gin.Context) {
 	var req createCompanyRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -547,7 +619,7 @@ func (h *AccountHandler) CreateCompany(c *gin.Context) {
 // @Success      200  {object}  map[string]interface{}  "bank accounts"
 // @Failure      401  {object}  map[string]string       "unauthorized"
 // @Failure      500  {object}  map[string]string       "error"
-// @Router       /api/v2/bank-accounts [get]
+// @Router       /api/v3/bank-accounts [get]
 func (h *AccountHandler) ListBankAccounts(c *gin.Context) {
 	resp, err := h.bankAccountClient.ListBankAccounts(c.Request.Context(), &accountpb.ListBankAccountsRequest{})
 	if err != nil {
@@ -569,7 +641,7 @@ func (h *AccountHandler) ListBankAccounts(c *gin.Context) {
 // @Failure      400  {object}  map[string]string       "invalid input"
 // @Failure      401  {object}  map[string]string       "unauthorized"
 // @Failure      500  {object}  map[string]string       "error"
-// @Router       /api/v2/bank-accounts [post]
+// @Router       /api/v3/bank-accounts [post]
 func (h *AccountHandler) CreateBankAccount(c *gin.Context) {
 	var body createBankAccountBody
 	if err := c.ShouldBindJSON(&body); err != nil {
@@ -605,7 +677,7 @@ func (h *AccountHandler) CreateBankAccount(c *gin.Context) {
 // @Failure      401  {object}  map[string]string       "unauthorized"
 // @Failure      404  {object}  map[string]string       "not found"
 // @Failure      500  {object}  map[string]string       "error"
-// @Router       /api/v2/bank-accounts/{id} [delete]
+// @Router       /api/v3/bank-accounts/{id} [delete]
 func (h *AccountHandler) DeleteBankAccount(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -621,18 +693,19 @@ func (h *AccountHandler) DeleteBankAccount(c *gin.Context) {
 }
 
 // ListMyAccounts serves GET /api/me/accounts.
+//
+// @Summary      List my accounts
+// @Tags         accounts
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/me/accounts [get]
 func (h *AccountHandler) ListMyAccounts(c *gin.Context) {
-	userID, _ := c.Get("principal_id")
-	uid, ok := userID.(int64)
-	if !ok {
-		apiError(c, 401, ErrUnauthorized, "invalid token claims")
-		return
-	}
 	page, _ := strconv.ParseInt(c.DefaultQuery("page", "1"), 10, 32)
 	pageSize, _ := strconv.ParseInt(c.DefaultQuery("page_size", "50"), 10, 32)
 
 	resp, err := h.accountClient.ListAccountsByClient(c.Request.Context(), &accountpb.ListAccountsByClientRequest{
-		ClientId: uint64(uid),
+		ClientId: callerOwnerID(c),
 		Page:     int32(page),
 		PageSize: int32(pageSize),
 	})
@@ -651,6 +724,14 @@ func (h *AccountHandler) ListMyAccounts(c *gin.Context) {
 // account-service (the caller identity is propagated in gRPC metadata) — a client
 // reading another client's account gets 404 from the service. The gateway just
 // surfaces it; permissions remain gateway-side via AnyAuthMiddleware.
+//
+// @Summary      Get my account
+// @Tags         accounts
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/me/accounts/{id} [get]
 func (h *AccountHandler) GetMyAccount(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -679,7 +760,7 @@ func (h *AccountHandler) GetMyAccount(c *gin.Context) {
 // @Failure      401  {object}  map[string]interface{}
 // @Failure      403  {object}  map[string]interface{}  "account does not belong to caller"
 // @Failure      404  {object}  map[string]interface{}
-// @Router       /api/v2/me/accounts/{id}/activity [get]
+// @Router       /api/v3/me/accounts/{id}/activity [get]
 func (h *AccountHandler) GetMyAccountActivity(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -754,7 +835,7 @@ func (h *AccountHandler) GetBankAccountActivity(c *gin.Context) {
 	// This route is in the bank-accounts namespace — a non-bank account ID
 	// must not leak that client's ledger. 404 (not 403) so the endpoint's
 	// blast radius equals its name.
-	if acct.AccountKind != "bank" && acct.OwnerId != 1_000_000_000 {
+	if acct.AccountKind != "bank" && acct.OwnerId != bankSentinelOwnerID {
 		apiError(c, 404, ErrNotFound, "bank account not found")
 		return
 	}

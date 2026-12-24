@@ -12,6 +12,7 @@ import (
 	"google.golang.org/grpc"
 
 	accountpb "github.com/exbanka/contract/accountpb"
+	"github.com/exbanka/contract/identity"
 
 	"github.com/exbanka/api-gateway/internal/handler"
 	"github.com/exbanka/api-gateway/internal/middleware"
@@ -34,7 +35,7 @@ func (s *stubAccountClient) GetAccount(ctx context.Context, in *accountpb.GetAcc
 	if s.getAccountFn != nil {
 		return s.getAccountFn(in), nil
 	}
-	return &accountpb.AccountResponse{Id: in.Id, OwnerId: 1}, nil
+	return &accountpb.AccountResponse{Id: in.Id, OwnerId: uint64(identity.BankOwnerID)}, nil
 }
 func (s *stubAccountClient) GetAccountByNumber(ctx context.Context, in *accountpb.GetAccountByNumberRequest, opts ...grpc.CallOption) (*accountpb.AccountResponse, error) {
 	return nil, nil
@@ -144,7 +145,7 @@ func clientIdentity(uid uint64) gin.HandlerFunc {
 func makeMyOrdersRouter(h *handler.StockOrderHandler) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	// use "employee" identity to bypass enforceOwnership on buy paths in these tests
+	// The employee trades with an account of the bank (see stubAccountClient).
 	router.POST("/api/v1/me/orders", employeeIdentity(1), h.CreateOrder)
 	return router
 }
@@ -269,10 +270,8 @@ func TestCreateOrder_Employee_PassesActingEmployeeID(t *testing.T) {
 	ord := &stubOrderClient{}
 	acct := &stubAccountClient{
 		getAccountFn: func(_ *accountpb.GetAccountRequest) *accountpb.AccountResponse {
-			// Bank account; ownership check is bypassed for employees by
-			// enforceOwnership(), so the OwnerId value is irrelevant — the
-			// employee identity unconditionally passes.
-			return &accountpb.AccountResponse{Id: 42, OwnerId: 0}
+			// An employee trades with the bank's accounts.
+			return &accountpb.AccountResponse{Id: 42, OwnerId: uint64(identity.BankOwnerID)}
 		},
 	}
 	h := handler.NewStockOrderHandler(ord, acct)
@@ -404,6 +403,9 @@ func TestCreateOrder_MarginPermission(t *testing.T) {
 			ord := &stubOrderClient{}
 			h := handler.NewStockOrderHandler(ord, &stubAccountClient{
 				getAccountFn: func(*accountpb.GetAccountRequest) *accountpb.AccountResponse {
+					if tc.path == "/me/orders" {
+						return &accountpb.AccountResponse{Id: 42, OwnerId: uint64(identity.BankOwnerID)}
+					}
 					return &accountpb.AccountResponse{Id: 42, OwnerId: 7}
 				},
 			})

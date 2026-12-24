@@ -122,6 +122,7 @@ microservices:
       ACCOUNT_DB_NAME: accountdb
       ACCOUNT_GRPC_ADDR: ":50055"
       CLIENT_GRPC_ADDR: "client-service:50054"
+      VERIFICATION_GRPC_ADDR: "verification-service:50061"
       KAFKA_BROKERS: kafka:9092
       REDIS_ADDR: redis:6379
       OWN_BANK_CODE: "111"
@@ -321,6 +322,9 @@ apiGateway:
     KAFKA_BROKERS: kafka:9092
     REDIS_ADDR: "redis:6379"
     OWN_BANK_CODE: "111"
+    # The gateway is reached only through the Ingress controller, which sets
+    # X-Forwarded-For to the address of the client. These are the networks of the pods and nodes.
+    TRUSTED_PROXIES: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
     METRICS_PORT: "9100"
   resources:
     requests:
