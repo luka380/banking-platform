@@ -1,20 +1,25 @@
 package shared
 
 import (
+	"context"
 	"log"
+	"regexp"
 	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/backoff"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/status"
 )
 
 // DialGRPC creates a gRPC client connection with retry and keepalive settings
 // suitable for Kubernetes where services may start in any order.
 //
 // The connection is lazy — it won't block or fail if the target is not yet
-// available. gRPC's built-in retry/backoff will keep trying in the background.
+// available. gRPC keeps connecting in the background, and repeatReads bridges the time.
 //
 // Extra grpc.DialOption values may be passed; they are appended after the
 // built-in defaults. Callers wire grpcmw.UnaryClientSagaContextInterceptor
@@ -25,18 +30,7 @@ import (
 func DialGRPC(addr string, extra ...grpc.DialOption) (*grpc.ClientConn, error) {
 	opts := []grpc.DialOption{
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithDefaultServiceConfig(`{
-			"methodConfig": [{
-				"name": [{}],
-				"retryPolicy": {
-					"MaxAttempts": 5,
-					"InitialBackoff": "0.5s",
-					"MaxBackoff": "5s",
-					"BackoffMultiplier": 2.0,
-					"RetryableStatusCodes": ["UNAVAILABLE", "DEADLINE_EXCEEDED"]
-				}
-			}]
-		}`),
+		grpc.WithChainUnaryInterceptor(repeatReads),
 		grpc.WithConnectParams(grpc.ConnectParams{
 			Backoff: backoff.Config{
 				BaseDelay:  500 * time.Millisecond,
@@ -64,4 +58,47 @@ func MustDialGRPC(addr string, extra ...grpc.DialOption) *grpc.ClientConn {
 		log.Printf("warn: initial gRPC dial to %s failed: %v (will retry)", addr, err)
 	}
 	return conn
+}
+
+const (
+	readAttempts = 5
+	readyWithin  = 8 * time.Second
+)
+
+var readMethod = regexp.MustCompile(`/(Get|List|Check|Validate|Calculate|Convert|Lookup|Resolve)[A-Za-z]*$`)
+
+// repeatReads sends a read again when the service does not answer. Anything else is sent
+// once: when the connection breaks, the service may have done it already, and a repeated
+// order or payment would be a second one. Such a call waits for a connection first.
+func repeatReads(ctx context.Context, method string, req, reply any, conn *grpc.ClientConn, invoke grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+	if !readMethod.MatchString(method) {
+		waitForConnection(ctx, conn)
+		return invoke(ctx, method, req, reply, conn, opts...)
+	}
+	for attempt, pause := 1, 500*time.Millisecond; ; attempt, pause = attempt+1, 2*pause {
+		err := invoke(ctx, method, req, reply, conn, opts...)
+		if code := status.Code(err); (code != codes.Unavailable && code != codes.DeadlineExceeded) || attempt == readAttempts {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(pause):
+		}
+	}
+}
+
+func waitForConnection(ctx context.Context, conn *grpc.ClientConn) {
+	ctx, cancel := context.WithTimeout(ctx, readyWithin)
+	defer cancel()
+	for {
+		state := conn.GetState()
+		if state == connectivity.Ready || state == connectivity.Shutdown {
+			return
+		}
+		conn.Connect()
+		if !conn.WaitForStateChange(ctx, state) {
+			return
+		}
+	}
 }
