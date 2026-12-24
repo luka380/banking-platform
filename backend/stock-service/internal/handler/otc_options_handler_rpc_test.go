@@ -409,6 +409,33 @@ func TestOTCOptionsHandler_GetOffer_RemoteResolution(t *testing.T) {
 	}
 }
 
+// The offers of other banks are in the same table as our own. Such a row must not be
+// shown as an offer of this bank.
+func TestOTCOptionsHandler_GetOffer_StoredRemoteOffer(t *testing.T) {
+	fx := newOTCOptionsHandlerFixture(t)
+	foreignID, bankCode, sellerID := "abc", "222", "client-9"
+	remote := &model.OTCOffer{
+		RoutingNumber: 222, NativeID: &foreignID, InitiatorBankCode: &bankCode, RemoteSellerID: &sellerID,
+		InitiatorOwnerType: model.OwnerBank, Direction: model.OTCDirectionSellInitiated,
+		Ticker: "AAPL", Quantity: decimal.NewFromInt(10), Status: "open", Public: true,
+	}
+	if err := fx.db.Create(remote).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := fx.db.Exec("UPDATE otc_offers SET local = false").Error; err != nil {
+		t.Fatal(err)
+	}
+	resp, err := fx.h.WithRemoteOffers(fx.offers, "111").GetOffer(context.Background(), &stockpb.GetOTCOfferRequest{
+		OfferId: remote.ID, ActorUserId: 7, ActorSystemType: "client", ActingOwnerType: "client", ActingOwnerId: 7,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o := resp.GetOffer(); o.GetKind() != "remote" || o.GetBankCode() != "222" || o.GetInitiator().GetDisplayName() != sellerID {
+		t.Errorf("offer of another bank: %v", o)
+	}
+}
+
 // SP-1: neither a local offer nor a mirror row exists -> NotFound.
 func TestOTCOptionsHandler_GetOffer_RemoteMissStillNotFound(t *testing.T) {
 	fx := newOTCOptionsHandlerFixture(t)

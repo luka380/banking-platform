@@ -293,6 +293,9 @@ func TestListMyNegotiations_RemoteWeHostSeller(t *testing.T) {
 	if !got.GetMeOwner() {
 		t.Errorf("me_owner = false; we host the SELLER/poster, so it must be true")
 	}
+	if got.GetViewerRole() != "poster" {
+		t.Errorf("viewer_role = %q want poster", got.GetViewerRole())
+	}
 	if got.GetRoutingNumber() != peerBuyerRouting {
 		t.Errorf("routing_number = %d want %d (counterparty buyer bank)", got.GetRoutingNumber(), peerBuyerRouting)
 	}

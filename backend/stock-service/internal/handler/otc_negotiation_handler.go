@@ -584,8 +584,11 @@ func (h *OTCOptionsHandler) ListMyNegotiations(ctx context.Context, in *stockpb.
 					continue
 				}
 			}
-			// Viewer-relative: these are the caller's cross-bank BIDDER chains.
-			stampNegotiationViewerFlags(item, "bidder", remoteLastActionMine(&peerRows[i], h.ownRouting))
+			role := "bidder"
+			if item.GetMeOwner() {
+				role = "poster" // another bank's bid on the caller's listing
+			}
+			stampNegotiationViewerFlags(item, role, remoteLastActionMine(&peerRows[i], h.ownRouting))
 			out = append(out, item)
 		}
 	}

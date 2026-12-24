@@ -590,6 +590,10 @@ func (h *OTCOptionsHandler) GetOffer(ctx context.Context, in *stockpb.GetOTCOffe
 	}
 
 	o, revs, err := h.svc.GetOffer(in.OfferId, in.ActorUserId, in.ActorSystemType)
+	if err == nil && !o.Local {
+		// Offers of other banks are in the same table.
+		err = gorm.ErrRecordNotFound
+	}
 	if err != nil {
 		// Local offer doesn't exist — try the cross-bank mirror before 404.
 		if errors.Is(err, gorm.ErrRecordNotFound) {
