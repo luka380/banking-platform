@@ -146,14 +146,6 @@ func testLoan() *model.Loan {
 	}
 }
 
-func TestDisburseLoanSaga_SuccessPath(t *testing.T) {
-	t.Skip("Skeleton — full DB-backed test requires a real or in-memory GORM DB with SagaLog table; see A1.6 integration tests")
-}
-
-func TestDisburseLoanSaga_CreditFailureCompensates(t *testing.T) {
-	t.Skip("Skeleton — full DB-backed test requires a real or in-memory GORM DB with SagaLog table; see A1.6 integration tests")
-}
-
 func TestDisburseLoanSaga_IdempotentOnActiveLoan(t *testing.T) {
 	// If loan is already active the saga should short-circuit without calling any clients.
 	bankClient := &fakeBankClient{}

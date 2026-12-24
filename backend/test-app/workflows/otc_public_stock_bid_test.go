@@ -62,7 +62,7 @@ func TestPublicStockBid_LocalOfferTermsViewerContextual(t *testing.T) {
 
 	_, ticker, listingID := firstStock(t, adminC)
 	if ticker == "" || listingID == 0 {
-		t.Skip("public-stock bid: no seeded stock with listing — skipping")
+		t.Fatal("public-stock bid: no seeded stock with listing")
 	}
 
 	// Seed the seller's holding via a market buy.
@@ -74,11 +74,11 @@ func TestPublicStockBid_LocalOfferTermsViewerContextual(t *testing.T) {
 		t.Fatalf("public-stock bid: seed buy: %v", err)
 	}
 	if orderResp.StatusCode != 201 {
-		t.Skipf("public-stock bid: seed buy returned %d — skipping", orderResp.StatusCode)
+		t.Fatalf("public-stock bid: seed buy returned %d", orderResp.StatusCode)
 	}
 	orderID := int(helpers.GetNumberField(t, orderResp, "id"))
 	if !tryWaitForOrderFill(t, sellerC, orderID, 45*time.Second) {
-		t.Skip("public-stock bid: seed buy did not fill within 45 s — skipping")
+		t.Fatal("public-stock bid: seed buy did not fill within 45 s")
 	}
 
 	// Create a termless local sell_initiated listing (no preset terms).
@@ -92,7 +92,7 @@ func TestPublicStockBid_LocalOfferTermsViewerContextual(t *testing.T) {
 		t.Fatalf("public-stock bid: create listing: %v", err)
 	}
 	if createResp.StatusCode == 404 {
-		t.Skip("public-stock bid: OTC option endpoints not deployed — skipping")
+		t.Fatal("public-stock bid: OTC option endpoints not deployed")
 	}
 	if createResp.StatusCode != 201 {
 		t.Fatalf("public-stock bid: create listing: want 201, got %d body=%v", createResp.StatusCode, createResp.Body)
@@ -129,7 +129,7 @@ func TestPublicStockBid_LocalOfferTermsViewerContextual(t *testing.T) {
 			t.Fatalf("public-stock bid: list offers: %v", lErr)
 		}
 		if listResp.StatusCode == 404 {
-			t.Skip("public-stock bid: OTC option list not deployed — skipping")
+			t.Fatal("public-stock bid: OTC option list not deployed")
 		}
 		helpers.RequireStatus(t, listResp, 200)
 		offers, _ := listResp.Body["offers"].([]interface{})

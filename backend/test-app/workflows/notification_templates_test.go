@@ -20,7 +20,7 @@ func TestNotificationTemplates_AdminDiscoveryAndCustomize(t *testing.T) {
 		t.Fatalf("list templates: %v", err)
 	}
 	if listResp.StatusCode == 404 {
-		t.Skip("notification-templates endpoint not deployed")
+		t.Fatal("notification-templates endpoint not deployed")
 	}
 	helpers.RequireStatus(t, listResp, 200)
 	templates, _ := listResp.Body["templates"].([]interface{})
@@ -75,7 +75,7 @@ func TestNotificationTemplates_UnknownVariableRejected(t *testing.T) {
 		t.Fatalf("set template: %v", err)
 	}
 	if resp.StatusCode == 404 {
-		t.Skip("notification-templates endpoint not deployed")
+		t.Fatal("notification-templates endpoint not deployed")
 	}
 	if resp.StatusCode != 400 {
 		t.Errorf("expected 400 for unknown variable, got %d", resp.StatusCode)

@@ -564,20 +564,6 @@ func TestGetAuthorizedPerson_NotFound(t *testing.T) {
 	assert.Equal(t, "authorized person not found", st.Message())
 }
 
-func TestGetAuthorizedPerson_GenericError(t *testing.T) {
-	t.Skip("untyped errors now pass through as Unknown — see TestSentinel_Passthrough_CardHandler")
-	cardSvc := &stubCardService{
-		getAuthorizedPersonFn: func(_ uint64) (*model.AuthorizedPerson, error) {
-			return nil, errors.New("db connection lost")
-		},
-	}
-	h := &CardGRPCHandler{cardService: cardSvc, producer: &stubProducer{}}
-	_, err := h.GetAuthorizedPerson(context.Background(), &pb.GetAuthorizedPersonRequest{Id: 1})
-	require.Error(t, err)
-	st, _ := status.FromError(err)
-	assert.Equal(t, codes.Internal, st.Code())
-}
-
 // ---------------------------------------------------------------------------
 // maskCardNumber helper
 // ---------------------------------------------------------------------------

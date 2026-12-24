@@ -61,7 +61,7 @@ func TestSP3_BankOwnedOptionOffer_CreatedAndListedAsOwner(t *testing.T) {
 
 	_, ticker, listingID := firstStock(t, adminC)
 	if ticker == "" || listingID == 0 {
-		t.Skip("SP-3 bank-owned offer: no seeded stock with listing — skipping")
+		t.Fatal("SP-3 bank-owned offer: no seeded stock with listing")
 	}
 
 	bankAcctID := getBankRSDAccountID(t, adminC)
@@ -77,10 +77,10 @@ func TestSP3_BankOwnedOptionOffer_CreatedAndListedAsOwner(t *testing.T) {
 		t.Fatalf("SP-3 bank-owned offer: seed bank buy: %v", err)
 	}
 	if orderResp.StatusCode != 201 {
-		t.Skipf("SP-3 bank-owned offer: seed bank buy returned %d body=%v — skipping", orderResp.StatusCode, orderResp.Body)
+		t.Fatalf("SP-3 bank-owned offer: seed bank buy returned %d body=%v", orderResp.StatusCode, orderResp.Body)
 	}
 	if !tryWaitForOrderFill(t, adminC, int(helpers.GetNumberField(t, orderResp, "id")), 45*time.Second) {
-		t.Skip("SP-3 bank-owned offer: seed bank buy did not fill — skipping")
+		t.Fatal("SP-3 bank-owned offer: seed bank buy did not fill")
 	}
 
 	// ── Create a bank-owned sell_initiated OTC option offer via the real route.
@@ -94,7 +94,7 @@ func TestSP3_BankOwnedOptionOffer_CreatedAndListedAsOwner(t *testing.T) {
 		t.Fatalf("SP-3 bank-owned offer: create listing: %v", err)
 	}
 	if createResp.StatusCode == 404 {
-		t.Skip("SP-3 bank-owned offer: OTC option endpoints not deployed — skipping")
+		t.Fatal("SP-3 bank-owned offer: OTC option endpoints not deployed")
 	}
 	if createResp.StatusCode != 201 {
 		t.Fatalf("SP-3 bank-owned offer: create listing: want 201, got %d body=%v", createResp.StatusCode, createResp.Body)
@@ -183,7 +183,7 @@ func TestSP3_BankCanBidOnLocalOption_OwnerTypeBank(t *testing.T) {
 
 	_, ticker, listingID := firstStock(t, adminC)
 	if ticker == "" || listingID == 0 {
-		t.Skip("SP-3 bank-bid-local: no seeded stock with listing — skipping")
+		t.Fatal("SP-3 bank-bid-local: no seeded stock with listing")
 	}
 
 	// Seller seeds their holding then lists a sell_initiated OTC option.
@@ -195,10 +195,10 @@ func TestSP3_BankCanBidOnLocalOption_OwnerTypeBank(t *testing.T) {
 		t.Fatalf("SP-3 bank-bid-local: seller seed buy: %v", err)
 	}
 	if orderResp.StatusCode != 201 {
-		t.Skipf("SP-3 bank-bid-local: seller seed buy returned %d — skipping", orderResp.StatusCode)
+		t.Fatalf("SP-3 bank-bid-local: seller seed buy returned %d", orderResp.StatusCode)
 	}
 	if !tryWaitForOrderFill(t, sellerC, int(helpers.GetNumberField(t, orderResp, "id")), 45*time.Second) {
-		t.Skip("SP-3 bank-bid-local: seller seed buy did not fill — skipping")
+		t.Fatal("SP-3 bank-bid-local: seller seed buy did not fill")
 	}
 
 	createResp, err := sellerC.POST("/api/v3/me/otc/options", map[string]interface{}{
@@ -211,7 +211,7 @@ func TestSP3_BankCanBidOnLocalOption_OwnerTypeBank(t *testing.T) {
 		t.Fatalf("SP-3 bank-bid-local: create listing: %v", err)
 	}
 	if createResp.StatusCode == 404 {
-		t.Skip("SP-3 bank-bid-local: OTC option endpoints not deployed — skipping")
+		t.Fatal("SP-3 bank-bid-local: OTC option endpoints not deployed")
 	}
 	if createResp.StatusCode != 201 {
 		t.Fatalf("SP-3 bank-bid-local: create listing: want 201, got %d body=%v", createResp.StatusCode, createResp.Body)
@@ -246,7 +246,7 @@ func TestSP3_BankCanBidOnLocalOption_OwnerTypeBank(t *testing.T) {
 			t.Errorf("SP-3 bank-bid-local: bank bid response carried no negotiation id; body=%v", bidResp.Body)
 		}
 	case 412:
-		t.Skipf("SP-3 bank-bid-local: listing not biddable (412) — skipping; body=%v", bidResp.Body)
+		t.Fatalf("SP-3 bank-bid-local: listing not biddable (412); body=%v", bidResp.Body)
 	case 409:
 		t.Fatalf("SP-3 bank-bid-local: bank bid returned 409 — SP-3 should NOT reject the bank principal; body=%v", bidResp.Body)
 	default:

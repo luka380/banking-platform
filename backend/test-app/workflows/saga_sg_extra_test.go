@@ -39,7 +39,7 @@ func sgForceFailExpectActiveThenRetry(t *testing.T, step string) {
 		t.Fatalf("exercise(force-fail %s): %v", step, err)
 	}
 	if failResp.StatusCode == 201 {
-		t.Skip("forced failure did not take effect — stock-service not built with -tags sagafaults")
+		t.Fatal("forced failure did not take effect — stock-service not built with -tags sagafaults")
 	}
 	if st := contractStatus(t, buyerC, contractID); st != "ACTIVE" {
 		t.Fatalf("expected contract ACTIVE after compensation of %s, got %q", step, st)
@@ -144,7 +144,7 @@ func TestSG08_CompensatorFailsOnceThenRecovers(t *testing.T) {
 		t.Fatalf("exercise(force-fail + compensate-fail): %v", err)
 	}
 	if failResp.StatusCode == 201 {
-		t.Skip("forced failure did not take effect — stock-service not built with -tags sagafaults")
+		t.Fatal("forced failure did not take effect — stock-service not built with -tags sagafaults")
 	}
 
 	// I6: the contract is not consumed while compensation is incomplete.

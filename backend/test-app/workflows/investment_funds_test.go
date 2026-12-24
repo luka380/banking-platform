@@ -35,7 +35,7 @@ func TestInvestmentFunds_CreateAndList(t *testing.T) {
 		t.Fatalf("create fund: %v", err)
 	}
 	if resp.StatusCode == 404 {
-		t.Skipf("v3 investment-funds endpoints not deployed (got 404) — skipping")
+		t.Fatalf("v3 investment-funds endpoints not deployed (got 404)")
 	}
 	if resp.StatusCode != 201 {
 		t.Fatalf("expected 201, got %d body=%v", resp.StatusCode, resp.Body)
@@ -162,7 +162,7 @@ func TestInvestmentFunds_DuplicateNameRejected(t *testing.T) {
 		t.Fatalf("first create: %v", err)
 	}
 	if first.StatusCode == 404 {
-		t.Skip("v3 endpoints not deployed")
+		t.Fatal("v3 endpoints not deployed")
 	}
 	if first.StatusCode != 201 {
 		t.Fatalf("first create expected 201, got %d", first.StatusCode)
@@ -191,7 +191,7 @@ func TestInvestmentFunds_ClientCannotCreate(t *testing.T) {
 		t.Fatalf("client create: %v", err)
 	}
 	if resp.StatusCode == 404 {
-		t.Skip("v3 endpoints not deployed")
+		t.Fatal("v3 endpoints not deployed")
 	}
 	// Either 401 (client auth not accepted on this protected route) or 403
 	// (role lacks funds.manage) is acceptable. We reject anything that lets
@@ -214,7 +214,7 @@ func TestInvestmentFunds_MyPositionsEmptyForFreshClient(t *testing.T) {
 		t.Fatalf("list my positions: %v", err)
 	}
 	if resp.StatusCode == 404 {
-		t.Skip("v3 endpoints not deployed")
+		t.Fatal("v3 endpoints not deployed")
 	}
 	helpers.RequireStatus(t, resp, 200)
 	// positions may be nil (no key) or [] — both are acceptable empty.

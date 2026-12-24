@@ -27,7 +27,7 @@ func setupOfferWithBid(t *testing.T, adminC *client.APIClient) (offerID int, pos
 
 	_, ticker, listingID := firstStock(t, adminC)
 	if ticker == "" || listingID == 0 {
-		t.Skip("seeded stock has no ticker/listing")
+		t.Fatal("seeded stock has no ticker/listing")
 	}
 
 	orderResp, err := sellerC.POST("/api/v3/me/orders", map[string]interface{}{
@@ -38,11 +38,11 @@ func setupOfferWithBid(t *testing.T, adminC *client.APIClient) (offerID int, pos
 		t.Fatalf("seed buy: %v", err)
 	}
 	if orderResp.StatusCode != 201 {
-		t.Skipf("could not seed seller holding (order POST %d)", orderResp.StatusCode)
+		t.Fatalf("could not seed seller holding (order POST %d)", orderResp.StatusCode)
 	}
 	orderID := int(helpers.GetNumberField(t, orderResp, "id"))
 	if !tryWaitForOrderFill(t, sellerC, orderID, 45*time.Second) {
-		t.Skip("seed buy order did not fill")
+		t.Fatal("seed buy order did not fill")
 	}
 
 	createResp, err := sellerC.POST("/api/v3/me/otc/options", map[string]interface{}{
@@ -53,7 +53,7 @@ func setupOfferWithBid(t *testing.T, adminC *client.APIClient) (offerID int, pos
 		t.Fatalf("create listing: %v", err)
 	}
 	if createResp.StatusCode == 404 {
-		t.Skip("v3 OTC option endpoints not deployed")
+		t.Fatal("v3 OTC option endpoints not deployed")
 	}
 	if createResp.StatusCode != 201 {
 		t.Fatalf("create listing: got %d body=%v", createResp.StatusCode, createResp.Body)

@@ -50,7 +50,7 @@ func TestStockExchange_GetExchange(t *testing.T) {
 	helpers.RequireStatus(t, listResp, 200)
 	exchangesRaw, ok := listResp.Body["exchanges"].([]interface{})
 	if !ok || len(exchangesRaw) == 0 {
-		t.Skip("no exchanges seeded or exchanges field missing")
+		t.Fatal("no exchanges seeded or exchanges field missing")
 	}
 	exchanges := exchangesRaw
 	id := exchanges[0].(map[string]interface{})["id"].(float64)

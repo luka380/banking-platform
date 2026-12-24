@@ -57,7 +57,7 @@ func TestOTCOptions_UnknownTickerRejected(t *testing.T) {
 		t.Fatalf("create offer: %v", err)
 	}
 	if resp.StatusCode == 404 {
-		t.Skip("v3 OTC endpoints not deployed")
+		t.Fatal("v3 OTC endpoints not deployed")
 	}
 	if resp.StatusCode != 400 {
 		t.Errorf("expected 400 for unknown ticker, got %d body=%v", resp.StatusCode, resp.Body)
@@ -81,7 +81,7 @@ func TestOTCOptions_ClientLifecycle(t *testing.T) {
 
 	_, ticker, listingID := firstStock(t, adminC)
 	if ticker == "" || listingID == 0 {
-		t.Skip("seeded stock has no ticker/listing — skipping lifecycle test")
+		t.Fatal("seeded stock has no ticker/listing")
 	}
 
 	// Seed the seller's holding via a market buy. Skip if the simulator
@@ -97,11 +97,11 @@ func TestOTCOptions_ClientLifecycle(t *testing.T) {
 		t.Fatalf("seed buy: %v", err)
 	}
 	if orderResp.StatusCode != 201 {
-		t.Skipf("could not seed seller holding (order POST %d) — skipping", orderResp.StatusCode)
+		t.Fatalf("could not seed seller holding (order POST %d)", orderResp.StatusCode)
 	}
 	orderID := int(helpers.GetNumberField(t, orderResp, "id"))
 	if !tryWaitForOrderFill(t, sellerC, orderID, 45*time.Second) {
-		t.Skip("seed buy order did not fill — skipping lifecycle test")
+		t.Fatal("seed buy order did not fill")
 	}
 
 	// Seller lists a termless sell_initiated offer keyed by ticker.
@@ -115,7 +115,7 @@ func TestOTCOptions_ClientLifecycle(t *testing.T) {
 		t.Fatalf("create offer: %v", err)
 	}
 	if createResp.StatusCode == 404 {
-		t.Skip("v3 OTC endpoints not deployed")
+		t.Fatal("v3 OTC endpoints not deployed")
 	}
 	if createResp.StatusCode != 201 {
 		t.Fatalf("expected 201 creating offer, got %d body=%v", createResp.StatusCode, createResp.Body)
@@ -186,7 +186,7 @@ func TestOTCOptions_ListMyContractsEmpty(t *testing.T) {
 		t.Fatalf("list contracts: %v", err)
 	}
 	if resp.StatusCode == 404 {
-		t.Skip("v3 OTC endpoints not deployed")
+		t.Fatal("v3 OTC endpoints not deployed")
 	}
 	helpers.RequireStatus(t, resp, 200)
 	if raw, ok := resp.Body["contracts"]; ok && raw != nil {

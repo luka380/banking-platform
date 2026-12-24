@@ -26,7 +26,7 @@ func TestEmployeeOnBehalf_CreateOrder(t *testing.T) {
 	helpers.RequireStatus(t, acctsResp, 200)
 	accounts, ok := acctsResp.Body["accounts"].([]interface{})
 	if !ok || len(accounts) == 0 {
-		t.Skipf("no accounts for client %d — skipping", clientID)
+		t.Fatalf("no accounts for client %d", clientID)
 	}
 	first, _ := accounts[0].(map[string]interface{})
 	accountID := int(first["id"].(float64))
@@ -37,16 +37,16 @@ func TestEmployeeOnBehalf_CreateOrder(t *testing.T) {
 		t.Fatalf("list listings: %v", err)
 	}
 	if listResp.StatusCode != 200 {
-		t.Skipf("stocks endpoint returned %d — skipping on-behalf order test", listResp.StatusCode)
+		t.Fatalf("stocks endpoint returned %d", listResp.StatusCode)
 	}
 	stocks, _ := listResp.Body["stocks"].([]interface{})
 	if len(stocks) == 0 {
-		t.Skipf("no stock listings seeded — skipping")
+		t.Fatalf("no stock listings seeded")
 	}
 	firstStock, _ := stocks[0].(map[string]interface{})
 	listing, _ := firstStock["listing"].(map[string]interface{})
 	if listing == nil {
-		t.Skipf("first stock has no listing yet — skipping")
+		t.Fatalf("first stock has no listing yet")
 	}
 	listingID := int(listing["id"].(float64))
 
@@ -114,11 +114,11 @@ func TestEmployeeOnBehalf_AccountNotOwnedByClient_Returns403(t *testing.T) {
 		t.Fatalf("list accounts: %v", err)
 	}
 	if acctsResp.StatusCode != 200 {
-		t.Skipf("list accounts returned %d", acctsResp.StatusCode)
+		t.Fatalf("list accounts returned %d", acctsResp.StatusCode)
 	}
 	bobAccts, _ := acctsResp.Body["accounts"].([]interface{})
 	if len(bobAccts) == 0 {
-		t.Skip("bob has no accounts")
+		t.Fatal("bob has no accounts")
 	}
 	bobFirst, _ := bobAccts[0].(map[string]interface{})
 	bobAccountID := int(bobFirst["id"].(float64))
@@ -129,16 +129,16 @@ func TestEmployeeOnBehalf_AccountNotOwnedByClient_Returns403(t *testing.T) {
 		t.Fatalf("list listings: %v", err)
 	}
 	if listResp.StatusCode != 200 {
-		t.Skip("no stocks endpoint")
+		t.Fatal("no stocks endpoint")
 	}
 	stocks, _ := listResp.Body["stocks"].([]interface{})
 	if len(stocks) == 0 {
-		t.Skip("no listings")
+		t.Fatal("no listings")
 	}
 	firstStock, _ := stocks[0].(map[string]interface{})
 	listing, _ := firstStock["listing"].(map[string]interface{})
 	if listing == nil {
-		t.Skip("first stock has no listing yet")
+		t.Fatal("first stock has no listing yet")
 	}
 	listingID := int(listing["id"].(float64))
 
@@ -172,11 +172,11 @@ func TestEmployeeOnBehalf_AsBasic_Forbidden(t *testing.T) {
 		t.Fatalf("list accounts: %v", err)
 	}
 	if acctsResp.StatusCode != 200 {
-		t.Skipf("list accounts returned %d", acctsResp.StatusCode)
+		t.Fatalf("list accounts returned %d", acctsResp.StatusCode)
 	}
 	accts, _ := acctsResp.Body["accounts"].([]interface{})
 	if len(accts) == 0 {
-		t.Skip("no accounts for client")
+		t.Fatal("no accounts for client")
 	}
 	first, _ := accts[0].(map[string]interface{})
 	accountID := int(first["id"].(float64))
@@ -186,15 +186,15 @@ func TestEmployeeOnBehalf_AsBasic_Forbidden(t *testing.T) {
 		t.Fatalf("list listings: %v", err)
 	}
 	if listResp.StatusCode != 200 {
-		t.Skip("no listings endpoint")
+		t.Fatal("no listings endpoint")
 	}
 	stocks, _ := listResp.Body["stocks"].([]interface{})
 	if len(stocks) == 0 {
-		t.Skip("no listings seeded")
+		t.Fatal("no listings seeded")
 	}
 	listing, _ := stocks[0].(map[string]interface{})["listing"].(map[string]interface{})
 	if listing == nil {
-		t.Skip("first stock has no listing yet")
+		t.Fatal("first stock has no listing yet")
 	}
 	listingID := int(listing["id"].(float64))
 

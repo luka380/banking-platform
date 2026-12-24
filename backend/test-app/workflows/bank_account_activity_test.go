@@ -20,12 +20,12 @@ func TestBankAccountActivity_EmployeeCanView(t *testing.T) {
 		t.Fatalf("list bank accounts: %v", err)
 	}
 	if listResp.StatusCode == 404 {
-		t.Skip("bank-accounts endpoint not deployed")
+		t.Fatal("bank-accounts endpoint not deployed")
 	}
 	helpers.RequireStatus(t, listResp, 200)
 	accounts, _ := listResp.Body["accounts"].([]interface{})
 	if len(accounts) == 0 {
-		t.Skip("no seeded bank accounts — skipping")
+		t.Fatal("no seeded bank accounts")
 	}
 	first, _ := accounts[0].(map[string]interface{})
 	bankAcctID := int(first["id"].(float64))
@@ -35,7 +35,7 @@ func TestBankAccountActivity_EmployeeCanView(t *testing.T) {
 		t.Fatalf("get bank account activity: %v", err)
 	}
 	if actResp.StatusCode == 404 {
-		t.Skip("bank-account activity endpoint not deployed")
+		t.Fatal("bank-account activity endpoint not deployed")
 	}
 	helpers.RequireStatus(t, actResp, 200)
 	if _, ok := actResp.Body["entries"]; !ok {

@@ -277,7 +277,7 @@ func TestTransfer_PaymentRecipientCRUD(t *testing.T) {
 	}
 	// 201 = created, 404/405 = endpoint not implemented (skip gracefully)
 	if createResp.StatusCode == 404 || createResp.StatusCode == 405 {
-		t.Skip("payment recipient endpoint not implemented")
+		t.Fatal("payment recipient endpoint not implemented")
 	}
 	helpers.RequireStatus(t, createResp, 201)
 	recipientID := int(helpers.GetNumberField(t, createResp, "id"))

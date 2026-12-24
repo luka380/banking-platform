@@ -192,7 +192,7 @@ func TestFees_UpdateFee(t *testing.T) {
 		t.Fatalf("create error: %v", err)
 	}
 	if createResp.StatusCode >= 400 {
-		t.Skipf("skipping update: create returned %d", createResp.StatusCode)
+		t.Fatalf("create returned %d", createResp.StatusCode)
 	}
 	feeID := int(helpers.GetNumberField(t, createResp, "id"))
 
@@ -228,7 +228,7 @@ func TestFees_DeleteFee(t *testing.T) {
 		t.Fatalf("create error: %v", err)
 	}
 	if createResp.StatusCode >= 400 {
-		t.Skipf("skipping delete: create returned %d", createResp.StatusCode)
+		t.Fatalf("create returned %d", createResp.StatusCode)
 	}
 	feeID := int(helpers.GetNumberField(t, createResp, "id"))
 

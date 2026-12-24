@@ -55,7 +55,7 @@ func TestSP1_OfferList_EmptyIsOK(t *testing.T) {
 		t.Fatalf("list offers: %v", err)
 	}
 	if resp.StatusCode == 404 {
-		t.Skip("v3 OTC option endpoints not deployed")
+		t.Fatal("v3 OTC option endpoints not deployed")
 	}
 	helpers.RequireStatus(t, resp, 200)
 	helpers.RequireField(t, resp, "offers")
@@ -79,7 +79,7 @@ func TestSP1_OfferList_HasProvenanceFields(t *testing.T) {
 
 	_, ticker, listingID := firstStock(t, adminC)
 	if ticker == "" || listingID == 0 {
-		t.Skip("SP-1 offer-list: no seeded stock with listing — skipping")
+		t.Fatal("SP-1 offer-list: no seeded stock with listing")
 	}
 
 	// Seed the seller's holding via a market buy.
@@ -91,11 +91,11 @@ func TestSP1_OfferList_HasProvenanceFields(t *testing.T) {
 		t.Fatalf("seed buy: %v", err)
 	}
 	if orderResp.StatusCode != 201 {
-		t.Skipf("SP-1 offer-list: seed buy returned %d — skipping", orderResp.StatusCode)
+		t.Fatalf("SP-1 offer-list: seed buy returned %d", orderResp.StatusCode)
 	}
 	orderID := int(helpers.GetNumberField(t, orderResp, "id"))
 	if !tryWaitForOrderFill(t, sellerC, orderID, 45*time.Second) {
-		t.Skip("SP-1 offer-list: seed buy did not fill within 45 s — skipping")
+		t.Fatal("SP-1 offer-list: seed buy did not fill within 45 s")
 	}
 
 	// Create the listing.
@@ -109,7 +109,7 @@ func TestSP1_OfferList_HasProvenanceFields(t *testing.T) {
 		t.Fatalf("create listing: %v", err)
 	}
 	if createResp.StatusCode == 404 {
-		t.Skip("SP-1 offer-list: OTC option endpoints not deployed — skipping")
+		t.Fatal("SP-1 offer-list: OTC option endpoints not deployed")
 	}
 	if createResp.StatusCode != 201 {
 		t.Fatalf("create listing: want 201, got %d body=%v", createResp.StatusCode, createResp.Body)
@@ -131,7 +131,7 @@ func TestSP1_OfferList_HasProvenanceFields(t *testing.T) {
 		t.Fatalf("SP-1 offer-list: expected 'offers' array, body=%v", listResp.Body)
 	}
 	if len(offers) == 0 {
-		t.Skip("SP-1 offer-list: offer list empty right after create — cache lag; skipping")
+		t.Fatal("SP-1 offer-list: offer list empty right after create — cache lag")
 	}
 
 	foundOwn := false
@@ -182,7 +182,7 @@ func TestSP1_GetOffer_LocalKindAndMeOwner(t *testing.T) {
 
 	_, ticker, listingID := firstStock(t, adminC)
 	if ticker == "" || listingID == 0 {
-		t.Skip("SP-1 get-offer: no seeded stock — skipping")
+		t.Fatal("SP-1 get-offer: no seeded stock")
 	}
 
 	orderResp, err := sellerC.POST("/api/v3/me/orders", map[string]interface{}{
@@ -193,11 +193,11 @@ func TestSP1_GetOffer_LocalKindAndMeOwner(t *testing.T) {
 		t.Fatalf("seed buy: %v", err)
 	}
 	if orderResp.StatusCode != 201 {
-		t.Skipf("SP-1 get-offer: seed buy returned %d — skipping", orderResp.StatusCode)
+		t.Fatalf("SP-1 get-offer: seed buy returned %d", orderResp.StatusCode)
 	}
 	orderID := int(helpers.GetNumberField(t, orderResp, "id"))
 	if !tryWaitForOrderFill(t, sellerC, orderID, 45*time.Second) {
-		t.Skip("SP-1 get-offer: seed buy did not fill — skipping")
+		t.Fatal("SP-1 get-offer: seed buy did not fill")
 	}
 
 	createResp, err := sellerC.POST("/api/v3/me/otc/options", map[string]interface{}{
@@ -210,7 +210,7 @@ func TestSP1_GetOffer_LocalKindAndMeOwner(t *testing.T) {
 		t.Fatalf("create listing: %v", err)
 	}
 	if createResp.StatusCode == 404 {
-		t.Skip("SP-1 get-offer: OTC option endpoints not deployed — skipping")
+		t.Fatal("SP-1 get-offer: OTC option endpoints not deployed")
 	}
 	if createResp.StatusCode != 201 {
 		t.Fatalf("create listing: want 201, got %d body=%v", createResp.StatusCode, createResp.Body)
@@ -280,7 +280,7 @@ func TestSP1_MyNegotiations_HasProvenanceFields(t *testing.T) {
 		t.Fatalf("list my negotiations: %v", err)
 	}
 	if resp.StatusCode == 404 {
-		t.Skip("SP-1 my-negotiations: endpoint not deployed — skipping")
+		t.Fatal("SP-1 my-negotiations: endpoint not deployed")
 	}
 	helpers.RequireStatus(t, resp, 200)
 
@@ -289,7 +289,7 @@ func TestSP1_MyNegotiations_HasProvenanceFields(t *testing.T) {
 		t.Fatalf("SP-1 my-negotiations: want 'negotiations' array, body=%v", resp.Body)
 	}
 	if len(negotiations) == 0 {
-		t.Skip("SP-1 my-negotiations: empty list right after bid (possible lag) — skipping assertion")
+		t.Fatal("SP-1 my-negotiations: empty list right after bid (possible lag)")
 	}
 
 	for _, raw := range negotiations {
@@ -339,7 +339,7 @@ func TestSP1_MyContracts_EmptyHasCorrectShape(t *testing.T) {
 		t.Fatalf("list my contracts: %v", err)
 	}
 	if resp.StatusCode == 404 {
-		t.Skip("SP-1 my-contracts: endpoint not deployed — skipping")
+		t.Fatal("SP-1 my-contracts: endpoint not deployed")
 	}
 	helpers.RequireStatus(t, resp, 200)
 
@@ -367,7 +367,7 @@ func TestSP1_MyContracts_BuyerIsOwner(t *testing.T) {
 
 	_, ticker, listingID := firstStock(t, adminC)
 	if ticker == "" || listingID == 0 {
-		t.Skip("SP-1 contracts: no seeded stock — skipping")
+		t.Fatal("SP-1 contracts: no seeded stock")
 	}
 
 	// Seed seller holding.
@@ -379,10 +379,10 @@ func TestSP1_MyContracts_BuyerIsOwner(t *testing.T) {
 		t.Fatalf("seed buy: %v", err)
 	}
 	if orderResp.StatusCode != 201 {
-		t.Skipf("SP-1 contracts: seed buy returned %d — skipping", orderResp.StatusCode)
+		t.Fatalf("SP-1 contracts: seed buy returned %d", orderResp.StatusCode)
 	}
 	if !tryWaitForOrderFill(t, sellerC, int(helpers.GetNumberField(t, orderResp, "id")), 45*time.Second) {
-		t.Skip("SP-1 contracts: seed buy did not fill — skipping")
+		t.Fatal("SP-1 contracts: seed buy did not fill")
 	}
 
 	// Seller creates listing.
@@ -396,7 +396,7 @@ func TestSP1_MyContracts_BuyerIsOwner(t *testing.T) {
 		t.Fatalf("create listing: %v", err)
 	}
 	if createResp.StatusCode == 404 {
-		t.Skip("SP-1 contracts: OTC option endpoints not deployed — skipping")
+		t.Fatal("SP-1 contracts: OTC option endpoints not deployed")
 	}
 	if createResp.StatusCode != 201 {
 		t.Fatalf("create listing: want 201, got %d body=%v", createResp.StatusCode, createResp.Body)
@@ -451,7 +451,7 @@ func TestSP1_MyContracts_BuyerIsOwner(t *testing.T) {
 		time.Sleep(1 * time.Second)
 	}
 	if len(contracts) == 0 {
-		t.Skip("SP-1 contracts: contract not yet formed within 20s — skipping provenance check")
+		t.Fatal("SP-1 contracts: contract not yet formed within 20s")
 	}
 
 	for _, raw := range contracts {
@@ -516,7 +516,7 @@ func TestSP2b_OfferList_StampsMyNegotiationForBidder(t *testing.T) {
 			t.Fatalf("bidder list offers: %v", err)
 		}
 		if resp.StatusCode == 404 {
-			t.Skip("SP-2b: OTC option list not deployed — skipping")
+			t.Fatal("SP-2b: OTC option list not deployed")
 		}
 		helpers.RequireStatus(t, resp, 200)
 		offers, _ := resp.Body["offers"].([]interface{})
@@ -540,7 +540,7 @@ func TestSP2b_OfferList_StampsMyNegotiationForBidder(t *testing.T) {
 		time.Sleep(1 * time.Second)
 	}
 	if bidderItem == nil {
-		t.Skip("SP-2b: bidder's offer never surfaced in the cache-backed list — skipping")
+		t.Fatal("SP-2b: bidder's offer never surfaced in the cache-backed list")
 	}
 	myNegID, hasNeg := bidderItem["my_negotiation_id"]
 	if !hasNeg || jsonInt(myNegID) == 0 {
@@ -581,7 +581,7 @@ func TestSP2b_GetOffer_PosterHasNoMyNegotiation(t *testing.T) {
 		t.Fatalf("poster get offer: %v", err)
 	}
 	if resp.StatusCode == 404 {
-		t.Skip("SP-2b: get-offer not deployed — skipping")
+		t.Fatal("SP-2b: get-offer not deployed")
 	}
 	helpers.RequireStatus(t, resp, 200)
 	offerBody, ok := resp.Body["offer"].(map[string]interface{})

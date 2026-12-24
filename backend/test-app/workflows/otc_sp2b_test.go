@@ -64,7 +64,7 @@ func TestSP2b_UnifiedLocalLifecycle_BidCounterAcceptForms(t *testing.T) {
 
 	_, ticker, listingID := firstStock(t, adminC)
 	if ticker == "" || listingID == 0 {
-		t.Skip("SP-2b lifecycle: no seeded stock with listing — skipping")
+		t.Fatal("SP-2b lifecycle: no seeded stock with listing")
 	}
 
 	// Seed the seller's holding so the contract-formation saga can reserve shares.
@@ -76,10 +76,10 @@ func TestSP2b_UnifiedLocalLifecycle_BidCounterAcceptForms(t *testing.T) {
 		t.Fatalf("SP-2b lifecycle: seed buy: %v", err)
 	}
 	if orderResp.StatusCode != 201 {
-		t.Skipf("SP-2b lifecycle: seed buy returned %d — skipping", orderResp.StatusCode)
+		t.Fatalf("SP-2b lifecycle: seed buy returned %d", orderResp.StatusCode)
 	}
 	if !tryWaitForOrderFill(t, sellerC, int(helpers.GetNumberField(t, orderResp, "id")), 45*time.Second) {
-		t.Skip("SP-2b lifecycle: seed buy did not fill — skipping")
+		t.Fatal("SP-2b lifecycle: seed buy did not fill")
 	}
 
 	// Seller lists a sell_initiated OTC option (POST /api/v3/me/otc/options).
@@ -93,7 +93,7 @@ func TestSP2b_UnifiedLocalLifecycle_BidCounterAcceptForms(t *testing.T) {
 		t.Fatalf("SP-2b lifecycle: create listing: %v", err)
 	}
 	if createResp.StatusCode == 404 {
-		t.Skip("SP-2b lifecycle: OTC option endpoints not deployed — skipping")
+		t.Fatal("SP-2b lifecycle: OTC option endpoints not deployed")
 	}
 	if createResp.StatusCode != 201 {
 		t.Fatalf("SP-2b lifecycle: create listing: want 201, got %d body=%v", createResp.StatusCode, createResp.Body)
@@ -324,7 +324,7 @@ func TestSP2b_MyNegotiationID_PresentForBidderAbsentForOther(t *testing.T) {
 		t.Fatalf("SP-2b my-neg-id: bidder list own negotiations: %v", err)
 	}
 	if negResp.StatusCode == 404 {
-		t.Skip("SP-2b my-neg-id: own-negotiations endpoint not deployed — skipping")
+		t.Fatal("SP-2b my-neg-id: own-negotiations endpoint not deployed")
 	}
 	helpers.RequireStatus(t, negResp, 200)
 	myNids := map[int]bool{}
@@ -349,7 +349,7 @@ func TestSP2b_MyNegotiationID_PresentForBidderAbsentForOther(t *testing.T) {
 			t.Fatalf("SP-2b my-neg-id: bidder list offers: %v", lErr)
 		}
 		if resp.StatusCode == 404 {
-			t.Skip("SP-2b my-neg-id: OTC option list not deployed — skipping")
+			t.Fatal("SP-2b my-neg-id: OTC option list not deployed")
 		}
 		helpers.RequireStatus(t, resp, 200)
 		offers, _ := resp.Body["offers"].([]interface{})
@@ -368,7 +368,7 @@ func TestSP2b_MyNegotiationID_PresentForBidderAbsentForOther(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Skip("SP-2b my-neg-id: bidder's stamped offer never surfaced in cache-backed list — skipping")
+		t.Fatal("SP-2b my-neg-id: bidder's stamped offer never surfaced in cache-backed list")
 	}
 	// The stamped nid must be one of the bidder's own chains on this offer.
 	if len(myNids) > 0 && !myNids[stampedNid] {

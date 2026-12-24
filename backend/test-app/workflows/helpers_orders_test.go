@@ -167,7 +167,7 @@ func getClientAccountIDByCurrency(t *testing.T, c *client.APIClient, clientID in
 			return uint64(idVal)
 		}
 	}
-	t.Skipf("getClientAccountIDByCurrency: no %s account for client %d — skipping test", currency, clientID)
+	t.Fatalf("getClientAccountIDByCurrency: no %s account for client %d", currency, clientID)
 	return 0
 }
 
@@ -222,7 +222,7 @@ func findForexPairWithCurrencies(t *testing.T, c *client.APIClient, base, quote 
 	helpers.RequireStatus(t, resp, 200)
 	pairs, ok := resp.Body["forex_pairs"].([]interface{})
 	if !ok {
-		t.Skipf("findForexPairWithCurrencies: no forex_pairs array in response — skipping")
+		t.Fatalf("findForexPairWithCurrencies: no forex_pairs array in response")
 	}
 	for _, p := range pairs {
 		m, ok := p.(map[string]interface{})
@@ -241,10 +241,10 @@ func findForexPairWithCurrencies(t *testing.T, c *client.APIClient, base, quote 
 			}
 		}
 		if listingID == 0 {
-			t.Skipf("findForexPairWithCurrencies: %s/%s pair exists but has no listing — skipping", base, quote)
+			t.Fatalf("findForexPairWithCurrencies: %s/%s pair exists but has no listing", base, quote)
 		}
 		return
 	}
-	t.Skipf("findForexPairWithCurrencies: no %s/%s forex pair found — skipping", base, quote)
+	t.Fatalf("findForexPairWithCurrencies: no %s/%s forex pair found", base, quote)
 	return
 }

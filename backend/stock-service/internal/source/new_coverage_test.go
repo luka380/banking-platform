@@ -98,7 +98,7 @@ func TestGeneratedSource_FetchExchanges_FallbackBranch(t *testing.T) {
 	// covers the existing covered path. To hit the fallback we temporarily remove one key.
 	saved, ok := exchangeDefaults["NYSE"]
 	if !ok {
-		t.Skip("NYSE not in exchangeDefaults")
+		t.Fatal("NYSE not in exchangeDefaults")
 	}
 	delete(exchangeDefaults, "NYSE")
 	t.Cleanup(func() { exchangeDefaults["NYSE"] = saved })
@@ -393,14 +393,14 @@ func TestGeneratedFutures_UnknownTickerFallsBackToContract(t *testing.T) {
 	// Exercise the "unit not found → contract" fallback by looking up a ticker
 	// we know is not in futuresContractUnit.
 	if _, ok := futuresContractUnit["UNKNOWN"]; ok {
-		t.Skip("UNKNOWN is in the unit map")
+		t.Fatal("UNKNOWN is in the unit map")
 	}
 	// The fallback path lives in FetchFutures for tickers whose unit is absent.
 	// We can't inject new tickers at runtime, but we can verify the fallback
 	// logic directly by removing a known ticker from the map temporarily.
 	saved, exists := futuresContractUnit["CL"]
 	if !exists {
-		t.Skip("CL not in futuresContractUnit")
+		t.Fatal("CL not in futuresContractUnit")
 	}
 	delete(futuresContractUnit, "CL")
 	t.Cleanup(func() { futuresContractUnit["CL"] = saved })
@@ -779,7 +779,7 @@ func TestGeneratedSource_FetchForex_MissingPair_Skipped(t *testing.T) {
 	const testPair = "EUR/USD"
 	saved, exists := forexSeedPrices[testPair]
 	if !exists {
-		t.Skip("EUR/USD not in forexSeedPrices")
+		t.Fatal("EUR/USD not in forexSeedPrices")
 	}
 	delete(forexSeedPrices, testPair)
 	t.Cleanup(func() { forexSeedPrices[testPair] = saved })

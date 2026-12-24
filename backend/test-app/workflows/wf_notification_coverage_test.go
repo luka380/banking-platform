@@ -27,7 +27,7 @@ func TestWF_NotificationCoverage_LimitChange(t *testing.T) {
 		t.Fatalf("set limits: %v", err)
 	}
 	if setResp.StatusCode == 404 {
-		t.Skip("client limits endpoint not deployed — skipping")
+		t.Fatal("client limits endpoint not deployed")
 	}
 	helpers.RequireStatus(t, setResp, 200)
 

@@ -51,7 +51,7 @@ func TestMe_GetMyAccountByID(t *testing.T) {
 
 	accounts, ok := listResp.Body["accounts"].([]interface{})
 	if !ok || len(accounts) == 0 {
-		t.Skip("no accounts found for client")
+		t.Fatal("no accounts found for client")
 	}
 	first := accounts[0].(map[string]interface{})
 	acctID := int(first["id"].(float64))

@@ -40,7 +40,7 @@ import (
 // build tag; skips cleanly when the gateway / stocks / order-sim aren't ready.
 func TestSITX_PublicStockSellerIdAndOpaqueBuyerId(t *testing.T) {
 	if _, err := net.DialTimeout("tcp", "localhost:8080", 1*time.Second); err != nil {
-		t.Skipf("gateway not reachable on localhost:8080 (run `make docker-up` first): %v", err)
+		t.Fatalf("gateway not reachable on localhost:8080 (run `make docker-up` first): %v", err)
 	}
 
 	adminC := loginAsAdmin(t)
@@ -91,7 +91,7 @@ func TestSITX_PublicStockSellerIdAndOpaqueBuyerId(t *testing.T) {
 
 	_, ticker, listingID := firstStock(t, adminC)
 	if ticker == "" || listingID == 0 {
-		t.Skip("no seeded stock — skipping")
+		t.Fatal("no seeded stock")
 	}
 
 	orderResp, err := sellerC.POST("/api/v3/me/orders", map[string]interface{}{
@@ -102,10 +102,10 @@ func TestSITX_PublicStockSellerIdAndOpaqueBuyerId(t *testing.T) {
 		t.Fatalf("seed buy: %v", err)
 	}
 	if orderResp.StatusCode != 201 {
-		t.Skipf("seed buy returned %d — skipping", orderResp.StatusCode)
+		t.Fatalf("seed buy returned %d", orderResp.StatusCode)
 	}
 	if !tryWaitForOrderFill(t, sellerC, int(helpers.GetNumberField(t, orderResp, "id")), 45*time.Second) {
-		t.Skip("seed buy did not fill — skipping")
+		t.Fatal("seed buy did not fill")
 	}
 
 	// Put the shares up for OTC trading, which is what /public-stock advertises.

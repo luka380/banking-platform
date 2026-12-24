@@ -29,7 +29,7 @@ func TestWF_FundStatistics_SurfaceAndSort(t *testing.T) {
 		t.Fatalf("create fund: %v", err)
 	}
 	if createResp.StatusCode == 404 {
-		t.Skip("v3 investment-funds endpoints not deployed — skipping")
+		t.Fatal("v3 investment-funds endpoints not deployed")
 	}
 	helpers.RequireStatus(t, createResp, 201)
 	fund := helpers.RequireField(t, createResp, "fund").(map[string]interface{})

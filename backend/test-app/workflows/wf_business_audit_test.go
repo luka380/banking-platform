@@ -56,7 +56,7 @@ func TestWF_BusinessAuditLog_LimitChange(t *testing.T) {
 			t.Fatalf("get audit: %v", err)
 		}
 		if auditResp.StatusCode == 404 {
-			t.Skip("business-actions audit endpoint not deployed — skipping")
+			t.Fatal("business-actions audit endpoint not deployed")
 		}
 		helpers.RequireStatus(t, auditResp, 200)
 		entries, _ := helpers.RequireField(t, auditResp, "entries").([]interface{})

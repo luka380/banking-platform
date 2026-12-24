@@ -289,7 +289,7 @@ func getFirstFuturesID(t *testing.T, c *client.APIClient) uint64 {
 
 	futures, ok := resp.Body["futures"].([]interface{})
 	if !ok || len(futures) == 0 {
-		t.Skip("no futures contracts found — skipping")
+		t.Fatal("no futures contracts found")
 	}
 	return uint64(futures[0].(map[string]interface{})["id"].(float64))
 }
@@ -305,7 +305,7 @@ func getFirstForexPairID(t *testing.T, c *client.APIClient) uint64 {
 
 	pairs, ok := resp.Body["forex_pairs"].([]interface{})
 	if !ok || len(pairs) == 0 {
-		t.Skip("no forex pairs found — skipping")
+		t.Fatal("no forex pairs found")
 	}
 	return uint64(pairs[0].(map[string]interface{})["id"].(float64))
 }
@@ -321,7 +321,7 @@ func getFirstOptionID(t *testing.T, c *client.APIClient, stockID uint64) uint64 
 
 	options, ok := resp.Body["options"].([]interface{})
 	if !ok || len(options) == 0 {
-		t.Skip("no options found for stock — skipping")
+		t.Fatal("no options found for stock")
 	}
 	return uint64(options[0].(map[string]interface{})["id"].(float64))
 }

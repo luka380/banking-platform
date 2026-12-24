@@ -39,7 +39,7 @@ func TestWF_OTCTradingBetweenUsers(t *testing.T) {
 	// the listing are in the same currency.
 	stockID, ticker, listingID := firstUSDStock(t, adminC)
 	if listingID == 0 {
-		t.Skip("WF-9: no USD stock listing seeded — skipping")
+		t.Fatal("WF-9: no USD stock listing seeded")
 	}
 	t.Logf("WF-9: using stock_id=%d ticker=%s listing_id=%d", stockID, ticker, listingID)
 

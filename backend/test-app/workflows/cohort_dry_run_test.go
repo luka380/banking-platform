@@ -36,7 +36,7 @@ func TestCohortDryRun(t *testing.T) {
 	}
 
 	if _, err := net.DialTimeout("tcp", "localhost:8080", 1*time.Second); err != nil {
-		t.Skipf("gateway not running on localhost:8080 (run `make docker-up` first): %v", err)
+		t.Fatalf("gateway not running on localhost:8080 (run `make docker-up` first): %v", err)
 	}
 
 	// 1. Boot mock peer bank.

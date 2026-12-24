@@ -33,7 +33,7 @@ func TestWF_OptionExerciseTaxCycle(t *testing.T) {
 
 	_, ticker, listingID := firstStock(t, adminC)
 	if ticker == "" || listingID == 0 {
-		t.Skip("seeded stock has no ticker/listing — skipping")
+		t.Fatal("seeded stock has no ticker/listing")
 	}
 
 	// Seller buys 1 share so they can write a covered call. account_id is
@@ -46,11 +46,11 @@ func TestWF_OptionExerciseTaxCycle(t *testing.T) {
 		t.Fatalf("seed buy: %v", err)
 	}
 	if buy.StatusCode != 201 {
-		t.Skipf("could not seed seller holding (order POST %d body=%v) — skipping", buy.StatusCode, buy.Body)
+		t.Fatalf("could not seed seller holding (order POST %d body=%v)", buy.StatusCode, buy.Body)
 	}
 	orderID := int(helpers.GetNumberField(t, buy, "id"))
 	if !tryWaitForOrderFill(t, sellerC, orderID, 45*time.Second) {
-		t.Skip("seed buy order did not fill — skipping")
+		t.Fatal("seed buy order did not fill")
 	}
 
 	// Seller writes a call: strike 1, premium 1, qty 1 → exercise is profitable
@@ -63,7 +63,7 @@ func TestWF_OptionExerciseTaxCycle(t *testing.T) {
 		t.Fatalf("create listing: %v", err)
 	}
 	if listing.StatusCode == 404 {
-		t.Skip("v3 OTC endpoints not deployed")
+		t.Fatal("v3 OTC endpoints not deployed")
 	}
 	if listing.StatusCode != 201 {
 		t.Fatalf("create listing: HTTP %d body=%v", listing.StatusCode, listing.Body)

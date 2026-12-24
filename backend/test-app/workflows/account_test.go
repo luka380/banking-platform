@@ -483,7 +483,7 @@ func TestAccount_DeleteBankAccount(t *testing.T) {
 		t.Fatalf("error: %v", err)
 	}
 	if createResp.StatusCode >= 400 {
-		t.Skipf("skipping delete test: create bank account returned %d", createResp.StatusCode)
+		t.Fatalf("create bank account returned %d", createResp.StatusCode)
 	}
 	bankAcctID := int(helpers.GetNumberField(t, createResp, "id"))
 

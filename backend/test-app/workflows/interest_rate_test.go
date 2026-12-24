@@ -92,7 +92,7 @@ func TestInterestRateTiers_UpdateTier(t *testing.T) {
 		t.Fatalf("create tier error: %v", err)
 	}
 	if createResp.StatusCode >= 400 {
-		t.Skipf("skipping update test: create tier returned %d", createResp.StatusCode)
+		t.Fatalf("create tier returned %d", createResp.StatusCode)
 	}
 	tierID := int(helpers.GetNumberField(t, createResp, "id"))
 
@@ -122,7 +122,7 @@ func TestInterestRateTiers_DeleteTier(t *testing.T) {
 		t.Fatalf("create error: %v", err)
 	}
 	if createResp.StatusCode >= 400 {
-		t.Skipf("skipping delete: create returned %d", createResp.StatusCode)
+		t.Fatalf("create returned %d", createResp.StatusCode)
 	}
 	tierID := int(helpers.GetNumberField(t, createResp, "id"))
 
@@ -146,7 +146,7 @@ func TestInterestRateTiers_ApplyVariableRate(t *testing.T) {
 		t.Fatalf("create error: %v", err)
 	}
 	if createResp.StatusCode >= 400 {
-		t.Skipf("skipping apply: create returned %d", createResp.StatusCode)
+		t.Fatalf("create returned %d", createResp.StatusCode)
 	}
 	tierID := int(helpers.GetNumberField(t, createResp, "id"))
 
@@ -184,7 +184,7 @@ func TestBankMargins_Update(t *testing.T) {
 
 	margins, ok := listResp.Body["margins"].([]interface{})
 	if !ok || len(margins) == 0 {
-		t.Skip("no bank margins seeded to update")
+		t.Fatal("no bank margins seeded to update")
 	}
 	first := margins[0].(map[string]interface{})
 	marginID := int(first["id"].(float64))

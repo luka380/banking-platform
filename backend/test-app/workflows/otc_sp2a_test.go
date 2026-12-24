@@ -39,7 +39,7 @@ func TestSP2a_PeerBank_RejectsOwnBankCode(t *testing.T) {
 	t.Parallel()
 
 	if _, err := net.DialTimeout("tcp", "localhost:8080", 1*time.Second); err != nil {
-		t.Skipf("gateway not reachable on localhost:8080 (run `make docker-up` first): %v", err)
+		t.Fatalf("gateway not reachable on localhost:8080 (run `make docker-up` first): %v", err)
 	}
 
 	adminC := loginAsAdmin(t)
@@ -76,7 +76,7 @@ func TestSP2a_PeerBank_RejectsOwnRoutingNumber(t *testing.T) {
 	t.Parallel()
 
 	if _, err := net.DialTimeout("tcp", "localhost:8080", 1*time.Second); err != nil {
-		t.Skipf("gateway not reachable on localhost:8080 (run `make docker-up` first): %v", err)
+		t.Fatalf("gateway not reachable on localhost:8080 (run `make docker-up` first): %v", err)
 	}
 
 	adminC := loginAsAdmin(t)
@@ -104,7 +104,7 @@ func TestSP2a_PeerBank_AcceptsDistinctPeer(t *testing.T) {
 	t.Parallel()
 
 	if _, err := net.DialTimeout("tcp", "localhost:8080", 1*time.Second); err != nil {
-		t.Skipf("gateway not reachable on localhost:8080 (run `make docker-up` first): %v", err)
+		t.Fatalf("gateway not reachable on localhost:8080 (run `make docker-up` first): %v", err)
 	}
 
 	adminC := loginAsAdmin(t)
@@ -153,7 +153,7 @@ func TestSP2a_OTCOptions_DiscoveryStillServes(t *testing.T) {
 	t.Parallel()
 
 	if _, err := net.DialTimeout("tcp", "localhost:8080", 1*time.Second); err != nil {
-		t.Skipf("gateway not reachable on localhost:8080 (run `make docker-up` first): %v", err)
+		t.Fatalf("gateway not reachable on localhost:8080 (run `make docker-up` first): %v", err)
 	}
 
 	adminC := loginAsAdmin(t)
@@ -164,7 +164,7 @@ func TestSP2a_OTCOptions_DiscoveryStillServes(t *testing.T) {
 		t.Fatalf("SP-2a otc/options: %v", err)
 	}
 	if resp.StatusCode == 404 {
-		t.Skip("SP-2a otc/options: endpoint not deployed — skipping")
+		t.Fatal("SP-2a otc/options: endpoint not deployed")
 	}
 	helpers.RequireStatus(t, resp, 200)
 
@@ -185,7 +185,7 @@ func TestSP2a_OTCOptions_HasProvenanceFields(t *testing.T) {
 	t.Parallel()
 
 	if _, err := net.DialTimeout("tcp", "localhost:8080", 1*time.Second); err != nil {
-		t.Skipf("gateway not reachable on localhost:8080 (run `make docker-up` first): %v", err)
+		t.Fatalf("gateway not reachable on localhost:8080 (run `make docker-up` first): %v", err)
 	}
 
 	adminC := loginAsAdmin(t)
@@ -196,7 +196,7 @@ func TestSP2a_OTCOptions_HasProvenanceFields(t *testing.T) {
 
 	_, ticker, listingID := firstStock(t, adminC)
 	if ticker == "" || listingID == 0 {
-		t.Skip("SP-2a otc-options provenance: no seeded stock — skipping")
+		t.Fatal("SP-2a otc-options provenance: no seeded stock")
 	}
 
 	// Seed the seller's holding via a market buy.
@@ -208,10 +208,10 @@ func TestSP2a_OTCOptions_HasProvenanceFields(t *testing.T) {
 		t.Fatalf("SP-2a: seed buy: %v", err)
 	}
 	if orderResp.StatusCode != 201 {
-		t.Skipf("SP-2a: seed buy returned %d — skipping", orderResp.StatusCode)
+		t.Fatalf("SP-2a: seed buy returned %d", orderResp.StatusCode)
 	}
 	if !tryWaitForOrderFill(t, sellerC, int(helpers.GetNumberField(t, orderResp, "id")), 45*time.Second) {
-		t.Skip("SP-2a: seed buy did not fill — skipping")
+		t.Fatal("SP-2a: seed buy did not fill")
 	}
 
 	// Create an OTC option listing.
@@ -225,7 +225,7 @@ func TestSP2a_OTCOptions_HasProvenanceFields(t *testing.T) {
 		t.Fatalf("SP-2a: create listing: %v", err)
 	}
 	if createResp.StatusCode == 404 {
-		t.Skip("SP-2a: OTC option endpoints not deployed — skipping")
+		t.Fatal("SP-2a: OTC option endpoints not deployed")
 	}
 	if createResp.StatusCode != 201 {
 		t.Fatalf("SP-2a: create listing: want 201, got %d body=%v", createResp.StatusCode, createResp.Body)
@@ -242,7 +242,7 @@ func TestSP2a_OTCOptions_HasProvenanceFields(t *testing.T) {
 
 	offers, ok := listResp.Body["offers"].([]interface{})
 	if !ok || len(offers) == 0 {
-		t.Skip("SP-2a: offer list empty right after create (cache lag) — skipping provenance check")
+		t.Fatal("SP-2a: offer list empty right after create (cache lag)")
 	}
 
 	// Every item must carry the SP-1/SP-2a provenance fields.

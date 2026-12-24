@@ -22,7 +22,7 @@ func TestWF_WatchlistNamedLists(t *testing.T) {
 		t.Fatalf("create tech: %v", err)
 	}
 	if techResp.StatusCode == 404 {
-		t.Skip("named-watchlist endpoints not deployed — skipping")
+		t.Fatal("named-watchlist endpoints not deployed")
 	}
 	helpers.RequireStatus(t, techResp, 201)
 	tech := helpers.RequireField(t, techResp, "watchlist").(map[string]interface{})

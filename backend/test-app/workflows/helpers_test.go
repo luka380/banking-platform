@@ -50,11 +50,11 @@ func firstStock(t *testing.T, c *client.APIClient) (id uint64, ticker string, li
 		t.Fatalf("firstStock: %v", err)
 	}
 	if resp.StatusCode != 200 {
-		t.Skipf("stocks endpoint returned %d — skipping", resp.StatusCode)
+		t.Fatalf("stocks endpoint returned %d", resp.StatusCode)
 	}
 	stocks, _ := resp.Body["stocks"].([]interface{})
 	if len(stocks) == 0 {
-		t.Skipf("no stock listings seeded — skipping")
+		t.Fatalf("no stock listings seeded")
 	}
 	s, _ := stocks[0].(map[string]interface{})
 	id = uint64(s["id"].(float64))
