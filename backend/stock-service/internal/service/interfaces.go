@@ -88,9 +88,10 @@ type ListingRepo interface {
 	UpdatePriceByTicker(securityType, ticker string, price, high, low decimal.Decimal) error
 }
 
-// Wiper is the interface for wiping all stock-service tables.
-// A single-method interface so the sync service doesn't depend on the concrete WipeRepository.
+// Wiper empties the stock-service tables. Both methods return repository.ErrTradesUnfinished
+// while money or shares are on their way; CanWipe does not look at the open orders.
 type Wiper interface {
+	CanWipe() error
 	WipeAll() error
 }
 
@@ -114,6 +115,7 @@ type OrderRepo interface {
 	ListAll(filter repository.OrderFilter) ([]model.Order, int64, error)
 	ListUnfinished() ([]uint64, error)
 	ListPlacing(unchanged time.Duration) ([]model.Order, error)
+	ListOpen(securityTypes ...string) ([]model.Order, error)
 	FinishFill(txn *model.OrderTransaction) (*model.Order, error)
 	MarkReleased(id uint64) error
 	SyncLimit(id uint64, report func(*model.Order) error) error

@@ -51,10 +51,10 @@ The following events create an in-app item but send **no email** (the requiremen
 - Order created→Pending, order approved, order rejected, order fully executed, order partially filled, order auto-cancelled, price-alert fired, recurring-order skipped (TC-NOTIF-009…015, 018). (Celina 3; `TODO_final` Celina 3.)
 - OTC counter-offer received, OTC offer accepted, OTC offer withdrawn, option-contract expiring in N days (TC-NOTIF-019…022; TC-C4-OTCNOTE-003). (Celina 4; `TODO_final` Celina 4 — "Notifikacije za OTC pregovaranje".)
 
-### 1.6 Settlement-expiry order auto-cancel — **MISSING** · P2
+### 1.6 Settlement-expiry order auto-cancel — ✅ **FIXED (2026-12-24)** · was P2
 - **Wants:** Orders on a security whose settlement date has passed are **automatically cancelled**, and the user is notified ("Kada se order automatski otkaže (npr. istekao settlement date)"). (`TODO_final` Celina 3.)
-- **Current:** No settlement-expiry auto-cancel cron; expiry maps onto a generic manual cancel. Buying or approving a futures contract that has ended is refused.
-- **TC:** TC-NOTIF-014 (note). **Build:** scheduler that cancels expired-settlement orders + notifies.
+- **Was:** an open order on a futures contract that had ended was still filled.
+- **Fix:** every minute, and before every fill, open orders on ended futures contracts and options are cancelled, what they hold is released, and the owner gets `ORDER_CANCELLED`. What somebody still holds can be sold after the end with a new order. Tests: `stock-service ... TestCloseEnded*`, `TestEngine_NeverFillsAnEndedContract`.
 
 ---
 
@@ -280,14 +280,14 @@ The following events create an in-app item but send **no email** (the requiremen
 
 ## Summary
 
-Fixed since this list was written: 1.1, 2.1, 3.1, 3.4, 4.1, 4.2, 4.3, 4.4, 7.1, 7.2, 7.3, 7.7, 7.8.
+Fixed since this list was written: 1.1, 1.6, 2.1, 3.1, 3.4, 4.1, 4.2, 4.3, 4.4, 7.1, 7.2, 7.3, 7.7, 7.8.
 
 Size is the estimated work: **S** up to a day, **M** a few days, **L** more than a week.
 
 | Priority | S | M | L |
 |---|---|---|---|
 | **P1** (defense / money / security) | | | 6.1 |
-| **P2** | 1.2, 1.3, 2.2, 3.2, 4.8, 5.3 | 1.4, 1.5, 1.6, 4.5, 4.7, 4.9, 6.2, 7.5 | 3.3, 7.4 |
+| **P2** | 1.2, 1.3, 2.2, 3.2, 4.8, 5.3 | 1.4, 1.5, 4.5, 4.7, 4.9, 6.2, 7.5 | 3.3, 7.4 |
 | **P3** | 2.3, 2.4, 2.5, 4.6, 5.4, 6.3, 6.4 | 7.6, 8.1, 8.2 | |
 
 For the exhaustive non-`covered` list (including pure test-coverage gaps not repeated here), see [`docs/test-plan/coverage-matrix.md` → Gap list](./test-plan/coverage-matrix.md).

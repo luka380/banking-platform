@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"sync"
@@ -44,15 +45,16 @@ type SecuritySyncService struct {
 	src   source.Source
 
 	// Switch orchestration state.
-	wipe       Wiper
-	switchMu   sync.Mutex    // held until the new source has filled the tables
-	writing    chan struct{} // holds one token while somebody writes securities
-	statusMu   sync.RWMutex
-	status     string // "idle" | "reseeding" | "failed"
-	lastErr    string
-	startedAt  time.Time
-	refreshCtx context.CancelFunc // non-nil while the simulator refresh loop is running
-	backfill   *ListingHistoryBackfill
+	wipe        Wiper
+	switchMu    sync.Mutex    // held until the new source has filled the tables
+	writing     chan struct{} // holds one token while somebody writes securities
+	statusMu    sync.RWMutex
+	status      string // "idle" | "reseeding" | "failed"
+	lastErr     string
+	startedAt   time.Time
+	closeOrders func(context.Context) error // cancels every open order
+	refreshCtx  context.CancelFunc          // non-nil while the simulator refresh loop is running
+	backfill    *ListingHistoryBackfill
 }
 
 func NewSecuritySyncService(
@@ -87,6 +89,12 @@ func NewSecuritySyncService(
 		status:        "idle",
 		writing:       make(chan struct{}, 1),
 	}
+}
+
+// WithOpenOrders gives the function that cancels all open orders before a source switch.
+func (s *SecuritySyncService) WithOpenOrders(closeAll func(context.Context) error) *SecuritySyncService {
+	s.closeOrders = closeAll
+	return s
 }
 
 // WithHistoryBackfill attaches the backfill service. Called from main.go after
@@ -495,6 +503,9 @@ func (s *SecuritySyncService) GenerateAllOptionsForTest() {
 
 // --- Switch orchestration ---
 
+// switchPatience is how long a source switch waits for trades that are under way.
+var switchPatience = 20 * time.Second
+
 // ErrSourceSwitchRunning and ErrSecuritiesBusy ask the administrator to try again later.
 var (
 	ErrSourceSwitchRunning = svcerr.New(codes.FailedPrecondition, "another source switch is in progress")
@@ -518,8 +529,13 @@ func (s *SecuritySyncService) SwitchSource(ctx context.Context, newSource source
 		return ctx.Err()
 	}
 
-	if err := s.emptyFor(newSource); err != nil {
-		s.setStatus("failed", err.Error())
+	if err := s.emptyFor(ctx, newSource); err != nil {
+		if errors.Is(err, repository.ErrTradesUnfinished) {
+			err = svcerr.New(codes.FailedPrecondition, "the source cannot be changed now: "+err.Error()+". Try again in a minute")
+			s.setStatus("idle", "")
+		} else {
+			s.setStatus("failed", err.Error())
+		}
 		<-s.writing
 		s.switchMu.Unlock()
 		return err
@@ -547,24 +563,50 @@ func (s *SecuritySyncService) SwitchSource(ctx context.Context, newSource source
 	return nil
 }
 
-// emptyFor stores the choice, so that a restart keeps it, and empties the tables.
-func (s *SecuritySyncService) emptyFor(newSource source.Source) error {
+// closeAndWipe cancels the open orders, which gives the reserved money and shares back, and
+// empties the tables. It waits a while for what is under way; new orders may appear meanwhile.
+func (s *SecuritySyncService) closeAndWipe(ctx context.Context) error {
+	if err := s.wipe.CanWipe(); err != nil {
+		return err // before any order is cancelled
+	}
+	for deadline := time.Now().Add(switchPatience); ; {
+		if s.closeOrders != nil {
+			if err := s.closeOrders(ctx); err != nil {
+				return fmt.Errorf("close the open orders: %w", err)
+			}
+		}
+		err := s.wipe.WipeAll()
+		if !errors.Is(err, repository.ErrTradesUnfinished) || time.Now().After(deadline) {
+			return err
+		}
+		if !sleep(ctx, time.Second) {
+			return err
+		}
+	}
+}
+
+// emptyFor empties the tables and stores the choice, so that a restart keeps it.
+func (s *SecuritySyncService) emptyFor(ctx context.Context, newSource source.Source) error {
 	s.setStatus("reseeding", "")
 	s.statusMu.Lock()
 	s.startedAt = time.Now()
 	s.statusMu.Unlock()
 
-	if s.refreshCtx != nil { // the refresh loop of the simulator
-		s.refreshCtx()
-		s.refreshCtx = nil
-	}
+	// The choice comes first: after a crash the new source fills the empty tables.
 	if err := s.settingRepo.Set("active_stock_source", newSource.Name()); err != nil {
 		return err
 	}
 	if s.wipe != nil {
-		if err := s.wipe.WipeAll(); err != nil {
-			return fmt.Errorf("wipe: %w", err)
+		if err := s.closeAndWipe(ctx); err != nil {
+			if setErr := s.settingRepo.Set("active_stock_source", s.Source().Name()); setErr != nil {
+				log.Printf("WARN: source switch: the old source could not be stored again: %v", setErr)
+			}
+			return err
 		}
+	}
+	if s.refreshCtx != nil { // the refresh loop of the simulator
+		s.refreshCtx()
+		s.refreshCtx = nil
 	}
 	s.SetSource(newSource)
 	return nil

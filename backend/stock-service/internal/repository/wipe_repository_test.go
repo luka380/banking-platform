@@ -37,6 +37,16 @@ func setupWipeTestDB(t *testing.T) *gorm.DB {
 		&model.OrderTransaction{},
 		&model.CapitalGain{},
 		&model.TaxCollection{},
+		&model.HoldingReservation{},
+		&model.FundHolding{},
+		&model.PriceAlert{},
+		&model.WatchlistItem{},
+		&model.RecurringOrder{},
+		&model.OTCOffer{},
+		&model.OTCNegotiation{},
+		&model.OptionContract{},
+		&model.FundContribution{},
+		&model.OptionExercise{},
 	))
 	return db
 }
@@ -205,8 +215,42 @@ func TestWipeAll_DeletesAllStockAndTradingState(t *testing.T) {
 	require.NoError(t, db.Create(&tc).Error)
 
 	// ---- run WipeAll -------------------------------------------------------
+	fundHolding := model.FundHolding{FundID: 3, SecurityType: "stock", SecurityID: stock.ID, Quantity: 1}
+	require.NoError(t, db.Create(&fundHolding).Error)
+	contract := model.OptionContract{
+		BuyerOwnerType: model.OwnerBank, SellerOwnerType: model.OwnerClient, SellerOwnerID: &wipeUID, StockID: stock.ID,
+		Quantity: decimal.NewFromInt(1), Status: model.OptionContractStatusActive, SettlementDate: time.Now().AddDate(0, 1, 0),
+	}
+	require.NoError(t, db.Create(&contract).Error)
+	reservation := model.HoldingReservation{HoldingID: holding.ID, OTCContractID: &contract.ID, Quantity: 1, Status: model.HoldingReservationStatusActive}
+	require.NoError(t, db.Create(&reservation).Error)
+	day := 1
+	recurring := model.RecurringOrder{
+		OwnerType: model.OwnerBank, ListingID: listing.ID, Side: "buy", Quantity: 1, AccountID: 1, Interval: model.RecurrenceMonthly,
+		DayOfMonth: &day, StartDate: time.Now(), NextRun: time.Now(), Status: model.RecurringOrderStatusActive,
+	}
+	require.NoError(t, db.Create(&recurring).Error)
+
+	// An open order holds money in account-service, so nothing is deleted.
 	wipe := repository.NewWipeRepository(db)
+	require.ErrorIs(t, wipe.WipeAll(), repository.ErrTradesUnfinished)
+	require.NoError(t, wipe.CanWipe())
+	require.NoError(t, db.First(&model.Holding{}, holding.ID).Error)
+	require.NoError(t, db.Exec("UPDATE orders SET status = 'cancelled', is_done = true, release_pending = true").Error)
+	require.ErrorIs(t, wipe.WipeAll(), repository.ErrTradesUnfinished)
+	require.NoError(t, db.Exec("UPDATE orders SET release_pending = false").Error)
+
+	contribution := model.FundContribution{FundID: 3, OwnerType: model.OwnerBank, Direction: "redeem", Status: model.FundContributionStatusPending}
+	require.NoError(t, db.Create(&contribution).Error)
+	require.ErrorIs(t, wipe.CanWipe(), repository.ErrTradesUnfinished)
+	require.ErrorIs(t, wipe.WipeAll(), repository.ErrTradesUnfinished)
+	require.NoError(t, db.Model(&contribution).Update("status", model.FundContributionStatusCompleted).Error)
+
 	require.NoError(t, wipe.WipeAll())
+	require.NoError(t, db.First(&contract, contract.ID).Error)
+	require.Equal(t, model.OptionContractStatusExpired, contract.Status)
+	require.NoError(t, db.First(&recurring, recurring.ID).Error)
+	require.Equal(t, model.RecurringOrderStatusCancelled, recurring.Status)
 
 	// ---- verify every table is empty --------------------------------------
 	tables := []string{
@@ -222,6 +266,8 @@ func TestWipeAll_DeletesAllStockAndTradingState(t *testing.T) {
 		"order_transactions",
 		"capital_gains",
 		"tax_collections",
+		"fund_holdings",
+		"holding_reservations",
 	}
 	for _, tbl := range tables {
 		var n int64

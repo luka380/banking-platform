@@ -7184,7 +7184,7 @@ Mark all unread notifications as read for the authenticated user.
 
 ## 38. Stock Data Source
 
-Admin-only endpoints for managing the stock-service data source. Switching sources is **destructive** — it wipes every securities row, listing, option, order, holding, capital gain, tax collection, and order transaction, then reseeds from the new source. Use with care.
+Admin-only endpoints for managing the stock-service data source. Switching sources is **destructive** — it wipes every securities row, listing, option, order, holding (also of funds, which keep their cash), capital gain, tax collection, order transaction, price alert and watchlist entry, then reseeds from the new source. Open orders are cancelled first and their money is released; OTC offers and contracts on shares of this bank and recurring orders are ended. Use with care.
 
 Routes were moved from `/api/v3/admin/stock-source` to `/api/v3/stock-sources` in the v3 route standardization (2026-04-28).
 
@@ -7219,7 +7219,7 @@ Switch the active stock data source and reseed the database. For `generated`, th
 
 - `400 validation_error` — unknown `source` value
 - `403 forbidden` — missing `securities.manage.catalog` permission
-- `409 business_rule_violation` — another switch is in progress until the new source has filled the tables, the first loading of securities is still running, or the simulator cannot be reached
+- `409 business_rule_violation` — another switch is in progress until the new source has filled the tables, the first loading of securities is still running, trades are not finished (an exercise, an OTC contract, a payment of a fund, a tax collection; try again in a minute), or the simulator cannot be reached
 - `500 internal_error` — wipe or reseed failed; check `last_error` via GET
 
 ---
@@ -9654,7 +9654,7 @@ Declares a dividend for a security. Idempotent on `(security_id, payment_date)` 
 
 **Authentication:** Employee JWT — requires `securities.manage.catalog` permission.
 
-Triggers the fan-out payout for a declared dividend. Walks every holding of the security:
+Triggers the fan-out payout for a declared dividend, to everybody who holds the security when the payout begins:
 - Client direct holdings: 15% tax withheld for the state; the rest is credited to the holder's account. An account in another currency gets it converted at the bank's rate.
 - Bank direct holdings: no tax; full gross credited to bank's RSD account.
 - Investment fund holdings: no tax at this stage (deferred); full gross credited to fund's RSD account; a per-investor snapshot is recorded.
@@ -9677,7 +9677,7 @@ Triggers the fan-out payout for a declared dividend. Walks every holding of the 
 - `403 forbidden` — insufficient permission.
 - `404 not_found` — no such dividend.
 - `409` — already paid out or cancelled.
-- `503` — some dividends could not be paid. The dividend stays `declared`, and the next call pays only the rest.
+- `503` — some dividends could not be paid. The dividend stays `declared`; the rest is paid by a job every minute, or by the next call.
 
 ---
 

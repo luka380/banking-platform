@@ -479,7 +479,7 @@ Rows are reproduced verbatim from each source file's "Coverage rows" block. The
 | C3 order-rejected notify | TC-NOTIF-011 | — | partial (in-app only) |
 | C3 order-fully-executed notify | TC-NOTIF-012 | — | partial (in-app only) |
 | C3 order-partially-filled notify | TC-NOTIF-013 | — | partial (in-app only) |
-| C3 order-auto-cancelled notify | TC-NOTIF-014 | — | partial (in-app only; no settlement-expiry auto-cancel cron) |
+| C3 order-auto-cancelled notify | TC-NOTIF-014 | — | covered (in-app; settlement expiry cancels the order) |
 | C3 price-alert-fired notify | TC-NOTIF-015 | — | partial (in-app only) |
 | C3 dividend-received notify | TC-NOTIF-016 | — | NO-ENDPOINT |
 | C3 tax-deducted notify | TC-NOTIF-017 | — | NO-ENDPOINT |

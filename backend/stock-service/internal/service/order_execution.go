@@ -62,6 +62,21 @@ type OrderExecutionEngine struct {
 	// enabled so existing orders fill at once instead of finishing their wait).
 	wakeCh chan struct{}
 	limits ActuaryClientAPI
+	ended  func(*model.Order) (bool, error)
+}
+
+// SetEnded gives the engine the check that closes an order on a contract that has ended.
+func (e *OrderExecutionEngine) SetEnded(ended func(*model.Order) (bool, error)) { e.ended = ended }
+
+func (e *OrderExecutionEngine) closedAsEnded(order *model.Order) bool {
+	if e.ended == nil {
+		return false
+	}
+	closed, err := e.ended(order)
+	if err != nil {
+		log.Printf("WARN: order engine: order %d on an ended contract: %v", order.ID, err)
+	}
+	return closed || err != nil // ResumeUnfinished tries again
 }
 
 // SetLimits lets the engine finish the counting of orders in the limits of employees.
@@ -231,9 +246,15 @@ func (e *OrderExecutionEngine) executeOrder(ctx context.Context, orderID uint64)
 			return
 		}
 		if txn == nil {
+			if e.closedAsEnded(order) {
+				return
+			}
 			txn = e.nextFill(ctx, order)
 			if txn == nil {
 				continue // it is not time yet
+			}
+			if e.closedAsEnded(order) { // while it waited
+				return
 			}
 			if err := e.txRepo.Create(txn); err != nil {
 				log.Printf("WARN: order engine: failed to record txn for order %d: %v", orderID, err)

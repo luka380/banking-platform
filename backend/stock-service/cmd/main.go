@@ -725,6 +725,8 @@ func main() {
 	// reports the exchange closed.
 	execEngine.SetExchangeChecker(exchangeSvc)
 	execEngine.SetLimits(stockActuaryClient)
+	execEngine.SetEnded(orderSvc.CloseIfEnded)
+	syncSvc = syncSvc.WithOpenOrders(orderSvc.CloseAll)
 
 	// --- Seed securities ---
 
@@ -1154,6 +1156,8 @@ func main() {
 	sagaRecovery.AlsoRun(peerOTCFinisher.FinishExercises)
 	sagaRecovery.AlsoRun(peerOTCFinisher.FinishAccepts)
 	sagaRecovery.AlsoRun(orderSvc.FinishPlacements)
+	sagaRecovery.AlsoRun(orderSvc.CloseEnded)
+	sagaRecovery.AlsoRun(dividendSvc.FinishPayouts)
 	sagaRecovery.Run(ctx, 60*time.Second)
 
 	// D2 — owner-latest-counter adapter: re-source an offer-row's terms onto the

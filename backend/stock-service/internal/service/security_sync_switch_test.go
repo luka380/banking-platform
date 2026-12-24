@@ -24,6 +24,8 @@ func (settingRepoSetErr) Set(string, string) error   { return errors.New("set fa
 // erroringWiper fails WipeAll so SwitchSource's wipe step errors.
 type erroringWiper struct{}
 
+func (erroringWiper) CanWipe() error { return nil }
+
 func (erroringWiper) WipeAll() error { return errors.New("wipe failed") }
 
 func buildSwitchSvc(t *testing.T, settings SettingRepo, wipe Wiper, initial source.Source) *SecuritySyncService {
@@ -149,6 +151,35 @@ func TestSwitchSource_RefusedWhileTheTablesAreFilled(t *testing.T) {
 			t.Fatalf("switch after the first one: %v", err)
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// The money of the open orders is given back before the orders are deleted. What cannot be
+// ended now refuses the switch and leaves everything as it was.
+func TestSwitchSource_ClosesOpenOrdersFirst(t *testing.T) {
+	old := switchPatience
+	defer func() { switchPatience = old }()
+	switchPatience = 3 * time.Second
+	wiper := &fakeWiper{unfinished: 1}
+	closed := 0
+	settings := newMockSettingRepo()
+	svc := buildSwitchSvc(t, settings, wiper, &stubSource{name: "simulator"}).
+		WithOpenOrders(func(context.Context) error { closed++; return nil })
+	if err := svc.SwitchSource(context.Background(), &stubSource{name: "generated"}); err != nil || closed != 2 || wiper.called != 1 {
+		t.Fatalf("switch: %v, orders closed %d times, emptied %d times", err, closed, wiper.called)
+	}
+
+	wiper.busy = repository.ErrTradesUnfinished
+	err := svc.SwitchSource(context.Background(), &stubSource{name: "external"})
+	if status.Code(err) != codes.FailedPrecondition || closed != 2 || wiper.called != 1 {
+		t.Errorf("switch while a fund pays: %v, orders closed %d times", err, closed)
+	}
+	wiper.busy, wiper.unfinished, switchPatience = nil, 1000, 0
+	if err := svc.SwitchSource(context.Background(), &stubSource{name: "external"}); status.Code(err) != codes.FailedPrecondition {
+		t.Errorf("switch with an order that cannot be closed: %v", err)
+	}
+	if now, _, _, name := svc.GetStatus(); now != "idle" || name != "generated" || settings.data["active_stock_source"] != "generated" {
+		t.Errorf("after a refused switch: %s %s %s", now, name, settings.data["active_stock_source"])
 	}
 }
 

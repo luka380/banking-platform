@@ -154,10 +154,18 @@ func (m *syncMockSettingRepo) Set(key, value string) error {
 
 // fakeWiper is a stub Wiper that records calls and always succeeds.
 type fakeWiper struct {
-	called int
+	called     int
+	unfinished int   // how often WipeAll is refused
+	busy       error // answer of CanWipe
 }
 
+func (w *fakeWiper) CanWipe() error { return w.busy }
+
 func (w *fakeWiper) WipeAll() error {
+	if w.unfinished > 0 {
+		w.unfinished--
+		return repository.ErrTradesUnfinished
+	}
 	w.called++
 	return nil
 }

@@ -143,6 +143,16 @@ func (m *mockOrderRepo) ListAll(filter repository.OrderFilter) ([]model.Order, i
 	return result, int64(len(result)), nil
 }
 
+func (m *mockOrderRepo) ListOpen(...string) ([]model.Order, error) {
+	var out []model.Order
+	for _, o := range m.orders {
+		if (o.Status == "pending" || o.Status == "approved") && !o.IsDone && !o.Placing {
+			out = append(out, *o)
+		}
+	}
+	return out, nil
+}
+
 func (m *mockOrderRepo) ListPlacing(unchanged time.Duration) ([]model.Order, error) {
 	var out []model.Order
 	for _, o := range m.orders {
@@ -372,6 +382,10 @@ type mockSecurityLookupRepo struct {
 func (m *mockSecurityLookupRepo) GetFuturesSettlementDate(securityID uint64) (time.Time, error) {
 	m.askedFor = securityID
 	return m.settlementDate, m.err
+}
+
+func (m *mockSecurityLookupRepo) GetOptionSettlementDate(securityID uint64) (time.Time, error) {
+	return m.GetFuturesSettlementDate(securityID)
 }
 
 func (m *mockSecurityLookupRepo) ContractSize(securityType string, _ uint64) (int64, error) {

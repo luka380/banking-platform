@@ -142,6 +142,8 @@ type OrderEventPublisher interface {
 // placement saga. Tests stub this without the underlying per-type repos.
 type SecurityLookupRepo interface {
 	GetFuturesSettlementDate(securityID uint64) (time.Time, error)
+	// GetOptionSettlementDate answers gorm.ErrRecordNotFound for an option that is gone.
+	GetOptionSettlementDate(securityID uint64) (time.Time, error)
 	// GetSecurityTicker returns the canonical ticker for a security. Callers
 	// treat an empty string as "unknown — leave the order's ticker blank"
 	// rather than failing.
@@ -970,12 +972,7 @@ func (s *OrderService) CancelOrder(orderID uint64, ownerType model.OwnerType, ow
 		return nil, err
 	}
 
-	if s.producer != nil {
-		go func() { _ = s.producer.PublishOrderCancelled(context.Background(), buildOrderEvent(order)) }()
-	}
-	s.notifyOrder(order, "ORDER_CANCELLED", map[string]string{
-		"direction": order.Direction, "quantity": strconv.FormatInt(order.Quantity, 10), "ticker": order.Ticker,
-	})
+	s.announceCancelled(order)
 
 	return order, nil
 }
@@ -1156,20 +1153,6 @@ func (s *OrderService) isTestingMode() bool {
 
 func (s *OrderService) isAfterHours(listing *model.Listing) bool {
 	return isAfterHours(&listing.Exchange, time.Now())
-}
-
-// settlementPassed reports whether a futures contract has ended. Expired options are
-// deleted; stocks and forex pairs do not end.
-func (s *OrderService) settlementPassed(listing *model.Listing) bool {
-	if s.securityRepo == nil || listing.SecurityType != "futures" {
-		return false
-	}
-	date, err := s.securityRepo.GetFuturesSettlementDate(listing.SecurityID)
-	if err != nil {
-		log.Printf("WARN: settlement date of futures %d: %v", listing.SecurityID, err)
-		return false
-	}
-	return !date.IsZero() && time.Now().After(date)
 }
 
 // buildOrderEvent creates a Kafka event message from an order.

@@ -38,6 +38,14 @@ func (a *SecurityLookupAdapter) GetFuturesSettlementDate(securityID uint64) (tim
 	return f.SettlementDate, nil
 }
 
+func (a *SecurityLookupAdapter) GetOptionSettlementDate(securityID uint64) (time.Time, error) {
+	o, err := a.optionRepo.GetByID(securityID)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("option %d: %w", securityID, err)
+	}
+	return o.SettlementDate, nil
+}
+
 // GetSecurityTicker resolves the human-readable ticker of a security. Used by
 // the order-placement path to stamp order.Ticker so it carries through to the
 // Holding row and /me/portfolio responses. Best-effort: a failed lookup

@@ -260,14 +260,13 @@ missing), **NO-ENDPOINT** (event emits nothing the PDF asks for, or the event it
   `ORDER_FILLED` on the final tranche. **Gap:** no email/push.
 - **Negative siblings:** AON order → never partials (fail/pending instead), so no `ORDER_PARTIALLY_FILLED`.
 
-#### TC-NOTIF-014 · Order auto-cancelled → in-app `ORDER_CANCELLED` (email/push gap; trigger gap)
+#### TC-NOTIF-014 · Order auto-cancelled → in-app `ORDER_CANCELLED` (email/push gap)
 - **Feature:** auto-cancel notify (settlement expired) · **Spec:** TODO_final Celina 3 · **Existing test:** —
 - **Actor:** order owner
 - **Preconditions:** an open/unfilled order
 - **Request:** cancel path (`POST /api/v3/orders/:id/cancel` for the unfilled portion)
-- **Expected:** `200`; `stock.order-cancelled` published; **in-app** `ORDER_CANCELLED`. **Gap:** no email/push;
-  **trigger gap:** no dedicated *settlement-date* auto-cancel cron was found — the PDF's "istekao settlement
-  date" auto-cancel maps onto the generic cancel notification only (flag as partial).
+- **Expected:** `200`; `stock.order-cancelled` published; **in-app** `ORDER_CANCELLED`. **Gap:** no email/push.
+  An order on an ended futures contract or option is cancelled by a job every minute with the same notification.
 - **Negative siblings:** cancelling a fully-filled order → `409`; no notification.
 
 #### TC-NOTIF-015 · Price-alert fired → in-app `PRICE_ALERT_TRIGGERED` (email/push gap)
@@ -610,7 +609,7 @@ Routes (`api-gateway/internal/router/router_v3.go`, `AnyAuthMiddleware`):
 | C3 order-rejected notify | TC-NOTIF-011 | — | partial (in-app only) |
 | C3 order-fully-executed notify | TC-NOTIF-012 | — | partial (in-app only) |
 | C3 order-partially-filled notify | TC-NOTIF-013 | — | partial (in-app only) |
-| C3 order-auto-cancelled notify | TC-NOTIF-014 | — | partial (in-app only; no settlement-expiry auto-cancel cron) |
+| C3 order-auto-cancelled notify | TC-NOTIF-014 | — | covered (in-app; settlement expiry cancels the order) |
 | C3 price-alert-fired notify | TC-NOTIF-015 | — | partial (in-app only) |
 | C3 dividend-received notify | TC-NOTIF-016 | — | NO-ENDPOINT |
 | C3 tax-deducted notify | TC-NOTIF-017 | — | NO-ENDPOINT |
