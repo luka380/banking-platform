@@ -1303,7 +1303,7 @@ func (h *TransactionHandler) PreviewPayment(c *gin.Context) {
 }
 
 // previewPayment is PreviewPayment for a bank that knows which receivers are at
-// another bank: those payments have no fee and no conversion.
+// another bank: we do not know what those receivers get.
 func (h *TransactionHandler) previewPayment(c *gin.Context, isForeign func(receiver string) bool) {
 	var req previewPaymentRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -1327,9 +1327,11 @@ func (h *TransactionHandler) previewPayment(c *gin.Context, isForeign func(recei
 		currency = "RSD"
 	}
 
-	recipientCurrency, received, rate := currency, amountStr, "1"
-	fee := &transactionpb.CalculateFeeResponse{TotalFee: "0.0000", AppliedFees: []*transactionpb.FeeBreakdown{}}
+	answer := gin.H{"currency": currency, "input_amount": amountStr}
+	feeType := "payment"
+	// Another bank does not say what its client gets, so those fields are left out.
 	if !isForeign(req.ToAccountNumber) {
+		recipientCurrency, received, rate := currency, amountStr, "1"
 		// account-service hides the accounts of other clients, so the gateway asks
 		// for the recipient in its own name. Only the currency goes to the client.
 		asService := metadata.NewOutgoingContext(ctx, metadata.MD{})
@@ -1339,7 +1341,6 @@ func (h *TransactionHandler) previewPayment(c *gin.Context, isForeign func(recei
 		} else if to != "" {
 			recipientCurrency = to
 		}
-		feeType := "payment"
 		if recipientCurrency != currency {
 			feeType = "transfer"
 			converted, err := h.exchangeClient.Convert(ctx, &exchangepb.ConvertRequest{
@@ -1351,25 +1352,19 @@ func (h *TransactionHandler) previewPayment(c *gin.Context, isForeign func(recei
 			}
 			received, rate = converted.GetConvertedAmount(), converted.GetEffectiveRate()
 		}
-		if fee, err = h.feeClient.CalculateFee(ctx, &transactionpb.CalculateFeeRequest{
-			Amount: amountStr, TransactionType: feeType, CurrencyCode: currency,
-		}); err != nil {
-			handleGRPCError(c, err)
-			return
-		}
+		answer["recipient_currency"], answer["amount_received"], answer["exchange_rate"] = recipientCurrency, received, rate
+	}
+	fee, err := h.feeClient.CalculateFee(ctx, &transactionpb.CalculateFeeRequest{
+		Amount: amountStr, TransactionType: feeType, CurrencyCode: currency,
+	})
+	if err != nil {
+		handleGRPCError(c, err)
+		return
 	}
 
 	totalFee, _ := decimal.NewFromString(fee.GetTotalFee())
 	inputAmt, _ := decimal.NewFromString(amountStr)
-
-	c.JSON(http.StatusOK, gin.H{
-		"currency":           currency,
-		"input_amount":       amountStr,
-		"total_fee":          fee.GetTotalFee(),
-		"fee_breakdown":      fee.GetAppliedFees(),
-		"total_debit":        inputAmt.Add(totalFee).StringFixed(4), // what leaves the sender
-		"recipient_currency": recipientCurrency,
-		"amount_received":    received,
-		"exchange_rate":      rate,
-	})
+	answer["total_fee"], answer["fee_breakdown"] = fee.GetTotalFee(), fee.GetAppliedFees()
+	answer["total_debit"] = inputAmt.Add(totalFee).StringFixed(4) // what leaves the sender
+	c.JSON(http.StatusOK, answer)
 }

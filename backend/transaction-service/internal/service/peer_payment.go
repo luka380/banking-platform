@@ -12,7 +12,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	accountpb "github.com/exbanka/contract/accountpb"
 	kafkamsg "github.com/exbanka/contract/kafka"
+	sharedsaga "github.com/exbanka/contract/shared/saga"
 	transactionpb "github.com/exbanka/contract/transactionpb"
 	"github.com/exbanka/transaction-service/internal/model"
 )
@@ -88,16 +90,27 @@ func (s *PaymentService) executePeer(ctx context.Context, payment *model.Payment
 // startPeer starts the inter-bank protocol. It can be repeated: interbank-service
 // recognises the PeerTransactionID. An error means that the payment has failed.
 func (s *PaymentService) startPeer(ctx context.Context, payment *model.Payment) error {
-	_, err := s.peerPayments.InitiateOutboundTx(ctx, &transactionpb.SiTxInitiateRequest{
+	// The commission is held first, so that nothing is sent when it cannot be paid.
+	err := s.holdPeerCommission(ctx, payment)
+	if err != nil {
+		return s.peerNotStarted(ctx, payment, err)
+	}
+	_, err = s.peerPayments.InitiateOutboundTx(ctx, &transactionpb.SiTxInitiateRequest{
 		FromAccountNumber: payment.FromAccountNumber,
 		ToAccountNumber:   payment.ToAccountNumber,
 		Amount:            payment.InitialAmount.String(),
 		Currency:          payment.CurrencyCode,
 		TransactionId:     payment.PeerTransactionID,
 	})
+	if err != nil {
+		return s.peerNotStarted(ctx, payment, err)
+	}
+	return nil
+}
+
+// peerNotStarted ends a payment that was refused. Any other error leaves it open.
+func (s *PaymentService) peerNotStarted(ctx context.Context, payment *model.Payment, err error) error {
 	switch status.Code(err) {
-	case codes.OK:
-		return nil
 	case codes.FailedPrecondition, codes.NotFound, codes.InvalidArgument:
 		reason := strings.TrimPrefix(status.Convert(err).Message(), "reserve: ")
 		if ferr := s.finishPeer(ctx, payment, "failed", reason); ferr != nil {
@@ -147,8 +160,58 @@ func (s *PaymentService) restartPeer(ctx context.Context, payment *model.Payment
 	}
 }
 
+func peerCommissionKey(payment *model.Payment) string {
+	return "peer-fee:" + payment.PeerTransactionID
+}
+
+// holdPeerCommission holds the commission on the account of the sender. The other bank
+// knows nothing about it: the commission is ours.
+func (s *PaymentService) holdPeerCommission(ctx context.Context, payment *model.Payment) error {
+	if !payment.Commission.IsPositive() {
+		return nil
+	}
+	key := peerCommissionKey(payment)
+	_, err := s.accountClient.ReserveOutgoing(ctx, &accountpb.ReserveOutgoingRequest{
+		AccountNumber: payment.FromAccountNumber, Amount: payment.Commission.StringFixed(4), Currency: payment.CurrencyCode,
+		ReservationKey: key, IdempotencyKey: key,
+	})
+	return err
+}
+
+// endPeerCommission takes the held commission for the bank, or gives it back when the
+// payment has failed. It can be repeated.
+func (s *PaymentService) endPeerCommission(ctx context.Context, payment *model.Payment, paid bool) error {
+	if !payment.Commission.IsPositive() {
+		return nil
+	}
+	ctx = sharedsaga.WithMoneyUnderWay(ctx)
+	key := peerCommissionKey(payment)
+	if !paid {
+		_, err := s.accountClient.ReleaseOutgoing(ctx, &accountpb.ReleaseOutgoingRequest{ReservationKey: key, IdempotencyKey: key + ":release"})
+		if status.Code(err) == codes.NotFound {
+			return nil // it was never held
+		}
+		return err
+	}
+	bank, err := s.commissionAccount(ctx, payment.CurrencyCode)
+	if err != nil {
+		return err
+	}
+	if _, err := s.accountClient.SettleOutgoing(ctx, &accountpb.SettleOutgoingRequest{ReservationKey: key, IdempotencyKey: key + ":settle"}); err != nil {
+		return err
+	}
+	_, err = s.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
+		AccountNumber: bank, Amount: payment.Commission.StringFixed(4), UpdateAvailable: true,
+		Memo: fmt.Sprintf("Commission of payment %d to another bank", payment.ID), IdempotencyKey: key + ":bank",
+	})
+	return err
+}
+
 // finishPeer sets the final status once and tells the client.
 func (s *PaymentService) finishPeer(ctx context.Context, payment *model.Payment, final, reason string) error {
+	if err := s.endPeerCommission(ctx, payment, final == "completed"); err != nil {
+		return fmt.Errorf("commission: %w", err)
+	}
 	won, err := s.paymentRepo.Transition(payment.ID, "processing", final, reason)
 	if err != nil {
 		return fmt.Errorf("set status %s: %w", final, err)

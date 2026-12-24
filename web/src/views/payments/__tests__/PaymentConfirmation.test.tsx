@@ -133,4 +133,20 @@ describe('PaymentConfirmation', () => {
     expect(screen.getByText('Recipient gets').nextSibling).toHaveTextContent('42.50 EUR')
     expect(screen.getByText('Rate').nextSibling).toHaveTextContent('0.0085')
   })
+
+  it('does not guess what a client of another bank gets', () => {
+    renderWithProviders(
+      <PaymentConfirmation
+        formData={defaultFormData}
+        currency="RSD"
+        preview={{ currency: 'RSD', total_fee: '25.0000', total_debit: '5025.0000' }}
+        onConfirm={onConfirm}
+        onBack={onBack}
+        submitting={false}
+        error={null}
+      />
+    )
+    expect(screen.getByText('Commission').nextSibling).toHaveTextContent('25.00 RSD')
+    expect(screen.queryByText('Recipient gets')).not.toBeInTheDocument()
+  })
 })

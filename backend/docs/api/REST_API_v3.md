@@ -1645,7 +1645,7 @@ Initiate a new payment from a client account. The destination may be at this ban
 
 > **Different currencies:** `amount` is in the currency of the sender's account. When the recipient's account at this bank is in another currency, the bank converts through RSD at its rates (see section "Exchange") and charges the commission of a transfer. The rate is fixed when the payment is created: `received_amount` (in `recipient_currency`) is what the recipient gets, `final_amount` is what the sender pays with the commission. The money goes through the bank's own accounts in both currencies.
 
-> **Payment to another bank:** When `to_account_number`'s 3-digit prefix differs from this bank's `OWN_BANK_CODE`, the payment is stored exactly like any other one (`201`, `pending_verification`, commission `0`), and nothing is sent to the other bank yet. The SI-TX protocol starts from `execute`, after the client has approved the payment with a code. **If the destination bank code is not a registered, active peer bank, the request is rejected with `404 not_found` ("peer bank XXX not registered").** `amount` may also be a string here. `peer_transaction_id` in the response is the id of the SI-TX transaction.
+> **Payment to another bank:** When `to_account_number`'s 3-digit prefix differs from this bank's `OWN_BANK_CODE`, the payment is stored exactly like any other one (`201`, `pending_verification`) with the commission of a payment, and nothing is sent to the other bank yet. The SI-TX protocol starts from `execute`, after the client has approved the payment with a code. **If the destination bank code is not a registered, active peer bank, the request is rejected with `404 not_found` ("peer bank XXX not registered").** `amount` may also be a string here. `peer_transaction_id` in the response is the id of the SI-TX transaction.
 
 **Example Request:**
 ```json
@@ -1786,7 +1786,7 @@ List payments for a specific account, identified by account numeric ID. Supports
 
 ### POST /api/v3/me/payments/preview
 
-Preview what a payment would cost **before** creating it, so the frontend can show the fee and total. The fee is in the sender's currency and is debited on top of the amount, so `total_debit = input_amount + total_fee`. When the recipient's account is in another currency, `amount_received` is the converted amount in `recipient_currency`. A payment to another bank has no fee and is not converted; its recipient is not looked up.
+Preview what a payment would cost **before** creating it, so the frontend can show the fee and total. The fee is in the sender's currency and is debited on top of the amount, so `total_debit = input_amount + total_fee`. When the recipient's account is in another currency, `amount_received` is the converted amount in `recipient_currency`. A payment to another bank costs the same fee as one inside the bank. What its recipient gets is not known here, so `recipient_currency`, `amount_received` and `exchange_rate` are left out.
 
 **Authentication:** Any JWT (AnyAuthMiddleware)
 
@@ -1898,7 +1898,7 @@ Execute a pending payment after verification. The payment must have been created
 | 409 | Verification missing, not completed, or for another transaction; the payment is cancelled or failed; not enough money; the other bank refused the payment (the reason is in the message) |
 | 500 | Internal server error |
 
-**Payment to another bank:** `execute` holds the money and asks the other bank. Its answer is copied to the payment:
+**Payment to another bank:** `execute` holds the money and the commission and asks the other bank. The commission goes to this bank when the payment is completed, and back to the client when it fails. `recipient_currency`, `received_amount` and `exchange_rate` are left out. Its answer is copied to the payment:
 
 | `status` | Meaning |
 |---|---|

@@ -112,6 +112,9 @@ func (r *HoldReview) Tick(ctx context.Context) error {
 }
 
 func (r *HoldReview) review(ctx context.Context, key string) error {
+	if strings.HasPrefix(key, "peer-fee:") {
+		return nil // the commission of a payment; transaction-service ends it with the payment
+	}
 	if idem, ours := strings.CutPrefix(key, "peer-out:"); ours {
 		return r.reviewOutbound(ctx, key, idem)
 	}

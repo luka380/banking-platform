@@ -500,8 +500,7 @@ func (h *TransactionGRPCHandler) DeletePaymentRecipient(ctx context.Context, req
 // ---- Helpers ----
 
 func paymentToProto(p *model.Payment) *pb.PaymentResponse {
-	recipientCurrency, received, rate := p.Received()
-	return &pb.PaymentResponse{
+	resp := &pb.PaymentResponse{
 		Id:                p.ID,
 		ClientId:          p.ClientID,
 		FromAccountNumber: p.FromAccountNumber,
@@ -517,11 +516,14 @@ func paymentToProto(p *model.Payment) *pb.PaymentResponse {
 		Status:            p.Status,
 		FailureReason:     p.FailureReason,
 		PeerTransactionId: p.PeerTransactionID,
-		RecipientCurrency: recipientCurrency,
-		ReceivedAmount:    received.StringFixed(4),
-		ExchangeRate:      rate.String(),
 		Timestamp:         p.Timestamp.Format(time.RFC3339),
 	}
+	// Another bank does not tell what its client got after its own conversion.
+	if p.PeerTransactionID == "" {
+		currency, received, rate := p.Received()
+		resp.RecipientCurrency, resp.ReceivedAmount, resp.ExchangeRate = currency, received.StringFixed(4), rate.String()
+	}
+	return resp
 }
 
 func transferToProto(t *model.Transfer) *pb.TransferResponse {

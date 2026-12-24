@@ -30,7 +30,10 @@ func peerTxDispatcherRouter(t *testing.T, tx *stubTransactionClient, peerTx tran
 	if acct == nil {
 		acct = &accountFullStub{}
 	}
-	txHandler := handler.NewTransactionHandler(tx, &stubFeeClient{}, acct, &stubExchangeClient{})
+	txHandler := handler.NewTransactionHandler(tx, &stubFeeClient{calculateFn: func(in *transactionpb.CalculateFeeRequest) (*transactionpb.CalculateFeeResponse, error) {
+		require.Equal(t, "payment", in.GetTransactionType())
+		return &transactionpb.CalculateFeeResponse{TotalFee: "5.0000"}, nil
+	}}, acct, &stubExchangeClient{})
 	pd := handler.NewPeerTxDispatcherHandler(txHandler, peerTx, ownBankCode)
 
 	withCtx := func(c *gin.Context) {
@@ -225,7 +228,7 @@ func TestPeerTxDispatcher_OTCCrossBankStatus(t *testing.T) {
 	}
 }
 
-// A payment to another bank has no fee, and its recipient cannot be looked up here.
+// A payment to another bank costs the usual fee. What its recipient gets is not known here.
 func TestPeerTxDispatcher_PreviewPayment_AnotherBank(t *testing.T) {
 	acct := &accountFullStub{getByNumFn: func(in *accountpb.GetAccountByNumberRequest) (*accountpb.AccountResponse, error) {
 		require.Equal(t, "111000000000000001", in.AccountNumber)
@@ -237,7 +240,10 @@ func TestPeerTxDispatcher_PreviewPayment_AnotherBank(t *testing.T) {
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 	require.Equal(t, 200, rec.Code, rec.Body.String())
-	for _, want := range []string{`"total_fee":"0.0000"`, `"total_debit":"50.0000"`, `"amount_received":"50.0000"`, `"recipient_currency":"EUR"`} {
+	for _, want := range []string{`"total_fee":"5.0000"`, `"total_debit":"55.0000"`, `"currency":"EUR"`} {
 		require.Contains(t, rec.Body.String(), want)
+	}
+	for _, unknown := range []string{"amount_received", "recipient_currency", "exchange_rate"} {
+		require.NotContains(t, rec.Body.String(), unknown)
 	}
 }

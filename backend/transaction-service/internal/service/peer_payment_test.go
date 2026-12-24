@@ -14,6 +14,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	accountpb "github.com/exbanka/contract/accountpb"
 	transactionpb "github.com/exbanka/contract/transactionpb"
 	"github.com/exbanka/transaction-service/internal/model"
 )
@@ -49,16 +50,53 @@ func (s *stubOtherBanks) ListPeerBanks(context.Context, *transactionpb.ListPeerB
 	return &transactionpb.ListPeerBanksResponse{PeerBanks: []*transactionpb.PeerBank{{BankCode: "222", Active: true}}}, nil
 }
 
+// holdingAccounts plays account-service and remembers the holds.
+type holdingAccounts struct {
+	mockAccountClientForTransfer
+	holds      map[string]string // key → "<account> <amount>", "settled" or "released"
+	reserveErr error
+	settleErr  error
+}
+
+func (a *holdingAccounts) ReserveOutgoing(_ context.Context, in *accountpb.ReserveOutgoingRequest, _ ...grpc.CallOption) (*accountpb.ReserveOutgoingResponse, error) {
+	if a.reserveErr != nil {
+		return nil, a.reserveErr
+	}
+	if a.holds[in.GetReservationKey()] == "" {
+		a.holds[in.GetReservationKey()] = in.GetAccountNumber() + " " + in.GetAmount() + " " + in.GetCurrency()
+	}
+	return &accountpb.ReserveOutgoingResponse{}, nil
+}
+
+func (a *holdingAccounts) end(key, state string) error {
+	if a.holds[key] == "" {
+		return status.Error(codes.NotFound, "no such hold")
+	}
+	a.holds[key] = state
+	return nil
+}
+
+func (a *holdingAccounts) SettleOutgoing(_ context.Context, in *accountpb.SettleOutgoingRequest, _ ...grpc.CallOption) (*accountpb.SettleOutgoingResponse, error) {
+	if a.settleErr != nil {
+		return nil, a.settleErr
+	}
+	return &accountpb.SettleOutgoingResponse{}, a.end(in.GetReservationKey(), "settled")
+}
+
+func (a *holdingAccounts) ReleaseOutgoing(_ context.Context, in *accountpb.ReleaseOutgoingRequest, _ ...grpc.CallOption) (*accountpb.ReleaseOutgoingResponse, error) {
+	return &accountpb.ReleaseOutgoingResponse{}, a.end(in.GetReservationKey(), "released")
+}
+
 type peerFixture struct {
 	svc      *PaymentService
 	repo     *mockPaymentRepo
 	banks    *stubOtherBanks
-	accounts *mockAccountClientForTransfer
+	accounts *holdingAccounts
 	notes    *recordingNotifier
 }
 
 func newPeerFixture() *peerFixture {
-	f := &peerFixture{repo: newMockPaymentRepo(), banks: &stubOtherBanks{state: "committed"}, accounts: &mockAccountClientForTransfer{}, notes: &recordingNotifier{}}
+	f := &peerFixture{repo: newMockPaymentRepo(), banks: &stubOtherBanks{state: "committed"}, accounts: &holdingAccounts{holds: map[string]string{}}, notes: &recordingNotifier{}}
 	f.svc = NewPaymentService(f.repo, f.accounts, newTestFeeService(0, 5), nil, "BANK", nil).WithOtherBanks("111", f.banks, f.banks)
 	f.svc.notifier = f.notes
 	return f
@@ -83,7 +121,9 @@ func TestPeerPayment_NothingIsSentBeforeExecute(t *testing.T) {
 	p := f.create(t)
 	assert.Equal(t, "pending_verification", p.Status)
 	assert.NotEmpty(t, p.PeerTransactionID)
-	assert.True(t, p.Commission.IsZero())
+	assert.Equal(t, "5", p.Commission.String(), "as for a payment inside the bank")
+	assert.Equal(t, "105", p.FinalAmount.String())
+	assert.Empty(t, f.accounts.holds)
 	assert.Empty(t, f.banks.initiated)
 
 	unknown := &model.Payment{IdempotencyKey: "u", FromAccountNumber: "111-A", ToAccountNumber: "333-B", InitialAmount: decimal.NewFromInt(1)}
@@ -130,7 +170,19 @@ func TestPeerPayment_ExecuteCopiesTheResult(t *testing.T) {
 			assert.Equal(t, p.PeerTransactionID, f.banks.initiated[0].GetTransactionId())
 			assert.Equal(t, "100", f.banks.initiated[0].GetAmount())
 			assert.Equal(t, "RSD", f.banks.initiated[0].GetCurrency())
-			assert.Empty(t, f.accounts.calls, "interbank-service holds and takes the money")
+			// interbank-service holds and takes the money, only the commission is ours.
+			hold := f.accounts.holds["peer-fee:"+p.PeerTransactionID]
+			switch tc.wantStatus {
+			case "completed":
+				assert.Equal(t, "settled", hold)
+				assert.Equal(t, []balanceCall{{"BANK", "5.0000"}}, f.accounts.calls)
+			case "failed":
+				assert.Equal(t, "released", hold)
+				assert.Empty(t, f.accounts.calls)
+			default:
+				assert.Equal(t, "111-A 5.0000 RSD", hold)
+				assert.Empty(t, f.accounts.calls)
+			}
 			if tc.wantNotification == "" {
 				assert.Empty(t, f.notes.notifs)
 			} else {
@@ -210,4 +262,34 @@ func TestSyncPeerPayments_ReportsAndGoesOn(t *testing.T) {
 	require.NoError(t, f.repo.Create(p))
 	require.Error(t, f.svc.SyncPeerPayments(context.Background()))
 	assert.Equal(t, "processing", f.stored(t, p.ID).Status)
+}
+
+// Nothing is sent when the commission cannot be held, and a payment is completed only
+// together with its commission.
+func TestPeerPayment_CommissionBelongsToThePayment(t *testing.T) {
+	f := newPeerFixture()
+	f.accounts.reserveErr = status.Error(codes.FailedPrecondition, "insufficient available balance")
+	p := f.create(t)
+	require.Error(t, f.svc.ExecutePayment(context.Background(), p.ID))
+	assert.Equal(t, "failed", f.stored(t, p.ID).Status)
+	assert.Empty(t, f.banks.initiated)
+
+	f = newPeerFixture()
+	f.accounts.reserveErr = status.Error(codes.Unavailable, "down")
+	f.banks.state = "prepared"
+	p = f.create(t)
+	require.NoError(t, f.svc.ExecutePayment(context.Background(), p.ID))
+	assert.Equal(t, "processing", f.stored(t, p.ID).Status)
+	assert.Empty(t, f.banks.initiated)
+
+	f = newPeerFixture()
+	f.accounts.settleErr = status.Error(codes.Unavailable, "down")
+	p = f.create(t)
+	require.NoError(t, f.svc.ExecutePayment(context.Background(), p.ID))
+	assert.Equal(t, "processing", f.stored(t, p.ID).Status, "tried again later")
+	require.Error(t, f.svc.SyncPeerPayments(context.Background()))
+	f.accounts.settleErr = nil
+	require.NoError(t, f.svc.SyncPeerPayments(context.Background()))
+	assert.Equal(t, "completed", f.stored(t, p.ID).Status)
+	assert.Equal(t, []balanceCall{{"BANK", "5.0000"}}, f.accounts.calls)
 }

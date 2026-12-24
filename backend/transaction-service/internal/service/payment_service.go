@@ -214,16 +214,13 @@ func (s *PaymentService) CreatePayment(ctx context.Context, payment *model.Payme
 		}
 		payment.ReceivedAmount, payment.ExchangeRate = received, rate
 	}
-	payment.Commission = decimal.Zero // payments to other banks have no commission
-	if peerBank == "" {
-		commission, err := s.feeSvc.CalculateFee(payment.InitialAmount, feeType, currency)
-		if err != nil {
-			log.Printf("CreatePayment fee lookup failed: amount=%s currency=%s from=%s err=%v",
-				payment.InitialAmount.StringFixed(4), currency, payment.FromAccountNumber, err)
-			return fmt.Errorf("CreatePayment: %w", ErrFeeLookupFailed)
-		}
-		payment.Commission = commission
+	commission, err := s.feeSvc.CalculateFee(payment.InitialAmount, feeType, currency)
+	if err != nil {
+		log.Printf("CreatePayment fee lookup failed: amount=%s currency=%s from=%s err=%v",
+			payment.InitialAmount.StringFixed(4), currency, payment.FromAccountNumber, err)
+		return fmt.Errorf("CreatePayment: %w", ErrFeeLookupFailed)
 	}
+	payment.Commission = commission
 	payment.FinalAmount = payment.InitialAmount.Add(payment.Commission)
 	totalDebit := payment.FinalAmount
 

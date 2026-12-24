@@ -51,9 +51,10 @@ export interface PaymentPreview {
   currency: string
   total_fee: string
   total_debit: string
-  recipient_currency: string
-  amount_received: string
-  exchange_rate: string
+  // Missing for an account at another bank, which does not say what its client gets.
+  recipient_currency?: string
+  amount_received?: string
+  exchange_rate?: string
 }
 
 export interface CreateInternalTransferRequest {
