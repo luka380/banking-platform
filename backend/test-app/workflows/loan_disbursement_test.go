@@ -5,6 +5,7 @@ package workflows
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/exbanka/test-app/internal/client"
 	"github.com/exbanka/test-app/internal/helpers"
@@ -50,12 +51,57 @@ func TestLoanDisbursement_Saga_HappyPath(t *testing.T) {
 	}
 }
 
-// TestLoanDisbursement_BankInsufficientLiquidity_Returns409 is skipped by default
-// because draining the bank sentinel account in a shared test stack affects other
-// tests. Run with -run=TestLoanDisbursement_BankInsufficientLiquidity and be
-// prepared to seed the bank balance back up afterward.
+// The bank cannot give more than it has. The money is taken from its account in the
+// database and put back; the parallel tests wait until this one is over.
 func TestLoanDisbursement_BankInsufficientLiquidity_Returns409(t *testing.T) {
-	t.Skip("requires exclusive access to bank RSD sentinel; run manually against isolated stack")
+	needsContainers(t)
+	b := ownBank(t)
+	borrower := b.client(t)
+	before := moneyNow(t, borrower)
+	id := submitLoanRequest(t, borrower.APIClient, borrower.account, 50000, 12)
+
+	bankAccount, _ := getBankRSDAccount(t, b.admin)
+	taken := dbQuery(t, "account-db", "accountdb", fmt.Sprintf("SELECT available_balance - 1000 FROM accounts WHERE account_number = '%s'", bankAccount))
+	move := func(sign string) {
+		dbQuery(t, "account-db", "accountdb", fmt.Sprintf(
+			"UPDATE accounts SET balance = balance %s %s, available_balance = available_balance %[1]s %[2]s, version = version + 1 WHERE account_number = '%[3]s'", sign, taken, bankAccount))
+	}
+	move("-")
+	returned := false
+	giveBack := func() {
+		if !returned {
+			returned = true
+			move("+")
+		}
+	}
+	t.Cleanup(giveBack)
+
+	resp, err := b.admin.POST(fmt.Sprintf("/api/v3/loan-requests/%d/approve", id), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	helpers.RequireStatus(t, resp, 409)
+	waitForMoney(t, before, []float64{0}, borrower)
+	if _, left := getBankRSDAccount(t, b.admin); left < 1000 {
+		t.Errorf("the bank paid with money it does not have: %.4f left", left)
+	}
+
+	// The refusal is final for this loan; no installment is collected for it. The client can
+	// ask again.
+	if s := dbQuery(t, "credit-db", "creditdb", fmt.Sprintf("SELECT status FROM loans WHERE account_number = '%s'", borrower.account)); s != "disbursement_failed" {
+		t.Errorf("the loan is %q", s)
+	}
+	giveBack()
+	dbQuery(t, "credit-db", "creditdb", fmt.Sprintf(
+		"UPDATE installments SET expected_date = now() - interval '1 day' WHERE loan_id IN (SELECT id FROM loans WHERE account_number = '%s')", borrower.account))
+	(&trader{APIClient: b.admin}).call(t, "POST", "/api/v3/admin/crons/credit-service/credit-installment-collection/trigger", map[string]interface{}{"force": true}, 200)
+	time.Sleep(5 * time.Second)
+	if now := moneyNow(t, borrower); now[0] != before[0] {
+		t.Errorf("the client paid %.2f for a loan that was never paid out", before[0]-now[0])
+	}
+	id = submitLoanRequest(t, borrower.APIClient, borrower.account, 50000, 12)
+	(&trader{APIClient: b.admin}).call(t, "POST", fmt.Sprintf("/api/v3/loan-requests/%d/approve", id), nil, 200)
+	waitForMoney(t, before, []float64{50000}, borrower)
 }
 
 // --- helpers local to this file ---

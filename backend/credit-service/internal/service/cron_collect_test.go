@@ -77,6 +77,18 @@ func TestCollect_ChargesDueInstallmentAndUpdatesLoan(t *testing.T) {
 	assert.Len(t, accounts.calls, 2, "a paid installment is not charged again")
 }
 
+// A loan that was approved but never paid out has installments too. They are not charged.
+func TestCollect_SkipsLoansThatWereNotPaidOut(t *testing.T) {
+	for _, status := range []string{"approved", "disbursement_failed"} {
+		t.Run(status, func(t *testing.T) {
+			db, loan, accounts, cron := newDueLoan(t, "RSD")
+			require.NoError(t, db.Model(&model.Loan{}).Where("id = ?", loan.ID).UpdateColumn("status", status).Error)
+			cron.collectDueInstallments(context.Background())
+			assert.Empty(t, accounts.calls)
+		})
+	}
+}
+
 func TestCollect_RetriesFailedInstallmentAfterDeadline(t *testing.T) {
 	db, _, accounts, cron := newDueLoan(t, "RSD")
 	accounts.err = errors.New("insufficient funds")

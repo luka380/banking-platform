@@ -2553,6 +2553,7 @@ Keep these synchronized across API Gateway validation, protobuf definitions, and
 - Bank must have sufficient liquidity in the loan currency for approval to succeed; insufficient liquidity returns 409 `business_rule_violation`.
 - Loan approval is atomic: bank sentinel is debited and borrower is credited, or neither — the saga compensates on partial failure.
 - On saga compensation failure the loan is marked `disbursement_failed` and the `BankOperation` idempotency log prevents double-debits on retry.
+- A loan that was not paid out (`approved`, `disbursement_failed`) is never charged: the installment job skips it.
 
 **Auth:**
 - 5 consecutive failed login attempts within 15 min → 30-min lockout and an `ACCOUNT_LOCKED` email with a password-reset link

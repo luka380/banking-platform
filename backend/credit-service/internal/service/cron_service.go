@@ -201,6 +201,9 @@ func (c *CronService) processInstallment(ctx context.Context, installmentID, loa
 		log.Printf("CronService: failed to get loan %d for installment %d: %v", loanID, installmentID, err)
 		return
 	}
+	if loan.Status == "approved" || loan.Status == "disbursement_failed" {
+		return // the client did not get the money
+	}
 
 	nextAttempt := time.Now().Add(installmentRetryDelay)
 	retryDeadline := nextAttempt.Format(time.RFC3339)
