@@ -53,7 +53,7 @@ The following events create an in-app item but send **no email** (the requiremen
 
 ### 1.6 Settlement-expiry order auto-cancel — **MISSING** · P2
 - **Wants:** Orders on a security whose settlement date has passed are **automatically cancelled**, and the user is notified ("Kada se order automatski otkaže (npr. istekao settlement date)"). (`TODO_final` Celina 3.)
-- **Current:** No settlement-expiry auto-cancel cron; expiry maps onto a generic manual cancel.
+- **Current:** No settlement-expiry auto-cancel cron; expiry maps onto a generic manual cancel. Buying or approving a futures contract that has ended is refused.
 - **TC:** TC-NOTIF-014 (note). **Build:** scheduler that cancels expired-settlement orders + notifies.
 
 ---
