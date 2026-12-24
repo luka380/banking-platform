@@ -20,11 +20,11 @@ Rows are reproduced verbatim from each source file's "Coverage rows" block. The
 | Celina 1 — User Management | 39 | 15 | 1 | 55 |
 | Celina 2 — Core Banking | 50 | 31 | 2 | 83 |
 | Celina 3 — Securities | 72 | 6 | 4 | 82 |
-| Celina 4 — OTC & Funds | 62 | 4 | 3 | 69 |
-| Celina 5 — Cross-Bank | 50 | 15 | 6 | 71 |
+| Celina 4 — OTC & Funds | 62 | 5 | 2 | 69 |
+| Celina 5 — Cross-Bank | 54 | 11 | 6 | 71 |
 | Cross-cutting — Verification | 24 | 6 | 2 | 32 |
 | TODO_final — Notifications & Mobile | 21 | 17 | 5 | 43 |
-| **Grand total** | **318** | **94** | **23** | **435** |
+| **Grand total** | **322** | **91** | **22** | **435** |
 
 ---
 
@@ -316,10 +316,10 @@ Rows are reproduced verbatim from each source file's "Coverage rows" block. The
 | Fund — update (supervisor) | TC-C4-FUND-004 | — | covered |
 | Fund — client invest ≥ min from own account | TC-C4-FUND-005 | investment_funds_test.go::TestInvestmentFunds_MyPositionsEmptyForFreshClient | covered |
 | Fund — cross-currency invest conversion | TC-C4-FUND-006 | — | covered |
-| Fund — client redeem full/partial + fee + target acct | TC-C4-FUND-007 | — | covered |
+| Fund — client redeem full/partial + fee + target acct | TC-C4-FUND-007 | fund_shares_test.go::TestFundShares_EverybodyGetsTheirValue | covered |
 | Fund — supervisor invest on behalf of bank (no fee) | TC-C4-FUND-008 | — | covered |
 | Fund — Moji fondovi (client vs supervisor) | TC-C4-FUND-009 | investment_funds_test.go::TestInvestmentFunds_MyPositionsEmptyForFreshClient | covered |
-| Fund — partial liquidation when illiquid + notify | TC-C4-FUND-010 | — | NO-ENDPOINT |
+| Fund — partial liquidation when illiquid + notify | TC-C4-FUND-010 | fund_shares_test.go::TestFundShares_EverybodyGetsTheirValue | partial |
 | Fund — block deposit while withdrawal pending | TC-C4-FUND-011 | — | NO-ENDPOINT |
 | Fund — position/NAV/profit recompute on value change | TC-C4-FUND-012 | wf_fund_stats_test.go::TestWF_FundStatistics_SurfaceAndSort | covered |
 | Fund — supervisor buys security on behalf of fund | TC-C4-FUND-013 | — | covered |
@@ -392,12 +392,12 @@ Rows are reproduced verbatim from each source file's "Coverage rows" block. The
 | negotiation: GET state (OtcNegotiation) | TC-C5-NEG-004 | peer_otc_handler_test.go::TestPeerOTC_GetNegotiation/_GetNegotiation_BadRid_400 | covered |
 | negotiation: DELETE soft-cancel (isOngoing=false) | TC-C5-NEG-005 | peer_otc_handler_test.go::TestPeerOTC_DeleteNegotiation_Returns204 | covered |
 | negotiation: GET …/accept (frozen GET-mutates) → contract | TC-C5-NEG-006 | peer_otc_handler_test.go::TestPeerOTC_AcceptNegotiation_Dispatches | covered |
-| client cross-bank bid (client + bank principal) | TC-C5-OTC-001 | otc_sp3_test.go::TestSP3_BankBidsCrossBank_RequiresTwoStacks | partial |
-| client cross-bank counter/accept/cancel (client↔client & supervisor↔supervisor) | TC-C5-OTC-002 | otc_sp3_test.go::TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks/TestSP3_PeerBidsOnOurBankOffer_RequiresTwoStacks | partial |
+| client cross-bank bid (client + bank principal) | TC-C5-OTC-001 | two_banks_otc_test.go::TestSP3_BankBidsCrossBank_RequiresTwoStacks | covered |
+| client cross-bank counter/accept/cancel (client↔client & supervisor↔supervisor) | TC-C5-OTC-002 | two_banks_otc_test.go::TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks/TestSP3_PeerBidsOnOurBankOffer_RequiresTwoStacks | covered |
 | own chains merged (local+remote) | TC-C5-OTC-003 | test-app/workflows/otc_unified_read_test.go::TestSP1_RemoteNegotiation_MergesIntoMyNegotiations | covered |
 | contracts merged (local+remote) | TC-C5-OTC-010 | test-app/workflows/otc_unified_read_test.go::TestSP1_RemoteContract_AppearsWithKindRemote | covered |
 | cross-bank buy_initiated bid rejected | TC-C5-OTC-040 | — | covered |
-| cross-bank exercise happy path (buyer paid+receives, seller delivers, reservations cleaned) | TC-C5-SAGA-001 | otc_sp3_test.go::TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks; saga_sg_test.go::TestSG01_HappyPath (local analogue) | partial |
+| cross-bank exercise happy path (buyer paid+receives, seller delivers, reservations cleaned) | TC-C5-SAGA-001 | two_banks_otc_test.go::TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks; saga_sg_test.go::TestSG01_HappyPath (local analogue) | covered |
 | decline OTM option (lose only premium) | TC-C5-SAGA-002 | — | covered |
 | RESERVE_SHARES_FAIL → release buyer funds | TC-C5-SAGA-010 | saga_sg_test.go::TestSG05_ForceFailCreditSeller_CompensatesAndRetrySucceeds (local analogue) | partial |
 | ownership-transfer failure → refund+return shares+ACTIVE | TC-C5-SAGA-011 | saga_sg_test.go::TestSG07_ForceFailMarkExercised_FullCompensationAndRetrySucceeds (local analogue) | partial |
@@ -415,7 +415,7 @@ Rows are reproduced verbatim from each source file's "Coverage rows" block. The
 | adversarial: non-buyer cannot exercise (existence privacy) | TC-C5-ADV-010 | saga_sg_test.go::TestSG02a_NonBuyerRejected/TestSG02b_UnknownContract (local analogue) | partial |
 | adversarial: forged-money exercise legs rejected | TC-C5-ADV-011 | — | covered |
 | adversarial: buyer-routing spoof on inbound bid rejected | TC-C5-ADV-012 | peer_otc_handler_test.go (participant-id validation) | covered |
-| defense Provera 2 — OTC trade external (chain) | TC-C5-E2E-001 | otc_sp3_test.go::TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks | partial |
+| defense Provera 2 — OTC trade external (chain) | TC-C5-E2E-001 | two_banks_otc_test.go::TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks | covered |
 | E2E — inter-bank transfer success + audit (chain) | TC-C5-E2E-002 | cohort_dry_run_test.go::TestCohortDryRun; sitx_conformance_test.go::TestSITXConformance_OutboundNewTxIsSpecShaped | covered |
 | E2E — cancel on bad/non-responsive receiver (chain) | TC-C5-E2E-010 | peerbank/server_test.go::TestMock_ConfigureNotReady_PassesThroughReason/_ConfigureFiveXX_PrepareReturns503 | covered |
 | E2E — reject insufficient funds (chain) | TC-C5-E2E-011 | — | covered |
@@ -579,17 +579,17 @@ but only partly, or only unit/analogue-level test coverage, or a documented spec
 - **TC-C3-DCA-010** (P) — DCA cron fire + insufficient-funds skip+notify has no test.
 - **TC-C3-ALERT-001** (P) — price-alert CRUD has no test.
 
-### Celina 4 — OTC & Funds (4 partial, 3 NO-ENDPOINT)
+### Celina 4 — OTC & Funds (5 partial, 2 NO-ENDPOINT)
 
 - **TC-C4-OTCNEG-011** (NE) — deviation color bands ±5/±20% are frontend-only; raw revision data is exposed, no dedicated API.
 - **TC-C4-OTCNEG-012** (P) — unread-negotiations indicator is an implicit read-receipt; no explicit mark-read mutation.
 - **TC-C4-SAGA-005** (P) — refund-retry≤3-then-admin-alert realized only on the cross-bank SI-TX path; local admin-alert email not wired.
 - **TC-C4-SAGA-008** (P) — CHECK_STATUS resume proven only via force-fail-then-retry; no dedicated local saga-step query endpoint.
-- **TC-C4-FUND-010** (NE) — partial liquidation when illiquid + deferred-payout notify is a §24 follow-up; redeem 409s on short cash today.
+- **TC-C4-FUND-010** (P) — the fund sells its securities for a withdrawal; there is no deferred payout with a notice.
 - **TC-C4-FUND-011** (NE) — block-deposit-while-withdrawal-pending has no endpoint (tied to the liquidation follow-up).
 - **TC-C4-OTCNOTE-003** (P) — "contract expiring in N days" reminder is in-app only; email gap.
 
-### Celina 5 — Cross-Bank (15 partial, 6 NO-ENDPOINT)
+### Celina 5 — Cross-Bank (11 partial, 6 NO-ENDPOINT)
 
 - **TC-C5-PAY-030** (P) — audit-trail data exists but is split across two status endpoints, not one combined log object.
 - **TC-C5-PAY-040** (NE) — prose `Ready{endValue,FX,commission}` message: the wire reply is a `TransactionVote`, no such payload.
@@ -597,8 +597,6 @@ but only partly, or only unit/analogue-level test coverage, or a documented spec
 - **TC-C5-PAY-042** (NE) — commission credited to receiving Bank B: the fee model is sender-side only.
 - **TC-C5-PAY-043** (NE) — literal 10-second no-response SLA: refund is via replay-cron cap + 10-min reservation TTL.
 - **TC-C5-PROTO-015** (P) — exercise-shape NEW_TX byte-pinning needs two stacks; the relevant Go test skips.
-- **TC-C5-OTC-001/002** (P×2) — client cross-bank bid / counter-accept-cancel only via `*_RequiresTwoStacks` skips.
-- **TC-C5-SAGA-001** (P) — cross-bank exercise happy path covered only by the local saga analogue (two-stack test skips).
 - **TC-C5-SAGA-010/011** (P×2) — RESERVE_SHARES_FAIL / ownership-transfer-failure compensation covered only by local analogues.
 - **TC-C5-SAGA-012** (P) — compensation-retry → dead-letter escalation has no direct test.
 - **TC-C5-SAGA-014** (P) — concurrent double-exercise/double-accept CAS prevention has no cross-bank test.

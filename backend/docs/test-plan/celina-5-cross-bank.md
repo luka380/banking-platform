@@ -169,8 +169,8 @@ register a **mock peer** (an `httptest.Server` whose `/interbank` votes
 this bank exposes (`sitx_public_stock_seller_id_test.go`) without a real second
 bank. TCs note which harness applies.
 
-> **Note on existing Go links.** Most genuinely-two-stack cases are documented as
-> `*_RequiresTwoStacks` **skips** in `otc_sp3_test.go` (they need a live partner).
+> **Note on existing Go links.** The cases with two real banks are in
+> `two_banks_otc_test.go` and `two_banks_interrupted_test.go` (skipped without a second bank).
 > The byte-shape of the OUTBOUND envelopes is covered single-stack by
 > `sitx_conformance_test.go`; the INBOUND wire shapes by gateway handler unit
 > tests + `sitx_public_stock_seller_id_test.go`. SAGA compensation is covered for
@@ -497,10 +497,10 @@ bank. TCs note which harness applies.
 > Client cross-bank trading uses the SAME routes as local OTC (callout #7);
 > stock-service dispatches remote when the listing's routing ≠ own. The
 > end-to-end cross-bank cases below **require two stacks**; the existing Go tests
-> are the documented `*_RequiresTwoStacks` skips.
+> are in `two_banks_otc_test.go`.
 
 #### TC-C5-OTC-001 · Bid on a remote (peer-hosted) option listing (POSITIVE)
-- **Feature:** Kupac pravi ponudu na akcije druge banke · **Spec:** Celina 5 §Pregovaranje; REST §47.2 `POST /otc/options/:id/bid` (remote branch); Spec §27 client-facing initiate · **Existing test:** test-app/workflows/otc_sp3_test.go::TestSP3_BankBidsCrossBank_RequiresTwoStacks (bank-principal variant; client variant analogous)
+- **Feature:** Kupac pravi ponudu na akcije druge banke · **Spec:** Celina 5 §Pregovaranje; REST §47.2 `POST /otc/options/:id/bid` (remote branch); Spec §27 client-facing initiate · **Existing test:** test-app/workflows/two_banks_otc_test.go::TestSP3_BankBidsCrossBank_RequiresTwoStacks (bank-principal variant; client variant analogous)
 - **Actor:** (a) client, (b) employee-as-bank
 - **Preconditions:** the remote `sell_initiated` listing was discovered (folded-in remote surrogate `:id`); bidder account currency == listing premium currency (no FX).
 - **Request:** `POST /api/v3/otc/options/:id/bid`
@@ -510,7 +510,7 @@ bank. TCs note which harness applies.
 - **Negative siblings:** bidder account currency ≠ premium currency → `400` (no cross-bank FX); `bidder_account_id` not owned (client) / not a BANK account (bank-employee) → `403`; quantity/strike ≤ 0 → `400`; premium < 0 → `400`; second chain by same bidder on same listing → `409`; parent listing not open → `412`.
 
 #### TC-C5-OTC-002 · Counter / accept / cancel a remote chain (POSITIVE, supervisor↔supervisor & client↔client)
-- **Feature:** Pregovaranje preko banaka (OTC trade external — supervizori ili klijenti) · **Spec:** Celina 5 §OTC Trgovina ("2 klijenta ili 2 supervizora"); odbrana Provera 2 (OTC external supervisor↔supervisor); REST §47.2 counter/accept; Spec §27 · **Existing test:** otc_sp3_test.go::TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks; TestSP3_PeerBidsOnOurBankOffer_RequiresTwoStacks
+- **Feature:** Pregovaranje preko banaka (OTC trade external — supervizori ili klijenti) · **Spec:** Celina 5 §OTC Trgovina ("2 klijenta ili 2 supervizora"); odbrana Provera 2 (OTC external supervisor↔supervisor); REST §47.2 counter/accept; Spec §27 · **Existing test:** two_banks_otc_test.go::TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks; TestSP3_PeerBidsOnOurBankOffer_RequiresTwoStacks
 - **Actor:** client↔client across banks; and supervisor (bank-as-principal)↔supervisor
 - **Request:** `POST /api/v3/me/otc/options/:id/negotiations/:nid/counter`, `…/accept`, `DELETE …/:nid`.
 - **Expected:** counter `200` (status `countered`, forwarded over SI-TX, local mirror updated); accept `200`/`201` with the formed contract (premium debited buyer → credited seller; seller's shares locked); cancel `204`. **Clients see only client offers, supervisors/aktuari see only aktuar offers** (Celina 5 §Dobavljanje: "Klijenti vide ponude Klijenata, Aktuari vide ponude Aktuara").
@@ -546,7 +546,7 @@ bank. TCs note which harness applies.
 > FINAL_CONFIRM = `COMMIT_TX` materialisation; rollback = `ROLLBACK_TX`.
 
 #### TC-C5-SAGA-001 · Exercise an in-the-money cross-bank option — happy path (POSITIVE)
-- **Feature:** Iskorišćavanje opcionog ugovora (cross-bank) · **Spec:** Celina 5 §Izvršavanje + Primer 1 (profit positive → iskoristi); REST §30 `POST /otc/contracts/:id/exercise` (remote branch); Spec §27 exercise lifecycle · **Existing test:** otc_sp3_test.go::TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks; (local-saga analogue) test-app/workflows/saga_sg_test.go::TestSG01_HappyPath
+- **Feature:** Iskorišćavanje opcionog ugovora (cross-bank) · **Spec:** Celina 5 §Izvršavanje + Primer 1 (profit positive → iskoristi); REST §30 `POST /otc/contracts/:id/exercise` (remote branch); Spec §27 exercise lifecycle · **Existing test:** two_banks_otc_test.go::TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks; (local-saga analogue) test-app/workflows/saga_sg_test.go::TestSG01_HappyPath
 - **Actor:** the **buyer/holder** (this bank's row is `direction=CREDIT`)
 - **Preconditions:** active cross-bank contract; settlement date not passed; market > strike (in-the-money); buyer's strike account in the strike currency.
 - **Request:** `POST /api/v3/otc/contracts/:id/exercise`
@@ -651,7 +651,7 @@ bank. TCs note which harness applies.
 ## 10. Defense-flow & E2E scenarios (chained)
 
 #### TC-C5-E2E-001 · Provera 2 — OTC trade external (supervisor↔supervisor across banks) (POSITIVE)
-- **Feature:** odbrana "Provera 2 — OTC trade external" · **Spec:** odbrana flow "4 — Provera 2"; Celina 5 §OTC Trgovina · **Existing test:** otc_sp3_test.go::TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks
+- **Feature:** odbrana "Provera 2 — OTC trade external" · **Spec:** odbrana flow "4 — Provera 2"; Celina 5 §OTC Trgovina · **Existing test:** two_banks_otc_test.go::TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks
 - **Chain:** discover peer seller (`/public-stock`) → bid (TC-C5-OTC-001) → counter-offer & accept across banks (TC-C5-OTC-002) → form contract (premium debited buyer, seller's shares locked) → buyer exercises (TC-C5-SAGA-001).
 - **Expected (assert all side-effects):** buyer's money debited (premium + strike); buyer credited the shares; seller no longer has those shares; reservations cleaned both sides; contracts/negotiations terminal on both banks. Works for supervisor↔supervisor (bank principals) and client↔client.
 
@@ -783,12 +783,12 @@ bank. TCs note which harness applies.
 | negotiation: GET state (OtcNegotiation) | TC-C5-NEG-004 | peer_otc_handler_test.go::TestPeerOTC_GetNegotiation/_GetNegotiation_BadRid_400 | covered |
 | negotiation: DELETE soft-cancel (isOngoing=false) | TC-C5-NEG-005 | peer_otc_handler_test.go::TestPeerOTC_DeleteNegotiation_Returns204 | covered |
 | negotiation: GET …/accept (frozen GET-mutates) → contract | TC-C5-NEG-006 | peer_otc_handler_test.go::TestPeerOTC_AcceptNegotiation_Dispatches | covered |
-| client cross-bank bid (client + bank principal) | TC-C5-OTC-001 | otc_sp3_test.go::TestSP3_BankBidsCrossBank_RequiresTwoStacks | partial |
-| client cross-bank counter/accept/cancel (client↔client & supervisor↔supervisor) | TC-C5-OTC-002 | otc_sp3_test.go::TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks/TestSP3_PeerBidsOnOurBankOffer_RequiresTwoStacks | partial |
+| client cross-bank bid (client + bank principal) | TC-C5-OTC-001 | two_banks_otc_test.go::TestSP3_BankBidsCrossBank_RequiresTwoStacks | covered |
+| client cross-bank counter/accept/cancel (client↔client & supervisor↔supervisor) | TC-C5-OTC-002 | two_banks_otc_test.go::TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks/TestSP3_PeerBidsOnOurBankOffer_RequiresTwoStacks | covered |
 | own chains merged (local+remote) | TC-C5-OTC-003 | test-app/workflows/otc_unified_read_test.go::TestSP1_RemoteNegotiation_MergesIntoMyNegotiations | covered |
 | contracts merged (local+remote) | TC-C5-OTC-010 | test-app/workflows/otc_unified_read_test.go::TestSP1_RemoteContract_AppearsWithKindRemote | covered |
 | cross-bank buy_initiated bid rejected | TC-C5-OTC-040 | — | covered |
-| cross-bank exercise happy path (buyer paid+receives, seller delivers, reservations cleaned) | TC-C5-SAGA-001 | otc_sp3_test.go::TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks; saga_sg_test.go::TestSG01_HappyPath (local analogue) | partial |
+| cross-bank exercise happy path (buyer paid+receives, seller delivers, reservations cleaned) | TC-C5-SAGA-001 | two_banks_otc_test.go::TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks; saga_sg_test.go::TestSG01_HappyPath (local analogue) | covered |
 | decline OTM option (lose only premium) | TC-C5-SAGA-002 | — | covered |
 | RESERVE_SHARES_FAIL → release buyer funds | TC-C5-SAGA-010 | saga_sg_test.go::TestSG05_ForceFailCreditSeller_CompensatesAndRetrySucceeds (local analogue) | partial |
 | ownership-transfer failure → refund+return shares+ACTIVE | TC-C5-SAGA-011 | saga_sg_test.go::TestSG07_ForceFailMarkExercised_FullCompensationAndRetrySucceeds (local analogue) | partial |
@@ -806,7 +806,7 @@ bank. TCs note which harness applies.
 | adversarial: non-buyer cannot exercise (existence privacy) | TC-C5-ADV-010 | saga_sg_test.go::TestSG02a_NonBuyerRejected/TestSG02b_UnknownContract (local analogue) | partial |
 | adversarial: forged-money exercise legs rejected | TC-C5-ADV-011 | — | covered |
 | adversarial: buyer-routing spoof on inbound bid rejected | TC-C5-ADV-012 | peer_otc_handler_test.go (participant-id validation) | covered |
-| defense Provera 2 — OTC trade external (chain) | TC-C5-E2E-001 | otc_sp3_test.go::TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks | partial |
+| defense Provera 2 — OTC trade external (chain) | TC-C5-E2E-001 | two_banks_otc_test.go::TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks | covered |
 | E2E — inter-bank transfer success + audit (chain) | TC-C5-E2E-002 | cohort_dry_run_test.go::TestCohortDryRun; sitx_conformance_test.go::TestSITXConformance_OutboundNewTxIsSpecShaped | covered |
 | E2E — cancel on bad/non-responsive receiver (chain) | TC-C5-E2E-010 | peerbank/server_test.go::TestMock_ConfigureNotReady_PassesThroughReason/_ConfigureFiveXX_PrepareReturns503 | covered |
 | E2E — reject insufficient funds (chain) | TC-C5-E2E-011 | — | covered |

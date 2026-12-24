@@ -14,8 +14,7 @@ package workflows
 //  2. GET /api/v3/otc/options still returns offers with kind / id / me_owner
 //     (regression guard — the fold must not break the SP-1 discovery surface).
 //
-// Tests that require a second live bank are guarded with t.Skip so the suite
-// remains green in a single-stack setup.
+// The tests that need a second bank are in two_banks_otc_test.go.
 
 import (
 	"net"

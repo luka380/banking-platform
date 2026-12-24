@@ -350,10 +350,7 @@ func (m *MockPeerBank) handleCommit(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusConflict)
 		_, _ = w.Write([]byte(`{"reason":"` + cfg.reason + `"}`))
 	default: // BehaviorCommitOK
-		t := cfg.terms
-		body, _ := json.Marshal(committedBody{
-			CreditedAt: t.CreditedAt, CreditedAmount: t.CreditedAmount, CreditedCurrency: t.CreditedCurrency,
-		})
+		body, _ := json.Marshal(committedBody(cfg.terms))
 		writeEnvelope(w, http.StatusOK, env.TransactionID, "Committed", env.ReceiverBankCode, env.SenderBankCode, body)
 	}
 }
@@ -385,12 +382,7 @@ func (m *MockPeerBank) handleStatus(w http.ResponseWriter, r *http.Request) {
 	case BehaviorSilentDrop:
 		hijackAndClose(w)
 	default: // BehaviorStatusKnown
-		t := cfg.terms
-		body, _ := json.Marshal(statusBody{
-			Role: t.Role, Status: t.Status,
-			FinalAmount: t.FinalAmount, FinalCurrency: t.FinalCurrency,
-			UpdatedAt: t.UpdatedAt,
-		})
+		body, _ := json.Marshal(statusBody(cfg.terms))
 		writeEnvelope(w, http.StatusOK, env.TransactionID, "Status", env.ReceiverBankCode, env.SenderBankCode, body)
 	}
 }
