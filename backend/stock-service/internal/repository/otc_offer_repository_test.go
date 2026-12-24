@@ -198,3 +198,27 @@ func TestIsUniqueViolation_Classification(t *testing.T) {
 	require.True(t, IsUniqueViolation(errors.New("constraint failed: UNIQUE (otc_offers.ticker)")))
 	require.True(t, IsUniqueViolation(errors.New(`duplicate key value violates unique constraint "ux_otc_offer_open_owner_ticker_dir"`)))
 }
+
+// The filter "open" must find an offer that waits for its first bid.
+func TestListByOwner_StatusesAsInTheAPI(t *testing.T) {
+	db := newTestDB(t)
+	if err := db.AutoMigrate(&model.OTCOffer{}); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewOTCOfferRepository(db)
+	owner := uint64(7)
+	for i, status := range []string{model.OTCOfferStatusPending, model.OTCOfferStatusCancelled, model.OTCOfferStatusExpired} {
+		if err := repo.Create(&model.OTCOffer{
+			InitiatorOwnerType: model.OwnerClient, InitiatorOwnerID: &owner, Direction: model.OTCDirectionSellInitiated,
+			StockID: uint64(i + 1), Ticker: "T" + status, Quantity: decimal.NewFromInt(1), Status: status, LastModifiedByPrincipalType: "client", LastModifiedByPrincipalID: 7,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for asked, want := range map[string]string{"open": model.OTCOfferStatusPending, "cancelled": model.OTCOfferStatusCancelled, "expired": model.OTCOfferStatusExpired} {
+		rows, total, err := repo.ListByOwner(model.OwnerClient, &owner, "initiator", []string{asked}, 0, 1, 10)
+		if err != nil || total != 1 || rows[0].Status != want {
+			t.Errorf("%s: %d offers %+v, %v", asked, total, rows, err)
+		}
+	}
+}

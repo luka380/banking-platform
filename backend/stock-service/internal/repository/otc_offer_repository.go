@@ -2,6 +2,7 @@ package repository
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -455,7 +456,7 @@ func (r *OTCOfferRepository) ListByOwner(ownerType model.OwnerType, ownerID *uin
 		}
 	}
 	if len(statuses) > 0 {
-		q = q.Where("status IN ?", statuses)
+		q = q.Where("status IN ?", storedStatuses(statuses))
 	}
 	if stockID != 0 {
 		q = q.Where("stock_id = ?", stockID)
@@ -695,4 +696,17 @@ func (r *OTCOfferRepository) sumActiveQuantityForSeller(db *gorm.DB, sellerOwner
 		return decimal.Zero, err
 	}
 	return rows[0].Sum, nil
+}
+
+// storedStatuses returns the statuses to look for when a caller names them in lower case.
+// An open offer without bids is stored as PENDING.
+func storedStatuses(asked []string) []string {
+	var stored []string
+	for _, status := range asked {
+		stored = append(stored, strings.ToLower(status), strings.ToUpper(status))
+		if strings.EqualFold(status, model.OTCOfferStatusOpen) {
+			stored = append(stored, model.OTCOfferStatusPending)
+		}
+	}
+	return stored
 }
