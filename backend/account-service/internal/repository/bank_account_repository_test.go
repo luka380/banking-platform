@@ -59,6 +59,19 @@ func TestDebitBankAccount_InsufficientBalance(t *testing.T) {
 	require.Equal(t, "100.0000", acct.Balance.StringFixed(4))
 }
 
+// The money for an order of the bank is still on its account, but no longer free.
+func TestDebitBankAccount_KeepsHeldMoney(t *testing.T) {
+	db := newTestDB(t)
+	repo := NewBankAccountRepository(db)
+	acct := seedBankSentinelAccount(t, db, "RSD", "1000")
+	require.NoError(t, db.Model(&model.Account{}).Where("id = ?", acct.ID).UpdateColumn("available_balance", decimal.NewFromInt(400)).Error)
+
+	_, err := repo.DebitBank(context.Background(), "RSD", decimal.NewFromInt(401), "loan-disbursement:4", "loan 4")
+	require.ErrorIs(t, err, ErrInsufficientBankLiquidity)
+	_, err = repo.DebitBank(context.Background(), "RSD", decimal.NewFromInt(400), "loan-disbursement:5", "loan 5")
+	require.NoError(t, err)
+}
+
 func TestDebitBankAccount_IdempotentReplay(t *testing.T) {
 	db := newTestDB(t)
 	repo := NewBankAccountRepository(db)

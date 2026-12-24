@@ -88,7 +88,8 @@ func (r *BankAccountRepository) applyBankOp(ctx context.Context, currency string
 		before := acct.Balance
 		switch direction {
 		case "debit":
-			if acct.Balance.LessThan(amount) {
+			// The rest of the balance is held for orders and contracts.
+			if acct.AvailableBalance.LessThan(amount) {
 				return ErrInsufficientBankLiquidity
 			}
 			acct.Balance = acct.Balance.Sub(amount)
