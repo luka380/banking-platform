@@ -78,6 +78,7 @@ type balanceCall struct {
 type mockAccountClientForTransfer struct {
 	accountpb.AccountServiceClient
 	calls             []balanceCall
+	memos             []string
 	failOnCall        int // 0 = never fail; N = fail on the Nth UpdateBalance call
 	callCount         int
 	ownerOverrides    map[string]uint64 // optional: account number → owner ID
@@ -88,6 +89,7 @@ type mockAccountClientForTransfer struct {
 func (m *mockAccountClientForTransfer) UpdateBalance(_ context.Context, req *accountpb.UpdateBalanceRequest, _ ...grpc.CallOption) (*accountpb.AccountResponse, error) {
 	m.callCount++
 	m.calls = append(m.calls, balanceCall{req.AccountNumber, req.Amount})
+	m.memos = append(m.memos, req.Memo)
 	if m.failOnCall > 0 && m.callCount == m.failOnCall {
 		return nil, status.Error(codes.FailedPrecondition, "simulated UpdateBalance failure")
 	}

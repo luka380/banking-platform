@@ -202,7 +202,7 @@ func (s *PaymentService) endPeerCommission(ctx context.Context, payment *model.P
 	}
 	_, err = s.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
 		AccountNumber: bank, Amount: payment.Commission.StringFixed(4), UpdateAvailable: true,
-		Memo: fmt.Sprintf("Commission of payment %d to another bank", payment.ID), IdempotencyKey: key + ":bank",
+		Memo: fmt.Sprintf("Commission of payment #%d", payment.ID), IdempotencyKey: key + ":bank",
 	})
 	return err
 }

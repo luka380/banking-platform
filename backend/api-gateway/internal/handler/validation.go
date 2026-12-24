@@ -17,6 +17,7 @@ import (
 	accountpb "github.com/exbanka/contract/accountpb"
 	"github.com/exbanka/contract/identity"
 	perms "github.com/exbanka/contract/permissions"
+	"github.com/exbanka/contract/shared/svcerr"
 )
 
 // oneOf checks that value (lowercased) is one of the allowed values.
@@ -354,7 +355,6 @@ func apiError(c *gin.Context, status int, code, message string, details ...map[s
 }
 
 var (
-	grpcPrefix    = regexp.MustCompile(`rpc error: code = \w+ desc = `)
 	fieldRule     = regexp.MustCompile(`Key: '[^']*' Error:Field validation for '(\w+)' failed on the '(\w+)' tag`)
 	wrongType     = regexp.MustCompile(`json: cannot unmarshal \w+ into Go (?:struct field \w*\.([\w.]+)|value) of type [\w.\[\]*]+`)
 	brokenJSON    = regexp.MustCompile(`invalid character .*|unexpected end of JSON input|(?:unexpected )?EOF$`)
@@ -364,7 +364,7 @@ var (
 
 // plainMessage removes what the libraries for gRPC, JSON and validation add to a message.
 func plainMessage(message string) string {
-	message = grpcPrefix.ReplaceAllString(message, "")
+	message = svcerr.Plain(message)
 	message = fieldRule.ReplaceAllStringFunc(message, func(text string) string {
 		found := fieldRule.FindStringSubmatch(text)
 		field := strings.ToLower(wordStart.ReplaceAllString(found[1], "${1}_$2"))

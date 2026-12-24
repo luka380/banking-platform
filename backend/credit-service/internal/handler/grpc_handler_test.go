@@ -298,7 +298,7 @@ func TestCreateLoanRequest_Success(t *testing.T) {
 	assert.Equal(t, "loan_request", n.RefType)
 	assert.Equal(t, uint64(42), n.RefID)
 	assert.Equal(t, "cash", n.Data["loan_type"])
-	assert.Equal(t, "100000.00", n.Data["amount"])
+	assert.Equal(t, "100000.00 RSD", n.Data["amount"])
 	assert.Empty(t, n.Title, "Title must be empty in Data form")
 	assert.Empty(t, n.Message, "Message must be empty in Data form")
 }
@@ -428,7 +428,7 @@ func TestApproveLoanRequest_DisbursedSuccess(t *testing.T) {
 	assert.Equal(t, "loan", approved.RefType)
 	assert.Equal(t, uint64(50), approved.RefID)
 	assert.Equal(t, "cash", approved.Data["loan_type"])
-	assert.Equal(t, "1000.00", approved.Data["amount"])
+	assert.Equal(t, "1000.00 RSD", approved.Data["amount"])
 	assert.Empty(t, approved.Title)
 	assert.Empty(t, approved.Message)
 }
@@ -456,7 +456,7 @@ func TestApproveLoanRequest_ApprovedButNotDisbursed_NoDisbursedEvent(t *testing.
 	assert.Equal(t, "loan", prod.notifs[0].RefType)
 	assert.Equal(t, uint64(51), prod.notifs[0].RefID)
 	assert.Equal(t, "cash", prod.notifs[0].Data["loan_type"])
-	assert.Equal(t, "1000.00", prod.notifs[0].Data["amount"])
+	assert.Equal(t, "1000.00 RSD", prod.notifs[0].Data["amount"])
 }
 
 func TestApproveLoanRequest_NotFound(t *testing.T) {
@@ -504,7 +504,7 @@ func TestRejectLoanRequest_Success(t *testing.T) {
 	assert.Equal(t, "loan_request", n.RefType)
 	assert.Equal(t, uint64(5), n.RefID)
 	assert.Equal(t, "cash", n.Data["loan_type"])
-	assert.Equal(t, "50000.00", n.Data["amount"])
+	assert.Equal(t, "50000.00 RSD", n.Data["amount"])
 	assert.Empty(t, n.Title)
 	assert.Empty(t, n.Message)
 }

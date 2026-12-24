@@ -64,8 +64,8 @@ func TestPaymentConversion_GoesThroughTheBankOnce(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "completed", got.Status)
 	require.Len(t, notes.notifs, 2)
-	assert.Equal(t, "10000.00", notes.notifs[0].Data["amount"])
-	assert.Equal(t, "85.00", notes.notifs[1].Data["amount"], "the recipient is told what arrived")
+	assert.Equal(t, "10000.00 RSD", notes.notifs[0].Data["amount"])
+	assert.Equal(t, "85.00 EUR", notes.notifs[1].Data["amount"], "the recipient is told what arrived")
 }
 
 func TestPaymentConversion_FailedStepGivesTheMoneyBack(t *testing.T) {

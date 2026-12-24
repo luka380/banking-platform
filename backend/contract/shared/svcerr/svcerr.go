@@ -1,6 +1,8 @@
 package svcerr
 
 import (
+	"regexp"
+
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -26,3 +28,8 @@ func (e *SentinelError) Error() string { return e.msg }
 func (e *SentinelError) GRPCStatus() *status.Status {
 	return status.New(e.code, e.msg)
 }
+
+var grpcPrefix = regexp.MustCompile(`rpc error: code = \w+ desc = `)
+
+// Plain returns an error text without what gRPC adds to it, for a person to read.
+func Plain(text string) string { return grpcPrefix.ReplaceAllString(text, "") }

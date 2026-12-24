@@ -212,7 +212,7 @@ func main() {
 			log.Println("Seeded state company: Republika Srbija")
 
 			stateAccount := &model.Account{
-				AccountName:    "Državni račun za poreze",
+				AccountName:    "State tax account",
 				OwnerID:        service.StateOwnerID,
 				OwnerName:      "Republika Srbija",
 				CurrencyCode:   "RSD",

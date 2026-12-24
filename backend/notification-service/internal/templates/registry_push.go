@@ -315,7 +315,7 @@ var pushDefs = []Definition{
 		Description: "A loan request was submitted.",
 		Variables: []Variable{
 			{"loan_type", "Loan type", "cash"},
-			{"amount", "Requested amount", "500000.00"},
+			{"amount", "Requested amount", "500000.00 RSD"},
 		},
 		DefaultSubject: "Loan request submitted",
 		DefaultBody:    "Your {{loan_type}} loan request for {{amount}} has been submitted.",
@@ -325,7 +325,7 @@ var pushDefs = []Definition{
 		Description: "A loan request was approved.",
 		Variables: []Variable{
 			{"loan_type", "Loan type", "cash"},
-			{"amount", "Approved amount", "500000.00"},
+			{"amount", "Approved amount", "500000.00 RSD"},
 		},
 		DefaultSubject: "Loan approved",
 		DefaultBody:    "Your {{loan_type}} loan request for {{amount}} has been approved.",
@@ -335,7 +335,7 @@ var pushDefs = []Definition{
 		Description: "A loan request was rejected.",
 		Variables: []Variable{
 			{"loan_type", "Loan type", "cash"},
-			{"amount", "Requested amount", "500000.00"},
+			{"amount", "Requested amount", "500000.00 RSD"},
 		},
 		DefaultSubject: "Loan request rejected",
 		DefaultBody:    "Your {{loan_type}} loan request for {{amount}} was not approved.",
@@ -355,7 +355,7 @@ var pushDefs = []Definition{
 		Type: "INSTALLMENT_COLLECTED", Channel: "push",
 		Description: "A loan installment was collected.",
 		Variables: []Variable{
-			{"amount", "Installment amount", "12500.00"},
+			{"amount", "Installment amount", "12500.00 RSD"},
 		},
 		DefaultSubject: "Installment paid",
 		DefaultBody:    "A loan installment of {{amount}} has been collected.",
@@ -364,7 +364,7 @@ var pushDefs = []Definition{
 		Type: "INSTALLMENT_FAILED", Channel: "push",
 		Description: "A loan installment collection failed.",
 		Variables: []Variable{
-			{"amount", "Installment amount", "12500.00"},
+			{"amount", "Installment amount", "12500.00 RSD"},
 			{"retry_deadline", "Retry deadline", "2026-06-01"},
 		},
 		DefaultSubject: "Installment payment failed",

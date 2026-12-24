@@ -45,3 +45,10 @@ func TestSentinel_ErrorsIs(t *testing.T) {
 		t.Error("errors.Is should match wrapped sentinel")
 	}
 }
+
+func TestPlain(t *testing.T) {
+	err := fmt.Errorf("debit: %w", status.Error(codes.FailedPrecondition, "spending limit exceeded"))
+	if got := svcerr.Plain(err.Error()); got != "debit: spending limit exceeded" {
+		t.Errorf("got %q", got)
+	}
+}

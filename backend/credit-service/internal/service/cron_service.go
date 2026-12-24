@@ -94,7 +94,7 @@ func (c *CronService) notifyInstallment(ctx context.Context, loan *model.Loan, i
 	if c.notifier == nil {
 		return
 	}
-	data := map[string]string{"amount": amount}
+	data := map[string]string{"amount": amount + " " + loan.CurrencyCode}
 	if retryDeadline != "" {
 		data["retry_deadline"] = retryDeadline
 	}
@@ -209,6 +209,7 @@ func (c *CronService) processInstallment(ctx context.Context, installmentID, loa
 	nextAttempt := time.Now().Add(installmentRetryDelay)
 	retryDeadline := nextAttempt.Format(time.RFC3339)
 	// The day is part of the reference, so that a later attempt is a new charge.
+	installment := "Installment of loan " + loan.LoanNumber
 	installRef := fmt.Sprintf("installment:%d:%s", installmentID, time.Now().Format("2006-01-02"))
 
 	// Debit the loan's account via account-service
@@ -222,6 +223,7 @@ func (c *CronService) processInstallment(ctx context.Context, installmentID, loa
 			AccountNumber:   loan.AccountNumber,
 			Amount:          debitAmt,
 			UpdateAvailable: true,
+			Memo:            installment,
 			IdempotencyKey:  installRef + ":debit",
 		})
 		return e
@@ -335,6 +337,7 @@ func (c *CronService) processInstallment(ctx context.Context, installmentID, loa
 				AccountNumber:   bankAccount,
 				Amount:          amount,
 				UpdateAvailable: true,
+				Memo:            installment,
 				IdempotencyKey:  installRef + ":bank-credit",
 			})
 		}
@@ -344,6 +347,7 @@ func (c *CronService) processInstallment(ctx context.Context, installmentID, loa
 				AccountNumber:   loan.AccountNumber,
 				Amount:          amount, // positive = credit back to client
 				UpdateAvailable: true,
+				Memo:            "Returned: " + installment,
 				IdempotencyKey:  installRef + ":debit-compensate",
 			})
 			if compErr != nil {
@@ -373,6 +377,7 @@ func (c *CronService) processInstallment(ctx context.Context, installmentID, loa
 				AccountNumber:   bankAccount,
 				Amount:          amtDecimal.Neg().StringFixed(4),
 				UpdateAvailable: true,
+				Memo:            "Returned: " + installment,
 				IdempotencyKey:  installRef + ":bank-credit-compensate",
 			}); compErr != nil {
 				log.Printf("CronService: CRITICAL: bank compensation failed for installment %d: %v — manual review required", installmentID, compErr)
@@ -384,6 +389,7 @@ func (c *CronService) processInstallment(ctx context.Context, installmentID, loa
 				AccountNumber:   loan.AccountNumber,
 				Amount:          amtDecimal.StringFixed(4),
 				UpdateAvailable: true,
+				Memo:            "Returned: " + installment,
 				IdempotencyKey:  installRef + ":debit-compensate-2",
 			}); compErr != nil {
 				log.Printf("CronService: CRITICAL: client compensation failed for installment %d: %v — manual review required", installmentID, compErr)

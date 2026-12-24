@@ -16,6 +16,7 @@ import (
 // other, from its own accounts.
 type conversion struct {
 	sagaID                   string
+	memo                     string // the text on the statements
 	from, to                 string // account numbers
 	fromCurrency, toCurrency string
 	debit, received          decimal.Decimal
@@ -49,7 +50,7 @@ func conversionSteps(ctx context.Context, accounts accountpb.AccountServiceClien
 			execute: func(ctx context.Context) error {
 				return shared.Retry(ctx, retry, func() error {
 					_, e := accounts.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
-						AccountNumber: account, Amount: amount.StringFixed(4), UpdateAvailable: true,
+						AccountNumber: account, Amount: amount.StringFixed(4), UpdateAvailable: true, Memo: c.memo,
 						IdempotencyKey: sharedsaga.IdempotencyKey(c.sagaID, name),
 					})
 					return e

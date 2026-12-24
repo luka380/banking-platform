@@ -16,6 +16,7 @@ import (
 	kafkamsg "github.com/exbanka/contract/kafka"
 	shared "github.com/exbanka/contract/shared"
 	sharedsaga "github.com/exbanka/contract/shared/saga"
+	"github.com/exbanka/contract/shared/svcerr"
 	"github.com/exbanka/transaction-service/internal/kafka"
 	"github.com/exbanka/transaction-service/internal/model"
 	"github.com/exbanka/transaction-service/internal/repository"
@@ -345,12 +346,13 @@ func (s *PaymentService) ExecutePayment(ctx context.Context, paymentID uint64) e
 
 // fail marks the payment as failed, tells the client and returns the reason.
 func (s *PaymentService) fail(ctx context.Context, payment *model.Payment, reason error) error {
-	won, err := s.paymentRepo.Transition(payment.ID, "processing", "failed", reason.Error())
+	text := svcerr.Plain(reason.Error())
+	won, err := s.paymentRepo.Transition(payment.ID, "processing", "failed", text)
 	if err != nil {
 		return fmt.Errorf("%w: mark payment %d as failed: %w", sharedsaga.ErrInterrupted, payment.ID, err)
 	}
 	if won {
-		payment.Status, payment.FailureReason = "failed", reason.Error()
+		payment.Status, payment.FailureReason = "failed", text
 		s.publishPaymentFailed(ctx, payment, payment.FailureReason)
 		s.publishPaymentFailedNotification(ctx, payment)
 	}
@@ -391,6 +393,7 @@ func (s *PaymentService) settle(ctx context.Context, payment *model.Payment) err
 					return shared.Retry(ctx, s.retryConfig, func() error {
 						_, e := s.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
 							AccountNumber: payment.FromAccountNumber, Amount: totalDebit.Neg().StringFixed(4), UpdateAvailable: true,
+							Memo:           fmt.Sprintf("Payment #%d to %s", payment.ID, payment.ToAccountNumber),
 							IdempotencyKey: sharedsaga.IdempotencyKey(paySagaID, sharedsaga.StepDebitSender),
 						})
 						return e
@@ -405,6 +408,7 @@ func (s *PaymentService) settle(ctx context.Context, payment *model.Payment) err
 					return shared.Retry(ctx, s.retryConfig, func() error {
 						_, e := s.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
 							AccountNumber: payment.ToAccountNumber, Amount: payment.InitialAmount.StringFixed(4), UpdateAvailable: true,
+							Memo:           fmt.Sprintf("Payment #%d from %s", payment.ID, payment.FromAccountNumber),
 							IdempotencyKey: sharedsaga.IdempotencyKey(paySagaID, sharedsaga.StepCreditRecipient),
 						})
 						return e
@@ -421,8 +425,8 @@ func (s *PaymentService) settle(ctx context.Context, payment *model.Payment) err
 				err = errors.New("payments between currencies need the bank's accounts")
 			} else {
 				steps, err = conversionSteps(ctx, s.accountClient, s.bankAccounts, s.retryConfig, conversion{
-					sagaID: paySagaID,
-					from:   payment.FromAccountNumber, fromCurrency: currency, debit: totalDebit,
+					sagaID: paySagaID, memo: fmt.Sprintf("Payment #%d", payment.ID),
+					from: payment.FromAccountNumber, fromCurrency: currency, debit: totalDebit,
 					to: payment.ToAccountNumber, toCurrency: payment.RecipientCurrency, received: payment.ReceivedAmount,
 				})
 			}
@@ -445,6 +449,7 @@ func (s *PaymentService) settle(ctx context.Context, payment *model.Payment) err
 							AccountNumber:   bankAcct,
 							Amount:          commAmt.StringFixed(4),
 							UpdateAvailable: true,
+							Memo:            fmt.Sprintf("Commission of payment #%d", payment.ID),
 							IdempotencyKey:  sharedsaga.IdempotencyKey(paySagaID, sharedsaga.StepCreditBankCommission),
 						})
 						return e
@@ -479,6 +484,14 @@ func (s *PaymentService) settle(ctx context.Context, payment *model.Payment) err
 	return nil
 }
 
+// withCurrency writes an amount the way a client reads it, such as "1000.00 RSD".
+func withCurrency(amount decimal.Decimal, currency string) string {
+	if currency == "" {
+		currency = "RSD"
+	}
+	return amount.StringFixed(2) + " " + currency
+}
+
 // publishPaymentNotifications emits PAYMENT_SENT/PAYMENT_RECEIVED in-app
 // notification intents to the sender and receiver via the notifier (Kafka
 // notification.general topic). Uses the Data form — notification-service
@@ -490,7 +503,7 @@ func (s *PaymentService) publishPaymentNotifications(ctx context.Context, paymen
 	if s.notifier == nil || s.accountClient == nil {
 		return
 	}
-	amount := payment.InitialAmount.StringFixed(2)
+	amount := withCurrency(payment.InitialAmount, payment.CurrencyCode)
 	fromAcct, err := s.accountClient.GetAccountByNumber(ctx, &accountpb.GetAccountByNumberRequest{
 		AccountNumber: payment.FromAccountNumber,
 	})
@@ -507,11 +520,11 @@ func (s *PaymentService) publishPaymentNotifications(ctx context.Context, paymen
 		AccountNumber: payment.ToAccountNumber,
 	})
 	if err == nil && toAcct != nil && toAcct.GetOwnerId() != 0 && toAcct.GetOwnerId() != 1_000_000_000 {
-		_, received, _ := payment.Received()
+		currency, received, _ := payment.Received()
 		_ = s.notifier.PublishGeneralNotification(ctx, kafkamsg.GeneralNotificationMessage{
 			UserID:  toAcct.GetOwnerId(),
 			Type:    "PAYMENT_RECEIVED",
-			Data:    map[string]string{"amount": received.StringFixed(2), "from_account": payment.FromAccountNumber},
+			Data:    map[string]string{"amount": withCurrency(received, currency), "from_account": payment.FromAccountNumber},
 			RefType: "payment",
 			RefID:   payment.ID,
 		})
@@ -538,7 +551,7 @@ func (s *PaymentService) publishPaymentFailedNotification(ctx context.Context, p
 	_ = s.notifier.PublishGeneralNotification(ctx, kafkamsg.GeneralNotificationMessage{
 		UserID:  fromAcct.GetOwnerId(),
 		Type:    "PAYMENT_FAILED",
-		Data:    map[string]string{"amount": payment.InitialAmount.StringFixed(2), "failure_reason": payment.FailureReason},
+		Data:    map[string]string{"amount": withCurrency(payment.InitialAmount, payment.CurrencyCode), "failure_reason": payment.FailureReason},
 		RefType: "payment",
 		RefID:   payment.ID,
 	})

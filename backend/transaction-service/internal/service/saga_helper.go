@@ -33,6 +33,9 @@ func compensationKey(sagaID, step string) string {
 	return sharedsaga.IdempotencyKey(sagaID, sharedsaga.StepKind(step)) + ":compensate"
 }
 
+// returned is the text on a statement for money that came back.
+func returned(txType string, id uint64) string { return fmt.Sprintf("Returned: %s #%d", txType, id) }
+
 // executeWithSaga runs the balance changes of one payment or transfer. Every step is
 // written to the saga log, and when one is refused the earlier ones are undone.
 //
@@ -101,6 +104,7 @@ func executeWithSaga(
 						AccountNumber:   step.accountNumber,
 						Amount:          step.amount.Neg().StringFixed(4),
 						UpdateAvailable: true,
+						Memo:            returned(txType, transactionID),
 						IdempotencyKey:  compensationKey(sagaID, string(step.name)),
 					})
 					return e

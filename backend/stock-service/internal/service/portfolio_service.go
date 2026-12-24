@@ -1202,6 +1202,7 @@ func (s *PortfolioService) debitAccount(accountID uint64, amount decimal.Decimal
 		AccountNumber:   acctResp.AccountNumber,
 		Amount:          amount.Neg().StringFixed(4), // negative for debit
 		UpdateAvailable: true,
+		Memo:            "Exercise of an option",
 		IdempotencyKey:  idempotencyKey,
 	})
 	return err
@@ -1216,6 +1217,7 @@ func (s *PortfolioService) creditAccount(accountID uint64, amount decimal.Decima
 		AccountNumber:   acctResp.AccountNumber,
 		Amount:          amount.StringFixed(4), // positive for credit
 		UpdateAvailable: true,
+		Memo:            "Exercise of an option",
 		IdempotencyKey:  idempotencyKey,
 	})
 	return err

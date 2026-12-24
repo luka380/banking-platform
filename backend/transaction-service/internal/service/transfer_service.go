@@ -16,6 +16,7 @@ import (
 	kafkamsg "github.com/exbanka/contract/kafka"
 	shared "github.com/exbanka/contract/shared"
 	sharedsaga "github.com/exbanka/contract/shared/saga"
+	"github.com/exbanka/contract/shared/svcerr"
 	"github.com/exbanka/transaction-service/internal/kafka"
 	"github.com/exbanka/transaction-service/internal/model"
 	"github.com/exbanka/transaction-service/internal/repository"
@@ -314,12 +315,13 @@ func (s *TransferService) ExecuteTransfer(ctx context.Context, transferID uint64
 
 // fail marks the transfer as failed, tells the client and returns the reason.
 func (s *TransferService) fail(ctx context.Context, transfer *model.Transfer, reason error) error {
-	won, err := s.transferRepo.Transition(transfer.ID, "processing", "failed", reason.Error())
+	text := svcerr.Plain(reason.Error())
+	won, err := s.transferRepo.Transition(transfer.ID, "processing", "failed", text)
 	if err != nil {
 		return fmt.Errorf("%w: mark transfer %d as failed: %w", sharedsaga.ErrInterrupted, transfer.ID, err)
 	}
 	if won {
-		transfer.Status, transfer.FailureReason = "failed", reason.Error()
+		transfer.Status, transfer.FailureReason = "failed", text
 		s.publishTransferFailed(ctx, transfer, transfer.FailureReason)
 		s.publishTransferFailedNotification(ctx, transfer)
 	}
@@ -352,6 +354,7 @@ func (s *TransferService) settle(ctx context.Context, transfer *model.Transfer) 
 		}
 
 		steps, err := conversionSteps(ctx, s.accountClient, s.bankAccountClient, s.retryConfig, conversion{
+			memo:   fmt.Sprintf("Transfer #%d", transfer.ID),
 			sagaID: fmt.Sprintf("transfer-xc-%d", transfer.ID), // the same for every attempt at this transfer
 			from:   transfer.FromAccountNumber, fromCurrency: transfer.FromCurrency, debit: totalDebit,
 			to: transfer.ToAccountNumber, toCurrency: transfer.ToCurrency, received: convertedAmount,
@@ -382,7 +385,7 @@ func (s *TransferService) settle(ctx context.Context, transfer *model.Transfer) 
 					execute: func(ctx context.Context) error {
 						return shared.Retry(ctx, s.retryConfig, func() error {
 							_, e := s.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
-								AccountNumber: transfer.FromAccountNumber, Amount: totalDebit.Neg().StringFixed(4), UpdateAvailable: true,
+								AccountNumber: transfer.FromAccountNumber, Amount: totalDebit.Neg().StringFixed(4), UpdateAvailable: true, Memo: fmt.Sprintf("Transfer #%d", transfer.ID),
 								IdempotencyKey: sharedsaga.IdempotencyKey(scSagaID, sharedsaga.StepDebitSender),
 							})
 							return e
@@ -396,7 +399,7 @@ func (s *TransferService) settle(ctx context.Context, transfer *model.Transfer) 
 					execute: func(ctx context.Context) error {
 						return shared.Retry(ctx, s.retryConfig, func() error {
 							_, e := s.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
-								AccountNumber: transfer.ToAccountNumber, Amount: convertedAmount.StringFixed(4), UpdateAvailable: true,
+								AccountNumber: transfer.ToAccountNumber, Amount: convertedAmount.StringFixed(4), UpdateAvailable: true, Memo: fmt.Sprintf("Transfer #%d", transfer.ID),
 								IdempotencyKey: sharedsaga.IdempotencyKey(scSagaID, sharedsaga.StepCreditRecipient),
 							})
 							return e
@@ -453,7 +456,7 @@ func (s *TransferService) publishTransferNotification(ctx context.Context, trans
 		_ = s.notifier.PublishGeneralNotification(ctx, kafkamsg.GeneralNotificationMessage{
 			UserID:  fromAcct.GetOwnerId(),
 			Type:    "TRANSFER_SENT",
-			Data:    map[string]string{"amount": transfer.InitialAmount.StringFixed(2), "to_account": transfer.ToAccountNumber},
+			Data:    map[string]string{"amount": withCurrency(transfer.InitialAmount, transfer.FromCurrency), "to_account": transfer.ToAccountNumber},
 			RefType: "transfer",
 			RefID:   transfer.ID,
 		})
@@ -465,7 +468,7 @@ func (s *TransferService) publishTransferNotification(ctx context.Context, trans
 		_ = s.notifier.PublishGeneralNotification(ctx, kafkamsg.GeneralNotificationMessage{
 			UserID:  toAcct.GetOwnerId(),
 			Type:    "TRANSFER_RECEIVED",
-			Data:    map[string]string{"final_amount": transfer.FinalAmount.StringFixed(2), "from_account": transfer.FromAccountNumber},
+			Data:    map[string]string{"final_amount": withCurrency(transfer.FinalAmount, transfer.ToCurrency), "from_account": transfer.FromAccountNumber},
 			RefType: "transfer",
 			RefID:   transfer.ID,
 		})
@@ -492,7 +495,7 @@ func (s *TransferService) publishTransferFailedNotification(ctx context.Context,
 	_ = s.notifier.PublishGeneralNotification(ctx, kafkamsg.GeneralNotificationMessage{
 		UserID:  fromAcct.GetOwnerId(),
 		Type:    "TRANSFER_FAILED",
-		Data:    map[string]string{"amount": transfer.InitialAmount.StringFixed(2), "failure_reason": transfer.FailureReason},
+		Data:    map[string]string{"amount": withCurrency(transfer.InitialAmount, transfer.FromCurrency), "failure_reason": transfer.FailureReason},
 		RefType: "transfer",
 		RefID:   transfer.ID,
 	})
@@ -565,6 +568,7 @@ func (s *TransferService) runRecoveryTick(ctx context.Context) {
 				AccountNumber:   comp.AccountNumber,
 				Amount:          comp.Amount.StringFixed(4),
 				UpdateAvailable: true,
+				Memo:            returned(comp.TransactionType, comp.TransactionID),
 				IdempotencyKey:  compensationKey(comp.SagaID, comp.StepName),
 			})
 			return e

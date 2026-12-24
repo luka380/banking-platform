@@ -98,6 +98,7 @@ func (s *LoanDisbursementSaga) Disburse(ctx context.Context, loan *model.Loan) e
 				AccountNumber:   borrowerAccount,
 				Amount:          amountStr,
 				UpdateAvailable: true,
+				Memo:            "Loan " + loan.LoanNumber,
 				IdempotencyKey:  sagaID + ":credit",
 			})
 			return err
@@ -108,6 +109,7 @@ func (s *LoanDisbursementSaga) Disburse(ctx context.Context, loan *model.Loan) e
 				AccountNumber:   borrowerAccount,
 				Amount:          neg,
 				UpdateAvailable: true,
+				Memo:            "Returned: loan " + loan.LoanNumber,
 				IdempotencyKey:  sagaID + ":credit-comp",
 			})
 			return err
@@ -163,6 +165,7 @@ func (s *LoanDisbursementSaga) RetryStuckCompensation(ctx context.Context, loan 
 			AccountNumber:   borrowerAccount,
 			Amount:          neg,
 			UpdateAvailable: true,
+			Memo:            "Returned: loan " + loan.LoanNumber,
 			IdempotencyKey:  sagaID + ":credit-comp",
 		})
 		return err

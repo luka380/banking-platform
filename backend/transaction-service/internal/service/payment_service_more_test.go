@@ -119,3 +119,23 @@ func TestExecutePayment_NotFound(t *testing.T) {
 	err := svc.ExecutePayment(context.Background(), 99999)
 	require.Error(t, err)
 }
+
+// A client reads on the statement what each posting is, also when money comes back.
+func TestExecutePayment_PostingsHaveADescription(t *testing.T) {
+	for failOn, want := range map[int][]string{
+		0: {"Payment #1 to ACC-TO", "Payment #1 from ACC-FROM", "Commission of payment #1"},
+		3: {"Payment #1 to ACC-TO", "Payment #1 from ACC-FROM", "Commission of payment #1", "Returned: payment #1", "Returned: payment #1"},
+	} {
+		accounts := &mockAccountClientForTransfer{failOnCall: failOn, ownerOverrides: map[string]uint64{"ACC-FROM": 1, "ACC-TO": 2}}
+		repo := newMockPaymentRepo()
+		svc := NewPaymentService(repo, accounts, newTestFeeService(0, 5), nil, "BANK", nil)
+		svc.retryConfig = shared.RetryConfig{MaxAttempts: 1}
+		p := &model.Payment{IdempotencyKey: "memo", FromAccountNumber: "ACC-FROM", ToAccountNumber: "ACC-TO", InitialAmount: decimal.NewFromInt(100), CurrencyCode: "RSD"}
+		require.NoError(t, svc.CreatePayment(context.Background(), p))
+		err := svc.ExecutePayment(context.Background(), p.ID)
+		assert.Equal(t, failOn == 0, err == nil, err)
+		assert.Equal(t, want, accounts.memos)
+		stored, _ := repo.GetByID(p.ID)
+		assert.NotContains(t, stored.FailureReason, "rpc error", "the client reads the reason")
+	}
+}

@@ -125,7 +125,7 @@ func (h *CreditGRPCHandler) CreateLoanRequest(ctx context.Context, req *pb.Creat
 	_ = h.producer.PublishGeneralNotification(ctx, kafkamsg.GeneralNotificationMessage{
 		UserID:  loanReq.ClientID,
 		Type:    "LOAN_REQUEST_SUBMITTED",
-		Data:    map[string]string{"loan_type": loanReq.LoanType, "amount": loanReq.Amount.StringFixed(2)},
+		Data:    map[string]string{"loan_type": loanReq.LoanType, "amount": loanReq.Amount.StringFixed(2) + " " + loanReq.CurrencyCode},
 		RefType: "loan_request",
 		RefID:   loanReq.ID,
 	})
@@ -206,7 +206,7 @@ func (h *CreditGRPCHandler) ApproveLoanRequest(ctx context.Context, req *pb.Appr
 		_ = h.producer.PublishGeneralNotification(ctx, kafkamsg.GeneralNotificationMessage{
 			UserID:  loanReq.ClientID,
 			Type:    "LOAN_REQUEST_APPROVED",
-			Data:    map[string]string{"loan_type": loan.LoanType, "amount": loan.Amount.StringFixed(2)},
+			Data:    map[string]string{"loan_type": loan.LoanType, "amount": loan.Amount.StringFixed(2) + " " + loan.CurrencyCode},
 			RefType: "loan",
 			RefID:   loan.ID,
 		})
@@ -232,7 +232,7 @@ func (h *CreditGRPCHandler) RejectLoanRequest(ctx context.Context, req *pb.Rejec
 	_ = h.producer.PublishGeneralNotification(ctx, kafkamsg.GeneralNotificationMessage{
 		UserID:  loanReq.ClientID,
 		Type:    "LOAN_REQUEST_REJECTED",
-		Data:    map[string]string{"loan_type": loanReq.LoanType, "amount": loanReq.Amount.StringFixed(2)},
+		Data:    map[string]string{"loan_type": loanReq.LoanType, "amount": loanReq.Amount.StringFixed(2) + " " + loanReq.CurrencyCode},
 		RefType: "loan_request",
 		RefID:   loanReq.ID,
 	})
