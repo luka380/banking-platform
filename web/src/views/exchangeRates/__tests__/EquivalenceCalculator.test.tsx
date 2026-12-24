@@ -24,14 +24,15 @@ describe('EquivalenceCalculator', () => {
       to_currency: 'RSD',
       input_amount: '100',
       converted_amount: '11691.2500',
-      commission_rate: '0.005',
+      commission: '5.1000',
+      commission_rate: '0.051',
       effective_rate: '116.9125',
     }
     renderWithProviders(
       <EquivalenceCalculator onConvert={onConvert} result={result} loading={false} />
     )
     expect(screen.getByText('100.00 EUR = 11,691.25 RSD')).toBeInTheDocument()
-    expect(screen.getByText('Rate: 116.9125 · Commission: 0.50%')).toBeInTheDocument()
+    expect(screen.getByText('Rate: 116.9125 · Commission: 5.10 EUR')).toBeInTheDocument()
   })
 
   it('converts an amount with decimals and explains a wrong one', async () => {

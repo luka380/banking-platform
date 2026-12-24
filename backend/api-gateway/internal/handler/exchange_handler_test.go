@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	exchangepb "github.com/exbanka/contract/exchangepb"
+	transactionpb "github.com/exbanka/contract/transactionpb"
 
 	"github.com/exbanka/api-gateway/internal/handler"
 )
@@ -34,7 +35,7 @@ func TestExchange_ListRates(t *testing.T) {
 			}, nil
 		},
 	}
-	h := handler.NewExchangeHandler(ex)
+	h := handler.NewExchangeHandler(ex, &stubFeeClient{})
 	r := exchangeRouter(h)
 	req := httptest.NewRequest("GET", "/rates", nil)
 	rec := httptest.NewRecorder()
@@ -49,7 +50,7 @@ func TestExchange_ListRates_GRPCError(t *testing.T) {
 			return nil, status.Error(codes.Internal, "x")
 		},
 	}
-	h := handler.NewExchangeHandler(ex)
+	h := handler.NewExchangeHandler(ex, &stubFeeClient{})
 	r := exchangeRouter(h)
 	req := httptest.NewRequest("GET", "/rates", nil)
 	rec := httptest.NewRecorder()
@@ -65,7 +66,7 @@ func TestExchange_GetRate_UpperCases(t *testing.T) {
 			return &exchangepb.RateResponse{FromCurrency: "EUR", ToCurrency: "RSD"}, nil
 		},
 	}
-	h := handler.NewExchangeHandler(ex)
+	h := handler.NewExchangeHandler(ex, &stubFeeClient{})
 	r := exchangeRouter(h)
 	req := httptest.NewRequest("GET", "/rates/eur/rsd", nil)
 	rec := httptest.NewRecorder()
@@ -79,7 +80,7 @@ func TestExchange_GetRate_NotFound(t *testing.T) {
 			return nil, status.Error(codes.NotFound, "no rate")
 		},
 	}
-	h := handler.NewExchangeHandler(ex)
+	h := handler.NewExchangeHandler(ex, &stubFeeClient{})
 	r := exchangeRouter(h)
 	req := httptest.NewRequest("GET", "/rates/aaa/bbb", nil)
 	rec := httptest.NewRecorder()
@@ -87,34 +88,33 @@ func TestExchange_GetRate_NotFound(t *testing.T) {
 	require.Equal(t, http.StatusNotFound, rec.Code)
 }
 
+// The calculator shows what a transfer costs and brings.
 func TestExchange_Calculate_Success(t *testing.T) {
 	ex := &stubExchangeClient{
-		calculateFn: func(req *exchangepb.CalculateRequest) (*exchangepb.CalculateResponse, error) {
+		convertFn: func(req *exchangepb.ConvertRequest) (*exchangepb.ConvertResponse, error) {
 			require.Equal(t, "EUR", req.FromCurrency)
 			require.Equal(t, "USD", req.ToCurrency)
-			return &exchangepb.CalculateResponse{
-				FromCurrency:    req.FromCurrency,
-				ToCurrency:      req.ToCurrency,
-				InputAmount:     "100",
-				ConvertedAmount: "115",
-				CommissionRate:  "0.005",
-				EffectiveRate:   "1.15",
-			}, nil
+			require.False(t, req.ClientBuys)
+			return &exchangepb.ConvertResponse{ConvertedAmount: "115", EffectiveRate: "1.15"}, nil
 		},
 	}
-	h := handler.NewExchangeHandler(ex)
-	r := exchangeRouter(h)
+	fees := &stubFeeClient{calculateFn: func(req *transactionpb.CalculateFeeRequest) (*transactionpb.CalculateFeeResponse, error) {
+		require.Equal(t, "transfer 100.0000 EUR", req.TransactionType+" "+req.Amount+" "+req.CurrencyCode)
+		return &transactionpb.CalculateFeeResponse{TotalFee: "5.1000"}, nil
+	}}
+	r := exchangeRouter(handler.NewExchangeHandler(ex, fees))
 	body := `{"fromCurrency":"EUR","toCurrency":"USD","amount":"100"}`
 	req := httptest.NewRequest("POST", "/calculate", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
-	require.Contains(t, rec.Body.String(), `"converted_amount":"115"`)
+	require.JSONEq(t, `{"from_currency":"EUR","to_currency":"USD","input_amount":"100.0000","converted_amount":"115",
+		"commission":"5.1000","commission_rate":"0.051","effective_rate":"1.15"}`, rec.Body.String())
 }
 
 func TestExchange_Calculate_BadJSON(t *testing.T) {
-	h := handler.NewExchangeHandler(&stubExchangeClient{})
+	h := handler.NewExchangeHandler(&stubExchangeClient{}, &stubFeeClient{})
 	r := exchangeRouter(h)
 	req := httptest.NewRequest("POST", "/calculate", strings.NewReader(`{`))
 	req.Header.Set("Content-Type", "application/json")
@@ -124,7 +124,7 @@ func TestExchange_Calculate_BadJSON(t *testing.T) {
 }
 
 func TestExchange_Calculate_NegativeAmount(t *testing.T) {
-	h := handler.NewExchangeHandler(&stubExchangeClient{})
+	h := handler.NewExchangeHandler(&stubExchangeClient{}, &stubFeeClient{})
 	r := exchangeRouter(h)
 	body := `{"fromCurrency":"EUR","toCurrency":"USD","amount":"-100"}`
 	req := httptest.NewRequest("POST", "/calculate", strings.NewReader(body))
@@ -136,7 +136,7 @@ func TestExchange_Calculate_NegativeAmount(t *testing.T) {
 }
 
 func TestExchange_Calculate_BadAmountFormat(t *testing.T) {
-	h := handler.NewExchangeHandler(&stubExchangeClient{})
+	h := handler.NewExchangeHandler(&stubExchangeClient{}, &stubFeeClient{})
 	r := exchangeRouter(h)
 	body := `{"fromCurrency":"EUR","toCurrency":"USD","amount":"abc"}`
 	req := httptest.NewRequest("POST", "/calculate", strings.NewReader(body))
@@ -147,7 +147,7 @@ func TestExchange_Calculate_BadAmountFormat(t *testing.T) {
 }
 
 func TestExchange_Calculate_UnsupportedFrom(t *testing.T) {
-	h := handler.NewExchangeHandler(&stubExchangeClient{})
+	h := handler.NewExchangeHandler(&stubExchangeClient{}, &stubFeeClient{})
 	r := exchangeRouter(h)
 	body := `{"fromCurrency":"XYZ","toCurrency":"USD","amount":"100"}`
 	req := httptest.NewRequest("POST", "/calculate", strings.NewReader(body))
@@ -159,7 +159,7 @@ func TestExchange_Calculate_UnsupportedFrom(t *testing.T) {
 }
 
 func TestExchange_Calculate_UnsupportedTo(t *testing.T) {
-	h := handler.NewExchangeHandler(&stubExchangeClient{})
+	h := handler.NewExchangeHandler(&stubExchangeClient{}, &stubFeeClient{})
 	r := exchangeRouter(h)
 	body := `{"fromCurrency":"EUR","toCurrency":"XYZ","amount":"100"}`
 	req := httptest.NewRequest("POST", "/calculate", strings.NewReader(body))
@@ -172,11 +172,11 @@ func TestExchange_Calculate_UnsupportedTo(t *testing.T) {
 
 func TestExchange_Calculate_GRPCError(t *testing.T) {
 	ex := &stubExchangeClient{
-		calculateFn: func(_ *exchangepb.CalculateRequest) (*exchangepb.CalculateResponse, error) {
+		convertFn: func(*exchangepb.ConvertRequest) (*exchangepb.ConvertResponse, error) {
 			return nil, status.Error(codes.Internal, "down")
 		},
 	}
-	h := handler.NewExchangeHandler(ex)
+	h := handler.NewExchangeHandler(ex, &stubFeeClient{})
 	r := exchangeRouter(h)
 	body := `{"fromCurrency":"EUR","toCurrency":"USD","amount":"100"}`
 	req := httptest.NewRequest("POST", "/calculate", strings.NewReader(body))

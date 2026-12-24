@@ -75,8 +75,9 @@ describe('Celina 5: Menjačnica — Provera kursa i konverzija valuta', () => {
           from_currency: 'RSD',
           to_currency: 'EUR',
           input_amount: '10000.0000',
-          converted_amount: '84.5800',
-          commission_rate: '0.0050',
+          converted_amount: '84.6500',
+          commission: '510.0000',
+          commission_rate: '0.051',
           effective_rate: '0.0085',
         },
       }).as('calculate')
@@ -94,8 +95,8 @@ describe('Celina 5: Menjačnica — Provera kursa i konverzija valuta', () => {
       cy.contains('button', 'Calculate').click()
       cy.wait('@calculate')
 
-      cy.contains('84.58 EUR').should('be.visible')
-      cy.contains('Rate: 0.0085').should('be.visible')
+      cy.contains('84.65 EUR').should('be.visible')
+      cy.contains('Rate: 0.0085 · Commission: 510.00 RSD').should('be.visible')
     })
 
     it('should allow changing currencies and recalculating (Scenario 25 — different pair)', () => {
@@ -105,7 +106,8 @@ describe('Celina 5: Menjačnica — Provera kursa i konverzija valuta', () => {
           to_currency: 'USD',
           input_amount: '100.0000',
           converted_amount: '110.4500',
-          commission_rate: '0.0050',
+          commission: '0.0000',
+          commission_rate: '0',
           effective_rate: '1.1100',
         },
       }).as('calculate')

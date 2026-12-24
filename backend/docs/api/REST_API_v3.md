@@ -2309,7 +2309,7 @@ The client gives a currency away at `buy_rate` and pays `sell_rate` for one that
 
 ### POST /api/v3/exchange/calculate
 
-Calculate a currency conversion including the bank's commission. Informational only -- no transaction is created.
+Calculate a currency conversion. The numbers are those of a transfer between two accounts of a client: the whole amount is converted, and the commission is charged besides it, in the source currency. Informational only -- no transaction is created.
 
 **Authentication:** None (public)
 
@@ -2336,8 +2336,9 @@ Calculate a currency conversion including the bank's commission. Informational o
   "from_currency": "EUR",
   "to_currency": "RSD",
   "input_amount": "100.0000",
-  "converted_amount": "11700.0000",
-  "commission_rate": "0.005",
+  "converted_amount": "11730.0000",
+  "commission": "0.0000",
+  "commission_rate": "0",
   "effective_rate": "117.3000"
 }
 ```
@@ -2586,7 +2587,7 @@ Get a single loan request by ID.
 
 ### POST /api/v3/loan-requests/:id/approve
 
-Approve a loan request. Creates a loan and sends an approval email to the client.
+Approve a loan request. Creates a loan, pays it out and sends an approval email to the client. When the payout is not confirmed yet, the loan is answered with `"status": "APPROVED"`; it becomes `ACTIVE` within minutes, or `DISBURSEMENT_FAILED`.
 
 **Authentication:** Employee JWT + `credits.approve` permission
 
@@ -5726,7 +5727,12 @@ Exercise an option by `option_id`. If `holding_id` is omitted, the backend auto-
 | `holding_id` | uint64 | No | Holding to consume; auto-resolved when omitted |
 | `on_behalf_of_fund_id` | uint64 | No | *E2, Plan E.* When non-zero, exercises the contract on behalf of an investment fund. The acting employee must be the fund's manager. Acquired shares land in `fund_holdings` instead of personal holdings. Only valid when the underlying `OptionContract` was itself accepted on behalf of a fund (i.e. its `on_behalf_of_fund_id` is set). |
 
-**Response 200:** Exercise result (holding update + ledger entries).
+**Response 200:**
+```json
+{ "id": 32, "option_ticker": "AAPL260116C00200000", "exercised_quantity": 1, "shares_affected": 100, "profit": "10.00", "status": "completed" }
+```
+
+`status` is `pending` when the money is not confirmed yet. Such an exercise finishes within minutes, and the owner gets a notification.
 
 **Error Responses:**
 - `400` — invalid `option_id`
@@ -5823,7 +5829,12 @@ Exercise an options contract.
 |---|---|---|
 | `id` | int | Holding ID (must be an option) |
 
-**Response 200:** Exercise result object.
+**Response 200:**
+```json
+{ "id": 32, "option_ticker": "AAPL260116C00200000", "exercised_quantity": 1, "shares_affected": 100, "profit": "10.00", "status": "completed" }
+```
+
+`status` is `pending` when the money is not confirmed yet. Such an exercise finishes within minutes, and the owner gets a notification.
 
 ---
 
@@ -5898,6 +5909,10 @@ a `kind="remote"` projection with `me_owner` = (`direction == "CREDIT"`).
 Exercise an option contract by id. The dispatch (LOCAL exercise saga vs cross-bank
 SI-TX exercise) is decided **inside stock-service** from the contract's routing,
 so the frontend uses this **one** route regardless of kind.
+
+A contract is `EXERCISING` from the claim until the exercise has ended: then it is
+`EXERCISED`, or `ACTIVE` again. When the answer carries `status: pending`, it ends within
+minutes. A contract whose premium is not settled yet is `PENDING`.
 
 - **LOCAL contract** (routing == own): runs the local exercise saga.
   Strike money moves buyer→seller, the reserved seller shares are consumed and
@@ -6228,7 +6243,7 @@ Take money out of a fund: up to what the caller's share is worth now (contributi
 **Error Responses:**
 - `400` — missing `amount_rsd` / `target_account_id`, more than the share is worth, or fund inactive
 - `409` — `insufficient_fund_cash`: the fund has nothing it can sell; or an earlier withdrawal of the caller is still pending; or the fund is finishing another transaction
-- `503` — the value of the fund is not known at the moment (no price or rate)
+- `500` — the value of the fund is not known at the moment (no price or rate)
 
 ---
 
@@ -9677,7 +9692,7 @@ Triggers the fan-out payout for a declared dividend, to everybody who holds the 
 - `403 forbidden` — insufficient permission.
 - `404 not_found` — no such dividend.
 - `409` — already paid out or cancelled.
-- `503` — some dividends could not be paid. The dividend stays `declared`; the rest is paid by a job every minute, or by the next call.
+- `500` — some dividends could not be paid. The dividend stays `declared`; the rest is paid by a job every minute, or by the next call.
 
 ---
 

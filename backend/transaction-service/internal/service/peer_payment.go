@@ -68,7 +68,7 @@ func (s *PaymentService) requireActivePeer(ctx context.Context, bankCode string)
 			return nil
 		}
 	}
-	return status.Errorf(codes.NotFound, "peer bank %s not registered", bankCode)
+	return status.Error(codes.NotFound, "there is no account with this number, and no bank with this code")
 }
 
 // executePeer sends an approved payment to the other bank. The payment is marked as

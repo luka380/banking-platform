@@ -416,7 +416,7 @@ commission (0-1%, default 0.5%); cross-currency always routes via RSD (X→RSD�
 - **Feature:** Proveri ekvivalentnost (kalkulator) · **Spec:** Celina 2 §"Menjačnica → Proveri ekvivalentnost" · **Existing test:** `test-app/workflows/exchange_rate_test.go::TestExchangeRates_Calculate`
 - **Actor:** public
 - **Request:** `POST /api/v3/exchange/calculate {"fromCurrency":"EUR","toCurrency":"RSD","amount":"100.00"}`
-- **Expected:** `200` · `{from_currency,to_currency,input_amount,converted_amount,commission_rate,effective_rate}`; commission applied; informational (no transaction created).
+- **Expected:** `200` · `{from_currency,to_currency,input_amount,converted_amount,commission,commission_rate,effective_rate}`; the same numbers as `POST /api/v3/me/transfers/preview`; informational (no transaction created).
 - **Negative siblings:** missing fields → `400 validation_error` (`TestExchangeRates_Calculate_MissingFields`); `amount<=0`/non-numeric → `400` (`TestExchangeRates_Calculate_InvalidAmount`); unsupported currency → `400`/`404` (`TestExchangeRates_Calculate_UnsupportedCurrency`).
 
 #### TC-C2-FX-004 · 2-leg conversion via RSD with per-leg commission (POSITIVE, formula)

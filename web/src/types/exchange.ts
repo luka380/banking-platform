@@ -10,9 +10,11 @@ export interface ConversionResult {
   from_currency: string
   to_currency: string
   input_amount: string
-  /** What the client gets, after the commission. */
+  /** What the client gets. The commission is charged besides it. */
   converted_amount: string
-  /** A fraction: "0.005" is 0.5%. */
+  /** In the source currency, as for a transfer. */
+  commission: string
+  /** The same as a fraction of the amount. */
   commission_rate: string
   effective_rate: string
 }

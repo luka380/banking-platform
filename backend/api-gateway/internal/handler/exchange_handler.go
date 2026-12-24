@@ -8,14 +8,16 @@ import (
 	"github.com/shopspring/decimal"
 
 	exchangepb "github.com/exbanka/contract/exchangepb"
+	transactionpb "github.com/exbanka/contract/transactionpb"
 )
 
 type ExchangeHandler struct {
 	exchangeClient exchangepb.ExchangeServiceClient
+	feeClient      transactionpb.FeeServiceClient
 }
 
-func NewExchangeHandler(exchangeClient exchangepb.ExchangeServiceClient) *ExchangeHandler {
-	return &ExchangeHandler{exchangeClient: exchangeClient}
+func NewExchangeHandler(exchangeClient exchangepb.ExchangeServiceClient, feeClient transactionpb.FeeServiceClient) *ExchangeHandler {
+	return &ExchangeHandler{exchangeClient: exchangeClient, feeClient: feeClient}
 }
 
 // @Summary      List exchange rates
@@ -109,21 +111,33 @@ func (h *ExchangeHandler) CalculateExchange(c *gin.Context) {
 		return
 	}
 
-	resp, err := h.exchangeClient.Calculate(c.Request.Context(), &exchangepb.CalculateRequest{
-		FromCurrency: from,
-		ToCurrency:   to,
-		Amount:       amount.StringFixed(4), // normalised decimal string
-	})
+	// The numbers of a transfer between two accounts with these currencies: the whole amount
+	// is converted, and the commission is charged besides it.
+	ctx, text := c.Request.Context(), amount.StringFixed(4)
+	resp, err := h.exchangeClient.Convert(ctx, &exchangepb.ConvertRequest{FromCurrency: from, ToCurrency: to, Amount: text})
 	if err != nil {
 		handleGRPCError(c, err)
 		return
 	}
+	commission := decimal.Zero
+	if from != to { // a transfer in one currency is free
+		fee, err := h.feeClient.CalculateFee(ctx, &transactionpb.CalculateFeeRequest{Amount: text, TransactionType: "transfer", CurrencyCode: from})
+		if err != nil {
+			handleGRPCError(c, err)
+			return
+		}
+		if commission, err = decimal.NewFromString(fee.GetTotalFee()); err != nil {
+			apiError(c, http.StatusInternalServerError, ErrInternal, "the commission is not known")
+			return
+		}
+	}
 	c.JSON(http.StatusOK, gin.H{
-		"from_currency":    resp.FromCurrency,
-		"to_currency":      resp.ToCurrency,
-		"input_amount":     resp.InputAmount,
+		"from_currency":    from,
+		"to_currency":      to,
+		"input_amount":     text,
 		"converted_amount": resp.ConvertedAmount,
-		"commission_rate":  resp.CommissionRate,
+		"commission":       commission.StringFixed(4),
+		"commission_rate":  commission.DivRound(amount, 6).String(),
 		"effective_rate":   resp.EffectiveRate,
 	})
 }

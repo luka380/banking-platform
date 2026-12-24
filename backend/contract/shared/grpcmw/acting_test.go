@@ -52,6 +52,8 @@ var guarded = map[string]string{
 	"CreateCardRequest.owner_id":                   "Employees; the api-gateway compares the owner with the account",
 	"CreateCardRequest.account_number":             "Employees; the api-gateway compares the owner with the account",
 	"CreateCardRequest.account_id":                 "the api-gateway takes it from the account",
+	"CreateCardRequest.business_account":           "the api-gateway takes it from the account",
+	"CreateCardRequestRequest.business_account":    "the api-gateway takes it from the account",
 	"CreateAuthorizedPersonRequest.account_id":     "Employees",
 	"ListCardsByAccountRequest.account_number":     "Employees",
 	"CreateVirtualCardRequest.owner_id":            "the api-gateway takes it from the token",

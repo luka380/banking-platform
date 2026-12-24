@@ -211,7 +211,7 @@ func NewHandlers(d Deps) *Handlers {
 		Account:          handler.NewAccountHandler(d.AccountClient, d.BankAccountClient, d.CardClient, d.TxClient),
 		Card:             handler.NewCardHandler(d.CardClient, d.VirtualCardClient, d.CardRequestClient, d.AccountClient),
 		Tx:               tx,
-		Exchange:         handler.NewExchangeHandler(d.ExchangeClient),
+		Exchange:         handler.NewExchangeHandler(d.ExchangeClient, d.FeeClient),
 		Credit:           handler.NewCreditHandler(d.CreditClient),
 		Me:               handler.NewMeHandler(d.ClientClient, d.UserClient, d.AuthClient),
 		Session:          handler.NewSessionHandler(d.AuthClient),

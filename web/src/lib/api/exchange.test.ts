@@ -33,7 +33,8 @@ describe('convertCurrency', () => {
       to_currency: 'RSD',
       input_amount: '100.5000',
       converted_amount: '11714.8300',
-      commission_rate: '0.005',
+      commission: '5.0000',
+      commission_rate: '0.05',
       effective_rate: '116.5655',
     }
     jest.mocked(apiClient.post).mockResolvedValue({ data: answer })
