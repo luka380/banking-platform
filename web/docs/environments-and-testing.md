@@ -4,14 +4,12 @@ How the frontend chooses its backend, and how to run, build and test it.
 
 ## How the backend is chosen
 
-1. The user can pick a backend on the login screen or in the sidebar: localhost, one of the hosted
-   instances, or a custom URL. The choice is kept in the browser's `localStorage`, and it always wins.
-2. Until the user picks one, the app uses the build-time default from `VITE_API_HOST`. Without that
-   variable the default is `http://localhost:8080`.
+1. The app uses the build-time address from `VITE_API_HOST`. Without that variable it is
+   `http://localhost:8080`.
+2. On the login screen or in the sidebar, the user can enter the address of another server. The choice
+   is kept in the browser's `localStorage`, and it always wins.
 
-The presets are in `src/lib/api/backendHost.ts`. `VITE_API_HOST` must be one of their addresses. Any
-other value is ignored and the app uses localhost, so enter such an address as a custom URL instead,
-or add a preset.
+The code is in `src/lib/api/backendHost.ts`.
 
 Requests go to `<host>/api/<version>`, where the version comes from `VITE_API_VERSION` (default `v3`).
 
@@ -20,7 +18,7 @@ Requests go to `<host>/api/<version>`, where the version comes from `VITE_API_VE
 | Goal | Command |
 |---|---|
 | Develop | `npm run dev`, opens `http://localhost:5173` |
-| Develop with another default backend | `VITE_API_HOST=<preset address> npm run dev` |
+| Develop with another default backend | `VITE_API_HOST=<address> npm run dev` |
 | Production build | `npm run build` |
 | Preview the production build | `npm run build && npm run preview` |
 

@@ -205,7 +205,9 @@ describe('Sidebar', () => {
     })
     await user.click(screen.getByRole('button', { name: /^backend$/i }))
     await user.click(await screen.findByRole('combobox'))
-    await user.click(await screen.findByRole('option', { name: /instance 2/i }))
+    await user.click(await screen.findByRole('option', { name: /another server/i }))
+    await user.type(await screen.findByLabelText(/server address/i), 'https://staging.example.com')
+    await user.click(screen.getByRole('button', { name: /apply/i }))
 
     await waitFor(() => {
       expect(store.getState().auth.user).toBeNull()

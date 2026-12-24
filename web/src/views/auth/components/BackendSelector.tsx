@@ -14,6 +14,7 @@ import { FormField } from '@/components/shared/FormField'
 import {
   BACKEND_PRESETS,
   CUSTOM_PRESET_ID,
+  DEFAULT_HOST,
   getCurrentSelection,
   setSelection,
   type BackendPresetId,
@@ -37,13 +38,8 @@ export function BackendSelector({ onHostChange, className }: BackendSelectorProp
       // Wait for the user to enter / Apply the URL — don't persist yet.
       return
     }
-    try {
-      setSelection({ presetId: next })
-      const host = BACKEND_PRESETS.find((p) => p.id === next)?.baseUrl ?? ''
-      onHostChange?.(host)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to save selection')
-    }
+    setSelection({ presetId: next })
+    onHostChange?.(DEFAULT_HOST)
   }
 
   const handleApplyCustom = () => {
@@ -69,7 +65,7 @@ export function BackendSelector({ onHostChange, className }: BackendSelectorProp
         </SelectTrigger>
         <SelectContent
           alignItemWithTrigger={false}
-          className="w-auto max-w-[min(95vw,40rem)] min-w-[min(95vw,32rem)] overflow-x-visible"
+          className="w-auto max-w-[min(95vw,40rem)] overflow-x-visible"
         >
           {BACKEND_PRESETS.map((preset) => (
             <SelectItem key={preset.id} value={preset.id}>
@@ -81,12 +77,12 @@ export function BackendSelector({ onHostChange, className }: BackendSelectorProp
 
       {presetId === CUSTOM_PRESET_ID && (
         <div className="mt-2 space-y-1.5">
-          <FormField label="Custom backend URL" id="backend-custom-url" error={error ?? undefined}>
+          <FormField label="Server address" id="backend-custom-url" error={error ?? undefined}>
             <div className="flex gap-2">
               <Input
                 id="backend-custom-url"
                 type="url"
-                placeholder="https://my-backend.example.com"
+                placeholder="https://bank.example.com"
                 value={customUrl}
                 onChange={(e) => setCustomUrl(e.target.value)}
               />
@@ -96,10 +92,6 @@ export function BackendSelector({ onHostChange, className }: BackendSelectorProp
             </div>
           </FormField>
         </div>
-      )}
-
-      {presetId !== CUSTOM_PRESET_ID && error && (
-        <p className="mt-1 text-xs text-destructive">{error}</p>
       )}
     </div>
   )
