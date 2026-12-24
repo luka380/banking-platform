@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"regexp"
 	"strings"
 	"time"
 
@@ -75,10 +76,15 @@ func (c *EmailConsumer) handleMessage(ctx context.Context, data []byte) error {
 		log.Printf("email consumer: dropping malformed message: %v", err)
 		return nil // not retryable
 	}
-	log.Printf("[DEV] email queued | type=%s to=%s data=%v", emailMsg.EmailType, emailMsg.To, emailMsg.Data)
+	// The data can hold a link or a code that opens an account, so it is not logged.
+	log.Printf("email queued | type=%s to=%s", emailMsg.EmailType, emailMsg.To)
 
 	if isTestAddress(emailMsg.To) {
-		log.Printf("[TEST] skipping send to %s | type=%s data=%v", emailMsg.To, emailMsg.EmailType, emailMsg.Data)
+		if seededAddress.MatchString(emailMsg.To) {
+			log.Printf("[TEST] not sent to %s | type=%s data=%v", emailMsg.To, emailMsg.EmailType, emailMsg.Data)
+		} else {
+			log.Printf("[TEST] not sent to %s | type=%s", emailMsg.To, emailMsg.EmailType)
+		}
 		c.publishConfirmation(ctx, kafkamsg.EmailSentMessage{To: emailMsg.To, EmailType: emailMsg.EmailType, Success: true})
 		return nil
 	}
@@ -120,9 +126,13 @@ func (c *EmailConsumer) Close() error {
 	return c.reader.Close()
 }
 
+// seededAddress matches the users that the seeder creates. Nobody can read their mail, so
+// the log is the way to get their codes. See "Run it" in the README.
+var seededAddress = regexp.MustCompile(`^[^+@]+\+test(admin|supervisor|agent|client[0-9]*)@`)
+
 // isTestAddress returns true for plus-addressed emails (e.g. user+test@domain.com).
-// These are treated as test recipients: the email is not sent but the token/code
-// is logged to the console and a success confirmation is published.
+// These are treated as test recipients: the email is not sent, and a success confirmation
+// is published.
 func isTestAddress(email string) bool {
 	at := strings.Index(email, "@")
 	return at > 0 && strings.Contains(email[:at], "+test")

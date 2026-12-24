@@ -14,7 +14,8 @@ func NewNoopProvider() *NoopProvider {
 }
 
 func (p *NoopProvider) Send(ctx context.Context, deviceToken string, title, body string, data map[string]string) error {
-	log.Printf("[PUSH/NOOP] would send to %s: title=%q body=%q data=%v", deviceToken, title, body, data)
+	// Neither the device token nor the text is logged: the text can hold a code.
+	log.Printf("[PUSH/NOOP] would send a notification: title=%q", title)
 	return nil
 }
 

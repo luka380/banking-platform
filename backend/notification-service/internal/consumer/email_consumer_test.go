@@ -1,9 +1,13 @@
 package consumer
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
+	"os"
+	"strings"
 	"testing"
 
 	kafkamsg "github.com/exbanka/contract/kafka"
@@ -172,6 +176,26 @@ func TestEmailConsumer_HandleMessage_TestAddressPublishFailureDoesNotPanic(t *te
 	})
 	assert.Equal(t, 0, sender.sentCount())
 	assert.Equal(t, 1, pub.callCounter)
+}
+
+// The log goes to Loki, where others read it. It may hold the links only of the users that
+// the README names.
+func TestEmailConsumer_LogsLinksOnlyOfSeededUsers(t *testing.T) {
+	var out bytes.Buffer
+	log.SetOutput(&out)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	c := newEmailConsumerForTest(&stubEmailSender{}, &stubEmailSentPublisher{}, &stubRenderer{subject: "S", body: "B"})
+	for to, want := range map[string]bool{
+		"admin+testadmin@admin.com": true, "admin+testclient3@admin.com": true, "me+testagent@example.com": true,
+		"ana@example.com": false, "ana+test@example.com": false, "ana+testing@example.com": false, "admin+testclient@": true,
+	} {
+		out.Reset()
+		require.NoError(t, c.handleMessage(context.Background(), mustMarshal(t, kafkamsg.SendEmailMessage{
+			To: to, EmailType: kafkamsg.EmailTypePasswordReset, Data: map[string]string{"link": "http://bank/reset?token=s3cret"},
+		})))
+		assert.Contains(t, out.String(), to)
+		assert.Equal(t, want, strings.Contains(out.String(), "s3cret"), to)
+	}
 }
 
 func TestIsTestAddress(t *testing.T) {
