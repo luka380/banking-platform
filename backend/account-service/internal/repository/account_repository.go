@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/shopspring/decimal"
 
 	"github.com/exbanka/account-service/internal/model"
+	"github.com/exbanka/contract/shared/saga"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -246,8 +248,10 @@ func (r *AccountRepository) UpdateBalance(ctx context.Context, accountNumber str
 
 		isDebit := amount.IsNegative()
 
-		// For debits on client accounts, enforce spending limits inside the lock.
-		if isDebit && !acct.IsBankAccount {
+		// For debits on client accounts, enforce spending limits inside the lock. A debit
+		// that takes back what a failed saga has paid is not spending.
+		spends := isDebit && !acct.IsBankAccount && !saga.MoneyUnderWay(ctx)
+		if spends {
 			debitAbs := amount.Abs()
 			if !acct.DailyLimit.IsZero() && acct.DailySpending.Add(debitAbs).GreaterThan(acct.DailyLimit) {
 				return fmt.Errorf("daily spending limit exceeded on account %s: current %s + debit %s > limit %s: %w",
@@ -275,10 +279,21 @@ func (r *AccountRepository) UpdateBalance(ctx context.Context, accountNumber str
 		if updateAvailable {
 			updates["available_balance"] = gorm.Expr("available_balance + ?", amount)
 		}
-		if isDebit && !acct.IsBankAccount {
+		if spends {
 			debitAbs := amount.Abs()
 			updates["daily_spending"] = gorm.Expr("daily_spending + ?", debitAbs)
 			updates["monthly_spending"] = gorm.Expr("monthly_spending + ?", debitAbs)
+		}
+		if key := saga.UndoneKey(ctx); key != "" && !isDebit && !acct.IsBankAccount {
+			var debit model.LedgerEntry
+			err := tx.Where("idempotency_key = ? AND account_number = ? AND entry_type = ?", key, accountNumber, "debit").First(&debit).Error
+			if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+				return err
+			}
+			if err == nil {
+				acct.Unspend(debit.Amount, debit.CreatedAt, time.Now())
+				updates["daily_spending"], updates["monthly_spending"] = acct.DailySpending, acct.MonthlySpending
+			}
 		}
 
 		result := tx.Session(&gorm.Session{SkipHooks: true}).

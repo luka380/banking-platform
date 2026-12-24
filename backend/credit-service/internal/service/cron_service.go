@@ -300,7 +300,7 @@ func (c *CronService) book(ctx context.Context, account string, amount decimal.D
 }
 
 func (c *CronService) refundInstallment(ctx context.Context, loan *model.Loan, inst *model.Installment, memo, key string) {
-	if err := c.book(sharedsaga.WithMoneyUnderWay(ctx), loan.AccountNumber, inst.CollectAmount, "Returned: "+memo, key+":debit-compensate"); err != nil {
+	if err := c.book(sharedsaga.WithUndo(ctx, key+":debit"), loan.AccountNumber, inst.CollectAmount, "Returned: "+memo, key+":debit-compensate"); err != nil {
 		log.Printf("CronService: installment %d is returned later: %v", inst.ID, err)
 		return
 	}
@@ -445,7 +445,7 @@ func (c *CronService) bankAccountFor(ctx context.Context, currency string) (stri
 		return "", fmt.Errorf("list bank accounts: %w", err)
 	}
 	for _, a := range resp.GetAccounts() {
-		if a.GetCurrencyCode() == currency && a.GetAccountCategory() != "investment_fund" && a.GetStatus() != "inactive" {
+		if a.GetCurrencyCode() == currency && a.GetAccountCategory() != "investment_fund" && a.GetStatus() != "inactive" && a.GetStatus() != "expired" {
 			return a.GetAccountNumber(), nil
 		}
 	}

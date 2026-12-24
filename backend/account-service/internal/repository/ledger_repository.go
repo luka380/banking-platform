@@ -87,10 +87,7 @@ func (r *LedgerRepository) DebitWithLock(ctx context.Context, tx *gorm.DB, accou
 	before := acct.Balance
 	acct.Balance = acct.Balance.Sub(amount)
 	acct.AvailableBalance = acct.AvailableBalance.Sub(amount)
-	if !acct.IsBankAccount {
-		acct.DailySpending = acct.DailySpending.Add(amount)
-		acct.MonthlySpending = acct.MonthlySpending.Add(amount)
-	}
+	acct.Spend(amount)
 	saveRes := tx.Save(&acct)
 	if saveRes.Error != nil {
 		return nil, saveRes.Error

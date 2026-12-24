@@ -77,7 +77,7 @@ func TestMoneyUnderWay_ReachesTheService(t *testing.T) {
 	for _, want := range []bool{true, false} {
 		ctx := context.Background()
 		if want {
-			ctx = saga.WithMoneyUnderWay(ctx)
+			ctx = saga.WithUndo(ctx, "debit-1")
 		}
 		var sent metadata.MD
 		_ = grpcmw.UnaryClientSagaContextInterceptor()(ctx, "/Test/Method", nil, nil, nil,
@@ -89,6 +89,9 @@ func TestMoneyUnderWay_ReachesTheService(t *testing.T) {
 			func(ctx context.Context, _ interface{}) (interface{}, error) {
 				if got := saga.MoneyUnderWay(ctx); got != want {
 					t.Errorf("under way: %v, want %v", got, want)
+				}
+				if got := saga.UndoneKey(ctx); (got == "debit-1") != want {
+					t.Errorf("undone: %q, want one: %v", got, want)
 				}
 				return nil, nil
 			})

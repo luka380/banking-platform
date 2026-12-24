@@ -37,9 +37,11 @@ type OutgoingReservation struct {
 	Currency       string          `gorm:"size:8;not null"`
 	ReservationKey string          `gorm:"size:160;not null;uniqueIndex"`
 	Status         string          `gorm:"size:16;not null;index"`
-	CreatedAt      time.Time       `gorm:"index"`
-	UpdatedAt      time.Time
-	Version        int64 `gorm:"not null;default:0"`
+	// Counted says that the spending of the client includes the amount since the hold.
+	Counted   bool      `gorm:"not null;default:false"`
+	CreatedAt time.Time `gorm:"index"`
+	UpdatedAt time.Time
+	Version   int64 `gorm:"not null;default:0"`
 }
 
 func (OutgoingReservation) TableName() string { return "outgoing_reservations" }

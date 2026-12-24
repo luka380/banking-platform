@@ -563,8 +563,9 @@ func (s *TransferService) runRecoveryTick(ctx context.Context) {
 	}
 	for _, comp := range pending {
 		comp := comp
+		undo := sharedsaga.WithUndo(ctx, sharedsaga.IdempotencyKey(comp.SagaID, sharedsaga.StepKind(comp.StepName)))
 		retryErr := shared.Retry(ctx, s.retryConfig, func() error {
-			_, e := s.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
+			_, e := s.accountClient.UpdateBalance(undo, &accountpb.UpdateBalanceRequest{
 				AccountNumber:   comp.AccountNumber,
 				Amount:          comp.Amount.StringFixed(4),
 				UpdateAvailable: true,
@@ -688,18 +689,17 @@ func (s *TransferService) safeRecoveryTrigger() <-chan struct{} {
 	return nil // selecting on nil channel blocks forever — effectively disables this case
 }
 
-// isFundAccount reports whether a bank-owned account belongs to an investment
-// fund. It holds the investors' money, so the bank must not trade or book fees
-// through it.
-func isFundAccount(a *accountpb.AccountResponse) bool {
-	return a.GetAccountCategory() == "investment_fund"
+// isUsable reports whether the bank can trade and book fees through one of its accounts. The
+// account of an investment fund holds the money of the investors, and a closed one refuses it.
+func isUsable(a *accountpb.AccountResponse) bool {
+	return a.GetAccountCategory() != "investment_fund" && a.GetStatus() != "inactive" && a.GetStatus() != "expired"
 }
 
 // findBankAccountByCurrency returns the account number of the first bank account
 // matching the given currency from the provided list.
 func findBankAccountByCurrency(accounts []*accountpb.AccountResponse, currency string) (string, error) {
 	for _, a := range accounts {
-		if a.GetCurrencyCode() == currency && !isFundAccount(a) {
+		if a.GetCurrencyCode() == currency && isUsable(a) {
 			return a.GetAccountNumber(), nil
 		}
 	}
@@ -725,7 +725,7 @@ func findBankAccountByCurrency(accounts []*accountpb.AccountResponse, currency s
 func findBankAccountByCurrencyWithBalance(accounts []*accountpb.AccountResponse, currency string, need decimal.Decimal) (string, error) {
 	var firstMatch string
 	for _, a := range accounts {
-		if a.GetCurrencyCode() != currency || isFundAccount(a) {
+		if a.GetCurrencyCode() != currency || !isUsable(a) {
 			continue
 		}
 		if firstMatch == "" {

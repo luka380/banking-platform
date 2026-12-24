@@ -99,6 +99,7 @@ func executeWithSaga(
 				if accountClient == nil {
 					return nil
 				}
+				ctx = sharedsaga.WithUndo(ctx, sharedsaga.IdempotencyKey(sagaID, step.name))
 				return shared.Retry(ctx, retryConfig, func() error {
 					_, e := accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
 						AccountNumber:   step.accountNumber,

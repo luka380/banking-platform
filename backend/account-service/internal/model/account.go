@@ -58,6 +58,31 @@ func (a *Account) CheckUsable(ctx context.Context) error {
 	return nil
 }
 
+// Spend counts money that a client spends. The accounts of the bank have no spending.
+func (a *Account) Spend(amount decimal.Decimal) {
+	if a.IsBankAccount {
+		return
+	}
+	a.DailySpending = a.DailySpending.Add(amount)
+	a.MonthlySpending = a.MonthlySpending.Add(amount)
+}
+
+// Unspend takes money back out of the spending that was counted at the given time. The
+// counters start again at 23:59 UTC and on the first day of a month.
+func (a *Account) Unspend(amount decimal.Decimal, countedAt, now time.Time) {
+	now = now.UTC()
+	day := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 0, 0, time.UTC)
+	if now.Before(day) {
+		day = day.AddDate(0, 0, -1)
+	}
+	if !countedAt.Before(day) {
+		a.DailySpending = decimal.Max(decimal.Zero, a.DailySpending.Sub(amount))
+	}
+	if !countedAt.Before(time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)) {
+		a.MonthlySpending = decimal.Max(decimal.Zero, a.MonthlySpending.Sub(amount))
+	}
+}
+
 type Account struct {
 	ID               uint64          `gorm:"primaryKey;autoIncrement"`
 	AccountNumber    string          `gorm:"uniqueIndex;size:18;not null"`

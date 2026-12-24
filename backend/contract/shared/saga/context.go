@@ -12,6 +12,7 @@ const (
 	keySagaStep
 	keyActingEmployeeID
 	keyMoneyUnderWay
+	keyUndoes
 )
 
 // WithSagaID returns a context carrying the given saga ID. Side-effect
@@ -42,6 +43,19 @@ func WithMoneyUnderWay(ctx context.Context) context.Context {
 // MoneyUnderWay reports whether ctx carries the mark of WithMoneyUnderWay.
 func MoneyUnderWay(ctx context.Context) bool {
 	v, _ := ctx.Value(keyMoneyUnderWay).(bool)
+	return v
+}
+
+// WithUndo says that the call gives the money of an earlier debit back. debitKey is the
+// idempotency key of that debit. account-service no longer counts it in the spending of the
+// client.
+func WithUndo(ctx context.Context, debitKey string) context.Context {
+	return context.WithValue(WithMoneyUnderWay(ctx), keyUndoes, debitKey)
+}
+
+// UndoneKey returns the key that WithUndo has set, or "".
+func UndoneKey(ctx context.Context) string {
+	v, _ := ctx.Value(keyUndoes).(string)
 	return v
 }
 

@@ -11,6 +11,8 @@ import (
 
 	shared "github.com/exbanka/contract/shared"
 	"github.com/exbanka/transaction-service/internal/model"
+
+	accountpb "github.com/exbanka/contract/accountpb"
 )
 
 // TestTransferService_TrivialWrappers covers the read-side wrappers that just
@@ -178,4 +180,23 @@ func TestPaymentRecipientService_GetByID(t *testing.T) {
 	got, err := svc.GetByID(pr.ID)
 	require.NoError(t, err)
 	assert.Equal(t, "X", got.RecipientName)
+}
+
+// A closed account of the bank is not used, and neither is one that belongs to a fund.
+func TestFindBankAccount_SkipsClosedOnes(t *testing.T) {
+	accounts := []*accountpb.AccountResponse{
+		{AccountNumber: "CLOSED", CurrencyCode: "RSD", AvailableBalance: "1000", Status: "inactive"},
+		{AccountNumber: "EXPIRED", CurrencyCode: "RSD", AvailableBalance: "1000", Status: "expired"},
+		{AccountNumber: "FUND", CurrencyCode: "RSD", AvailableBalance: "1000", Status: "active", AccountCategory: "investment_fund"},
+		{AccountNumber: "OPEN", CurrencyCode: "RSD", AvailableBalance: "10", Status: "active"},
+	}
+	if num, err := findBankAccountByCurrency(accounts, "RSD"); err != nil || num != "OPEN" {
+		t.Errorf("for commissions: %s, %v", num, err)
+	}
+	if num, err := findBankAccountByCurrencyWithBalance(accounts, "RSD", decimal.NewFromInt(100)); err != nil || num != "OPEN" {
+		t.Errorf("for an exchange: %s, %v", num, err)
+	}
+	if _, err := findBankAccountByCurrency(accounts[:3], "RSD"); err == nil {
+		t.Error("the bank has no open account")
+	}
 }

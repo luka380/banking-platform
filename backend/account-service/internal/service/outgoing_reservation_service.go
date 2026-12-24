@@ -98,8 +98,8 @@ func (s *OutgoingReservationService) ReserveOutgoing(
 		}
 		// Enforce the daily/monthly spending limit for client accounts, mirroring
 		// the authoritative check in repository.UpdateBalance — so cross-bank
-		// (SI-TX) outflows are gated like domestic debits. Checked at reserve
-		// against committed spending (settle accrues it); FailedPrecondition so
+		// (SI-TX) outflows are gated like domestic debits. Checked and counted at
+		// reserve: several held payments together must fit. FailedPrecondition so
 		// the interbank caller maps it to a NO vote, like insufficient funds.
 		// Message is generic — never leak our client's spending/limits to a peer bank.
 		if !acct.IsBankAccount {
@@ -115,6 +115,7 @@ func (s *OutgoingReservationService) ReserveOutgoing(
 				"insufficient available balance: have %s, need %s", acct.AvailableBalance, amount)
 		}
 		acct.AvailableBalance = acct.AvailableBalance.Sub(amount)
+		acct.Spend(amount)
 		saveRes := tx.Save(&acct)
 		if saveRes.Error != nil {
 			return saveRes.Error
@@ -128,6 +129,7 @@ func (s *OutgoingReservationService) ReserveOutgoing(
 			Currency:       currency,
 			ReservationKey: key,
 			Status:         model.OutgoingReservationStatusPending,
+			Counted:        true,
 		}
 		if err := s.resRepo.WithTx(tx).Create(res); err != nil {
 			return err
@@ -213,9 +215,8 @@ func (s *OutgoingReservationService) SettleOutgoing(ctx context.Context, key str
 		// AvailableBalance was already reduced at reserve; settle only moves
 		// Balance down to match (the money now actually leaves).
 		acct.Balance = acct.Balance.Sub(res.Amount)
-		if !acct.IsBankAccount {
-			acct.DailySpending = acct.DailySpending.Add(res.Amount)
-			acct.MonthlySpending = acct.MonthlySpending.Add(res.Amount)
+		if !res.Counted { // held by an older version
+			acct.Spend(res.Amount)
 		}
 		saveRes := tx.Save(&acct)
 		if saveRes.Error != nil {
@@ -277,6 +278,9 @@ func (s *OutgoingReservationService) ReleaseOutgoing(ctx context.Context, key st
 		}
 		acctID = acct.ID
 		acct.AvailableBalance = acct.AvailableBalance.Add(res.Amount)
+		if res.Counted {
+			acct.Unspend(res.Amount, res.CreatedAt, time.Now())
+		}
 		saveRes := tx.Save(&acct)
 		if saveRes.Error != nil {
 			return saveRes.Error

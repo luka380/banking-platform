@@ -246,7 +246,7 @@ func (s *FundService) buildInvestSaga(sagaID string, p investSagaParams) (*saga.
 				return e
 			},
 			Backward: func(ctx context.Context, _ *saga.State) error {
-				_, e := s.accounts.CreditAccount(ctx, p.srcAcctNumber, p.amountNative, compSrcMemo, compSrcKey)
+				_, e := s.accounts.CreditAccount(saga.WithUndo(ctx, debitKey), p.srcAcctNumber, p.amountNative, compSrcMemo, compSrcKey)
 				return e
 			},
 		})

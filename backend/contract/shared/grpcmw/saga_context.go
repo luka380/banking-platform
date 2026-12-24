@@ -15,6 +15,7 @@ const (
 	mdSagaStep = "x-saga-step"
 	mdActingID = "x-acting-employee-id"
 	mdUnderWay = "x-money-under-way"
+	mdUndoes   = "x-undoes-key"
 )
 
 // UnaryClientSagaContextInterceptor copies saga context from the call ctx onto
@@ -44,6 +45,9 @@ func UnaryClientSagaContextInterceptor() grpc.UnaryClientInterceptor {
 		}
 		if saga.MoneyUnderWay(ctx) {
 			md.Set(mdUnderWay, "1")
+		}
+		if key := saga.UndoneKey(ctx); key != "" {
+			md.Set(mdUndoes, key)
 		}
 		// Forward X-Saga-* fault directives (test builds only; dead code when
 		// saga.FaultsEnabled is the production false constant).
@@ -76,6 +80,9 @@ func UnarySagaContextInterceptor() grpc.UnaryServerInterceptor {
 			}
 			if len(md.Get(mdUnderWay)) > 0 {
 				ctx = saga.WithMoneyUnderWay(ctx)
+			}
+			if v := md.Get(mdUndoes); len(v) > 0 {
+				ctx = saga.WithUndo(ctx, v[0])
 			}
 			// Extract X-Saga-* fault directives into a FaultSpec on the context
 			// (test builds only; dead code when saga.FaultsEnabled is false).

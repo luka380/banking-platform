@@ -2733,6 +2733,8 @@ Spending limits (daily/monthly) are enforced **atomically** inside `account-serv
 4. Check sufficient funds
 5. Update balance + spending counters in same transaction
 
+A payment to another bank is checked and counted when its money is held, so several waiting payments together must fit in the limit; a released hold is taken out again. Money that a failed payment gives back (`saga.WithUndo` carries the key of the debit) no longer counts, and undoing a credit is not spending.
+
 Transaction-service/payment-service may perform advisory pre-checks via gRPC reads, but these are NOT authoritative.
 
 ### 22.5 Background Goroutines
