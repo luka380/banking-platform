@@ -18,7 +18,7 @@ You need Xcode 26.4 or newer. The app runs on iOS 26.4 or newer, on a simulator 
 
 ## Configuration
 
-The app contains no keys or passwords. The available backend addresses are in
+The app contains no keys or passwords. The app starts with the address in
 `BankaApp/Network/BackendConfig.swift`, and any other address can be typed in on the login screen.
 
 `scripts/test_verification_flow.sh` checks the approval flow against a running backend:

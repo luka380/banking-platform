@@ -89,7 +89,7 @@ struct BackendSelectorView: View {
             errorMessage = nil
             dismiss()
         } else {
-            errorMessage = "Enter a valid http(s) URL, e.g. https://project-exbanka.bytenity.com/instance1"
+            errorMessage = "Enter a valid http(s) URL, e.g. https://bank.example.com"
         }
     }
 }
