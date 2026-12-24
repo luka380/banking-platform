@@ -2,6 +2,14 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { useExerciseOption, useOption } from '@/hooks/useSecurities'
+import {
+  formatCurrency,
+  formatDate,
+  formatNumber,
+  formatPrice,
+  formatShare,
+} from '@/lib/utils/format'
+import { OPTION_CURRENCY } from '@/lib/utils/trading'
 import { SecurityInfoPanel } from '@/views/securities/components/SecurityInfoPanel'
 import { EmptyState, LoadingState, ViewShell } from '@/views/shared'
 
@@ -33,22 +41,27 @@ export function OptionDetailView() {
     { label: 'Ticker', value: option.ticker },
     { label: 'Name', value: option.name },
     { label: 'Type', value: option.option_type === 'call' ? 'Call' : 'Put' },
-    { label: 'Strike Price', value: option.strike_price },
-    { label: 'Premium', value: option.premium },
-    { label: 'Settlement Date', value: option.settlement_date },
-    { label: 'Implied Volatility', value: option.implied_volatility },
-    { label: 'Open Interest', value: (option.open_interest ?? 0).toLocaleString() },
-    { label: 'Price', value: option.price },
-    { label: 'Bid', value: option.bid },
-    { label: 'Ask', value: option.ask },
-    { label: 'Volume', value: (option.volume ?? 0).toLocaleString() },
+    { label: 'Stock', value: option.stock_ticker },
+    { label: 'Strike Price', value: formatPrice(option.strike_price, OPTION_CURRENCY) },
+    { label: 'Premium per Share', value: formatPrice(option.premium, OPTION_CURRENCY) },
+    { label: 'Shares per Contract', value: formatNumber(option.contract_size) },
+    { label: 'Settlement Date', value: formatDate(option.settlement_date) },
+    { label: 'Implied Volatility', value: formatShare(option.implied_volatility) },
+    {
+      label: 'Maintenance Margin',
+      value: formatCurrency(option.maintenance_margin, OPTION_CURRENCY),
+    },
+    {
+      label: 'Initial Margin Cost',
+      value: formatCurrency(option.initial_margin_cost, OPTION_CURRENCY),
+    },
   ]
 
   const handleExercise = () => {
     exerciseMutation.mutate(optionId, {
       onSuccess: (result) => {
         setExerciseResult(
-          `Exercised ${result.exercised_quantity} contracts. Profit: ${result.profit}`
+          `Exercised ${result.exercised_quantity} contracts. Profit: ${formatCurrency(result.profit, OPTION_CURRENCY)}`
         )
       },
     })

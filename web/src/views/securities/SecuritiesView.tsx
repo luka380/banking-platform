@@ -92,7 +92,7 @@ export function SecuritiesView() {
     base_currency: (forexFilters.base_currency as string) || undefined,
     quote_currency: (forexFilters.quote_currency as string) || undefined,
   }
-  // Forex is an employee-only surface (the tab is hidden for clients), so don't
+  // Forex and options are only for employees (the tabs are hidden for clients), so don't
   // call the forex API when a client is logged in.
   const { data: forexData, isLoading: forexLoading } = useForexPairs(forexApiFilters, !isClient)
 
@@ -168,14 +168,18 @@ export function SecuritiesView() {
   return (
     <ViewShell
       title="Securities"
-      subtitle="Browse and trade stocks, futures, forex pairs, and options."
+      subtitle={
+        isClient
+          ? 'Browse and trade stocks and futures.'
+          : 'Browse and trade stocks, futures, forex pairs, and options.'
+      }
     >
       <Tabs defaultValue="stocks">
         <TabsList className="mb-4">
           <TabsTrigger value="stocks">Stocks</TabsTrigger>
           <TabsTrigger value="futures">Futures</TabsTrigger>
           {!isClient && <TabsTrigger value="forex">Forex</TabsTrigger>}
-          <TabsTrigger value="options">Options</TabsTrigger>
+          {!isClient && <TabsTrigger value="options">Options</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="stocks">
@@ -297,13 +301,15 @@ export function SecuritiesView() {
           </TabsContent>
         )}
 
-        <TabsContent value="options">
-          <Card>
-            <CardContent className="pt-6">
-              <OptionsTab watchlistIds={watchlistIds} onOpenWatchlist={handleOpenWatchlist} />
-            </CardContent>
-          </Card>
-        </TabsContent>
+        {!isClient && (
+          <TabsContent value="options">
+            <Card>
+              <CardContent className="pt-6">
+                <OptionsTab watchlistIds={watchlistIds} onOpenWatchlist={handleOpenWatchlist} />
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
       </Tabs>
 
       {alertListing && (

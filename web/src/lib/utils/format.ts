@@ -57,6 +57,12 @@ export function formatPrice(price: Numeric, currency = ''): string {
   return number === NO_VALUE ? number : `${number} ${currency}`.trim()
 }
 
+/** The change of a price, with its sign: "+0.25" or "-0.25". */
+export function formatChange(change: Numeric): string {
+  const number = formatPrice(change)
+  return Number(change) > 0 ? `+${number}` : number
+}
+
 /** Formats a percentage such as "12.5" as "12.50%". */
 export function formatPercent(percent: Numeric): string {
   const number = formatNumber(percent, 2, 2)
@@ -98,4 +104,10 @@ export function formatDateTime(value: DateInput): string {
   return date
     ? date.toLocaleString('en-GB', { ...DATE, hour: '2-digit', minute: '2-digit' })
     : NO_VALUE
+}
+
+/** Turns a code of the API into words: "stop_limit" becomes "Stop limit". */
+export function formatLabel(code: string | null | undefined): string {
+  const words = (code ?? '').replaceAll('_', ' ').toLowerCase().trim()
+  return words ? words[0].toUpperCase() + words.slice(1) : NO_VALUE
 }

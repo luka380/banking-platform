@@ -1,39 +1,37 @@
 import type { OrderType } from '@/types/order'
+import { isDecimal, multiplyDecimals } from '@/lib/utils/decimal'
 
-/** Infer order type from optional limit/stop field values. */
-export function inferOrderType(limitValue?: string, stopValue?: string): OrderType {
-  const hasLimit = !!limitValue && limitValue.trim() !== ''
-  const hasStop = !!stopValue && stopValue.trim() !== ''
-  if (hasStop && hasLimit) return 'stop_limit'
-  if (hasStop) return 'stop'
-  if (hasLimit) return 'limit'
-  return 'market'
+/** The bank trades options on American stocks, so strike prices and premiums are in dollars. */
+export const OPTION_CURRENCY = 'USD'
+
+export const ORDER_TYPES: { value: OrderType; label: string }[] = [
+  { value: 'market', label: 'Market' },
+  { value: 'limit', label: 'Limit' },
+  { value: 'stop', label: 'Stop' },
+  { value: 'stop_limit', label: 'Stop limit' },
+]
+
+/** What an order is placed for: the current price, and how many units one contract holds. */
+export interface TradedSecurity {
+  ticker: string
+  name: string
+  price: string
+  currency: string
+  contractSize: number
 }
 
-/**
- * Calculate the approximate total cost/proceeds of an order.
- * - Market: uses ask (buy) or bid (sell) as price per unit
- * - Limit / Stop-Limit: uses limit_value as price per unit
- * - Stop: uses stop_value as price per unit
- * Returns: contractSize × pricePerUnit × quantity
- */
-export function calculateApproxPrice(
-  orderType: OrderType,
-  direction: 'buy' | 'sell',
-  ask: string,
-  bid: string,
-  contractSize: number,
-  quantity: number,
-  limitValue?: string,
-  stopValue?: string
-): number {
-  let pricePerUnit: number
-  if (orderType === 'limit' || orderType === 'stop_limit') {
-    pricePerUnit = parseFloat(limitValue ?? '0')
-  } else if (orderType === 'stop') {
-    pricePerUnit = parseFloat(stopValue ?? '0')
-  } else {
-    pricePerUnit = direction === 'buy' ? parseFloat(ask) : parseFloat(bid)
-  }
-  return contractSize * pricePerUnit * quantity
+/** Units × price × quantity, or null while the order is not filled in completely. */
+export function approximateTotal(
+  security: TradedSecurity,
+  order: { orderType: OrderType; quantity: string; limitValue: string; stopValue: string }
+): string | null {
+  const price = {
+    market: security.price,
+    limit: order.limitValue,
+    stop: order.stopValue,
+    stop_limit: order.limitValue,
+  }[order.orderType].trim()
+  const quantity = order.quantity.trim()
+  if (!isDecimal(price) || !/^\d+$/.test(quantity)) return null
+  return multiplyDecimals(price, quantity, String(security.contractSize))
 }

@@ -5,6 +5,6 @@ export interface FilterOption {
 
 export type FilterFieldDef =
   | { key: string; label: string; type: 'text' | 'date' | 'amount' }
-  | { key: string; label: string; type: 'multiselect'; options: FilterOption[] }
+  | { key: string; label: string; type: 'multiselect' | 'select'; options: FilterOption[] }
 
 export type FilterValues = Record<string, string | string[]>

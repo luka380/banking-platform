@@ -8,6 +8,13 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Button } from '@/components/ui/button'
+import {
+  formatChange,
+  formatCurrency,
+  formatDate,
+  formatNumber,
+  formatPrice,
+} from '@/lib/utils/format'
 import type { FuturesContract } from '@/types/security'
 import { hoverLift, rowEnter } from '@/views/shared'
 import { WatchlistButton } from '@/views/securities/components/WatchlistButton'
@@ -55,15 +62,14 @@ export function FuturesTable({
             >
               <TableCell className="font-mono font-semibold">{future.ticker}</TableCell>
               <TableCell>{future.name}</TableCell>
-              <TableCell>{future.price}</TableCell>
+              <TableCell>{formatPrice(future.price, future.currency)}</TableCell>
               <TableCell className={Number(future.change) >= 0 ? 'text-green-600' : 'text-red-600'}>
-                {Number(future.change) >= 0 ? '+' : ''}
-                {future.change}
+                {formatChange(future.change)}
               </TableCell>
-              <TableCell>{(future.volume ?? 0).toLocaleString()}</TableCell>
-              <TableCell>{future.settlement_date}</TableCell>
+              <TableCell>{formatNumber(future.volume)}</TableCell>
+              <TableCell>{formatDate(future.settlement_date)}</TableCell>
               <TableCell>{future.exchange_acronym}</TableCell>
-              <TableCell>{future.initial_margin_cost}</TableCell>
+              <TableCell>{formatCurrency(future.initial_margin_cost, future.currency)}</TableCell>
               <TableCell>
                 <div className="flex gap-2">
                   <Button

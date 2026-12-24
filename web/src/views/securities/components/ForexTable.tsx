@@ -8,6 +8,13 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Button } from '@/components/ui/button'
+import {
+  formatChange,
+  formatCurrency,
+  formatLabel,
+  formatNumber,
+  formatPrice,
+} from '@/lib/utils/format'
 import type { ForexPair } from '@/types/security'
 import { hoverLift, rowEnter } from '@/views/shared'
 import { WatchlistButton } from '@/views/securities/components/WatchlistButton'
@@ -54,14 +61,13 @@ export function ForexTable({
             >
               <TableCell className="font-mono font-semibold">{pair.ticker}</TableCell>
               <TableCell>{pair.name}</TableCell>
-              <TableCell>{pair.exchange_rate}</TableCell>
+              <TableCell>{formatPrice(pair.exchange_rate, pair.quote_currency)}</TableCell>
               <TableCell className={Number(pair.change) >= 0 ? 'text-green-600' : 'text-red-600'}>
-                {Number(pair.change) >= 0 ? '+' : ''}
-                {pair.change}
+                {formatChange(pair.change)}
               </TableCell>
-              <TableCell>{(pair.volume ?? 0).toLocaleString()}</TableCell>
-              <TableCell>{pair.liquidity}</TableCell>
-              <TableCell>{pair.initial_margin_cost}</TableCell>
+              <TableCell>{formatNumber(pair.volume)}</TableCell>
+              <TableCell>{formatLabel(pair.liquidity)}</TableCell>
+              <TableCell>{formatCurrency(pair.initial_margin_cost, pair.quote_currency)}</TableCell>
               <TableCell>
                 <div className="flex gap-2">
                   <Button

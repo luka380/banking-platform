@@ -4,7 +4,6 @@ export function createMockOrder(overrides: Partial<Order> = {}): Order {
   return {
     id: 1,
     listing_id: 42,
-    holding_id: null,
     direction: 'buy',
     order_type: 'market',
     status: 'pending',
@@ -12,6 +11,10 @@ export function createMockOrder(overrides: Partial<Order> = {}): Order {
     filled_quantity: 0,
     is_done: false,
     quantity: 10,
+    security_type: 'stock',
+    contract_size: 1,
+    price_per_unit: '178.5000',
+    approximate_price: '1785.0000',
     limit_value: null,
     stop_value: null,
     all_or_none: false,

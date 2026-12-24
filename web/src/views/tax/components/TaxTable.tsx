@@ -32,7 +32,10 @@ export function TaxTable({ records }: TaxTableProps) {
       </TableHeader>
       <TableBody>
         {records.map((record) => (
-          <TableRow key={`${record.user_type}-${record.user_id}`} className={`${hoverLift} ${rowEnter}`}>
+          <TableRow
+            key={`${record.user_type}-${record.user_id}`}
+            className={`${hoverLift} ${rowEnter}`}
+          >
             <TableCell className="font-medium">
               {record.first_name} {record.last_name}
             </TableCell>

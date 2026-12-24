@@ -27,6 +27,24 @@ export function FilterBar({ fields, values, onChange }: FilterBarProps) {
             />
           )
         }
+        if (field.type === 'select') {
+          return (
+            <select
+              key={field.key}
+              aria-label={field.label}
+              value={(values[field.key] as string) ?? ''}
+              onChange={(e) => handleChange(field.key, e.target.value)}
+              className="h-8 w-full rounded-lg border border-input bg-background px-2 text-sm sm:w-auto"
+            >
+              <option value="">{field.label}: all</option>
+              {field.options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          )
+        }
         return (
           <Input
             key={field.key}

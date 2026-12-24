@@ -106,6 +106,18 @@ export async function getOptions(filters: OptionsFilters): Promise<OptionsListRe
   return { ...data, options: (data.options ?? []).map(flattenListing) }
 }
 
+/** Every option of a stock; the server sends at most 100 at a time. */
+export async function getAllOptions(stockId: number): Promise<Option[]> {
+  const first = await getOptions({ stock_id: stockId, page: 1, page_size: 100 })
+  const pageCount = Math.ceil(first.total_count / 100)
+  const others = await Promise.all(
+    Array.from({ length: Math.max(0, pageCount - 1) }, (_, i) =>
+      getOptions({ stock_id: stockId, page: i + 2, page_size: 100 })
+    )
+  )
+  return [first, ...others].flatMap((page) => page.options)
+}
+
 export async function getOption(id: number): Promise<Option> {
   const { data } = await apiClient.get<Option>(`/securities/options/${id}`)
   return flattenListing(data)

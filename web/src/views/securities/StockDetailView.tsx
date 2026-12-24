@@ -2,8 +2,15 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { useAppSelector } from '@/hooks/useAppSelector'
-import { useOptions, useStock, useStockHistory } from '@/hooks/useSecurities'
+import { useAllOptions, useStock, useStockHistory } from '@/hooks/useSecurities'
 import { selectUserType } from '@/store/selectors/authSelectors'
+import {
+  formatChange,
+  formatCurrency,
+  formatNumber,
+  formatPrice,
+  formatShare,
+} from '@/lib/utils/format'
 import type { PriceHistoryPeriod } from '@/types/security'
 import { OptionsChain } from '@/views/securities/components/OptionsChain'
 import { PriceChart } from '@/views/securities/components/PriceChart'
@@ -23,10 +30,7 @@ export function StockDetailView() {
 
   const { data: stock, isLoading } = useStock(stockId)
   const { data: history, isLoading: historyLoading } = useStockHistory(stockId, { period })
-  const { data: optionsData } = useOptions(
-    { stock_id: stockId, settlement_date: optionDate || undefined },
-    !isClient
-  )
+  const { data: options = [] } = useAllOptions(stockId, !isClient)
 
   if (isLoading) {
     return (
@@ -46,19 +50,24 @@ export function StockDetailView() {
   const infoEntries = [
     { label: 'Ticker', value: stock.ticker },
     { label: 'Name', value: stock.name },
-    { label: 'Price', value: stock.price },
-    { label: 'Change', value: stock.change },
-    { label: 'Volume', value: (stock.volume ?? 0).toLocaleString() },
+    { label: 'Price', value: formatPrice(stock.price, stock.currency) },
+    { label: 'Change', value: formatChange(stock.change) },
+    { label: 'Volume', value: formatNumber(stock.volume) },
     { label: 'Exchange', value: stock.exchange_acronym },
-    { label: 'Market Cap', value: stock.market_cap },
-    { label: 'Dividend Yield', value: `${((stock.dividend_yield ?? 0) * 100).toFixed(2)}%` },
-    { label: 'Maintenance Margin', value: stock.maintenance_margin },
-    { label: 'Initial Margin Cost', value: stock.initial_margin_cost },
+    { label: 'Market Cap', value: formatCurrency(stock.market_cap, stock.currency) },
+    { label: 'Dividend Yield', value: formatShare(stock.dividend_yield) },
+    {
+      label: 'Maintenance Margin',
+      value: formatCurrency(stock.maintenance_margin, stock.currency),
+    },
+    {
+      label: 'Initial Margin Cost',
+      value: formatCurrency(stock.initial_margin_cost, stock.currency),
+    },
   ]
 
-  const calls = optionsData?.options.filter((o) => o.option_type === 'call') ?? []
-  const puts = optionsData?.options.filter((o) => o.option_type === 'put') ?? []
-  const settlementDates = [...new Set(optionsData?.options.map((o) => o.settlement_date) ?? [])]
+  const settlementDates = [...new Set(options.map((o) => o.settlement_date))].sort()
+  const selectedDate = optionDate || settlementDates[0]
 
   return (
     <ViewShell
@@ -88,11 +97,10 @@ export function StockDetailView() {
         <div className="mt-2">
           <h2 className="text-xl font-bold mb-4">Options Chain</h2>
           <OptionsChain
-            calls={calls}
-            puts={puts}
-            sharedPrice={Number(stock.price)}
+            options={options.filter((o) => o.settlement_date === selectedDate)}
+            sharePrice={stock.price}
             settlementDates={settlementDates}
-            selectedDate={optionDate || settlementDates[0]}
+            selectedDate={selectedDate}
             onDateChange={setOptionDate}
           />
         </div>

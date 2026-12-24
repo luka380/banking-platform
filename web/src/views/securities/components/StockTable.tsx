@@ -8,6 +8,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Button } from '@/components/ui/button'
+import { formatChange, formatCurrency, formatNumber, formatPrice } from '@/lib/utils/format'
 import type { Stock } from '@/types/security'
 import { hoverLift, rowEnter } from '@/views/shared'
 import { WatchlistButton } from '@/views/securities/components/WatchlistButton'
@@ -36,7 +37,6 @@ export function StockTable({
           <TableHead>Ticker</TableHead>
           <TableHead>Name</TableHead>
           <TableHead>Price</TableHead>
-          <TableHead>Currency</TableHead>
           <TableHead>Change</TableHead>
           <TableHead>Volume</TableHead>
           <TableHead>Exchange</TableHead>
@@ -55,15 +55,13 @@ export function StockTable({
             >
               <TableCell className="font-mono font-semibold">{stock.ticker}</TableCell>
               <TableCell>{stock.name}</TableCell>
-              <TableCell>{stock.price}</TableCell>
-              <TableCell className="font-mono">{stock.currency}</TableCell>
+              <TableCell>{formatPrice(stock.price, stock.currency)}</TableCell>
               <TableCell className={Number(stock.change) >= 0 ? 'text-green-600' : 'text-red-600'}>
-                {Number(stock.change) >= 0 ? '+' : ''}
-                {stock.change}
+                {formatChange(stock.change)}
               </TableCell>
-              <TableCell>{(stock.volume ?? 0).toLocaleString()}</TableCell>
+              <TableCell>{formatNumber(stock.volume)}</TableCell>
               <TableCell>{stock.exchange_acronym}</TableCell>
-              <TableCell>{stock.initial_margin_cost}</TableCell>
+              <TableCell>{formatCurrency(stock.initial_margin_cost, stock.currency)}</TableCell>
               <TableCell>
                 <div className="flex gap-2">
                   <Button

@@ -42,6 +42,21 @@ beforeEach(() => {
   jest.mocked(useOrdersHook.useCreateOrderOnBehalf).mockReturnValue(noopMutation as any)
   jest.mocked(useOrdersHook.useCreateOrderOnBehalfFund).mockReturnValue(noopMutation as any)
   jest.mocked(useSecuritiesHook.useCreateOptionOrder).mockReturnValue(noopMutation as any)
+  jest.mocked(useSecuritiesHook.useOption).mockReturnValue({ data: undefined } as any)
+  jest.mocked(useSecuritiesHook.useListingMap).mockReturnValue(
+    new Map([
+      [
+        7,
+        {
+          ticker: 'BAC',
+          name: 'Bank of America Corp.',
+          price: '41.8000',
+          currency: 'USD',
+          contractSize: 1,
+        },
+      ],
+    ])
+  )
   jest.mocked(useSecuritiesHook.useListingsForSell).mockReturnValue([] as any)
   jest.mocked(useFundsHook.useFunds).mockReturnValue(emptyFunds as any)
   jest.mocked(useRecurringOrdersHook.useCreateRecurringOrder).mockReturnValue(noopMutation as any)
@@ -65,6 +80,13 @@ describe('CreateOrderView — scheduling a recurring buy', () => {
       preloadedState: { auth: { userType: 'client' } as any },
     })
   }
+
+  it('says which security is bought and at what price', () => {
+    renderClientBuy()
+    expect(screen.getByText('BAC')).toBeInTheDocument()
+    expect(screen.getByText(/Bank of America Corp\./)).toBeInTheDocument()
+    expect(screen.getByText(/Current price: 41\.80 USD/)).toBeInTheDocument()
+  })
 
   it('shows the Schedule order checkbox for a client market buy', () => {
     renderClientBuy()
@@ -381,6 +403,7 @@ describe('CreateOrderView — state of the exchange', () => {
       preloadedState: { auth: { userType: 'client' } as any },
     })
     fireEvent.change(screen.getByLabelText('Account'), { target: { value: '50' } })
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '1' } })
     fireEvent.click(screen.getByRole('button', { name: 'Place Order' }))
 
     expect(mutate).toHaveBeenCalled()

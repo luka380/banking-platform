@@ -9,14 +9,7 @@
 // alongside the legacy offer-status palette used by other (non-options)
 // status rows in the OTC area.
 export type OtcOfferStatus =
-  | 'open'
-  | 'consumed'
-  | 'cancelled'
-  | 'expired'
-  | 'PENDING'
-  | 'ACCEPTED'
-  | 'REJECTED'
-  | 'EXPIRED'
+  'open' | 'consumed' | 'cancelled' | 'expired' | 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED'
 
 export type OptionContractStatus = 'ACTIVE' | 'EXERCISED' | 'EXPIRED'
 

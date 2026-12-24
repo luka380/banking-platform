@@ -13,10 +13,12 @@ import {
   getForexPair,
   getForexHistory,
   getOptions,
+  getAllOptions,
   getOption,
   createOptionOrder,
   exerciseOption,
 } from '@/lib/api/securities'
+import type { TradedSecurity } from '@/lib/utils/trading'
 import type {
   StockFilters,
   FuturesFilters,
@@ -93,6 +95,15 @@ export function useOptions(filters: OptionsFilters, enabled = true) {
   })
 }
 
+export function useAllOptions(stockId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['all-options', stockId],
+    queryFn: () => getAllOptions(stockId),
+    enabled: enabled && stockId > 0,
+    refetchInterval: 60_000,
+  })
+}
+
 export function useOption(id: number) {
   return useQuery({
     queryKey: ['option', id],
@@ -165,9 +176,9 @@ export function useListingsForSell(
   }, [securityType, ticker, stocksData, futuresData])
 }
 
-/** Builds a Map<listingId, {ticker, name}> from all stocks, futures, and forex pairs. */
-export function useListingMap(): Map<number, { ticker: string; name: string }> {
-  // Forex is an employee-only surface; clients must never call the forex API
+/** Everything the app shows about a listing, by the id of the listing. */
+export function useListingMap(): Map<number, TradedSecurity> {
+  // Forex is only for employees; clients must never call the forex API
   // (this hook backs My Orders, Portfolio, Price Alerts, Recurring Orders).
   const isClient = useAppSelector(selectUserType) === 'client'
   const { data: stocksData } = useStocks({ page_size: 500 })
@@ -175,13 +186,20 @@ export function useListingMap(): Map<number, { ticker: string; name: string }> {
   const { data: forexData } = useForexPairs({ page_size: 500 }, !isClient)
 
   return useMemo(() => {
-    const map = new Map<number, { ticker: string; name: string }>()
-    for (const s of stocksData?.stocks ?? [])
-      if (s.listing_id != null) map.set(s.listing_id, { ticker: s.ticker, name: s.name })
-    for (const f of futuresData?.futures ?? [])
-      if (f.listing_id != null) map.set(f.listing_id, { ticker: f.ticker, name: f.name })
+    const map = new Map<number, TradedSecurity>()
+    // The bank counts the price of stocks and futures per unit.
+    for (const s of [...(stocksData?.stocks ?? []), ...(futuresData?.futures ?? [])])
+      if (s.listing_id != null) map.set(s.listing_id, { ...toSecurity(s), contractSize: 1 })
     for (const fx of forexData?.forex_pairs ?? [])
-      if (fx.listing_id != null) map.set(fx.listing_id, { ticker: fx.ticker, name: fx.name })
+      if (fx.listing_id != null)
+        map.set(fx.listing_id, {
+          ...toSecurity({ ...fx, currency: fx.quote_currency }),
+          contractSize: fx.contract_size,
+        })
     return map
   }, [stocksData, futuresData, forexData])
+}
+
+function toSecurity({ ticker, name, price, currency }: Omit<TradedSecurity, 'contractSize'>) {
+  return { ticker, name, price, currency }
 }

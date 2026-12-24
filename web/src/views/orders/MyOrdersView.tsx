@@ -1,43 +1,33 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { PaginationControls } from '@/components/shared/PaginationControls'
 import { useCancelOrder, useMyOrders } from '@/hooks/useOrders'
 import { useListingMap } from '@/hooks/useSecurities'
 import type { MyOrderFilters } from '@/types/order'
-import type { FilterFieldDef, FilterValues } from '@/types/filters'
+import type { FilterValues } from '@/types/filters'
+import { ORDER_FILTER_FIELDS, toOrderFilters } from '@/views/orders/components/orderFilters'
 import { OrderTable } from '@/views/orders/components/OrderTable'
 import { EmptyState, LoadingState, ViewShell } from '@/views/shared'
 
 const PAGE_SIZE = 10
-
-const ORDER_FILTER_FIELDS: FilterFieldDef[] = [{ key: 'search', label: 'Search', type: 'text' }]
 
 export function MyOrdersView() {
   const [filterValues, setFilterValues] = useState<FilterValues>({})
   const [page, setPage] = useState(1)
 
   const apiFilters: MyOrderFilters = {
+    ...toOrderFilters(filterValues),
     page,
     page_size: PAGE_SIZE,
-    status: (filterValues.status as MyOrderFilters['status']) || undefined,
-    direction: (filterValues.direction as MyOrderFilters['direction']) || undefined,
   }
 
   const { data, isLoading } = useMyOrders(apiFilters)
-  const listingMap = useListingMap()
+  const securities = useListingMap()
   const totalPages = Math.max(1, Math.ceil((data?.total_count ?? 0) / PAGE_SIZE))
   const cancelMutation = useCancelOrder()
 
-  const orders = useMemo(
-    () =>
-      (data?.orders ?? []).map((o) => ({
-        ...o,
-        ticker: o.ticker || listingMap.get(o.listing_id)?.ticker || '',
-        security_name: o.security_name || listingMap.get(o.listing_id)?.name || '',
-      })),
-    [data?.orders, listingMap]
-  )
+  const orders = data?.orders ?? []
 
   const handleFilterChange = (newFilters: FilterValues) => {
     setFilterValues(newFilters)
@@ -61,7 +51,7 @@ export function MyOrdersView() {
           {!isLoading && orders.length === 0 && <EmptyState title="No orders found." />}
           {!isLoading && orders.length > 0 && (
             <>
-              <OrderTable orders={orders} onCancel={handleCancel} />
+              <OrderTable orders={orders} securities={securities} onCancel={handleCancel} />
               <p className="text-sm text-muted-foreground mt-2">{data?.total_count} orders</p>
               <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />
             </>

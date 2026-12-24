@@ -75,12 +75,10 @@ describe('SecuritiesView', () => {
     expect(screen.getByText('Options')).toBeInTheDocument()
   })
 
-  it('renders Stocks, Futures, and Options tabs for clients (no Forex)', () => {
+  it('shows clients only the tabs that they may use', () => {
     renderWithProviders(<SecuritiesView />, { preloadedState: { auth: clientAuth } })
-    expect(screen.getByText('Stocks')).toBeInTheDocument()
-    expect(screen.getByText('Futures')).toBeInTheDocument()
-    expect(screen.queryByText('Forex')).not.toBeInTheDocument()
-    expect(screen.getByText('Options')).toBeInTheDocument()
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Stocks', 'Futures'])
+    expect(screen.getByText('Browse and trade stocks and futures.')).toBeInTheDocument()
   })
 
   it('does not call the forex API when a client is logged in', async () => {

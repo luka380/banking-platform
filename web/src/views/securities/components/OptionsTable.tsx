@@ -8,6 +8,8 @@ import {
 } from '@/components/ui/table'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { formatDate, formatPrice, formatShare } from '@/lib/utils/format'
+import { OPTION_CURRENCY } from '@/lib/utils/trading'
 import type { Option } from '@/types/security'
 import { hoverLift, rowEnter } from '@/views/shared'
 import { WatchlistButton } from '@/views/securities/components/WatchlistButton'
@@ -37,7 +39,6 @@ export function OptionsTable({
           <TableHead>Premium</TableHead>
           <TableHead>Settlement Date</TableHead>
           <TableHead>Implied Volatility</TableHead>
-          <TableHead>Open Interest</TableHead>
           <TableHead>Actions</TableHead>
         </TableRow>
       </TableHeader>
@@ -54,11 +55,10 @@ export function OptionsTable({
                 {option.option_type === 'call' ? 'Call' : 'Put'}
               </Badge>
             </TableCell>
-            <TableCell>{option.strike_price}</TableCell>
-            <TableCell>{option.premium}</TableCell>
-            <TableCell>{option.settlement_date}</TableCell>
-            <TableCell>{option.implied_volatility}</TableCell>
-            <TableCell>{(option.open_interest ?? 0).toLocaleString()}</TableCell>
+            <TableCell>{formatPrice(option.strike_price, OPTION_CURRENCY)}</TableCell>
+            <TableCell>{formatPrice(option.premium, OPTION_CURRENCY)}</TableCell>
+            <TableCell>{formatDate(option.settlement_date)}</TableCell>
+            <TableCell>{formatShare(option.implied_volatility)}</TableCell>
             <TableCell>
               <div className="flex gap-2">
                 <Button
@@ -70,11 +70,11 @@ export function OptionsTable({
                 >
                   Buy
                 </Button>
-                {onOpenWatchlist && (
+                {onOpenWatchlist && option.listing_id !== undefined && (
                   <WatchlistButton
-                    listingId={option.id}
+                    listingId={option.listing_id}
                     ticker={option.ticker}
-                    inWatchlist={watchlistIds?.has(option.id) ?? false}
+                    inWatchlist={watchlistIds?.has(option.listing_id) ?? false}
                     onOpen={onOpenWatchlist}
                   />
                 )}

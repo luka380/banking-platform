@@ -8,7 +8,12 @@ import {
   useCreateOrderOnBehalf,
   useCreateOrderOnBehalfFund,
 } from '@/hooks/useOrders'
-import { useCreateOptionOrder, useListingsForSell } from '@/hooks/useSecurities'
+import {
+  useCreateOptionOrder,
+  useListingMap,
+  useListingsForSell,
+  useOption,
+} from '@/hooks/useSecurities'
 import { useAccountsByClient, useBankAccounts, useClientAccounts } from '@/hooks/useAccounts'
 import { useFunds } from '@/hooks/useFunds'
 import { useCreateRecurringOrder } from '@/hooks/useRecurringOrders'
@@ -16,6 +21,8 @@ import { useAppSelector } from '@/hooks/useAppSelector'
 import { selectUserType } from '@/store/selectors/authSelectors'
 import { notifyError, notifyInfo } from '@/lib/errors'
 import { buildRecurringOrderPayload } from '@/views/orders/components/buildRecurringOrderPayload'
+import { formatNumber, formatPrice } from '@/lib/utils/format'
+import { OPTION_CURRENCY, type TradedSecurity } from '@/lib/utils/trading'
 import type { CreateOrderPayload, Order, OrderDirection } from '@/types/order'
 import type { RecurringOrderInterval } from '@/types/recurringOrder'
 import type { CreateOptionOrderPayload } from '@/types/security'
@@ -64,6 +71,21 @@ export function CreateOrderView() {
     isSell ? ticker : undefined
   )
 
+  const securities = useListingMap()
+  const { data: option } = useOption(isOption ? (optionId ?? 0) : 0)
+  const orderListingId = isSell ? selectedListingId : listingId
+  const security: TradedSecurity | undefined = option
+    ? {
+        ticker: option.ticker,
+        name: option.name,
+        price: option.premium,
+        currency: OPTION_CURRENCY,
+        contractSize: option.contract_size,
+      }
+    : orderListingId
+      ? securities.get(orderListingId)
+      : undefined
+
   const bankAccounts = useMemo(() => bankAccountsData?.accounts ?? [], [bankAccountsData])
 
   // When chargeMode === 'fund', surface only the bank-owned accounts that are
@@ -100,8 +122,6 @@ export function CreateOrderView() {
     : (clientAccountsData?.accounts ?? [])
 
   const depositAccounts = isForex && isEmployee ? bankOnlyAccounts : undefined
-
-  const effectiveListingId = isSell ? selectedListingId : listingId
 
   // Scheduling a recurring buy maps to the recurring API's surface: a plain
   // market buy. Available to clients and employees in any charge mode — note
@@ -175,13 +195,30 @@ export function CreateOrderView() {
   return (
     <ViewShell
       title={isSell ? 'Sell Order' : isOption ? 'Buy Option' : 'Create Order'}
-      subtitle="Configure the order before sending it to the matching engine."
+      subtitle={
+        isSell
+          ? `Choose the exchange on which to sell ${ticker ?? 'the security'}.`
+          : 'Choose the account, the type of the order and the quantity.'
+      }
     >
       <Card>
         <CardContent className="pt-6 space-y-4">
+          {security && (
+            <div className="rounded-lg border p-4 max-w-md">
+              <p className="font-semibold">
+                <span className="font-mono">{security.ticker}</span> — {security.name}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Current price: {formatPrice(security.price, security.currency)}
+                {security.contractSize > 1 &&
+                  ` · ${formatNumber(security.contractSize)} units per contract`}
+              </p>
+            </div>
+          )}
+
           {isSell && (
             <div className="max-w-md">
-              <Label htmlFor="listing-select">Listing (exchange venue)</Label>
+              <Label htmlFor="listing-select">Exchange</Label>
               <select
                 id="listing-select"
                 aria-label="Listing"
@@ -189,7 +226,7 @@ export function CreateOrderView() {
                 value={selectedListingId ?? ''}
                 onChange={(e) => setSelectedListingId(Number(e.target.value) || undefined)}
               >
-                <option value="">Select listing</option>
+                <option value="">Select an exchange</option>
                 {sellListings.map((l) => (
                   <option key={l.listing_id} value={l.listing_id}>
                     {l.label}
@@ -241,7 +278,8 @@ export function CreateOrderView() {
               createOptionOrderMutation.isPending ||
               createRecurringOrderMutation.isPending
             }
-            listingId={effectiveListingId}
+            listingId={orderListingId}
+            security={security}
             accounts={accounts}
             depositAccounts={depositAccounts}
           />

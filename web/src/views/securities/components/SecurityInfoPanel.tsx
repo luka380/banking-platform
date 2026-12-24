@@ -12,11 +12,11 @@ export function SecurityInfoPanel({ entries, title }: SecurityInfoPanelProps) {
   return (
     <div className="rounded-lg border p-4">
       {title && <h3 className="text-lg font-semibold mb-3">{title}</h3>}
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+      <dl className="grid sm:grid-cols-2 gap-x-8 gap-y-2">
         {entries.map((entry) => (
-          <div key={entry.label} className="flex justify-between">
+          <div key={entry.label} className="flex justify-between gap-4">
             <dt className="text-sm text-muted-foreground">{entry.label}</dt>
-            <dd className="text-sm font-medium">{entry.value}</dd>
+            <dd className="text-sm font-medium text-right">{entry.value}</dd>
           </div>
         ))}
       </dl>
