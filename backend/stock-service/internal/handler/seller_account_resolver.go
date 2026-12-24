@@ -2,11 +2,9 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"strconv"
 
 	accountpb "github.com/exbanka/contract/accountpb"
-	contractsitx "github.com/exbanka/contract/sitx"
 	"github.com/exbanka/stock-service/internal/model"
 )
 
@@ -72,26 +70,24 @@ func (r *DefaultSellerAccountResolver) ResolveSellerAccountNumber(ctx context.Co
 // offerOf returns our offer that the negotiation is about, or nil.
 func (r *DefaultSellerAccountResolver) offerOf(neg *model.OTCNegotiation) *model.OTCOffer {
 	if neg.RemoteParentRouting != nil && neg.RemoteParentNativeID != nil {
-		id, err := strconv.ParseUint(*neg.RemoteParentNativeID, 10, 64)
-		if *neg.RemoteParentRouting != r.ownRouting || err != nil || id == 0 {
+		if *neg.RemoteParentRouting != r.ownRouting {
 			return nil
 		}
-		offer, err := r.offers.GetByID(id)
-		if err != nil {
-			return nil
+		// Offers in the public list have no number but "ps:<bank>:<seller>:<ticker>".
+		if id, err := strconv.ParseUint(*neg.RemoteParentNativeID, 10, 64); err == nil {
+			offer, err := r.offers.GetByID(id)
+			if err != nil {
+				return nil
+			}
+			return offer
 		}
-		return offer
 	}
 	sellerRouting, sellerID := remoteSeller(neg)
 	ownerType, ownerID, err := parseSellerOwner(sellerID)
-	if sellerRouting != r.ownRouting || err != nil {
+	if ticker := remoteNegTicker(neg); sellerRouting != r.ownRouting || err != nil || ticker == "" {
 		return nil
 	}
-	var terms contractsitx.OtcOffer
-	if json.Unmarshal([]byte(remoteOfferJSONOf(neg)), &terms) != nil || terms.Ticker == "" {
-		return nil
-	}
-	offer, err := r.offers.NewestSellOffer(ownerType, ownerID, terms.Ticker)
+	offer, err := r.offers.NewestSellOffer(ownerType, ownerID, remoteNegTicker(neg))
 	if err != nil {
 		return nil
 	}

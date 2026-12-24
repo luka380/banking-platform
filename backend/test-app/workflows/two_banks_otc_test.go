@@ -73,9 +73,10 @@ func TestPublicStockBid_RemoteShellBid_RequiresTwoStacks(t *testing.T) {
 	here, there := twoBanks(t)
 	o := offerShares(t, there.client(t), here)
 	first, second := here.client(t), here.client(t)
-	o.bid(t, first, "100", "500")
+	open := o.bid(t, first, "100", "500")
 
 	o.seller.call(t, "DELETE", fmt.Sprintf("/api/v3/me/otc/options/%d", o.id), nil, 204)
+	open.waitForEnd(t) // also at the bidder's bank
 	body := terms("100", "500")
 	body["bidder_account_id"] = second.accountID
 	resp, err := second.POST(fmt.Sprintf("/api/v3/otc/options/%d/bid", o.remote), body)
@@ -322,7 +323,7 @@ func TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks(t *testing.T) 
 	}
 }
 
-// The seller refuses a bid while this bank cannot be reached. The job that asks the other
+// The seller withdraws the offer while this bank cannot be reached. The job that asks the other
 // bank about open negotiations closes it here.
 func TestSP1_PeerCancelReconciler(t *testing.T) {
 	needsContainers(t)
@@ -332,9 +333,9 @@ func TestSP1_PeerCancelReconciler(t *testing.T) {
 	c := o.bid(t, buyer, "100", "500")
 
 	killService(t, "api-gateway")
-	_, _ = seller.POST(c.path(false, "/reject"), nil)
+	seller.call(t, "DELETE", fmt.Sprintf("/api/v3/me/otc/options/%d", o.id), nil, 204)
 	if got := c.view(t, false)["status"]; got == "ongoing" {
-		t.Fatalf("the seller's bank did not record the refusal: %v", got)
+		t.Fatalf("the seller's bank did not close the bid: %v", got)
 	}
 	startService(t, "api-gateway")
 	eventually(t, 60*time.Second, func() string {
@@ -344,7 +345,7 @@ func TestSP1_PeerCancelReconciler(t *testing.T) {
 		return ""
 	})
 	if got := c.view(t, true)["status"]; got != "ongoing" {
-		t.Fatalf("this bank knows of the refusal already: %v", got)
+		t.Fatalf("this bank knows of it already: %v", got)
 	}
 	resp, err := here.admin.POST("/api/v3/admin/crons/stock-service/peer-otc-neg-reconciler/trigger", map[string]interface{}{"force": true})
 	if err != nil || resp.StatusCode >= 300 {

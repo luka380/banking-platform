@@ -120,13 +120,12 @@ func (b *bank) client(t *testing.T) *trader {
 // self is the bank as a trader, represented by its administrator.
 func (b *bank) self(t *testing.T) *trader {
 	t.Helper()
-	me, err := b.admin.GET("/api/v3/me")
-	if err != nil {
-		t.Fatal(err)
-	}
-	helpers.RequireStatus(t, me, 200)
+	id := ""
+	b.at(func() {
+		id = dbQuery(t, "user-db", "user_db", "SELECT id FROM employees WHERE email = '"+cfg.AdminEmail+"'")
+	})
 	number, _ := getBankRSDAccount(t, b.admin)
-	return &trader{APIClient: b.admin, bank: b, wireID: fmt.Sprintf("employee-%d", jsonInt(me.Body["id"])), accountID: getBankRSDAccountID(t, b.admin), account: number}
+	return &trader{APIClient: b.admin, bank: b, wireID: "employee-" + id, accountID: getBankRSDAccountID(t, b.admin), account: number}
 }
 
 func (tr *trader) clientID(t *testing.T) (id int) {
@@ -381,7 +380,7 @@ func (d *deal) waitForContract(t *testing.T, status string) {
 // containerTopic reads a topic inside the Kafka container of a bank, for a bank whose
 // Kafka has no port on this machine.
 func containerTopic(container, topic string) []byte {
-	out, _ := exec.Command("docker", "exec", container, "/opt/kafka/bin/kafka-console-consumer.sh",
+	out, _ := exec.Command("docker", "exec", "-e", "KAFKA_HEAP_OPTS=-Xmx128m", container, "/opt/kafka/bin/kafka-console-consumer.sh",
 		"--bootstrap-server", "localhost:9092", "--topic", topic, "--from-beginning", "--timeout-ms", "4000").Output()
 	return out
 }

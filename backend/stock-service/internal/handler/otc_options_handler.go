@@ -970,31 +970,18 @@ func (h *OTCOptionsHandler) resolveRemoteContract(id uint64, actorUserID int64, 
 		return nil, err
 	}
 
-	// Determine which side this bank hosts: CREDIT → we hold the buyer;
-	// DEBIT → we hold the seller. The local participant's SI-TX id is
-	// "client-<actorUserID>" for client callers (cross-bank participant ids
-	// always use the "client-N" prefix). Employee callers have no cross-bank
-	// participant id and are therefore never the local participant of a remote
-	// contract — they receive NotFound.
-	//
-	// Mirror the local path's identity source: actorUserID + actorSystemType
-	// (same fields used by GetContract's local ownership check above).
-	var localPartyID string
-	if actorSystemType == "client" {
-		localPartyID = "client-" + strconv.FormatInt(actorUserID, 10)
-	}
-	// "" means the caller has no SI-TX identity → never a participant.
-
-	var localContractPartyID string
+	// The party on our side: the buyer on CREDIT, the seller on DEBIT. A client is
+	// "client-<n>" between banks. The bank is the employee who traded for it, and all
+	// employees act for the bank.
+	party := remoteContractSellerID(p)
 	if remoteContractDirection(p) == "CREDIT" {
-		// This bank hosts the BUYER side.
-		localContractPartyID = remoteContractBuyerID(p)
-	} else {
-		// This bank hosts the SELLER side.
-		localContractPartyID = remoteContractSellerID(p)
+		party = remoteContractBuyerID(p)
 	}
-
-	if localPartyID == "" || localPartyID != localContractPartyID {
+	mine := isBankWireID(party)
+	if actorSystemType == "client" {
+		mine = party == "client-"+strconv.FormatInt(actorUserID, 10)
+	}
+	if !mine {
 		// Return NotFound — do not leak existence to non-parties (same
 		// policy as enforceOwnership in the gateway layer).
 		return nil, gorm.ErrRecordNotFound

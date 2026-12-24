@@ -153,7 +153,8 @@ func TestSellerAccountResolver_BidWithoutOffer(t *testing.T) {
 		43: {Id: 43, AccountNumber: "111000000000000888", Status: "active", CurrencyCode: "RSD"},
 	}}
 	r := handler.NewSellerAccountResolver(offers, accts, 111)
-	neg := &model.OTCNegotiation{RemoteSellerRouting: &own, RemoteSellerID: &sellerID, RemoteOfferJSON: &terms}
+	shell := "ps:111:client-9:AAPL"
+	neg := &model.OTCNegotiation{RemoteSellerRouting: &own, RemoteSellerID: &sellerID, RemoteOfferJSON: &terms, RemoteParentRouting: &own, RemoteParentNativeID: &shell}
 
 	if got := r.ResolveSellerAccountNumber(context.Background(), neg, "RSD"); got != "111000000000000777" {
 		t.Errorf("account of the offer: got %q", got)

@@ -213,19 +213,22 @@ func scanKafkaForActivationToken(t *testing.T, email string) string {
 	t.Helper()
 	if container, ok := strings.CutPrefix(cfg.KafkaBrokers, "container:"); ok {
 		token := ""
-		for _, line := range strings.Split(string(containerTopic(container, "notification.send-email")), "\n") {
-			var body struct {
-				To        string            `json:"to"`
-				EmailType string            `json:"email_type"`
-				Data      map[string]string `json:"data"`
+		eventually(t, time.Minute, func() string {
+			for _, line := range strings.Split(string(containerTopic(container, "notification.send-email")), "\n") {
+				var body struct {
+					To        string            `json:"to"`
+					EmailType string            `json:"email_type"`
+					Data      map[string]string `json:"data"`
+				}
+				if json.Unmarshal([]byte(line), &body) == nil && body.To == email && body.EmailType == "ACTIVATION" {
+					token = body.Data["token"]
+				}
 			}
-			if json.Unmarshal([]byte(line), &body) == nil && body.To == email && body.EmailType == "ACTIVATION" {
-				token = body.Data["token"]
+			if token == "" {
+				return "no activation e-mail for " + email
 			}
-		}
-		if token == "" {
-			t.Fatalf("no activation e-mail for %s", email)
-		}
+			return ""
+		})
 		return token
 	}
 	// No GroupID: use direct partition reader so Kafka never redirects us to
