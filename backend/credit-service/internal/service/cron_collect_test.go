@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"time"
 
@@ -10,6 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"gorm.io/gorm"
 
 	accountpb "github.com/exbanka/contract/accountpb"
@@ -92,7 +93,7 @@ func TestCollect_SkipsLoansThatWereNotPaidOut(t *testing.T) {
 
 func TestCollect_RetriesFailedInstallmentAfterDeadline(t *testing.T) {
 	db, _, accounts, cron := newDueLoan(t, "RSD")
-	accounts.err = errors.New("insufficient funds")
+	accounts.err = status.Error(codes.FailedPrecondition, "insufficient funds")
 	cron.collectDueInstallments(context.Background())
 
 	var inst model.Installment
@@ -138,7 +139,7 @@ func TestCollect_LoanIsDelinquentUntilNothingIsLate(t *testing.T) {
 				LoanID: loan.ID, Amount: decimal.NewFromInt(100), InterestRate: decimal.NewFromInt(12),
 				CurrencyCode: "RSD", Status: "unpaid", ExpectedDate: time.Now().Add(-time.Minute),
 			}).Error)
-			status := func() string {
+			loanStatus := func() string {
 				var got model.Loan
 				require.NoError(t, db.First(&got, loan.ID).Error)
 				return got.Status
@@ -149,17 +150,17 @@ func TestCollect_LoanIsDelinquentUntilNothingIsLate(t *testing.T) {
 				cron.collectDueInstallments(context.Background())
 			}
 
-			accounts.err = errors.New("insufficient funds")
+			accounts.err = status.Error(codes.FailedPrecondition, "insufficient funds")
 			cron.collectDueInstallments(context.Background())
-			assert.Equal(t, "delinquent", status())
+			assert.Equal(t, "delinquent", loanStatus())
 			retry("status = 'overdue'")
-			assert.Equal(t, "delinquent", status())
+			assert.Equal(t, "delinquent", loanStatus())
 
 			accounts.err = nil
 			retry("id = 1")
-			assert.Equal(t, "delinquent", status(), "one installment is still late")
+			assert.Equal(t, "delinquent", loanStatus(), "one installment is still late")
 			retry("status = 'overdue'")
-			assert.Equal(t, "active", status())
+			assert.Equal(t, "active", loanStatus())
 		})
 	}
 }

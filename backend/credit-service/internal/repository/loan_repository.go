@@ -6,6 +6,8 @@ import (
 
 	"github.com/exbanka/credit-service/internal/model"
 	"github.com/shopspring/decimal"
+	"time"
+
 	"gorm.io/gorm"
 )
 
@@ -27,6 +29,13 @@ func (r *LoanRepository) GenerateLoanNumber() string {
 
 func (r *LoanRepository) Create(loan *model.Loan) error {
 	return r.db.Create(loan).Error
+}
+
+// ListDisbursing returns the loans whose payout has not changed for the given time.
+func (r *LoanRepository) ListDisbursing(unchanged time.Duration) ([]model.Loan, error) {
+	var out []model.Loan
+	err := r.db.Where("disbursing AND updated_at < ?", time.Now().Add(-unchanged)).Order("id").Find(&out).Error
+	return out, err
 }
 
 func (r *LoanRepository) GetByID(id uint64) (*model.Loan, error) {

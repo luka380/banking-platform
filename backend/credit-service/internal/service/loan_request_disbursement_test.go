@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -258,7 +257,7 @@ func TestApproveLoan_InsufficientBankLiquidity_PropagatesAndMarksFailed(t *testi
 }
 
 func TestApproveLoan_BorrowerCreditFails_CompensatesAndMarksFailed(t *testing.T) {
-	accountClient := &mockAccountClientForLoan{updateBalanceErr: errors.New("downstream failure")}
+	accountClient := &mockAccountClientForLoan{updateBalanceErr: status.Error(codes.FailedPrecondition, "downstream failure")}
 	bankClient := &mockBankAccountClientForLoan{}
 	svc, db := buildDisbursementSvcWithBank(t, accountClient, bankClient)
 	req := seedPendingRequest(t, db)

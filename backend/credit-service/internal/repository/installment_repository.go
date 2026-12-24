@@ -35,10 +35,11 @@ func (r *InstallmentRepository) ListByLoan(loanID uint64) ([]model.Installment, 
 func (r *InstallmentRepository) MarkPaid(id uint64) error {
 	now := time.Now()
 	result := r.db.Session(&gorm.Session{SkipHooks: true}).Model(&model.Installment{}).
-		Where("id = ?", id).
+		Where("id = ? AND status <> ?", id, "paid").
 		Updates(map[string]interface{}{
-			"status":      "paid",
-			"actual_date": &now,
+			"status":       "paid",
+			"actual_date":  &now,
+			"collect_step": "",
 		})
 	if result.Error != nil {
 		return result.Error
@@ -78,6 +79,26 @@ func (r *InstallmentRepository) GetDueInstallments() ([]model.Installment, error
 		return nil, err
 	}
 	return installments, nil
+}
+
+// SetCollection stores the state of a collection.
+func (r *InstallmentRepository) SetCollection(i *model.Installment) error {
+	res := r.db.Session(&gorm.Session{SkipHooks: true}).Model(&model.Installment{}).
+		Where("id = ? AND status <> ?", i.ID, "paid").
+		Updates(map[string]any{
+			"collect_step": i.CollectStep, "collect_amount": i.CollectAmount, "collect_bank": i.CollectBank, "attempt": i.Attempt,
+		})
+	if res.Error == nil && res.RowsAffected == 0 {
+		return ErrInstallmentAlreadyPaid
+	}
+	return res.Error
+}
+
+// ListBegunCollections returns the installments whose collection has not ended.
+func (r *InstallmentRepository) ListBegunCollections() ([]model.Installment, error) {
+	var out []model.Installment
+	err := r.db.Where("collect_step <> '' AND status <> ?", "paid").Order("id").Find(&out).Error
+	return out, err
 }
 
 // PostponeCollection sets when a failed installment is collected again.

@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/glebarez/sqlite"
-	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
@@ -15,19 +14,20 @@ import (
 
 	accountpb "github.com/exbanka/contract/accountpb"
 	"github.com/exbanka/credit-service/internal/model"
-	"github.com/exbanka/credit-service/internal/repository"
 )
 
 // mockCronAccountClient tracks UpdateBalance calls and can optionally fail.
 type mockCronAccountClient struct {
 	accountpb.AccountServiceClient
 
+	keys  []string
 	calls []struct{ account, amount string }
 	err   error
 }
 
 func (m *mockCronAccountClient) UpdateBalance(_ context.Context, req *accountpb.UpdateBalanceRequest, _ ...grpc.CallOption) (*accountpb.AccountResponse, error) {
 	m.calls = append(m.calls, struct{ account, amount string }{req.AccountNumber, req.Amount})
+	m.keys = append(m.keys, req.IdempotencyKey)
 	return &accountpb.AccountResponse{}, m.err
 }
 func (m *mockCronAccountClient) CreateAccount(_ context.Context, _ *accountpb.CreateAccountRequest, _ ...grpc.CallOption) (*accountpb.AccountResponse, error) {
@@ -112,60 +112,24 @@ func newCronTestDB(t *testing.T) *gorm.DB {
 	return db
 }
 
-// TestProcessInstallment_MarkPaidFailure_Compensates verifies that when
-// MarkInstallmentPaid fails after a successful debit+credit, the cron service
-// reverses both transfers so the next run can retry cleanly.
-func TestProcessInstallment_MarkPaidFailure_Compensates(t *testing.T) {
-	db := newCronTestDB(t)
-	installRepo := repository.NewInstallmentRepository(db)
-	loanRepo := repository.NewLoanRepository(db)
+// The money has moved, but the installment could not be marked. The next run marks it, and
+// nobody pays a second time.
+func TestCollect_PaidInstallmentIsMarkedLater(t *testing.T) {
+	db, _, accounts, cron := newDueLoan(t, "RSD")
+	require.NoError(t, db.Exec("CREATE TRIGGER no_marking BEFORE UPDATE OF status ON installments WHEN NEW.status = 'paid' BEGIN SELECT RAISE(ABORT, 'disk full'); END").Error)
+	cron.collectDueInstallments(context.Background())
+	require.Len(t, accounts.calls, 2)
+	first := accounts.keys
 
-	loan := &model.Loan{
-		LoanNumber:    "LN-TEST-001",
-		ClientID:      1,
-		AccountNumber: "ACC-BORROWER-001",
-		Status:        "active",
-		CurrencyCode:  "RSD",
-		InterestType:  "fixed",
-		Amount:        decimal.NewFromInt(10000),
-		RemainingDebt: decimal.NewFromInt(10000),
-	}
-	require.NoError(t, db.Create(loan).Error)
-	inst := &model.Installment{
-		LoanID:       loan.ID,
-		Amount:       decimal.NewFromInt(1000),
-		CurrencyCode: "RSD",
-		Status:       "unpaid",
-	}
-	require.NoError(t, db.Create(inst).Error)
+	require.NoError(t, db.Exec("DROP TRIGGER no_marking").Error)
+	cron.collectDueInstallments(context.Background())
+	require.Equal(t, append(first, first...), accounts.keys, "the same bookings, which account-service does only once")
+	var inst model.Installment
+	require.NoError(t, db.Order("id").First(&inst).Error)
+	assert.Equal(t, "paid", inst.Status)
 
-	// Delete the installment row so MarkInstallmentPaid fails (can't find the row)
-	db.Delete(&model.Installment{}, inst.ID)
-
-	accountClient := &mockCronAccountClient{}
-	installSvc := NewInstallmentService(installRepo)
-	loanSvc := NewLoanService(loanRepo)
-	cron := NewCronService(installSvc, loanSvc, accountClient, bankAccountList{}, nil, nil, nil, db, nilRegistry())
-
-	cron.processInstallment(context.Background(),
-		inst.ID, loan.ID,
-		inst.Amount.StringFixed(4), inst.CurrencyCode, "2026-03-31")
-
-	// Must have 4 balance calls in order:
-	//   0: debit borrower (negative, loan.AccountNumber)
-	//   1: credit bank   (positive, bankRSDAccount)
-	//   2: compensate bank — reverse the credit (negative, bankRSDAccount)
-	//   3: compensate borrower — reverse the debit (positive, loan.AccountNumber)
-	require.Len(t, accountClient.calls, 4,
-		"expected debit + bank_credit + bank_reversal + client_reversal")
-	assert.Equal(t, "BANK-RSD", accountClient.calls[2].account,
-		"3rd call must be bank-credit reversal (debit bank RSD account back)")
-	assert.Equal(t, "ACC-BORROWER-001", accountClient.calls[3].account,
-		"4th call must be borrower-debit reversal (credit back to borrower)")
-	assert.Equal(t, "-1000.0000", accountClient.calls[2].amount,
-		"bank reversal amount must be negative installment amount")
-	assert.Equal(t, "1000.0000", accountClient.calls[3].amount,
-		"client reversal amount must be positive installment amount")
+	cron.collectDueInstallments(context.Background())
+	assert.Len(t, accounts.calls, 4, "nothing is left to do")
 }
 
 func (*mockCronAccountClient) ReserveOutgoing(context.Context, *accountpb.ReserveOutgoingRequest, ...grpc.CallOption) (*accountpb.ReserveOutgoingResponse, error) {

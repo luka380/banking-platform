@@ -2,7 +2,10 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log"
+	"time"
 
 	accountpb "github.com/exbanka/contract/accountpb"
 	sharedsaga "github.com/exbanka/contract/shared/saga"
@@ -67,7 +70,8 @@ func (s *LoanDisbursementSaga) Disburse(ctx context.Context, loan *model.Loan) e
 	state.Set("step:"+string(sharedsaga.StepCreditBorrower)+":account_number", borrowerAccount)
 	state.Set("step:"+string(sharedsaga.StepCreditBorrower)+":amount", loan.Amount) // credit = positive
 
-	sg := sharedsaga.NewSagaWithID(sagaID, recorder)
+	// A lost answer leaves the loan as it is; FinishDisbursements goes on.
+	sg := sharedsaga.NewSagaWithID(sagaID, recorder).WithInterrupt(sharedsaga.Uncertain)
 
 	sg.Add(sharedsaga.Step{
 		Name: sharedsaga.StepDebitBank,
@@ -119,8 +123,13 @@ func (s *LoanDisbursementSaga) Disburse(ctx context.Context, loan *model.Loan) e
 	sg.Add(sharedsaga.Step{
 		Name: sharedsaga.StepMarkLoanActive,
 		Forward: func(ctx context.Context, _ *sharedsaga.State) error {
-			loan.Status = "active"
-			return s.loanRepo.Update(loan)
+			paid := *loan
+			paid.Status, paid.Disbursing = "active", false
+			if err := s.loanRepo.Update(&paid); err != nil {
+				return err
+			}
+			*loan = paid
+			return nil
 		},
 		Backward: func(ctx context.Context, _ *sharedsaga.State) error {
 			loan.Status = "disbursement_failed"
@@ -129,6 +138,49 @@ func (s *LoanDisbursementSaga) Disburse(ctx context.Context, loan *model.Loan) e
 	})
 
 	return sg.Execute(ctx, state)
+}
+
+// disbursementUnfinishedAfter is how long a request may work on a payout before the recovery
+// looks at it.
+const disbursementUnfinishedAfter = time.Minute
+
+// FinishDisbursements ends the payouts that their request could not end: the loan is active
+// afterwards, or "disbursement_failed" with the money back at the bank. It returns the loans
+// that have ended.
+func (s *LoanDisbursementSaga) FinishDisbursements(ctx context.Context) []model.Loan {
+	loans, err := s.loanRepo.ListDisbursing(disbursementUnfinishedAfter)
+	if err != nil {
+		log.Printf("loan payouts: %v", err)
+		return nil
+	}
+	var ended []model.Loan
+	for i := range loans {
+		loan := &loans[i]
+		undoing, undone, err := s.sagaRepo.CompensationState(fmt.Sprintf("loan-disbursement-%d", loan.ID))
+		if err != nil || (undoing && !undone) {
+			continue // CompensationRecovery gives the money back first
+		}
+		if !undoing {
+			if err := s.Disburse(ctx, loan); errors.Is(err, sharedsaga.ErrInterrupted) {
+				log.Printf("payout of loan %d is not finished: %v", loan.ID, err)
+				continue
+			} else if err == nil {
+				ended = append(ended, *loan)
+				continue
+			}
+		}
+		if err := s.markFailed(loan); err != nil {
+			log.Printf("payout of loan %d has failed and will be marked later: %v", loan.ID, err)
+			continue
+		}
+		ended = append(ended, *loan)
+	}
+	return ended
+}
+
+func (s *LoanDisbursementSaga) markFailed(loan *model.Loan) error {
+	loan.Status, loan.Disbursing = "disbursement_failed", false
+	return s.loanRepo.Update(loan)
 }
 
 // RetryStuckCompensation re-executes ONLY the Backward closure for the named

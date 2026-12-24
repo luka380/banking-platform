@@ -57,6 +57,19 @@ func (r *SagaLogRepository) FindPendingCompensations() ([]model.SagaLog, error) 
 }
 
 // IncrementRetryCount atomically increments the retry_count for a compensating step.
+// CompensationState reports whether a saga is being undone, and whether that has ended.
+func (r *SagaLogRepository) CompensationState(sagaID string) (begun, ended bool, err error) {
+	var steps []model.SagaLog
+	if err := r.db.Where("saga_id = ? AND is_compensation", sagaID).Find(&steps).Error; err != nil {
+		return false, false, err
+	}
+	ended = true
+	for _, step := range steps {
+		ended = ended && step.Status == "completed"
+	}
+	return len(steps) > 0, ended, nil
+}
+
 func (r *SagaLogRepository) IncrementRetryCount(id uint64) error {
 	return r.db.Model(&model.SagaLog{}).Where("id = ?", id).
 		UpdateColumn("retry_count", gorm.Expr("retry_count + 1")).Error

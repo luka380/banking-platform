@@ -2,7 +2,8 @@ package service
 
 import (
 	"context"
-	"errors"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"testing"
 
 	"google.golang.org/grpc"
@@ -23,7 +24,7 @@ type fakeSagaAccountClient struct {
 
 func (f *fakeSagaAccountClient) UpdateBalance(_ context.Context, req *accountpb.UpdateBalanceRequest, _ ...grpc.CallOption) (*accountpb.AccountResponse, error) {
 	if f.failOnCredit && req.Amount != "" && req.Amount[0] != '-' {
-		return nil, errors.New("simulated credit failure")
+		return nil, status.Error(codes.FailedPrecondition, "simulated credit failure")
 	}
 	if req.Amount != "" && req.Amount[0] == '-' {
 		f.reversed = true
@@ -112,7 +113,7 @@ type fakeBankClient struct {
 
 func (f *fakeBankClient) DebitBankAccount(_ context.Context, _ *accountpb.BankAccountOpRequest, _ ...grpc.CallOption) (*accountpb.BankAccountOpResponse, error) {
 	if f.failDebit {
-		return nil, errors.New("simulated debit failure")
+		return nil, status.Error(codes.FailedPrecondition, "simulated debit failure")
 	}
 	f.debited = true
 	return &accountpb.BankAccountOpResponse{}, nil

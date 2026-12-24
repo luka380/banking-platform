@@ -413,6 +413,17 @@ var pushDefs = []Definition{
 		DefaultBody:    "Your {{loan_type}} loan request for {{amount}} was not approved.",
 	},
 	{
+		Type: "LOAN_DISBURSEMENT_FAILED", Channel: "push",
+		Description: "An approved loan could not be paid out.",
+		Variables: []Variable{
+			{"loan_number", "Loan number", "LN0001"},
+			{"amount", "Loan amount", "100000.00"},
+			{"currency", "Currency", "RSD"},
+		},
+		DefaultSubject: "Loan not paid out",
+		DefaultBody:    "Your loan {{loan_number}} of {{amount}} {{currency}} could not be paid out. Nothing will be charged. Please contact the bank.",
+	},
+	{
 		Type: "LOAN_DISBURSED", Channel: "push",
 		Description: "Loan funds were disbursed.",
 		Variables: []Variable{

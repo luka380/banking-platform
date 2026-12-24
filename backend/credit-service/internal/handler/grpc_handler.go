@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"time"
 
 	"github.com/shopspring/decimal"
 	"google.golang.org/grpc/codes"
@@ -183,23 +182,7 @@ func (h *CreditGRPCHandler) ApproveLoanRequest(ctx context.Context, req *pb.Appr
 	// Saga success → loan.Status == "active". Nil-client fallback or partial
 	// failure leaves the loan in "approved" or "disbursement_failed".
 	if loan.Status == "active" {
-		_ = h.producer.PublishLoanDisbursed(ctx, kafkamsg.LoanDisbursedMessage{
-			LoanID:        loan.ID,
-			LoanNumber:    loan.LoanNumber,
-			BorrowerID:    loan.ClientID,
-			AccountNumber: loan.AccountNumber,
-			Amount:        loan.Amount.StringFixed(4),
-			CurrencyCode:  loan.CurrencyCode,
-			DisbursedAt:   time.Now().UTC().Format(time.RFC3339),
-		})
-
-		_ = h.producer.PublishGeneralNotification(ctx, kafkamsg.GeneralNotificationMessage{
-			UserID:  loan.ClientID,
-			Type:    "LOAN_DISBURSED",
-			Data:    map[string]string{"loan_number": loan.LoanNumber, "amount": loan.Amount.StringFixed(2), "currency": loan.CurrencyCode},
-			RefType: "loan",
-			RefID:   loan.ID,
-		})
+		service.AnnouncePayout(ctx, h.producer, loan)
 	}
 
 	if loanReq, lrErr := h.loanRequestService.GetLoanRequest(req.RequestId); lrErr == nil {

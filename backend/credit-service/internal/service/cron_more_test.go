@@ -16,10 +16,7 @@ import (
 	"github.com/exbanka/credit-service/internal/repository"
 )
 
-// TestProcessInstallment_AlreadyPaid_NoCompensation covers the early-return branch
-// inside processInstallment where MarkInstallmentPaid returns ErrInstallmentAlreadyPaid
-// (i.e., a concurrent run already settled the row). The cron run must NOT compensate
-// because the money flow was correct.
+// An installment that somebody else has marked as paid is not charged.
 func TestProcessInstallment_AlreadyPaid_NoCompensation(t *testing.T) {
 	db := newCronTestDB(t)
 	installRepo := repository.NewInstallmentRepository(db)
@@ -50,18 +47,13 @@ func TestProcessInstallment_AlreadyPaid_NoCompensation(t *testing.T) {
 	loanSvc := NewLoanService(loanRepo)
 	cron := NewCronService(installSvc, loanSvc, accountClient, bankAccountList{}, nil, nil, nil, db, nilRegistry())
 
-	cron.processInstallment(context.Background(),
-		inst.ID, loan.ID,
-		inst.Amount.StringFixed(4), inst.CurrencyCode, "2026-03-31")
+	cron.processInstallment(context.Background(), inst)
 
-	// Note: production MarkPaid actually re-paints "paid" rows green — see mark_paid_test.go
-	// for that quirk. The key assertion here is that no compensation happens; we still
-	// expect a debit and a bank-credit, but no extra reversal calls.
-	require.GreaterOrEqual(t, len(accountClient.calls), 2)
+	assert.Empty(t, accountClient.calls)
 }
 
-// When the bank's account cannot be found, the borrower gets the money back and the
-// installment stays due. Money that the client paid never disappears.
+// When the bank's account cannot be found, the borrower is not charged and the installment
+// stays due.
 func TestProcessInstallment_BankAccountUnknown(t *testing.T) {
 	db := newCronTestDB(t)
 	installRepo := repository.NewInstallmentRepository(db)
@@ -92,14 +84,9 @@ func TestProcessInstallment_BankAccountUnknown(t *testing.T) {
 	loanSvc := NewLoanService(loanRepo)
 	cron := NewCronService(installSvc, loanSvc, accountClient, noBankAccounts{}, nil, nil, nil, db, nilRegistry())
 
-	cron.processInstallment(context.Background(),
-		inst.ID, loan.ID,
-		inst.Amount.StringFixed(4), inst.CurrencyCode, "2026-03-31")
+	cron.processInstallment(context.Background(), inst)
 
-	require.Len(t, accountClient.calls, 2)
-	assert.Equal(t, "ACC-NB", accountClient.calls[0].account)
-	assert.Equal(t, "ACC-NB", accountClient.calls[1].account, "the borrower gets the money back")
-	assert.Equal(t, "-"+accountClient.calls[1].amount, accountClient.calls[0].amount)
+	assert.Empty(t, accountClient.calls)
 
 	var got model.Installment
 	require.NoError(t, db.First(&got, inst.ID).Error)

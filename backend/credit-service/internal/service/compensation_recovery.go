@@ -5,9 +5,13 @@ import (
 	"log"
 	"time"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	"github.com/exbanka/contract/cronreg"
 	kafkamsg "github.com/exbanka/contract/kafka"
 	"github.com/exbanka/credit-service/internal/kafka"
+	"github.com/exbanka/credit-service/internal/model"
 	"github.com/exbanka/credit-service/internal/repository"
 )
 
@@ -18,12 +22,44 @@ const (
 
 	// loanCompensationTickInterval controls how often the recovery worker polls
 	// for stuck saga_log rows.
-	loanCompensationTickInterval = 5 * time.Minute
+	loanCompensationTickInterval = time.Minute
 )
 
 // sagaDeadLetterPublisher is the subset of *kafka.Producer used by the recovery worker.
 type sagaDeadLetterPublisher interface {
+	LoanAnnouncer
+
 	PublishSagaDeadLetter(ctx context.Context, msg kafkamsg.SagaDeadLetterMessage) error
+}
+
+// LoanAnnouncer tells the others and the client that a loan was paid out.
+type LoanAnnouncer interface {
+	PublishLoanDisbursed(ctx context.Context, msg kafkamsg.LoanDisbursedMessage) error
+	PublishGeneralNotification(ctx context.Context, msg kafkamsg.GeneralNotificationMessage) error
+}
+
+// AnnouncePayout announces the end of a payout, the good and the bad one.
+func AnnouncePayout(ctx context.Context, to LoanAnnouncer, loan *model.Loan) {
+	kind := "LOAN_DISBURSEMENT_FAILED"
+	if loan.Status == "active" {
+		kind = "LOAN_DISBURSED"
+		_ = to.PublishLoanDisbursed(ctx, kafkamsg.LoanDisbursedMessage{
+			LoanID:        loan.ID,
+			LoanNumber:    loan.LoanNumber,
+			BorrowerID:    loan.ClientID,
+			AccountNumber: loan.AccountNumber,
+			Amount:        loan.Amount.StringFixed(4),
+			CurrencyCode:  loan.CurrencyCode,
+			DisbursedAt:   time.Now().UTC().Format(time.RFC3339),
+		})
+	}
+	_ = to.PublishGeneralNotification(ctx, kafkamsg.GeneralNotificationMessage{
+		UserID:  loan.ClientID,
+		Type:    kind,
+		Data:    map[string]string{"loan_number": loan.LoanNumber, "amount": loan.Amount.StringFixed(2), "currency": loan.CurrencyCode},
+		RefType: "loan",
+		RefID:   loan.ID,
+	})
 }
 
 // CompensationRecovery periodically retries all saga_log entries in
@@ -91,11 +127,23 @@ func (r *CompensationRecovery) Start(ctx context.Context) {
 	}()
 }
 
+func (r *CompensationRecovery) finishPayouts(ctx context.Context) {
+	if r.disbursment == nil {
+		return
+	}
+	for _, loan := range r.disbursment.FinishDisbursements(ctx) {
+		if r.dlPublisher != nil {
+			AnnouncePayout(ctx, r.dlPublisher, &loan)
+		}
+	}
+}
+
 // runRecoveryTick fetches all pending compensations and retries them.
 func (r *CompensationRecovery) runRecoveryTick(ctx context.Context) {
 	if r.sagaRepo == nil {
 		return
 	}
+	defer r.finishPayouts(ctx)
 
 	comps, err := r.sagaRepo.FindPendingCompensations()
 	if err != nil {
@@ -145,6 +193,10 @@ func (r *CompensationRecovery) runRecoveryTick(ctx context.Context) {
 			}
 
 			retryErr := r.disbursment.RetryStuckCompensation(ctx, loan, comp.StepName)
+			switch status.Code(retryErr) {
+			case codes.Unavailable, codes.DeadlineExceeded, codes.Canceled:
+				continue // waiting for a service is not a failed attempt
+			}
 			if retryErr != nil {
 				if incErr := r.sagaRepo.IncrementRetryCount(comp.ID); incErr != nil {
 					log.Printf("loan saga recovery: failed to increment retry count for comp %d: %v — skipping dead-letter check", comp.ID, incErr)

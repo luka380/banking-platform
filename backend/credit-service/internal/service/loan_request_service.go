@@ -10,6 +10,7 @@ import (
 	accountpb "github.com/exbanka/contract/accountpb"
 	"github.com/exbanka/contract/accounts"
 	"github.com/exbanka/contract/changelog"
+	sharedsaga "github.com/exbanka/contract/shared/saga"
 	userpb "github.com/exbanka/contract/userpb"
 	"github.com/exbanka/credit-service/internal/model"
 	"github.com/exbanka/credit-service/internal/repository"
@@ -284,6 +285,7 @@ func (s *LoanRequestService) ApproveLoanRequest(ctx context.Context, requestID u
 			BankMargin:            bankMargin,
 			CurrentRate:           nominalRate,
 			ClientID:              locked.ClientID,
+			Disbursing:            s.disbursementSaga != nil,
 		}
 
 		if e := tx.Create(loan).Error; e != nil {
@@ -326,19 +328,13 @@ func (s *LoanRequestService) ApproveLoanRequest(ctx context.Context, requestID u
 		return loan, nil
 	}
 
-	// Disburse via saga. Compensation runs automatically on any step failure.
-	// If compensation also fails, the saga_log rows stay in "compensating" and
-	// the recovery worker picks them up. The borrower's account state is
-	// always consistent after Disburse returns.
-	if err := s.disbursementSaga.Disburse(ctx, loan); err != nil {
-		// Saga has already attempted compensation. Set status here as a safety
-		// net in case mark_loan_active's Backward didn't run (e.g., the saga
-		// failed before reaching that step).
-		if loan.Status != "disbursement_failed" {
-			loan.Status = "disbursement_failed"
-			if updateErr := s.loanRepo.Update(loan); updateErr != nil {
-				log.Printf("ApproveLoanRequest: failed to flag loan %d disbursement_failed: %v", loan.ID, updateErr)
-			}
+	// When an answer is lost, the loan is returned as "approved" and the recovery pays it out
+	// or gives the money back to the bank.
+	if err := s.disbursementSaga.Disburse(ctx, loan); errors.Is(err, sharedsaga.ErrInterrupted) {
+		log.Printf("ApproveLoanRequest: payout of loan %d is not finished: %v", loan.ID, err)
+	} else if err != nil {
+		if updateErr := s.disbursementSaga.markFailed(loan); updateErr != nil {
+			log.Printf("ApproveLoanRequest: failed to flag loan %d disbursement_failed: %v", loan.ID, updateErr)
 		}
 		CreditLoanRequestTotal.WithLabelValues("disbursement_failed").Inc()
 		return nil, fmt.Errorf("loan disbursement failed: %w", err)

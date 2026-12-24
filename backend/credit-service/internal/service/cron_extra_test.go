@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"time"
 
@@ -10,6 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	accountpb "github.com/exbanka/contract/accountpb"
 	"github.com/exbanka/credit-service/internal/model"
@@ -48,9 +49,7 @@ func TestProcessInstallment_HappyPath(t *testing.T) {
 	loanSvc := NewLoanService(loanRepo)
 	cron := NewCronService(installSvc, loanSvc, accountClient, bankAccountList{}, nil, nil, nil, db, nilRegistry())
 
-	cron.processInstallment(context.Background(),
-		inst.ID, loan.ID,
-		inst.Amount.StringFixed(4), inst.CurrencyCode, "2026-03-31")
+	cron.processInstallment(context.Background(), inst)
 
 	// Two calls: debit borrower + credit bank.
 	require.Len(t, accountClient.calls, 2)
@@ -93,14 +92,12 @@ func TestProcessInstallment_DebitFailure_FixedLoan_NoPenalty(t *testing.T) {
 	require.NoError(t, db.Create(inst).Error)
 
 	// Account client always fails — but Retry will hammer it; we want a fast fail.
-	accountClient := &mockCronAccountClient{err: errors.New("downstream failure")}
+	accountClient := &mockCronAccountClient{err: status.Error(codes.FailedPrecondition, "insufficient funds")}
 	installSvc := NewInstallmentService(installRepo)
 	loanSvc := NewLoanService(loanRepo)
 	cron := NewCronService(installSvc, loanSvc, accountClient, bankAccountList{}, nil, nil, nil, db, nilRegistry())
 
-	cron.processInstallment(context.Background(),
-		inst.ID, loan.ID,
-		inst.Amount.StringFixed(4), inst.CurrencyCode, "2026-03-31")
+	cron.processInstallment(context.Background(), inst)
 
 	// Fixed loan: rate must NOT change after a debit failure.
 	var refreshed model.Loan
@@ -141,14 +138,12 @@ func TestProcessInstallment_DebitFailure_VariableLoan_PenaltyApplied(t *testing.
 	}
 	require.NoError(t, db.Create(inst).Error)
 
-	accountClient := &mockCronAccountClient{err: errors.New("downstream failure")}
+	accountClient := &mockCronAccountClient{err: status.Error(codes.FailedPrecondition, "insufficient funds")}
 	installSvc := NewInstallmentService(installRepo)
 	loanSvc := NewLoanService(loanRepo)
 	cron := NewCronService(installSvc, loanSvc, accountClient, bankAccountList{}, nil, nil, nil, db, nilRegistry())
 
-	cron.processInstallment(context.Background(),
-		inst.ID, loan.ID,
-		inst.Amount.StringFixed(4), inst.CurrencyCode, "2026-03-31")
+	cron.processInstallment(context.Background(), inst)
 
 	// Variable: BaseRate should have increased by 0.05.
 	var refreshed model.Loan
@@ -170,7 +165,7 @@ func TestProcessInstallment_LoanLookupFails(t *testing.T) {
 	cron := NewCronService(installSvc, loanSvc, accountClient, bankAccountList{}, nil, nil, nil, db, nilRegistry())
 
 	// Loan ID 99999 doesn't exist — early return, no balance calls.
-	cron.processInstallment(context.Background(), 1, 99999, "1000.0000", "RSD", "2026-03-31")
+	cron.processInstallment(context.Background(), &model.Installment{ID: 1, LoanID: 99999, Amount: decimal.NewFromInt(1000), CurrencyCode: "RSD"})
 	assert.Empty(t, accountClient.calls, "no account calls when loan lookup fails")
 }
 
@@ -234,15 +229,13 @@ func TestProcessInstallment_BankCreditFails_CompensatesBorrowerDebit(t *testing.
 
 	// Call 0 = debit borrower (success), Call 1 = bank credit (fail), Call 2 = compensation (success)
 	accountClient := &stagedAccountClient{
-		stagedErrors: []error{nil, errors.New("bank credit failure"), nil},
+		stagedErrors: []error{nil, status.Error(codes.FailedPrecondition, "account closed"), nil},
 	}
 	installSvc := NewInstallmentService(installRepo)
 	loanSvc := NewLoanService(loanRepo)
 	cron := NewCronService(installSvc, loanSvc, accountClient, bankAccountList{}, nil, nil, nil, db, nilRegistry())
 
-	cron.processInstallment(context.Background(),
-		inst.ID, loan.ID,
-		inst.Amount.StringFixed(4), inst.CurrencyCode, "2026-03-31")
+	cron.processInstallment(context.Background(), inst)
 
 	// Expect 3 calls: debit borrower + bank credit + borrower compensation
 	require.Len(t, accountClient.calls, 3)

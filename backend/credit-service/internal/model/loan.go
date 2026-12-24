@@ -36,7 +36,9 @@ type Loan struct {
 	BankMargin            decimal.Decimal `gorm:"type:numeric(10,4)" json:"bank_margin"`
 	CurrentRate           decimal.Decimal `gorm:"type:numeric(10,4)" json:"current_rate"`
 	ClientID              uint64          `gorm:"not null;index" json:"client_id"`
-	Version               int64           `gorm:"not null;default:1"`
-	CreatedAt             time.Time       `json:"created_at"`
-	UpdatedAt             time.Time       `json:"updated_at"`
+	// Disbursing is set until the payout has ended. The status is "approved" meanwhile.
+	Disbursing bool      `gorm:"not null;default:false;index" json:"-"`
+	Version    int64     `gorm:"not null;default:1"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }

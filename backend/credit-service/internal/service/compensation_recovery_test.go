@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"errors"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"testing"
 	"time"
 
@@ -19,6 +21,7 @@ import (
 
 // recordingDLPublisher captures dead-letter publications for assertions.
 type recordingDLPublisher struct {
+	loanNews
 	msgs []kafkamsg.SagaDeadLetterMessage
 	err  error
 }
@@ -151,7 +154,7 @@ func TestRunRecoveryTick_MarkLoanActiveCompensation_FlipsLoanStatus(t *testing.T
 
 func TestRunRecoveryTick_RetryFails_IncrementsRetryCount(t *testing.T) {
 	// CreditBankAccount returns an error → compensation fails → retry_count++.
-	bank := &mockBankAccountClientForLoan{creditErr: errors.New("bank still down")}
+	bank := &mockBankAccountClientForLoan{creditErr: status.Error(codes.FailedPrecondition, "bank still down")}
 	r, db, _, _ := buildRecovery(t, bank, &mockAccountClientForLoan{})
 	loan := seedRecoveryLoan(t, db, "disbursement_failed")
 	row := seedCompensatingRow(t, db, loan.ID, "debit_bank", 2)

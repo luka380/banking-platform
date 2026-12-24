@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"sync"
 	"time"
 
 	accountpb "github.com/exbanka/contract/accountpb"
@@ -52,6 +53,8 @@ type CronService struct {
 	notifier          cronNotifier
 	db                *gorm.DB
 	entry             *cronreg.Entry
+
+	collecting sync.Mutex // one collection at a time
 }
 
 func NewCronService(
@@ -144,10 +147,14 @@ func (c *CronService) Start(ctx context.Context) {
 		}
 		ticker := time.NewTicker(24 * time.Hour)
 		defer ticker.Stop()
+		unfinished := time.NewTicker(time.Minute)
+		defer unfinished.Stop()
 		for {
 			select {
 			case <-ctx.Done():
 				return
+			case <-unfinished.C:
+				c.finishCollections(ctx)
 			case <-ticker.C:
 				if !c.entry.BeginRun() {
 					continue
@@ -167,6 +174,9 @@ func (c *CronService) Start(ctx context.Context) {
 
 func (c *CronService) collectDueInstallments(ctx context.Context) {
 	log.Println("CronService: checking for due installments")
+	c.finishCollections(ctx)
+	c.collecting.Lock()
+	defer c.collecting.Unlock()
 
 	// Mark overdue installments
 	if err := c.installService.MarkOverdueInstallments(); err != nil {
@@ -179,222 +189,236 @@ func (c *CronService) collectDueInstallments(ctx context.Context) {
 		log.Printf("CronService: error fetching due installments: %v", err)
 		return
 	}
-
-	for _, installment := range dueInstallments {
-		c.processInstallment(
-			ctx,
-			installment.ID,
-			installment.LoanID,
-			installment.Amount.StringFixed(4),
-			installment.CurrencyCode,
-			installment.ExpectedDate.Format("2006-01-02"),
-		)
+	for i := range dueInstallments {
+		if dueInstallments[i].CollectStep == "" {
+			c.processInstallment(ctx, &dueInstallments[i])
+		}
 	}
 }
 
-func (c *CronService) processInstallment(ctx context.Context, installmentID, loanID uint64, amount, currencyCode, dueDate string) {
-	// Fetch the loan to get the account number
-	loan, err := c.loanService.loanRepo.GetByID(loanID)
+// finishCollections goes on with the collections that did not end: an answer was lost, or the
+// process stopped.
+func (c *CronService) finishCollections(ctx context.Context) {
+	c.collecting.Lock()
+	defer c.collecting.Unlock()
+	begun, err := c.installService.installRepo.ListBegunCollections()
 	if err != nil {
-		log.Printf("CronService: failed to get loan %d for installment %d: %v", loanID, installmentID, err)
+		log.Printf("CronService: error fetching unfinished collections: %v", err)
 		return
 	}
-	if loan.Status == "approved" || loan.Status == "disbursement_failed" {
-		return // the client did not get the money
+	for i := range begun {
+		c.processInstallment(ctx, &begun[i])
 	}
+}
 
-	nextAttempt := time.Now().Add(installmentRetryDelay)
-	retryDeadline := nextAttempt.Format(time.RFC3339)
-	// The day is part of the reference, so that a later attempt is a new charge.
-	installment := "Installment of loan " + loan.LoanNumber
-	installRef := fmt.Sprintf("installment:%d:%s", installmentID, time.Now().Format("2006-01-02"))
-
-	// Debit the loan's account via account-service
-	debitErr := shared.Retry(ctx, shared.DefaultRetryConfig, func() error {
-		if c.accountClient == nil {
-			return nil
-		}
-		// Debit: negative amount
-		debitAmt := fmt.Sprintf("-%s", amount)
-		_, e := c.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
-			AccountNumber:   loan.AccountNumber,
-			Amount:          debitAmt,
-			UpdateAvailable: true,
-			Memo:            installment,
-			IdempotencyKey:  installRef + ":debit",
-		})
-		return e
-	})
-
-	if debitErr != nil {
-		CreditInstallmentCollectionTotal.WithLabelValues("failure").Inc()
-		log.Printf("CronService: installment %d debit failed: %v", installmentID, debitErr)
-		// The job runs every 24 hours; the extra hour keeps the third run from missing the deadline.
-		if err := c.installService.installRepo.PostponeCollection(installmentID, nextAttempt.Add(-time.Hour)); err != nil {
-			log.Printf("CronService: could not postpone installment %d: %v", installmentID, err)
-		}
-
-		// Send failure email notification to the client (replica-first, gRPC fallback).
-		if c.producer != nil {
-			email := c.resolveClientEmail(ctx, loan.ClientID)
-			if email != "" {
-				emailErr := c.producer.SendEmail(ctx, kafkamsg.SendEmailMessage{
-					To:        email,
-					EmailType: kafkamsg.EmailTypeInstallmentFailed,
-					Data: map[string]string{
-						"loan_number":    loan.LoanNumber,
-						"amount":         amount,
-						"currency":       currencyCode,
-						"due_date":       dueDate,
-						"retry_deadline": retryDeadline,
-					},
-				})
-				if emailErr != nil {
-					log.Printf("CronService: failed to send installment failure email for loan %d: %v", loanID, emailErr)
-				}
-			}
-		}
-
-		if c.producer != nil {
-			msg := kafkamsg.InstallmentResultMessage{
-				LoanID:        loanID,
-				Amount:        amount,
-				Success:       false,
-				Error:         debitErr.Error(),
-				RetryDeadline: retryDeadline,
-			}
-			if pubErr := c.producer.PublishInstallmentFailed(ctx, msg); pubErr != nil {
-				log.Printf("CronService: failed to publish installment-failed event: %v", pubErr)
-			}
-		}
-
-		// In-app notification to the borrower: INSTALLMENT_FAILED.
-		// Fired even if the client lookup for the email above failed, since we
-		// already have loan.ClientID directly. Best-effort; errors discarded.
-		c.notifyInstallment(ctx, loan, installmentID, "INSTALLMENT_FAILED", amount, retryDeadline)
-
-		if loan.Status != "delinquent" {
-			loan.Status = "delinquent"
-			if err := c.loanService.loanRepo.Update(loan); err != nil {
-				log.Printf("CronService: could not mark loan %d as delinquent: %v", loanID, err)
-			}
-		}
-
-		// Apply late payment interest penalty for variable-rate loans
-		CreditLatePaymentPenaltiesTotal.Inc()
-		if loan.InterestType == "variable" {
-			penalty := decimal.NewFromFloat(0.05)
-			loan.BaseRate = loan.BaseRate.Add(penalty)
-			newNominalRate := loan.BaseRate.Add(loan.BankMargin)
-			loan.NominalInterestRate = newNominalRate
-			loan.CurrentRate = newNominalRate
-
-			// Count remaining unpaid installments to recalculate monthly amount
-			remainingCount, countErr := c.installService.installRepo.CountUnpaidByLoan(loanID)
-			if countErr != nil {
-				log.Printf("CronService: failed to count unpaid installments for loan %d: %v", loanID, countErr)
-			} else {
-				remainingMonths := int(remainingCount)
-				newMonthlyAmount := CalculateMonthlyInstallment(loan.RemainingDebt, newNominalRate, remainingMonths)
-				loan.NextInstallmentAmount = newMonthlyAmount
-
-				// Wrap both writes in a single transaction to prevent partial updates.
-				txErr := c.db.Transaction(func(tx *gorm.DB) error {
-					if saveRes := tx.Save(loan); saveRes.Error != nil {
-						return saveRes.Error
-					} else if saveRes.RowsAffected == 0 {
-						return fmt.Errorf("optimistic lock conflict: loan %d was modified concurrently", loan.ID)
-					}
-					return tx.Session(&gorm.Session{SkipHooks: true}).
-						Model(&model.Installment{}).
-						Where("loan_id = ? AND status = ?", loanID, "unpaid").
-						Updates(map[string]interface{}{
-							"amount":        newMonthlyAmount,
-							"interest_rate": newNominalRate,
-						}).Error
-				})
-				if txErr != nil {
-					log.Printf("CronService: failed to apply late penalty transaction for loan %d: %v", loanID, txErr)
-				} else {
-					log.Printf("CronService: applied +0.05%% late payment penalty to variable loan %d (new rate: %s%%)", loanID, newNominalRate.StringFixed(4))
-				}
-			}
-		}
-
+// processInstallment collects an installment, or goes on with a collection that has begun. Its
+// state is stored before money moves, and its keys belong to this attempt only. An answer that
+// says neither yes nor no leaves the state as it is; the same booking is then asked for again.
+func (c *CronService) processInstallment(ctx context.Context, inst *model.Installment) {
+	loan, err := c.loanService.loanRepo.GetByID(inst.LoanID)
+	if err != nil {
+		log.Printf("CronService: failed to get loan %d for installment %d: %v", inst.LoanID, inst.ID, err)
 		return
 	}
-
-	// Credit the bank's own account in the currency of the loan.
-	// If this fails, compensate by reversing the client debit — do NOT mark paid.
-	var bankAccount string
-	if c.accountClient != nil {
-		var creditErr error
-		if bankAccount, creditErr = c.bankAccountFor(ctx, currencyCode); creditErr == nil {
-			_, creditErr = c.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
-				AccountNumber:   bankAccount,
-				Amount:          amount,
-				UpdateAvailable: true,
-				Memo:            installment,
-				IdempotencyKey:  installRef + ":bank-credit",
-			})
+	if inst.CollectStep == "" {
+		if loan.Status == "approved" || loan.Status == "disbursement_failed" {
+			return // the client did not get the money
 		}
-		if creditErr != nil {
-			log.Printf("CronService: failed to credit bank account for installment %d: %v — reversing client debit", installmentID, creditErr)
-			_, compErr := c.accountClient.UpdateBalance(sharedsaga.WithMoneyUnderWay(ctx), &accountpb.UpdateBalanceRequest{
-				AccountNumber:   loan.AccountNumber,
-				Amount:          amount, // positive = credit back to client
-				UpdateAvailable: true,
-				Memo:            "Returned: " + installment,
-				IdempotencyKey:  installRef + ":debit-compensate",
-			})
-			if compErr != nil {
-				log.Printf("CronService: CRITICAL: compensation for installment %d failed: %v — manual intervention required", installmentID, compErr)
-			}
-			return // Do NOT mark installment as paid.
-		}
-	}
-
-	// Mark installment as paid.
-	// If this DB write fails, the money already moved — compensate both steps
-	// to prevent double-charging on the next cron cycle.
-	amtDecimal, parseErr := decimal.NewFromString(amount)
-	if parseErr != nil {
-		log.Printf("CronService: CRITICAL: failed to parse installment amount %q for compensation of installment %d: %v — manual review required", amount, installmentID, parseErr)
-		return
-	}
-	if err := c.recordInstallmentPaid(loan, installmentID, amtDecimal); err != nil {
-		if errors.Is(err, repository.ErrInstallmentAlreadyPaid) {
-			log.Printf("CronService: installment %d already paid — skipping compensation", installmentID)
+		bankAccount, err := c.bankAccountFor(ctx, inst.CurrencyCode)
+		if err != nil {
+			log.Printf("CronService: installment %d is collected later: %v", inst.ID, err)
 			return
 		}
-		log.Printf("CronService: mark-paid failed for installment %d: %v — compensating debit+credit", installmentID, err)
-		// Reverse bank credit (debit the bank account back)
-		if bankAccount != "" {
-			if _, compErr := c.accountClient.UpdateBalance(sharedsaga.WithMoneyUnderWay(ctx), &accountpb.UpdateBalanceRequest{
-				AccountNumber:   bankAccount,
-				Amount:          amtDecimal.Neg().StringFixed(4),
-				UpdateAvailable: true,
-				Memo:            "Returned: " + installment,
-				IdempotencyKey:  installRef + ":bank-credit-compensate",
-			}); compErr != nil {
-				log.Printf("CronService: CRITICAL: bank compensation failed for installment %d: %v — manual review required", installmentID, compErr)
-			}
+		inst.CollectStep, inst.CollectAmount, inst.CollectBank = model.CollectCharge, inst.Amount, bankAccount
+		inst.Attempt++
+		if err := c.installService.installRepo.SetCollection(inst); err != nil {
+			log.Printf("CronService: installment %d is collected later: %v", inst.ID, err)
+			return
 		}
-		// Reverse client debit (credit the borrower account back)
-		if c.accountClient != nil {
-			if _, compErr := c.accountClient.UpdateBalance(sharedsaga.WithMoneyUnderWay(ctx), &accountpb.UpdateBalanceRequest{
-				AccountNumber:   loan.AccountNumber,
-				Amount:          amtDecimal.StringFixed(4),
-				UpdateAvailable: true,
-				Memo:            "Returned: " + installment,
-				IdempotencyKey:  installRef + ":debit-compensate-2",
-			}); compErr != nil {
-				log.Printf("CronService: CRITICAL: client compensation failed for installment %d: %v — manual review required", installmentID, compErr)
-			}
-		}
+	}
+
+	memo := "Installment of loan " + loan.LoanNumber
+	key := fmt.Sprintf("installment:%d:%d", inst.ID, inst.Attempt)
+	if inst.CollectStep == model.CollectRefund {
+		c.refundInstallment(ctx, loan, inst, memo, key)
 		return
 	}
 
+	debitErr := c.book(ctx, loan.AccountNumber, inst.CollectAmount.Neg(), memo, key+":debit")
+	if debitErr != nil && sharedsaga.Uncertain(debitErr) {
+		log.Printf("CronService: debit for installment %d has no answer, asking again later: %v", inst.ID, debitErr)
+		return
+	}
+	if debitErr != nil {
+		c.collectionRefused(ctx, loan, inst, debitErr)
+		return
+	}
+	creditErr := c.book(sharedsaga.WithMoneyUnderWay(ctx), inst.CollectBank, inst.CollectAmount, memo, key+":bank-credit")
+	if creditErr != nil && sharedsaga.Uncertain(creditErr) {
+		log.Printf("CronService: credit for installment %d has no answer, asking again later: %v", inst.ID, creditErr)
+		return
+	}
+	if creditErr != nil {
+		log.Printf("CronService: the bank did not get installment %d, returning it to the client: %v", inst.ID, creditErr)
+		inst.CollectStep = model.CollectRefund
+		if err := c.installService.installRepo.SetCollection(inst); err != nil {
+			log.Printf("CronService: installment %d is returned later: %v", inst.ID, err)
+			return // the next run is refused again and comes here
+		}
+		c.refundInstallment(ctx, loan, inst, memo, key)
+		return
+	}
+	if err := c.recordInstallmentPaid(loan, inst.ID, inst.CollectAmount); errors.Is(err, repository.ErrInstallmentAlreadyPaid) {
+		return
+	} else if err != nil {
+		log.Printf("CronService: installment %d is paid and will be marked later: %v", inst.ID, err)
+		return
+	}
+	c.collectionDone(ctx, loan, inst)
+}
+
+// book changes a balance; the key makes a repetition harmless.
+func (c *CronService) book(ctx context.Context, account string, amount decimal.Decimal, memo, key string) error {
+	if c.accountClient == nil {
+		return nil
+	}
+	var refusal error
+	err := shared.Retry(ctx, shared.DefaultRetryConfig, func() error {
+		_, err := c.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
+			AccountNumber: account, Amount: amount.StringFixed(4), UpdateAvailable: true, Memo: memo, IdempotencyKey: key,
+		})
+		if err != nil && !sharedsaga.Uncertain(err) {
+			refusal = err // asking again does not change a clear no
+			return nil
+		}
+		return err
+	})
+	if refusal != nil {
+		return refusal
+	}
+	return err
+}
+
+func (c *CronService) refundInstallment(ctx context.Context, loan *model.Loan, inst *model.Installment, memo, key string) {
+	if err := c.book(sharedsaga.WithMoneyUnderWay(ctx), loan.AccountNumber, inst.CollectAmount, "Returned: "+memo, key+":debit-compensate"); err != nil {
+		log.Printf("CronService: installment %d is returned later: %v", inst.ID, err)
+		return
+	}
+	c.endCollection(inst)
+}
+
+// endCollection closes an attempt that has not collected the money. A later one is a new charge.
+func (c *CronService) endCollection(inst *model.Installment) {
+	inst.CollectStep = ""
+	if err := c.installService.installRepo.SetCollection(inst); err != nil {
+		log.Printf("CronService: attempt %d for installment %d is closed later: %v", inst.Attempt, inst.ID, err)
+	}
+}
+
+// collectionRefused is called when the client cannot pay.
+func (c *CronService) collectionRefused(ctx context.Context, loan *model.Loan, inst *model.Installment, debitErr error) {
+	installmentID, loanID := inst.ID, inst.LoanID
+	amount, currencyCode, dueDate := inst.CollectAmount.StringFixed(4), inst.CurrencyCode, inst.ExpectedDate.Format("2006-01-02")
+	nextAttempt := time.Now().Add(installmentRetryDelay)
+	retryDeadline := nextAttempt.Format(time.RFC3339)
+	c.endCollection(inst)
+	CreditInstallmentCollectionTotal.WithLabelValues("failure").Inc()
+	log.Printf("CronService: installment %d debit failed: %v", installmentID, debitErr)
+	// The job runs every 24 hours; the extra hour keeps the third run from missing the deadline.
+	if err := c.installService.installRepo.PostponeCollection(installmentID, nextAttempt.Add(-time.Hour)); err != nil {
+		log.Printf("CronService: could not postpone installment %d: %v", installmentID, err)
+	}
+
+	// Send failure email notification to the client (replica-first, gRPC fallback).
+	if c.producer != nil {
+		email := c.resolveClientEmail(ctx, loan.ClientID)
+		if email != "" {
+			emailErr := c.producer.SendEmail(ctx, kafkamsg.SendEmailMessage{
+				To:        email,
+				EmailType: kafkamsg.EmailTypeInstallmentFailed,
+				Data: map[string]string{
+					"loan_number":    loan.LoanNumber,
+					"amount":         amount,
+					"currency":       currencyCode,
+					"due_date":       dueDate,
+					"retry_deadline": retryDeadline,
+				},
+			})
+			if emailErr != nil {
+				log.Printf("CronService: failed to send installment failure email for loan %d: %v", loanID, emailErr)
+			}
+		}
+	}
+
+	if c.producer != nil {
+		msg := kafkamsg.InstallmentResultMessage{
+			LoanID:        loanID,
+			Amount:        amount,
+			Success:       false,
+			Error:         debitErr.Error(),
+			RetryDeadline: retryDeadline,
+		}
+		if pubErr := c.producer.PublishInstallmentFailed(ctx, msg); pubErr != nil {
+			log.Printf("CronService: failed to publish installment-failed event: %v", pubErr)
+		}
+	}
+
+	// In-app notification to the borrower: INSTALLMENT_FAILED.
+	// Fired even if the client lookup for the email above failed, since we
+	// already have loan.ClientID directly. Best-effort; errors discarded.
+	c.notifyInstallment(ctx, loan, installmentID, "INSTALLMENT_FAILED", amount, retryDeadline)
+
+	if loan.Status != "delinquent" {
+		loan.Status = "delinquent"
+		if err := c.loanService.loanRepo.Update(loan); err != nil {
+			log.Printf("CronService: could not mark loan %d as delinquent: %v", loanID, err)
+		}
+	}
+
+	// Apply late payment interest penalty for variable-rate loans
+	CreditLatePaymentPenaltiesTotal.Inc()
+	if loan.InterestType == "variable" {
+		penalty := decimal.NewFromFloat(0.05)
+		loan.BaseRate = loan.BaseRate.Add(penalty)
+		newNominalRate := loan.BaseRate.Add(loan.BankMargin)
+		loan.NominalInterestRate = newNominalRate
+		loan.CurrentRate = newNominalRate
+
+		// Count remaining unpaid installments to recalculate monthly amount
+		remainingCount, countErr := c.installService.installRepo.CountUnpaidByLoan(loanID)
+		if countErr != nil {
+			log.Printf("CronService: failed to count unpaid installments for loan %d: %v", loanID, countErr)
+		} else {
+			remainingMonths := int(remainingCount)
+			newMonthlyAmount := CalculateMonthlyInstallment(loan.RemainingDebt, newNominalRate, remainingMonths)
+			loan.NextInstallmentAmount = newMonthlyAmount
+
+			// Wrap both writes in a single transaction to prevent partial updates.
+			txErr := c.db.Transaction(func(tx *gorm.DB) error {
+				if saveRes := tx.Save(loan); saveRes.Error != nil {
+					return saveRes.Error
+				} else if saveRes.RowsAffected == 0 {
+					return fmt.Errorf("optimistic lock conflict: loan %d was modified concurrently", loan.ID)
+				}
+				return tx.Session(&gorm.Session{SkipHooks: true}).
+					Model(&model.Installment{}).
+					Where("loan_id = ? AND status = ?", loanID, "unpaid").
+					Updates(map[string]interface{}{
+						"amount":        newMonthlyAmount,
+						"interest_rate": newNominalRate,
+					}).Error
+			})
+			if txErr != nil {
+				log.Printf("CronService: failed to apply late penalty transaction for loan %d: %v", loanID, txErr)
+			} else {
+				log.Printf("CronService: applied +0.05%% late payment penalty to variable loan %d (new rate: %s%%)", loanID, newNominalRate.StringFixed(4))
+			}
+		}
+	}
+}
+
+func (c *CronService) collectionDone(ctx context.Context, loan *model.Loan, inst *model.Installment) {
+	installmentID, loanID, amount := inst.ID, inst.LoanID, inst.CollectAmount.StringFixed(4)
 	CreditInstallmentCollectionTotal.WithLabelValues("success").Inc()
 
 	// Publish success event
@@ -421,7 +445,7 @@ func (c *CronService) bankAccountFor(ctx context.Context, currency string) (stri
 		return "", fmt.Errorf("list bank accounts: %w", err)
 	}
 	for _, a := range resp.GetAccounts() {
-		if a.GetCurrencyCode() == currency && a.GetAccountCategory() != "investment_fund" {
+		if a.GetCurrencyCode() == currency && a.GetAccountCategory() != "investment_fund" && a.GetStatus() != "inactive" {
 			return a.GetAccountNumber(), nil
 		}
 	}
