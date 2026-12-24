@@ -225,6 +225,9 @@ type CreateOrderRequest struct {
 	// credit fund_holdings. Caller must be the fund manager and AccountID
 	// must equal fund.RSDAccountID. Requires WithFundSupport on the service.
 	OnBehalfOfFundID uint64
+	// SagaID makes the order repeatable: a second request with it returns the order of the
+	// first one. Empty for a new order.
+	SagaID string
 }
 
 // CreateOrder runs the Phase 2 placement saga. On success the returned
@@ -269,7 +272,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 			return nil, status.Error(codes.PermissionDenied, "fund orders require acting_employee_id")
 		}
 		if int64(req.ActingEmployeeID) != fund.ManagerEmployeeID {
-			return nil, status.Error(codes.PermissionDenied, "fund_not_managed_by_actor")
+			return nil, status.Error(codes.PermissionDenied, "only the manager of the fund can do this")
 		}
 		// Account auto-resolves to the fund's RSD account: callers may omit
 		// account_id entirely (the only valid destination for a fund order is
@@ -286,7 +289,20 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 		fundOrderID = &fid
 	}
 
-	sagaID := uuid.New().String()
+	sagaID := req.SagaID
+	if sagaID == "" {
+		sagaID = uuid.New().String()
+	} else if placed, err := s.orderRepo.GetBySagaID(sagaID); err == nil {
+		return placed, nil
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	} else if log, ok := s.sagaRepo.(sagaCompensationChecker); ok {
+		if undone, err := log.HasCompensations(sagaID); err != nil {
+			return nil, err
+		} else if undone {
+			return nil, ErrOrderAlreadyRefused
+		}
+	}
 
 	// Closure-shared state. The saga's Forward closures read/write these so
 	// later steps can use values produced by earlier ones. The order's ID
@@ -318,6 +334,9 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 		return nil, status.Error(codes.PermissionDenied, "clients can buy stocks and futures only")
 	}
 	if listing.SecurityType == "forex" {
+		if fundOrderID != nil {
+			return nil, ErrFundForex
+		}
 		if req.Direction != "buy" {
 			return nil, status.Error(codes.InvalidArgument, "forex orders must be direction=buy")
 		}
@@ -367,7 +386,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 	}
 
 	if req.Direction == "sell" && req.AccountID != 0 {
-		if _, err := s.accountCurrency(ctx, req.AccountID); err != nil {
+		if _, err := s.accountCurrency(ctx, req.AccountID, req); err != nil {
 			return nil, err
 		}
 	}
@@ -393,7 +412,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 				nativeCcy = fp.QuoteCurrency
 			}
 
-			accountCcy, err := s.accountCurrency(ctx, req.AccountID)
+			accountCcy, err := s.accountCurrency(ctx, req.AccountID, req)
 			if err != nil {
 				return err
 			}
@@ -404,7 +423,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 						"forex quote account currency mismatch: account=%s pair_quote=%s",
 						accountCcy, nativeCcy)
 				}
-				baseCcy, err := s.accountCurrency(ctx, *req.BaseAccountID)
+				baseCcy, err := s.accountCurrency(ctx, *req.BaseAccountID, req)
 				if err != nil {
 					return err
 				}
@@ -1032,10 +1051,10 @@ func (s *OrderService) computeNativeReservation(req CreateOrderRequest, listing 
 }
 
 // accountCurrency resolves an account's currency_code via account-service, and refuses an
-// account that cannot be used.
+// account that cannot be used or does not belong to the owner of the order.
 // Returns an empty string (not an error) when the stub is absent — the caller
 // treats that as "same as listing currency" for graceful degradation in tests.
-func (s *OrderService) accountCurrency(ctx context.Context, accountID uint64) (string, error) {
+func (s *OrderService) accountCurrency(ctx context.Context, accountID uint64, req CreateOrderRequest) (string, error) {
 	if s.accountClient == nil {
 		return "", nil
 	}
@@ -1049,6 +1068,16 @@ func (s *OrderService) accountCurrency(ctx context.Context, accountID uint64) (s
 	}
 	if err := accounts.CheckUsable(resp); err != nil {
 		return "", err
+	}
+	// The account of a fund is already compared with the fund.
+	if req.OnBehalfOfFundID == 0 {
+		client := accounts.Bank
+		if req.SystemType == string(model.OwnerClient) {
+			client = req.UserID
+		}
+		if err := accounts.CheckOwner(resp, client); err != nil {
+			return "", err
+		}
 	}
 	return resp.GetCurrencyCode(), nil
 }

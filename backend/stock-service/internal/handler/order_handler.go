@@ -8,6 +8,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
+	"github.com/exbanka/contract/identity"
 	pb "github.com/exbanka/contract/stockpb"
 	"github.com/exbanka/stock-service/internal/model"
 	"github.com/exbanka/stock-service/internal/repository"
@@ -72,11 +73,11 @@ func (h *OrderHandler) CreateOrder(ctx context.Context, req *pb.CreateOrderReque
 		holdingID = &v
 	}
 
-	targetUserID, targetSystemType, rerr := resolveOrderOwner(req.UserId, req.SystemType, req.ActingEmployeeId, req.OnBehalfOfClientId)
+	actingEmployeeID := actingEmployee(ctx, req.ActingEmployeeId)
+	targetUserID, targetSystemType, rerr := resolveOrderOwner(req.UserId, req.SystemType, actingEmployeeID, req.OnBehalfOfClientId)
 	if rerr != nil {
 		return nil, rerr
 	}
-	actingEmployeeID := req.ActingEmployeeId
 
 	// BaseAccountId on the proto is an optional uint64 populated by the
 	// gateway for forex buy orders. Forward it to the service layer; the
@@ -349,4 +350,16 @@ func optionalAmount(d *decimal.Decimal, places int32) string {
 		return ""
 	}
 	return d.StringFixed(places)
+}
+
+// actingEmployee returns the employee who makes a call: always the caller, whose number
+// comes from the token. The request names one only in a call between services.
+func actingEmployee(ctx context.Context, named uint64) uint64 {
+	switch caller := identity.FromIncoming(ctx); {
+	case caller.IsEmployee():
+		return uint64(caller.PrincipalID)
+	case caller.IsClient():
+		return 0
+	}
+	return named
 }

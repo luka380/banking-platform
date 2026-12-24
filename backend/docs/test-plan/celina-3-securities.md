@@ -460,7 +460,7 @@ options chain, candles, daily-price history.
 - **Request:** `POST /api/v3/orders` Body `{ "on_behalf_of_fund_id":9, "account_id":100, "listing_id":42, "direction":"buy", "order_type":"market", "quantity":10 }`
   - Auth: `Bearer <fund-manager token>`
 - **Expected:** `201`; fill lands in `fund_holdings`; bank-owned order.
-- **Negative siblings:** acting employee not the fund manager → 403 `fund_not_managed_by_actor`; account ≠ fund RSD account → 400.
+- **Negative siblings:** acting employee not the fund manager → 403 "only the manager of the fund can do this"; account ≠ fund RSD account → 400.
 
 #### TC-C3-ORD-030 · Concurrent orders respect available balance (NEGATIVE / concurrency)
 - **Feature:** Rezervacija sredstava · **Spec:** Concurrency/reservation safety · **Existing test:** test-app/workflows/wf_stock_concurrent_orders_test.go::TestWF_StockConcurrentOrders_RespectsAvailableBalance ; test-app/workflows/wf_stock_reservation_test.go::TestWF_StockBuy_CancelReleasesReservation

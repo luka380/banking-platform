@@ -39,7 +39,6 @@ type createAccountRequest struct {
 	AccountType     string  `json:"account_type" binding:"required"`
 	AccountCategory string  `json:"account_category"`
 	CurrencyCode    string  `json:"currency_code" binding:"required"`
-	EmployeeID      uint64  `json:"employee_id"`
 	InitialBalance  float64 `json:"initial_balance"`
 	CreateCard      bool    `json:"create_card"`
 	CardBrand       string  `json:"card_brand"`
@@ -89,7 +88,7 @@ func (h *AccountHandler) CreateAccount(c *gin.Context) {
 		AccountType:     req.AccountType,
 		AccountCategory: accountCategory,
 		CurrencyCode:    req.CurrencyCode,
-		EmployeeId:      req.EmployeeID,
+		EmployeeId:      uint64(c.GetInt64("principal_id")),
 		InitialBalance:  fmt.Sprintf("%.4f", req.InitialBalance),
 		CreateCard:      req.CreateCard,
 		CompanyId:       req.CompanyID,

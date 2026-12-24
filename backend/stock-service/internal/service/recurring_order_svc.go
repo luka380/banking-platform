@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"time"
 
@@ -37,6 +38,10 @@ type PlaceMarketInput struct {
 	AccountID uint64
 	Side      string
 	Quantity  int64
+	// ActingEmployeeID is the employee whose limit the order counts in; 0 for a client.
+	ActingEmployeeID uint64
+	// SagaID names this run of the template: a repeated run finds the order of the first.
+	SagaID string
 }
 
 type RecurringOrderService struct {
@@ -157,6 +162,9 @@ func (s *RecurringOrderService) runOne(ctx context.Context, row *model.Recurring
 		AccountID: row.AccountID,
 		Side:      row.Side,
 		Quantity:  row.Quantity,
+
+		ActingEmployeeID: model.OwnerIDOrZero(row.ActingEmployeeID),
+		SagaID:           fmt.Sprintf("recurring-%d-%d", row.ID, row.NextRun.Unix()),
 	})
 	notifyType := "RECURRING_ORDER_EXECUTED"
 	data := map[string]string{

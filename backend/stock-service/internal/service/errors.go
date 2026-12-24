@@ -53,6 +53,9 @@ var (
 	// ErrOrderOwnership — order does not belong to the calling user.
 	ErrOrderOwnership = svcerr.New(codes.PermissionDenied, "order does not belong to user")
 
+	// ErrOrderAlreadyRefused — this run of a recurring order was tried and undone.
+	ErrOrderAlreadyRefused = svcerr.New(codes.FailedPrecondition, "this order was already refused")
+
 	// ErrOrderNotPending — approve/decline requested on a non-pending order.
 	ErrOrderNotPending = svcerr.New(codes.FailedPrecondition, "order is not pending")
 
@@ -217,6 +220,12 @@ var (
 	// ErrFundWorthless — nothing can be bought at a price of zero.
 	ErrFundWorthless = svcerr.New(codes.FailedPrecondition, "the fund has no value")
 
+	// ErrOnlyEmployeesActForBank — a client named the bank as the one who invests.
+	ErrOnlyEmployeesActForBank = svcerr.New(codes.PermissionDenied, "only employees act for the bank")
+
+	// ErrFundForex — a fund has one account, in RSD, and nowhere to keep another currency.
+	ErrFundForex = svcerr.New(codes.FailedPrecondition, "a fund cannot buy currencies")
+
 	// ErrFundAccountNotFound — the account does not belong to the investor. Same
 	// answer as for a missing account, so existence does not leak.
 	ErrFundAccountNotFound = svcerr.New(codes.NotFound, "account not found")
@@ -373,6 +382,9 @@ var (
 
 	// ErrOTCSettlementNotFuture — settlement_date is not in the future.
 	ErrOTCSettlementNotFuture = svcerr.New(codes.FailedPrecondition, "settlement_date is not in the future")
+
+	// ErrOTCFundOnlyBuys — a fund was named by the side that sells.
+	ErrOTCFundOnlyBuys = svcerr.New(codes.FailedPrecondition, "a fund can only buy options from others, not sell them")
 
 	// ErrOTCAccountsNotBound — both buyer and seller accounts must be
 	// bound before the accept saga can run.

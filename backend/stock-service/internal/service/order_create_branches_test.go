@@ -49,6 +49,7 @@ func TestCreateOrder_ClientBuysStocksAndFuturesOnly(t *testing.T) {
 		fx.securityRepo.settlementDate = time.Now().AddDate(0, 1, 0)
 		fx.accountClient.stub.accountCcy[77] = "USD"
 		base := uint64(88)
+		fx.accountClient.stub.owner = 5
 		_, err := fx.svc.CreateOrder(context.Background(), CreateOrderRequest{
 			UserID: 5, SystemType: "client", ListingID: 1, Direction: "buy", OrderType: "market", Quantity: 1, AccountID: 77, BaseAccountID: &base,
 		})

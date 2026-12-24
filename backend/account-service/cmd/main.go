@@ -260,6 +260,7 @@ func main() {
 				metrics.GRPCUnaryServerInterceptor(),
 				grpcmw.UnaryLoggingInterceptor("account-service"),
 				grpcmw.UnarySagaContextInterceptor(),
+				grpcmw.UnaryActingInterceptor(),
 			),
 			grpc.ChainStreamInterceptor(metrics.GRPCStreamServerInterceptor()),
 		},

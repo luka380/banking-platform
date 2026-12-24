@@ -113,7 +113,7 @@ func (h *StockOrderHandler) CreateOrder(c *gin.Context) {
 			handleGRPCError(c, err)
 			return
 		}
-		if ownErr := enforceOwnership(c, acctResp.OwnerId); ownErr != nil {
+		if ownErr := enforceAccount(c, acctResp); ownErr != nil {
 			return
 		}
 	}
@@ -130,7 +130,7 @@ func (h *StockOrderHandler) CreateOrder(c *gin.Context) {
 			handleGRPCError(c, err)
 			return
 		}
-		if ownErr := enforceOwnership(c, acctResp.OwnerId); ownErr != nil {
+		if ownErr := enforceAccount(c, acctResp); ownErr != nil {
 			return
 		}
 	}
@@ -165,7 +165,7 @@ func (h *StockOrderHandler) CreateOrder(c *gin.Context) {
 			handleGRPCError(c, baseErr)
 			return
 		}
-		if ownErr := enforceOwnership(c, baseAcctResp.OwnerId); ownErr != nil {
+		if ownErr := enforceAccount(c, baseAcctResp); ownErr != nil {
 			return
 		}
 	}

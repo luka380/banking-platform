@@ -115,6 +115,10 @@ func (s *OTCOfferService) MintContractFromAcceptedNegotiation(ctx context.Contex
 	if buyerAccountID == 0 || sellerAccountID == 0 {
 		return nil, ErrOTCAccountsNotBound
 	}
+	// A fund can only buy: what is sold here are the shares of the bank.
+	if in.OnBehalfOfFundID != 0 && buyerAccountID != in.AcceptorAccountID {
+		return nil, ErrOTCFundOnlyBuys
+	}
 
 	// The offer and the bids show the terms in the currency of the stock, so the contract
 	// is in that currency, whichever accounts the two parties use.

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"gorm.io/gorm"
 
 	accountpb "github.com/exbanka/contract/accountpb"
+	"github.com/exbanka/contract/accounts"
 	exchangepb "github.com/exbanka/contract/exchangepb"
 	kafkamsg "github.com/exbanka/contract/kafka"
 	"github.com/exbanka/contract/shared/outbox"
@@ -50,18 +52,27 @@ const bankSentinelUserID uint64 = 1_000_000_000
 
 // checkInvestorAccount verifies that the account an investment is paid from, or
 // a redemption is paid to, belongs to the investor and is in the given currency.
+// The bank does not invest the money of a fund as its own.
 func checkInvestorAccount(acct *accountpb.AccountResponse, ownerType model.OwnerType, ownerID *uint64, currency string) error {
-	want := bankSentinelUserID
-	if ownerType == model.OwnerClient && ownerID != nil {
-		want = *ownerID
-	}
-	if acct.GetOwnerId() != want {
+	err := accounts.CheckOwner(acct, clientOf(ownerType, ownerID))
+	if errors.Is(err, accounts.ErrForeign) {
 		return ErrFundAccountNotFound
+	}
+	if err != nil {
+		return err
 	}
 	if acct.GetCurrencyCode() != currency {
 		return fmt.Errorf("account %d is in %s, not %s: %w", acct.GetId(), acct.GetCurrencyCode(), currency, ErrFundCurrencyMismatch)
 	}
 	return nil
+}
+
+// clientOf returns the number of the client who owns something, or accounts.Bank.
+func clientOf(ownerType model.OwnerType, ownerID *uint64) uint64 {
+	if ownerType == model.OwnerClient && ownerID != nil {
+		return *ownerID
+	}
+	return accounts.Bank
 }
 
 type FundService struct {

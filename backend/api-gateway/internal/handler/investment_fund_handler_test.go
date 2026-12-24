@@ -482,3 +482,20 @@ func TestFund_Redeem_GRPCError(t *testing.T) {
 	r.ServeHTTP(rec, httptest.NewRequest("POST", "/funds/8/redeem", strings.NewReader(body)))
 	require.Equal(t, http.StatusNotFound, rec.Code)
 }
+
+// Only an employee acts for the bank. Before, a client who sent "bank" invested the money of
+// the bank and got units for the money of the fund itself.
+func TestFund_ClientCannotActAsTheBank(t *testing.T) {
+	r := investmentFundRouter(handler.NewInvestmentFundHandler(&stubInvestmentFundClient{}))
+	for path, body := range map[string]string{
+		"/funds/1/invest": `{"source_account_id":1,"amount":"1000","currency":"RSD","on_behalf_of_type":"bank"}`,
+		"/funds/1/redeem": `{"target_account_id":1,"amount_rsd":"1000","on_behalf_of_type":"Bank"}`,
+	} {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest("POST", path, strings.NewReader(body)))
+		require.Equal(t, http.StatusForbidden, rec.Code, path)
+	}
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest("POST", "/funds/1/invest", strings.NewReader(`{"source_account_id":1,"amount":"1","currency":"RSD","on_behalf_of_type":"fund"}`)))
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+}

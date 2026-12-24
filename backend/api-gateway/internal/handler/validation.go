@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/exbanka/api-gateway/internal/middleware"
 	accountpb "github.com/exbanka/contract/accountpb"
+	"github.com/exbanka/contract/accounts"
 	"github.com/exbanka/contract/identity"
 	perms "github.com/exbanka/contract/permissions"
 	"github.com/exbanka/contract/shared/svcerr"
@@ -255,39 +257,65 @@ func ResolveAndCheckAccountByNumber(c *gin.Context, accountClient accountpb.Acco
 	return checkAccountOwnership(c, acct, id, onBehalfClientID)
 }
 
-// checkAccountOwnership applies the Resource Ownership Verification predicate to
-// an already-fetched account:
-//   - client principal       → account.owner_id == principal_id, not a bank account
-//   - employee, no on-behalf → account is a bank account (account_kind == "bank")
-//   - employee + on-behalf   → account.owner_id == onBehalfClientID
-//
-// On any mismatch it writes a 403 response and returns a non-nil error.
+// checkAccountOwnership applies accounts.CheckOwner to an account that is already fetched:
+// a client uses the own accounts, an employee those of the bank (never those of a fund),
+// or those of the client the employee acts for. Otherwise it answers 403 and returns an
+// error.
 func checkAccountOwnership(c *gin.Context, acct *accountpb.AccountResponse, id *middleware.ResolvedIdentity, onBehalfClientID uint64) error {
-	isBank := acct.AccountKind == "bank" || acct.OwnerId == bankSentinelOwnerID
-
-	switch id.PrincipalType {
-	case "client":
-		if isBank || acct.OwnerId != id.PrincipalID {
-			apiError(c, http.StatusForbidden, ErrForbidden, "account does not belong to you")
-			return fmt.Errorf("client %d does not own account %d", id.PrincipalID, acct.GetId())
-		}
-	case "employee":
-		if onBehalfClientID != 0 {
-			if isBank || acct.OwnerId != onBehalfClientID {
-				apiError(c, http.StatusForbidden, ErrForbidden, "account does not belong to that client")
-				return fmt.Errorf("account %d not owned by on-behalf client %d", acct.GetId(), onBehalfClientID)
-			}
-		} else {
-			if !isBank {
-				apiError(c, http.StatusForbidden, ErrForbidden, "employees may only use bank accounts unless acting on behalf of a client")
-				return fmt.Errorf("account %d is not a bank account", acct.GetId())
-			}
-		}
-	default:
+	owner := onBehalfClientID
+	switch {
+	case id.PrincipalType == identity.PrincipalClient:
+		owner = id.PrincipalID
+	case id.PrincipalType != identity.PrincipalEmployee:
 		apiError(c, http.StatusForbidden, ErrForbidden, "unknown principal type")
 		return fmt.Errorf("unknown principal type %q", id.PrincipalType)
 	}
+	err := accounts.CheckOwner(acct, owner)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, accounts.ErrFundMoney):
+		handleGRPCError(c, err)
+	case id.PrincipalType == identity.PrincipalClient:
+		apiError(c, http.StatusForbidden, ErrForbidden, "account does not belong to you")
+	case onBehalfClientID != 0:
+		apiError(c, http.StatusForbidden, ErrForbidden, "account does not belong to that client")
+	default:
+		apiError(c, http.StatusForbidden, ErrForbidden, "employees may only use bank accounts unless acting on behalf of a client")
+	}
+	return fmt.Errorf("account %d: %w", acct.GetId(), err)
+}
+
+// enforceAccount is enforceOwnership for an account that money leaves or arrives at. The
+// cash of a fund is not money of the bank, although the bank owns the account.
+func enforceAccount(c *gin.Context, acct *accountpb.AccountResponse) error {
+	if err := enforceOwnership(c, acct.GetOwnerId()); err != nil {
+		return err
+	}
+	if err := accounts.CheckOwner(acct, callerOwnerID(c)); err != nil {
+		handleGRPCError(c, err)
+		return err
+	}
 	return nil
+}
+
+// actForClient returns the identity of an employee who acts for a client on the OTC routes.
+// The client becomes the owner, and the employee stays the one who acts. clientID 0 means
+// that the caller acts for itself.
+func actForClient(c *gin.Context, id *middleware.ResolvedIdentity, clientID uint64) (*middleware.ResolvedIdentity, bool) {
+	if clientID == 0 || id.PrincipalType == identity.PrincipalClient && id.PrincipalID == clientID {
+		return id, true
+	}
+	if id.PrincipalType != identity.PrincipalEmployee || !middleware.HasPermission(c, string(perms.Otc.Trade.OnBehalf)) {
+		apiError(c, http.StatusForbidden, ErrForbidden, "acting for a client needs the permission otc.trade.on_behalf")
+		return nil, false
+	}
+	c.Request = c.Request.WithContext(identity.Inject(c.Request.Context(), identity.Caller{
+		PrincipalType: id.PrincipalType, PrincipalID: int64(id.PrincipalID), OnBehalfClientID: int64(clientID),
+	}))
+	forClient := *id
+	forClient.OwnerType, forClient.OwnerID = identity.PrincipalClient, &clientID
+	return &forClient, true
 }
 
 // ownerToLegacyUserID converts a ResolvedIdentity OwnerID pointer to the

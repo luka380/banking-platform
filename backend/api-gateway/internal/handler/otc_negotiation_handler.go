@@ -241,7 +241,14 @@ func (h *OTCOptionsHandler) AcceptMyNegotiation(c *gin.Context) {
 	// Verify the acceptor's account belongs to them BEFORE forwarding —
 	// the service-side saga would reject too, but front-end gets a
 	// cleaner 403 vs an opaque InvalidArgument.
-	if err := ResolveAndCheckAccount(c, h.accounts, identity, req.AcceptorAccountID, 0); err != nil {
+	// For a fund, stock-service checks that the employee manages it and that the account is
+	// the fund's.
+	if req.OnBehalfOfFundID != 0 {
+		if identity.PrincipalType != "employee" {
+			apiError(c, http.StatusForbidden, ErrForbidden, "on_behalf_of_fund_id requires employee context")
+			return
+		}
+	} else if err := ResolveAndCheckAccount(c, h.accounts, identity, req.AcceptorAccountID, 0); err != nil {
 		return
 	}
 	resp, err := h.client.AcceptNegotiationChain(c.Request.Context(), &stockpb.OTCAcceptNegotiationRequest{

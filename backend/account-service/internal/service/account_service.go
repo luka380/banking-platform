@@ -83,6 +83,18 @@ func (s *AccountService) CreateAccount(account *model.Account) error {
 		return fmt.Errorf("CreateAccount: foreign accounts cannot use RSD; supported currencies: EUR, CHF, USD, GBP, JPY, CAD, AUD: %w", ErrInvalidAccount)
 	}
 
+	if account.CompanyID != nil {
+		var company model.Company
+		if err := s.db.First(&company, *account.CompanyID).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrCompanyNotFound
+		} else if err != nil {
+			return err
+		}
+		if company.OwnerID != account.OwnerID {
+			return ErrCompanyOfAnother
+		}
+	}
+
 	// Check for duplicate account name for the same owner.
 	if account.AccountName != "" {
 		exists, err := s.repo.ExistsByNameAndOwner(account.AccountName, account.OwnerID, 0)

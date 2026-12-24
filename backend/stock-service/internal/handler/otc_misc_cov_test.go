@@ -6,8 +6,12 @@ import (
 	"time"
 
 	"github.com/shopspring/decimal"
+	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 
+	"github.com/exbanka/contract/identity"
 	stockpb "github.com/exbanka/contract/stockpb"
 	"github.com/exbanka/contract/testutil"
 	"github.com/exbanka/stock-service/internal/model"
@@ -44,43 +48,39 @@ func TestMintedContractToProto(t *testing.T) {
 	}
 }
 
-func TestExerciseContract_FundValidationErrors(t *testing.T) {
+// A contract of a fund is paid with the money of the fund. Only its manager may exercise it,
+// also when the request does not say that it is for a fund.
+func TestExerciseContract_OnlyTheManagerOfTheFund(t *testing.T) {
 	fx := newOTCOptionsHandlerFixture(t)
-	ctx := context.Background()
-
-	// fund support not wired → FailedPrecondition.
-	_, err := fx.h.ExerciseContract(ctx, &stockpb.ExerciseContractRequest{
-		ContractId: 1, OnBehalfOfFundId: 5, ActorUserId: 1, ActorSystemType: "employee",
-	})
-	testutil.RequireGRPCCode(t, err, codes.FailedPrecondition)
-
-	// Wire a real fund repo + seed a fund managed by employee 42.
-	if err := fx.db.AutoMigrate(&model.InvestmentFund{}); err != nil {
-		t.Fatalf("migrate funds: %v", err)
+	as := func(kind string, id int64) context.Context {
+		md, _ := metadata.FromOutgoingContext(identity.Inject(context.Background(), identity.Caller{PrincipalType: kind, PrincipalID: id}))
+		return metadata.NewIncomingContext(context.Background(), md)
 	}
-	if err := fx.db.Create(&model.InvestmentFund{
-		ID: 9, Name: "F", ManagerEmployeeID: 42, RSDAccountID: 1, Active: true,
-		FundType: model.FundTypeOpen, FundStatus: model.FundStatusOpen,
-	}).Error; err != nil {
-		t.Fatalf("seed fund: %v", err)
+	fund, seller := uint64(9), uint64(3)
+	contract := &model.OptionContract{
+		BuyerOwnerType: model.OwnerBank, SellerOwnerType: model.OwnerClient, SellerOwnerID: &seller, OnBehalfOfFundID: &fund,
+		StockID: 1, Ticker: "AAPL", Quantity: decimal.NewFromInt(1), StrikePrice: decimal.NewFromInt(1),
+		SettlementDate: time.Now().AddDate(0, 1, 0), Status: model.OptionContractStatusActive, SagaID: "s", PremiumPaidAt: time.Now(),
 	}
-	hf := fx.h.WithFundRepo(repository.NewFundRepository(fx.db))
+	require.NoError(t, fx.contracts.Create(contract))
+	exercise := func(h *OTCOptionsHandler, ctx context.Context, fundID uint64) error {
+		_, err := h.ExerciseContract(ctx, &stockpb.ExerciseContractRequest{ContractId: contract.ID, ActorSystemType: "bank", OnBehalfOfFundId: fundID})
+		return err
+	}
+	testutil.RequireGRPCCode(t, exercise(fx.h, as("employee", 42), 9), codes.FailedPrecondition) // not wired
 
-	// Unknown fund → NotFound.
-	_, err = hf.ExerciseContract(ctx, &stockpb.ExerciseContractRequest{
-		ContractId: 1, OnBehalfOfFundId: 999, ActorUserId: 42, ActorSystemType: "employee",
-	})
-	testutil.RequireGRPCCode(t, err, codes.NotFound)
-
-	// Non-employee actor on a fund exercise → PermissionDenied.
-	_, err = hf.ExerciseContract(ctx, &stockpb.ExerciseContractRequest{
-		ContractId: 1, OnBehalfOfFundId: 9, ActorUserId: 42, ActorSystemType: "client",
-	})
-	testutil.RequireGRPCCode(t, err, codes.PermissionDenied)
-
-	// Employee who is not the manager → PermissionDenied.
-	_, err = hf.ExerciseContract(ctx, &stockpb.ExerciseContractRequest{
-		ContractId: 1, OnBehalfOfFundId: 9, ActorUserId: 7, ActorSystemType: "employee",
-	})
-	testutil.RequireGRPCCode(t, err, codes.PermissionDenied)
+	require.NoError(t, fx.db.AutoMigrate(&model.InvestmentFund{}))
+	require.NoError(t, fx.db.Create(&model.InvestmentFund{
+		ID: 9, Name: "F", ManagerEmployeeID: 42, RSDAccountID: 1, Active: true, FundType: model.FundTypeOpen, FundStatus: model.FundStatusOpen,
+	}).Error)
+	h := fx.h.WithFundRepo(repository.NewFundRepository(fx.db))
+	testutil.RequireGRPCCode(t, exercise(h, as("employee", 42), 999), codes.FailedPrecondition) // the contract of another fund
+	for _, named := range []uint64{0, 9} {
+		testutil.RequireGRPCCode(t, exercise(h, as("client", 42), named), codes.PermissionDenied)
+		testutil.RequireGRPCCode(t, exercise(h, as("employee", 7), named), codes.PermissionDenied)
+		// The manager passes this check; the saga is not wired here.
+		err := exercise(h, as("employee", 42), named)
+		require.Error(t, err)
+		require.NotEqual(t, codes.PermissionDenied, status.Code(err))
+	}
 }

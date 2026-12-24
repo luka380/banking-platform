@@ -882,11 +882,12 @@ Create a new bank account.
 | `account_type` | string | Yes | Free-form account type (e.g., `"standard"`, `"savings"`, `"pension"`) |
 | `account_category` | string | No | `"personal"` or `"business"` (case-insensitive) |
 | `currency_code` | string | Yes | ISO 4217 code (e.g., `"RSD"`, `"EUR"`, `"USD"`) |
-| `employee_id` | uint64 | No | Employee who created the account |
 | `initial_balance` | float64 | No | Starting balance (must be >= 0, default: 0) |
 | `create_card` | bool | No | Auto-create a debit card for this account |
 | `card_brand` | string | No | Card brand if `create_card` is true: `"visa"`, `"mastercard"`, `"dinacard"`, `"amex"` (default: `"visa"`) |
-| `company_id` | uint64 | No | Associated company ID (for business accounts) |
+| `company_id` | uint64 | No | Company of the account (for business accounts). It must belong to `owner_id`, otherwise `409` |
+
+The employee who creates the account is taken from the token.
 
 **Example Request:**
 ```json
@@ -896,7 +897,6 @@ Create a new bank account.
   "account_type": "standard",
   "account_category": "personal",
   "currency_code": "RSD",
-  "employee_id": 5,
   "initial_balance": 10000.00,
   "create_card": true,
   "card_brand": "visa"
@@ -8467,7 +8467,8 @@ When this field is non-zero:
 - `acceptor_account_id` **must** equal the fund's `rsd_account_id`.
 - The acting employee must be the fund's manager.
 - The minted contract records `on_behalf_of_fund_id`; on exercise, shares land in `fund_holdings` instead of personal holdings.
-- Returns 403 `fund_not_managed_by_actor` if manager check fails.
+- Returns 403 "only the manager of the fund can do this" if manager check fails.
+- A fund can only be the buyer of the contract; for the seller side the answer is 409.
 - Returns 400 `acceptor_account_id must equal fund RSD account for fund orders` if account mismatch.
 
 **Response 400:**

@@ -76,6 +76,9 @@ func (s *FundService) Invest(ctx context.Context, in InvestInput) (*model.FundCo
 	// (OwnerType=bank, owner_id=NULL).
 	posOwnerType, posOwnerID := model.OwnerFromLegacy(in.ActorUserID, in.ActorSystemType)
 	if in.OnBehalfOfType == "bank" {
+		if in.ActorSystemType == string(model.OwnerClient) {
+			return nil, ErrOnlyEmployeesActForBank
+		}
 		posOwnerType, posOwnerID = model.OwnerBank, nil
 	}
 

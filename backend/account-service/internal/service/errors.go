@@ -59,6 +59,9 @@ var (
 	// (kind, currency, type combination).
 	ErrInvalidAccount = svcerr.New(codes.InvalidArgument, "invalid account configuration")
 
+	// ErrCompanyOfAnother — a business account was asked for with the company of another client.
+	ErrCompanyOfAnother = svcerr.New(codes.FailedPrecondition, "the company belongs to another client")
+
 	// ErrCompanyDuplicate — caller supplied a company registration / tax
 	// number that already exists.
 	ErrCompanyDuplicate = svcerr.New(codes.AlreadyExists, "company already exists")

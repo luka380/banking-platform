@@ -174,6 +174,9 @@ func (h *OTCOptionsHandler) OpenNegotiation(ctx context.Context, in *stockpb.Ope
 	if err != nil {
 		return nil, err
 	}
+	if err := h.checkAccount(ctx, in.GetBidderAccountId(), ot, oid); err != nil {
+		return nil, err
+	}
 	actingEmp := optionalPtr(in.GetActingEmployeeId())
 
 	neg, err := h.negotiations.OpenNegotiation(ctx, service.OpenNegotiationInput{
@@ -284,23 +287,15 @@ func (h *OTCOptionsHandler) AcceptNegotiationChain(ctx context.Context, in *stoc
 	// E2: on_behalf_of_fund_id validation — manager-only, account must be fund's RSD.
 	onBehalfOfFundID := in.GetOnBehalfOfFundId()
 	if onBehalfOfFundID != 0 {
-		if h.fundRepo == nil {
-			return nil, status.Error(codes.FailedPrecondition, "fund support not configured on OTC handler")
-		}
-		fund, ferr := h.fundRepo.GetByID(onBehalfOfFundID)
-		if ferr != nil {
-			return nil, status.Errorf(codes.NotFound, "fund %d not found", onBehalfOfFundID)
-		}
-		actingEmpID := int64(in.GetActingEmployeeId())
-		if actingEmpID == 0 {
-			return nil, status.Error(codes.PermissionDenied, "fund orders require acting_employee_id")
-		}
-		if actingEmpID != fund.ManagerEmployeeID {
-			return nil, status.Error(codes.PermissionDenied, "fund_not_managed_by_actor")
+		fund, err := h.managedFund(ctx, onBehalfOfFundID, in.GetActingEmployeeId())
+		if err != nil {
+			return nil, err
 		}
 		if in.GetAcceptorAccountId() != fund.RSDAccountID {
 			return nil, status.Error(codes.InvalidArgument, "acceptor_account_id must equal fund RSD account for fund orders")
 		}
+	} else if err := h.checkAccount(ctx, in.GetAcceptorAccountId(), ot, oid); err != nil {
+		return nil, err
 	}
 
 	result, err := h.negotiations.AcceptNegotiation(ctx, service.AcceptNegotiationInput{

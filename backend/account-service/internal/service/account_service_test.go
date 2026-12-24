@@ -812,3 +812,18 @@ func TestApplyClientLimitPolicy_ZeroValuesSkipped(t *testing.T) {
 	assert.True(t, got.DailyLimit.Equal(originalDaily), "daily limit must remain unchanged: got %s, want %s", got.DailyLimit, originalDaily)
 	assert.True(t, got.MonthlyLimit.Equal(originalMonthly), "monthly limit must remain unchanged: got %s, want %s", got.MonthlyLimit, originalMonthly)
 }
+
+// A business account belongs to a company of its owner. Before, the company of any client was
+// taken.
+func TestCreateAccount_CompanyOfAnotherClient(t *testing.T) {
+	svc := newAccountService(t)
+	require.NoError(t, svc.db.AutoMigrate(&model.Company{}))
+	company := &model.Company{CompanyName: "D", RegistrationNumber: "12345678", TaxNumber: "123456789", OwnerID: 1}
+	require.NoError(t, svc.db.Create(company).Error)
+	create := func(owner, companyID uint64) error {
+		return svc.CreateAccount(&model.Account{OwnerID: owner, CompanyID: &companyID, CurrencyCode: "RSD", AccountKind: "current", AccountType: "standard"})
+	}
+	require.ErrorIs(t, create(2, company.ID), ErrCompanyOfAnother)
+	require.ErrorIs(t, create(1, company.ID+1), ErrCompanyNotFound)
+	require.NoError(t, create(1, company.ID))
+}

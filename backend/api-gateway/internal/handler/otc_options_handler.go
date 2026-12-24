@@ -70,7 +70,10 @@ func (h *OTCOptionsHandler) CreateOffer(c *gin.Context) {
 		apiError(c, http.StatusBadRequest, ErrValidation, "ticker and quantity are required")
 		return
 	}
-	identity := c.MustGet("identity").(*middleware.ResolvedIdentity)
+	identity, ok := actForClient(c, c.MustGet("identity").(*middleware.ResolvedIdentity), req.OnBehalfOfClientID)
+	if !ok {
+		return
+	}
 	if err := ResolveAndCheckAccount(c, h.accounts, identity, req.AccountID, req.OnBehalfOfClientID); err != nil {
 		return
 	}
@@ -408,7 +411,10 @@ func (h *OTCOptionsHandler) ExerciseContract(c *gin.Context) {
 	var req exerciseRequest
 	// Body is optional — on_behalf_of_*  and buyer_account_number may be present.
 	_ = c.ShouldBindJSON(&req)
-	identity := c.MustGet("identity").(*middleware.ResolvedIdentity)
+	identity, ok := actForClient(c, c.MustGet("identity").(*middleware.ResolvedIdentity), req.OnBehalfOfClientID)
+	if !ok {
+		return
+	}
 	// OWNERSHIP GATE (cross-bank path): when the caller supplies a settlement
 	// account (the strike money is debited from it on the cross-bank exercise),
 	// they MUST be entitled to it. Without this, a bank-acting employee could

@@ -71,6 +71,9 @@ func TestCreateOrder_Margin(t *testing.T) {
 			fx.accountClient.stub.accountCcy[77] = "USD"
 			fx.accountClient.stub.accountAvailable[77] = tc.available
 			fx.exchangeClient.setRate("USD", "RSD", decimal.NewFromInt(60000), decimal.NewFromInt(109))
+			if tc.owner == "client" {
+				fx.accountClient.stub.owner = 5
+			}
 			loans := &stubLoans{loans: tc.loans, err: tc.loansErr}
 			svc := fx.svc.WithMarginChecks(stubMargins{decimal.NewFromInt(55)}, loans)
 
@@ -111,6 +114,7 @@ func TestCreateOrder_Margin_CoversOfOtherOrders(t *testing.T) {
 	large, small, foreign := loan("active", "5000", "USD"), loan("active", "500", "USD"), loan("active", "70000", "RSD")
 	large.Id, small.Id, foreign.Id = 1, 2, 3
 	svc := fx.svc.WithMarginChecks(stubMargins{decimal.NewFromInt(55)}, &stubLoans{loans: []*creditpb.LoanResponse{small, large, foreign}})
+	fx.accountClient.stub.owner = 5
 	req := CreateOrderRequest{
 		UserID: 5, SystemType: "client", ListingID: 1, Direction: "buy",
 		OrderType: "limit", Quantity: 10, LimitValue: ptrDec(100), AccountID: 77, Margin: true,
@@ -140,6 +144,7 @@ func TestCreateOrder_Margin_NotConfigured(t *testing.T) {
 	fx := newOrderServiceFixture()
 	fx.listingRepo.addListing(defaultListing(1))
 	fx.accountClient.stub.accountCcy[77] = "USD"
+	fx.accountClient.stub.owner = 5
 	_, err := fx.svc.CreateOrder(context.Background(), CreateOrderRequest{
 		UserID: 5, SystemType: "client", ListingID: 1, Direction: "buy",
 		OrderType: "limit", Quantity: 1, LimitValue: ptrDec(100), AccountID: 77, Margin: true,
@@ -178,6 +183,7 @@ func TestCreateOrder_ExchangeStatus(t *testing.T) {
 			listing.Exchange.TimeZone, listing.Exchange.CloseTime = "0", tc.closed
 			fx.listingRepo.addListing(listing)
 			fx.accountClient.stub.accountCcy[77] = "USD"
+			fx.accountClient.stub.owner = 5
 			order, err := fx.svc.WithExchangeChecker(tc.checker).CreateOrder(context.Background(), CreateOrderRequest{
 				UserID: 5, SystemType: "client", ListingID: 1, Direction: "buy",
 				OrderType: "limit", Quantity: 1, LimitValue: ptrDec(100), AccountID: 77,

@@ -41,6 +41,8 @@ func (h *RecurringOrderHandler) CreateOrder(ctx context.Context, in *pb.CreateRe
 		AccountID: in.GetAccountId(),
 		Interval:  model.RecurrenceInterval(in.GetInterval()),
 		Status:    model.RecurringOrderStatusActive,
+		// Each order counts in the limit of the employee who set it up.
+		ActingEmployeeID: optionalPtr(actingEmployee(ctx, 0)),
 	}
 	if in.GetDayOfWeek() != 0 || row.Interval == model.RecurrenceWeekly {
 		dw := int(in.GetDayOfWeek())

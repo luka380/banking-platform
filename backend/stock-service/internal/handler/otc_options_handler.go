@@ -15,6 +15,7 @@ import (
 	"gorm.io/gorm"
 
 	accountpb "github.com/exbanka/contract/accountpb"
+	"github.com/exbanka/contract/accounts"
 	stockpb "github.com/exbanka/contract/stockpb"
 	"github.com/exbanka/stock-service/internal/model"
 	"github.com/exbanka/stock-service/internal/repository"
@@ -275,6 +276,21 @@ func (h *OTCOptionsHandler) WithFundRepo(repo *repository.FundRepository) *OTCOp
 	return &cp
 }
 
+// managedFund returns the fund when the acting employee manages it.
+func (h *OTCOptionsHandler) managedFund(ctx context.Context, fundID, namedEmployee uint64) (*model.InvestmentFund, error) {
+	if h.fundRepo == nil {
+		return nil, status.Error(codes.FailedPrecondition, "fund support not configured on OTC handler")
+	}
+	fund, err := h.fundRepo.GetByID(fundID)
+	if err != nil {
+		return nil, status.Errorf(codes.NotFound, "fund %d not found", fundID)
+	}
+	if employee := actingEmployee(ctx, namedEmployee); employee == 0 || int64(employee) != fund.ManagerEmployeeID {
+		return nil, status.Error(codes.PermissionDenied, "only the manager of the fund can do this")
+	}
+	return fund, nil
+}
+
 // WithListings wires the listing repo so contract / offer responses can
 // surface market_reference_price for the UI to compute profit-vs-strike
 // (Celina-4 §Sklopljeni ugovori "Profit" column).
@@ -352,6 +368,10 @@ func (h *OTCOptionsHandler) CreateOffer(ctx context.Context, in *stockpb.CreateO
 		st := in.Counterparty.SystemType
 		input.CounterpartyUserID = &uid
 		input.CounterpartySystemType = &st
+	}
+	ownerType, ownerID := model.OwnerFromLegacy(uint64(in.ActorUserId), in.ActorSystemType)
+	if err := h.checkAccount(ctx, in.AccountId, ownerType, ownerID); err != nil {
+		return nil, err
 	}
 	o, err := h.svc.Create(ctx, input)
 	if err != nil {
@@ -1028,30 +1048,29 @@ func (h *OTCOptionsHandler) ExerciseContract(ctx context.Context, in *stockpb.Ex
 		}
 	}
 
-	// E2: on_behalf_of_fund_id validation for exercise — manager-only check.
-	onBehalfOfFundID := in.GetOnBehalfOfFundId()
-	if onBehalfOfFundID != 0 {
-		if h.fundRepo == nil {
-			return nil, status.Error(codes.FailedPrecondition, "fund support not configured on OTC handler")
+	// A contract that was accepted for a fund is paid with the money of the fund, so only the
+	// manager exercises it, whether or not the request names the fund.
+	fundID := in.GetOnBehalfOfFundId()
+	if h.contracts != nil {
+		contract, err := h.contracts.GetByID(in.GetContractId())
+		if err != nil {
+			return nil, mapOTCErr(err)
 		}
-		fund, ferr := h.fundRepo.GetByID(onBehalfOfFundID)
-		if ferr != nil {
-			return nil, status.Errorf(codes.NotFound, "fund %d not found", onBehalfOfFundID)
+		ofFund := model.OwnerIDOrZero(contract.OnBehalfOfFundID)
+		if fundID != 0 && fundID != ofFund {
+			return nil, status.Error(codes.FailedPrecondition, "the contract does not belong to this fund")
 		}
-		// Derive acting employee ID from the legacy (user_id, system_type) pair.
-		// For fund exercise, the actor must be the fund manager.
-		actingEmpID := in.GetActorUserId()
-		if in.GetActorSystemType() != "employee" {
-			return nil, status.Error(codes.PermissionDenied, "fund exercise requires employee actor")
-		}
-		if actingEmpID != fund.ManagerEmployeeID {
-			return nil, status.Error(codes.PermissionDenied, "fund_not_managed_by_actor")
+		fundID = ofFund
+	}
+	if fundID != 0 {
+		if _, err := h.managedFund(ctx, fundID, 0); err != nil {
+			return nil, err
 		}
 	}
 
 	c, err := h.svc.ExerciseContract(ctx, service.ExerciseInput{
 		ContractID: in.ContractId, ActorUserID: in.ActorUserId, ActorSystemType: in.ActorSystemType,
-		OnBehalfOfFundID: onBehalfOfFundID,
+		OnBehalfOfFundID: fundID,
 	})
 	if err != nil {
 		return nil, mapOTCErr(err)
@@ -1165,7 +1184,7 @@ func (h *OTCOptionsHandler) exerciseRemoteContract(ctx context.Context, in *stoc
 	if isBankWireID(buyerID) {
 		// BANK buyer — the strike must settle from a BANK account (account_kind
 		// "bank" or the legacy owner sentinel), never a client's.
-		if !isBankAccount(acct) {
+		if accounts.CheckOwner(acct, accounts.Bank) != nil {
 			return nil, true, status.Error(codes.NotFound, "not_found")
 		}
 	} else {

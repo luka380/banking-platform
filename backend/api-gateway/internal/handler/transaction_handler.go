@@ -98,7 +98,7 @@ func (h *TransactionHandler) createPayment(c *gin.Context, req createPaymentRequ
 		handleGRPCError(c, err)
 		return
 	}
-	if err := enforceOwnership(c, fromAcc.GetOwnerId()); err != nil {
+	if err := enforceAccount(c, fromAcc); err != nil {
 		return
 	}
 	if req.Currency != "" && req.Currency != fromAcc.GetCurrencyCode() {
@@ -325,7 +325,7 @@ func (h *TransactionHandler) CreateTransfer(c *gin.Context) {
 		apiError(c, 400, ErrValidation, "source account not found")
 		return
 	}
-	if err := enforceOwnership(c, fromAcc.GetOwnerId()); err != nil {
+	if err := enforceAccount(c, fromAcc); err != nil {
 		return
 	}
 	fromCurrency = fromAcc.CurrencyCode

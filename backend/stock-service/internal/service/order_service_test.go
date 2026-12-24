@@ -16,6 +16,7 @@ import (
 
 	accountpb "github.com/exbanka/contract/accountpb"
 	exchangepb "github.com/exbanka/contract/exchangepb"
+	"github.com/exbanka/contract/identity"
 	contract "github.com/exbanka/contract/kafka"
 	stockgrpc "github.com/exbanka/stock-service/internal/grpc"
 	"github.com/exbanka/stock-service/internal/model"
@@ -497,6 +498,10 @@ type mockStubAccountClient struct {
 	accountAvailable map[uint64]string
 	// getAccountErr, when non-nil, causes GetAccount to fail.
 	getAccountErr error
+	// owner has all the accounts, 0 means the bank.
+	owner uint64
+	// category is the category of all the accounts.
+	category string
 }
 
 func newMockStubAccountClient() *mockStubAccountClient {
@@ -511,7 +516,11 @@ func (m *mockStubAccountClient) GetAccount(_ context.Context, req *accountpb.Get
 	if !ok {
 		return nil, errors.New("account not found")
 	}
-	return &accountpb.AccountResponse{Id: req.Id, CurrencyCode: ccy, AvailableBalance: m.accountAvailable[req.Id]}, nil
+	owner := m.owner
+	if owner == 0 {
+		owner = uint64(identity.BankOwnerID)
+	}
+	return &accountpb.AccountResponse{Id: req.Id, OwnerId: owner, AccountCategory: m.category, CurrencyCode: ccy, AvailableBalance: m.accountAvailable[req.Id]}, nil
 }
 
 // Remaining AccountServiceClient methods — unused stubs to satisfy the interface.
@@ -1209,6 +1218,7 @@ func TestCreateOrder_Sell_Stock_ReservesHolding(t *testing.T) {
 	fx.listingRepo.addListing(defaultListing(1))
 	fx.accountClient.stub.accountCcy[77] = "USD"
 
+	fx.accountClient.stub.owner = 5
 	order, err := fx.svc.CreateOrder(context.Background(), CreateOrderRequest{
 		UserID: 5, SystemType: "client", ListingID: 1, Direction: "sell",
 		OrderType: "market", Quantity: 30, AccountID: 77,
@@ -1245,6 +1255,7 @@ func TestCreateOrder_Sell_Stock_InsufficientShares_Rejected(t *testing.T) {
 	// Simulate holding reservation service returning insufficient-quantity.
 	fx.holdingSvc.reserveErr = status.Error(codes.FailedPrecondition, "insufficient quantity")
 
+	fx.accountClient.stub.owner = 5
 	_, err := fx.svc.CreateOrder(context.Background(), CreateOrderRequest{
 		UserID: 5, SystemType: "client", ListingID: 1, Direction: "sell",
 		OrderType: "market", Quantity: 30, AccountID: 77,
@@ -1318,6 +1329,7 @@ func TestCreateOrder_ClientAutoApproved_ApprovedByStamp(t *testing.T) {
 	fx.listingRepo.addListing(defaultListing(1))
 	fx.accountClient.stub.accountCcy[1] = "USD"
 
+	fx.accountClient.stub.owner = 99
 	order, err := fx.svc.CreateOrder(context.Background(), CreateOrderRequest{
 		UserID: 99, SystemType: "client", ListingID: 1, Direction: "buy",
 		OrderType: "limit", Quantity: 5, LimitValue: ptrDec(100), AccountID: 1,
@@ -1343,6 +1355,7 @@ func TestOrderService_PlaceOrder_EmitsClientNotification(t *testing.T) {
 	fx.securityRepo.ticker = "AAPL"
 	prod := fx.producer
 
+	fx.accountClient.stub.owner = 99
 	_, err := fx.svc.CreateOrder(context.Background(), CreateOrderRequest{
 		UserID: 99, SystemType: "client", ListingID: 1, Direction: "buy",
 		OrderType: "limit", Quantity: 5, LimitValue: ptrDec(100), AccountID: 1,
@@ -2016,6 +2029,7 @@ func TestCreateOrder_Client_NoLimitCheck(t *testing.T) {
 	// actuary); even if we did, the SystemType check would skip it.
 	fx.svc.WithActuaryClient(actuary)
 
+	fx.accountClient.stub.owner = 99
 	order, err := fx.svc.CreateOrder(context.Background(), CreateOrderRequest{
 		UserID: 99, SystemType: "client", ListingID: 1, Direction: "buy",
 		OrderType: "limit", Quantity: 1000, LimitValue: ptrDec(100), AccountID: 77,

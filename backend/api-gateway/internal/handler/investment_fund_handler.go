@@ -266,6 +266,24 @@ func (h *InvestmentFundHandler) UpdateFund(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"fund": resp})
 }
 
+// fundOwner checks for whom the caller wants to invest or redeem: "self" (default) or
+// "bank". Only an employee acts for the bank.
+func fundOwner(c *gin.Context, identity *middleware.ResolvedIdentity, onBehalfOf string) (string, bool) {
+	if onBehalfOf == "" {
+		onBehalfOf = "self"
+	}
+	onBehalfOf, err := oneOf("on_behalf_of_type", onBehalfOf, "self", "bank")
+	if err != nil {
+		apiError(c, http.StatusBadRequest, ErrValidation, err.Error())
+		return "", false
+	}
+	if onBehalfOf == "bank" && identity.PrincipalType != "employee" {
+		apiError(c, http.StatusForbidden, ErrForbidden, "only employees act for the bank")
+		return "", false
+	}
+	return onBehalfOf, true
+}
+
 type investRequest struct {
 	SourceAccountID uint64 `json:"source_account_id"`
 	Amount          string `json:"amount"`
@@ -300,10 +318,11 @@ func (h *InvestmentFundHandler) Invest(c *gin.Context) {
 		apiError(c, http.StatusBadRequest, ErrValidation, "source_account_id, amount and currency required")
 		return
 	}
-	if req.OnBehalfOfType == "" {
-		req.OnBehalfOfType = "self"
-	}
 	identity := c.MustGet("identity").(*middleware.ResolvedIdentity)
+	onBehalfOf, ok := fundOwner(c, identity, req.OnBehalfOfType)
+	if !ok {
+		return
+	}
 	resp, err := h.client.InvestInFund(c.Request.Context(), &stockpb.InvestInFundRequest{
 		FundId:          id,
 		ActorUserId:     ownerToLegacyUserID(identity.OwnerID),
@@ -311,7 +330,7 @@ func (h *InvestmentFundHandler) Invest(c *gin.Context) {
 		SourceAccountId: req.SourceAccountID,
 		Amount:          req.Amount,
 		Currency:        req.Currency,
-		OnBehalfOf:      &stockpb.OnBehalfOf{Type: req.OnBehalfOfType},
+		OnBehalfOf:      &stockpb.OnBehalfOf{Type: onBehalfOf},
 	})
 	if err != nil {
 		handleGRPCError(c, err)
@@ -355,10 +374,11 @@ func (h *InvestmentFundHandler) Redeem(c *gin.Context) {
 		apiError(c, http.StatusBadRequest, ErrValidation, "target_account_id and either amount_rsd or all are required")
 		return
 	}
-	if req.OnBehalfOfType == "" {
-		req.OnBehalfOfType = "self"
-	}
 	identity := c.MustGet("identity").(*middleware.ResolvedIdentity)
+	onBehalfOf, ok := fundOwner(c, identity, req.OnBehalfOfType)
+	if !ok {
+		return
+	}
 	resp, err := h.client.RedeemFromFund(c.Request.Context(), &stockpb.RedeemFromFundRequest{
 		FundId:          id,
 		ActorUserId:     ownerToLegacyUserID(identity.OwnerID),
@@ -366,7 +386,7 @@ func (h *InvestmentFundHandler) Redeem(c *gin.Context) {
 		AmountRsd:       req.AmountRSD,
 		All:             req.All,
 		TargetAccountId: req.TargetAccountID,
-		OnBehalfOf:      &stockpb.OnBehalfOf{Type: req.OnBehalfOfType},
+		OnBehalfOf:      &stockpb.OnBehalfOf{Type: onBehalfOf},
 	})
 	if err != nil {
 		handleGRPCError(c, err)

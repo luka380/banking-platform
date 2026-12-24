@@ -48,6 +48,9 @@ func recurringInputToCreateOrder(in service.PlaceMarketInput) service.CreateOrde
 		OrderType: "market",
 		Quantity:  in.Quantity,
 		AccountID: in.AccountID,
+
+		ActingEmployeeID: in.ActingEmployeeID,
+		SagaID:           in.SagaID,
 	}
 	if in.OwnerType == model.OwnerBank {
 		req.SystemType = string(model.OwnerBank)

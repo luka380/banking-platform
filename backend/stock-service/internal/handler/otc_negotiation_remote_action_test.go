@@ -520,7 +520,7 @@ func TestAcceptNegotiation_RemoteChain_NonJSONPeerBody(t *testing.T) {
 func TestAcceptNegotiation_LocalChain_NoCrossBankTxId(t *testing.T) {
 	// No peer dispatch needed for the local path.
 	dispatcher := &fakePeerDispatcher{proxyStatus: 204}
-	accounts := &fakeOTCAccountClient{acct: usdAccount(9)}
+	accounts := &fakeOTCAccountClient{acct: usdAccount(1)}
 	h, db := newRemoteBidFixture(t, dispatcher, accounts)
 
 	// Seed a LOCAL listing (poster client-1) and open a negotiation (bidder

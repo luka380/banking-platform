@@ -265,3 +265,20 @@ func TestOptionsV2_Exercise_InvalidOptionID(t *testing.T) {
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusBadRequest, rec.Code)
 }
+
+// The limit of an agent counts for options as for stocks, so the order names the employee.
+func TestOptionsV2_CreateOrder_NamesTheActingEmployee(t *testing.T) {
+	listing := uint64(77)
+	sec := &stubSecurityClient{getOptionFn: func(req *stockpb.GetOptionRequest) *stockpb.OptionDetail {
+		return &stockpb.OptionDetail{Id: req.Id, ListingId: &listing}
+	}}
+	ord := &stubOrderClient{}
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.POST("/options/:option_id/orders", employeeIdentity(11), handler.NewOptionsV2Handler(sec, ord, &stubPortfolioClient{}).CreateOrder)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest("POST", "/options/5/orders",
+		strings.NewReader(`{"direction":"buy","order_type":"market","quantity":1,"account_id":42}`)))
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	require.Equal(t, uint64(11), ord.lastCreateReq.ActingEmployeeId)
+}

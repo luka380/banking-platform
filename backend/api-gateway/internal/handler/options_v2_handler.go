@@ -131,6 +131,8 @@ func (h *OptionsV2Handler) CreateOrder(c *gin.Context) {
 		AllOrNone:  req.AllOrNone,
 		Margin:     req.Margin,
 		AccountId:  req.AccountID,
+		// The limit of an agent and the approval of a supervisor apply to options too.
+		ActingEmployeeId: derefU64(identity.ActingEmployeeID),
 	}
 	if req.LimitValue != nil {
 		createReq.LimitValue = req.LimitValue

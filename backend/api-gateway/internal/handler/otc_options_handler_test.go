@@ -294,7 +294,7 @@ func TestOTCOpt_CreateOffer_EmployeeBank_ForwardsActingEmployee(t *testing.T) {
 	}
 	// Employees acting as the bank may only bind a bank-owned account.
 	bankAcct := &otcStubAccountClient{getFn: func(in *accountpb.GetAccountRequest) (*accountpb.AccountResponse, error) {
-		return &accountpb.AccountResponse{Id: in.Id, AccountKind: "bank"}, nil
+		return &accountpb.AccountResponse{Id: in.Id, OwnerId: 1_000_000_000}, nil
 	}}
 	h := handler.NewOTCOptionsHandler(cl, &otcStubSecurityClient{}, bankAcct)
 	// Route with the employee-bank identity instead of the default client one.
@@ -965,4 +965,35 @@ func TestOTCOpt_GetOfferTimeline_Forbidden(t *testing.T) {
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest("GET", "/otc/options/42/timeline", nil))
 	require.Equal(t, http.StatusForbidden, rec.Code)
+}
+
+// An employee who acts for a client needs the permission; the offer then belongs to the client
+// and names the employee. Before, the shares of the bank were offered and a client was paid.
+func TestOTCOpt_CreateOffer_ForAClient(t *testing.T) {
+	account := &otcStubAccountClient{getFn: func(in *accountpb.GetAccountRequest) (*accountpb.AccountResponse, error) {
+		return &accountpb.AccountResponse{Id: in.Id, OwnerId: 5}, nil
+	}}
+	var sent *stockpb.CreateOTCOfferRequest
+	client := &stubOTCOptionsClient{createFn: func(in *stockpb.CreateOTCOfferRequest) (*stockpb.OTCOfferResponse, error) {
+		sent = in
+		return &stockpb.OTCOfferResponse{Id: 1}, nil
+	}}
+	h := handler.NewOTCOptionsHandler(client, &otcStubSecurityClient{}, account)
+	send := func(clientID string, permissions ...string) int {
+		sent = nil
+		gin.SetMode(gin.TestMode)
+		r := gin.New()
+		r.POST("/offers", setEmployeeBankIdentity(17), func(c *gin.Context) { c.Set("permissions", permissions) }, h.CreateOffer)
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest("POST", "/offers", strings.NewReader(
+			`{"direction":"sell_initiated","ticker":"AAPL","quantity":"100","account_id":50,"on_behalf_of_client_id":`+clientID+`}`)))
+		return rec.Code
+	}
+	require.Equal(t, http.StatusForbidden, send("5"))
+	require.Equal(t, http.StatusForbidden, send("6", "otc.trade.on_behalf"), "the account of another client")
+	require.Nil(t, sent)
+	require.Equal(t, http.StatusCreated, send("5", "otc.trade.on_behalf"))
+	require.Equal(t, int64(5), sent.ActorUserId)
+	require.Equal(t, "client", sent.ActorSystemType)
+	require.Equal(t, uint64(17), sent.ActingEmployeeId)
 }

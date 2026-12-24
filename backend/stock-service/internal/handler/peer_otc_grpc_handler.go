@@ -18,6 +18,8 @@ import (
 	"gorm.io/gorm"
 
 	accountpb "github.com/exbanka/contract/accountpb"
+	"github.com/exbanka/contract/accounts"
+	"github.com/exbanka/contract/identity"
 	contractkafka "github.com/exbanka/contract/kafka"
 	contractsitx "github.com/exbanka/contract/sitx"
 	stockpb "github.com/exbanka/contract/stockpb"
@@ -247,7 +249,7 @@ func (h *PeerOTCGRPCHandler) sellerAccountID(ctx context.Context, c *model.Optio
 		account, err := h.sellerAccounts.GetAccountByNumber(ctx, &accountpb.GetAccountByNumberRequest{AccountNumber: number})
 		return account.GetId(), err
 	}
-	owner := bankOwnerSentinel
+	owner := uint64(identity.BankOwnerID)
 	if gain.OwnerID != nil {
 		owner = *gain.OwnerID
 	}
@@ -256,7 +258,8 @@ func (h *PeerOTCGRPCHandler) sellerAccountID(ctx context.Context, c *model.Optio
 		return 0, err
 	}
 	for _, account := range list.GetAccounts() {
-		if account.GetCurrencyCode() == gain.Currency && account.GetStatus() == "active" {
+		if account.GetCurrencyCode() == gain.Currency && account.GetStatus() == "active" &&
+			account.GetAccountCategory() != accounts.FundCategory {
 			return account.GetId(), nil
 		}
 	}

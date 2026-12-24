@@ -9,6 +9,7 @@ import (
 	"time"
 
 	accountpb "github.com/exbanka/contract/accountpb"
+	"github.com/exbanka/contract/accounts"
 	exchangepb "github.com/exbanka/contract/exchangepb"
 	contractsitx "github.com/exbanka/contract/sitx"
 	stockpb "github.com/exbanka/contract/stockpb"
@@ -566,7 +567,7 @@ func (e *PostingExecutor) resolveCreditFallback(ctx context.Context, accountID s
 		return nil, fmt.Errorf("list accounts for %s: %w", accountID, listErr)
 	}
 	for _, a := range resp.GetAccounts() {
-		if a.GetStatus() == "active" {
+		if a.GetStatus() == "active" && a.GetAccountCategory() != accounts.FundCategory {
 			return a, nil // first active account → FX target
 		}
 	}
@@ -1036,7 +1037,8 @@ func (e *PostingExecutor) resolveOwnerAccount(ctx context.Context, ownerID uint6
 		return "", fmt.Errorf("list accounts for %s: %w", accountID, listErr)
 	}
 	for _, a := range resp.GetAccounts() {
-		if a.GetCurrencyCode() == currency && a.GetStatus() == "active" {
+		// The bank also owns the accounts of its funds, but not the money on them.
+		if a.GetCurrencyCode() == currency && a.GetStatus() == "active" && a.GetAccountCategory() != accounts.FundCategory {
 			return a.GetAccountNumber(), nil
 		}
 	}

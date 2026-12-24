@@ -26,22 +26,31 @@ import (
 	"gorm.io/gorm"
 
 	accountpb "github.com/exbanka/contract/accountpb"
+	"github.com/exbanka/contract/accounts"
 	contractsitx "github.com/exbanka/contract/sitx"
 	stockpb "github.com/exbanka/contract/stockpb"
 	"github.com/exbanka/stock-service/internal/model"
 	"github.com/exbanka/stock-service/internal/service"
 )
 
-// bankOwnerSentinel is the legacy owner_id stamped on bank-owned accounts that
-// pre-date the account_kind="bank" flag. Mirrors the gateway's bankSentinelOwnerID
-// (api-gateway/internal/handler/validation.go) and account-service's check.
-const bankOwnerSentinel uint64 = 1_000_000_000
+// checkAccount refuses an account that does not belong to the party that binds it to an offer,
+// a bid or a contract. For the bank that includes the accounts of the funds.
+func (h *OTCOptionsHandler) checkAccount(ctx context.Context, accountID uint64, ownerType model.OwnerType, ownerID *uint64) error {
+	if h.accounts == nil {
+		return nil
+	}
+	account, err := h.accounts.GetAccount(ctx, &accountpb.GetAccountRequest{Id: accountID})
+	if err != nil {
+		return err
+	}
+	return accounts.CheckOwner(account, clientOf(ownerType, ownerID))
+}
 
-// isBankAccount reports whether an account-service AccountResponse is a
-// bank-owned account, using the same predicate the gateway and account-service
-// use: the account_kind == "bank" flag OR the legacy owner sentinel.
-func isBankAccount(acct *accountpb.AccountResponse) bool {
-	return acct.GetAccountKind() == "bank" || acct.GetOwnerId() == bankOwnerSentinel
+func clientOf(ownerType model.OwnerType, ownerID *uint64) uint64 {
+	if ownerType == model.OwnerClient {
+		return model.OwnerIDOrZero(ownerID)
+	}
+	return accounts.Bank
 }
 
 // openRemoteNegotiation places a cross-bank bid against a REMOTE (peer-hosted)
@@ -165,18 +174,8 @@ func (h *OTCOptionsHandler) openRemoteNegotiation(
 	if gerr != nil {
 		return nil, false, status.Errorf(codes.NotFound, "bidder account not found: %v", gerr)
 	}
-	// Ownership assertion branches on owner type. A client bid must bind an
-	// account the client owns; a bank bid must bind a BANK account (the gateway
-	// already forces this via ResolveAndCheckAccount, but re-assert defensively).
-	switch bidderOwnerType {
-	case model.OwnerClient:
-		if acct.GetOwnerId() != *bidderOwnerID {
-			return nil, false, status.Error(codes.PermissionDenied, "bidder account does not belong to caller")
-		}
-	case model.OwnerBank:
-		if !isBankAccount(acct) {
-			return nil, false, status.Error(codes.PermissionDenied, "bank bidder must bind a bank account")
-		}
+	if err := accounts.CheckOwner(acct, clientOf(bidderOwnerType, bidderOwnerID)); err != nil {
+		return nil, false, err
 	}
 	if acct.GetStatus() != "active" {
 		return nil, false, status.Error(codes.FailedPrecondition, "bidder account is not active")

@@ -41,11 +41,13 @@ type RecurringOrder struct {
 	StartDate  time.Time          `gorm:"not null" json:"start_date"`
 	EndDate    *time.Time         `json:"end_date,omitempty"`
 	Status     string             `gorm:"type:varchar(16);not null;default:'active';index" json:"status"`
-	LastRun    *time.Time         `json:"last_run,omitempty"`
-	NextRun    time.Time          `gorm:"not null;index" json:"next_run"`
-	CreatedAt  time.Time          `json:"created_at"`
-	UpdatedAt  time.Time          `json:"updated_at"`
-	Version    int64              `gorm:"not null;default:0" json:"-"`
+	// ActingEmployeeID is the employee who set up a recurring order of the bank.
+	ActingEmployeeID *uint64    `json:"acting_employee_id,omitempty"`
+	LastRun          *time.Time `json:"last_run,omitempty"`
+	NextRun          time.Time  `gorm:"not null;index" json:"next_run"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
+	Version          int64      `gorm:"not null;default:0" json:"-"`
 }
 
 func (r *RecurringOrder) BeforeSave(*gorm.DB) error {

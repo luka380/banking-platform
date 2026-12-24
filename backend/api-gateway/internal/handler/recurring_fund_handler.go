@@ -62,7 +62,7 @@ func (h *RecurringFundHandler) Create(c *gin.Context) {
 			handleGRPCError(c, err)
 			return
 		}
-		if err := enforceOwnership(c, acct.GetOwnerId()); err != nil {
+		if err := enforceAccount(c, acct); err != nil {
 			return
 		}
 	}

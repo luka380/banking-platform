@@ -907,6 +907,7 @@ func main() {
 		WithStockMeta(&otcStockMetaAdapter{stocks: stockRepo, listings: listingRepo}).
 		WithCapitalGain(capitalGainRepo).
 		WithCurrencies(optionCurrencyResolver, bankAccounts).
+		WithFundHolding(fundHoldingRepo).
 		WithOutbox(ob, db)
 
 	// Wire the OTC exercise auto-resolver into the saga recovery reconciler and
@@ -1169,6 +1170,7 @@ func main() {
 		WithListings(listingRepo).
 		WithPeerContracts(peerOptionRepo, ownRouting).
 		WithRatings(ratingSvc).
+		WithFundRepo(fundRepo).
 		WithNegotiations(otcNegotiationSvc).
 		WithRemoteOffers(otcOfferRepo, cfg.OwnBankCode).
 		WithPeerNegotiations(otcNegRepo).                                  // SP-1 Task 7 + SP-2a: unified local+remote negotiation list (REMOTE rows in otc_negotiations)
@@ -1192,6 +1194,7 @@ func main() {
 				metrics.GRPCUnaryServerInterceptor(),
 				grpcmw.UnaryLoggingInterceptor("stock-service"),
 				grpcmw.UnarySagaContextInterceptor(),
+				grpcmw.UnaryActingInterceptor(),
 			),
 			grpc.ChainStreamInterceptor(metrics.GRPCStreamServerInterceptor()),
 		},

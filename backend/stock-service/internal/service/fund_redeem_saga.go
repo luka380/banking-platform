@@ -63,6 +63,9 @@ func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundCo
 	// bank-on-behalf is the bank owner (OwnerType=bank, owner_id=NULL).
 	posOwnerType, posOwnerID := model.OwnerFromLegacy(in.ActorUserID, in.ActorSystemType)
 	if in.OnBehalfOfType == "bank" {
+		if in.ActorSystemType == string(model.OwnerClient) {
+			return nil, ErrOnlyEmployeesActForBank
+		}
 		posOwnerType, posOwnerID = model.OwnerBank, nil
 	}
 	pos, err := s.positions.GetByFundAndOwner(in.FundID, posOwnerType, posOwnerID)

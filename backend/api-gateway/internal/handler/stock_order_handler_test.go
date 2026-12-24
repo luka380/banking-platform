@@ -424,3 +424,22 @@ func TestCreateOrder_MarginPermission(t *testing.T) {
 		})
 	}
 }
+
+// The bank owns the cash account of a fund, but the money belongs to the investors. Before,
+// an employee could buy shares for the bank with it.
+func TestCreateOrder_BankCannotUseTheCashOfAFund(t *testing.T) {
+	acct := &stubAccountClient{getAccountFn: func(*accountpb.GetAccountRequest) *accountpb.AccountResponse {
+		return &accountpb.AccountResponse{Id: 18, OwnerId: uint64(identity.BankOwnerID), AccountCategory: "investment_fund"}
+	}}
+	gin.SetMode(gin.TestMode)
+	for _, direction := range []string{"buy", "sell"} {
+		ord := &stubOrderClient{}
+		router := gin.New()
+		router.POST("/orders", employeeIdentity(11), handler.NewStockOrderHandler(ord, acct).CreateOrder)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest("POST", "/orders",
+			strings.NewReader(`{"listing_id":5,"direction":"`+direction+`","order_type":"market","quantity":1,"account_id":18}`)))
+		require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+		require.Nil(t, ord.lastCreateReq)
+	}
+}
