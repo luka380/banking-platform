@@ -437,6 +437,8 @@ func grpcToHTTPError(err error) (int, string, string) {
 		return 409, ErrConflict, s.Message()
 	case codes.FailedPrecondition:
 		return 409, ErrBusinessRule, s.Message()
+	case codes.Aborted: // two changes at the same moment
+		return 409, ErrConflict, "somebody else has just changed this, please try again"
 	case codes.ResourceExhausted:
 		return 429, ErrRateLimited, s.Message()
 	default:

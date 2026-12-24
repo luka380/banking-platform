@@ -55,16 +55,21 @@ func TestPlain(t *testing.T) {
 
 func TestPlain_WithoutNamesOfFunctions(t *testing.T) {
 	for text, want := range map[string]string{
-		"Login: invalid credentials":                                              "invalid credentials",
-		"Login locked after 5 failed attempts: account locked":                    "account locked",
-		"ResetPassword: lookup token: record not found: invalid token":            "invalid token",
-		"SetActuaryLimit(employee=2, amount=-5): invalid actuary limit":           "invalid actuary limit",
-		"UpdateTier(id=3): fixed_rate must not be negative: invalid rate":         "fixed_rate must not be negative: invalid rate",
-		"DeactivateDevice: device \"x\" owner=1 caller=2: device of another user": "device of another user",
-		"CreateRequest: invalid card brand: visas: invalid card":                  "invalid card brand: visas: invalid card",
-		"challenge not found: record not found: challenge not found":              "challenge not found",
-		"Payment refused: the account is closed":                                  "Payment refused: the account is closed",
-		"record not found":                                                        "record not found",
+		"Login: invalid credentials":                                                          "invalid credentials",
+		"Login locked after 5 failed attempts: account locked":                                "account locked",
+		"ResetPassword: lookup token: record not found: invalid token":                        "invalid token",
+		"SetActuaryLimit(employee=2, amount=-5): invalid actuary limit":                       "invalid actuary limit",
+		"UpdateTier(id=3): fixed_rate must not be negative: invalid rate":                     "fixed_rate must not be negative: invalid rate",
+		"DeactivateDevice: device \"x\" owner=1 caller=2: device of another user":             "device of another user",
+		"CreateRequest: invalid card brand: visas: invalid card":                              "invalid card brand: visas: invalid card",
+		"challenge not found: record not found: challenge not found":                          "challenge not found",
+		"Payment refused: the account is closed":                                              "Payment refused: the account is closed",
+		"refresh token lookup: record not found: invalid token":                               "invalid token",
+		"card id=5: card not found":                                                           "card not found",
+		"getOrCreateActuaryLimit(employee=5): employee is not an actuary: employee not found": "employee is not an actuary: employee not found",
+		"recover fill saga 5: load txn 5: account is not active":                              "account is not active",
+		"closed fund is not in fundraising phase (status=active): the fund is closed":         "closed fund is not in fundraising phase: the fund is closed",
+		"record not found": "record not found",
 	} {
 		if got := svcerr.Plain(text); got != want {
 			t.Errorf("Plain(%q) = %q, want %q", text, got, want)

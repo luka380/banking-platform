@@ -35,19 +35,20 @@ var (
 	// funcPrefix is the function a text starts with, for example "CreateCard: " or
 	// "SetActuaryLimit(employee=2, amount=-5): ".
 	funcPrefix = regexp.MustCompile(`^(?:[A-Z][a-z]+(?:[A-Z][A-Za-z]*)+(?:\([^)]*\))?(?: [a-z ]+)?|[A-Z][a-z]+\([^)]*\)|Login[^:]*): `)
-	forTheLog  = regexp.MustCompile(`^lookup |\w+=\S`)
+	values     = regexp.MustCompile(` ?\([^()]*\w=[^()]*\)`)
+	forTheLog  = regexp.MustCompile(`\blookup\b|\w=\S|\bsaga\b|^[a-z]+[A-Z]\w*$|^(?:get|list|load|save|parse|refresh|update|mint|convert|build|persist|recover|retry|render|mark)\b`)
 )
 
 // Plain returns an error text for a person to read: without what gRPC, the database
 // and the services add to it for the log.
 func Plain(text string) string {
 	text = grpcPrefix.ReplaceAllString(text, "")
-	rest := funcPrefix.ReplaceAllString(text, "")
-	parts := strings.Split(rest, ": ")
+	text = values.ReplaceAllString(funcPrefix.ReplaceAllString(text, ""), "")
+	parts := strings.Split(text, ": ")
 	var plain []string
 	for i, part := range parts {
 		last := i == len(parts)-1
-		if !last && (part == "record not found" || rest != text && forTheLog.MatchString(part)) {
+		if !last && (part == "record not found" || forTheLog.MatchString(part)) {
 			continue
 		}
 		if n := len(plain); n == 0 || plain[n-1] != part {
