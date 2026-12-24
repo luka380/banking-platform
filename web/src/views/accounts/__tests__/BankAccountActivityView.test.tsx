@@ -67,8 +67,8 @@ describe('BankAccountActivityView', () => {
       route: '/admin/bank-accounts/1/activity',
       routePath: '/admin/bank-accounts/:id/activity',
     })
-    const creditCell = screen.getByText('credit')
-    const debitCell = screen.getByText('debit')
+    const creditCell = screen.getByText(/^\+/)
+    const debitCell = screen.getByText(/^-\d/)
     expect(creditCell).toHaveClass('text-green-600')
     expect(debitCell).toHaveClass('text-red-600')
   })

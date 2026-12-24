@@ -6,6 +6,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { formatDateTime, formatLabel } from '@/lib/utils/format'
 import type { AuditChangelogEntry } from '@/types/audit'
 
 interface AuditLogTableProps {
@@ -26,7 +27,7 @@ export function AuditLogTable({ entries }: AuditLogTableProps) {
           <TableHead>Field</TableHead>
           <TableHead>Old value</TableHead>
           <TableHead>New value</TableHead>
-          <TableHead className="text-right">Actor</TableHead>
+          <TableHead className="text-right">Changed by</TableHead>
           <TableHead>When</TableHead>
         </TableRow>
       </TableHeader>
@@ -35,19 +36,19 @@ export function AuditLogTable({ entries }: AuditLogTableProps) {
           <TableRow key={e.id}>
             <TableCell className="font-mono text-xs">{e.id}</TableCell>
             <TableCell>
-              <span className="font-medium">{e.entity_type}</span>
-              <span className="text-muted-foreground"> #{e.entity_id}</span>
+              <span className="font-medium">{formatLabel(e.entity_type)}</span>
+              <span className="text-muted-foreground"> {e.entity_id}</span>
             </TableCell>
-            <TableCell className="capitalize">{e.action}</TableCell>
-            <TableCell className="font-mono text-xs">{e.field_name || '—'}</TableCell>
+            <TableCell>{formatLabel(e.action)}</TableCell>
+            <TableCell>{formatLabel(e.field_name)}</TableCell>
             <TableCell className="max-w-[14ch] truncate font-mono text-xs" title={e.old_value}>
               {e.old_value || '—'}
             </TableCell>
             <TableCell className="max-w-[14ch] truncate font-mono text-xs" title={e.new_value}>
               {e.new_value || '—'}
             </TableCell>
-            <TableCell className="text-right">#{e.actor_id}</TableCell>
-            <TableCell>{new Date(e.timestamp).toLocaleString()}</TableCell>
+            <TableCell className="text-right">Employee {e.actor_id}</TableCell>
+            <TableCell>{formatDateTime(e.timestamp)}</TableCell>
           </TableRow>
         ))}
       </TableBody>

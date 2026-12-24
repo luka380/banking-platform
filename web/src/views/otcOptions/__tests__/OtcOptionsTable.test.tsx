@@ -3,7 +3,7 @@ import { renderWithProviders } from '@/__tests__/utils/test-utils'
 import { OtcOptionsTable } from '@/views/otcOptions/components/OtcOptionsTable'
 import type { OtcOptionRow } from '@/views/otcOptions/types'
 
-const NO_TERMS_LABEL = "This option doesn't have a starting position"
+const NO_TERMS_LABEL = 'The first bidder names the price'
 
 function makeRow(overrides: Partial<OtcOptionRow> = {}): OtcOptionRow {
   return {

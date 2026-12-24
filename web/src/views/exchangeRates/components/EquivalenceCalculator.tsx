@@ -50,7 +50,7 @@ export function EquivalenceCalculator({ onConvert, result, loading }: Equivalenc
             {invalidAmount && <p className="text-sm text-destructive mt-1">{invalidAmount}</p>}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-4">
             <div>
               <Label>From Currency</Label>
               <Select value={fromCurrency} onValueChange={(v) => setFromCurrency(v ?? 'RSD')}>

@@ -14,7 +14,7 @@ export function BusinessAccountInfo({ company }: BusinessAccountInfoProps) {
         <CardTitle>Company Information</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-2 gap-2 text-sm">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2 text-sm">
           <span className="text-muted-foreground">Name</span>
           <span>{company.name}</span>
           <span className="text-muted-foreground">Registration Number</span>

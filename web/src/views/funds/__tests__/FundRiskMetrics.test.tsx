@@ -20,7 +20,7 @@ describe('FundRiskMetrics', () => {
     expect(screen.getByText('12.40%')).toBeInTheDocument()
     expect(screen.getByText(/Volatility/i)).toBeInTheDocument()
     expect(screen.getByText('9.00%')).toBeInTheDocument()
-    expect(screen.getByText(/Sharpe/i)).toBeInTheDocument()
+    expect(screen.getByText('Reward to variability')).toBeInTheDocument()
     expect(screen.getByText('1.31')).toBeInTheDocument()
     expect(screen.getByText(/Max drawdown/i)).toBeInTheDocument()
     expect(screen.getByText('-7.20%')).toBeInTheDocument()

@@ -1,3 +1,4 @@
+import { formatPercent, formatRsd } from '@/lib/utils/format'
 import type { InterestRateTier } from '@/types/interestRateTiers'
 import {
   Table,
@@ -17,8 +18,8 @@ interface InterestRateTiersTableProps {
   onApply: (tier: InterestRateTier) => void
 }
 
-function formatAmount(value: number): string {
-  return value.toLocaleString('en-US', { minimumFractionDigits: 0 })
+function formatAmountRange(from: string, to: string): string {
+  return Number(to) > 0 ? `${formatRsd(from)} – ${formatRsd(to)}` : `From ${formatRsd(from)}`
 }
 
 export function InterestRateTiersTable({
@@ -32,8 +33,8 @@ export function InterestRateTiersTable({
       <TableHeader>
         <TableRow>
           <TableHead>Amount Range</TableHead>
-          <TableHead>Fixed Rate %</TableHead>
-          <TableHead>Variable Base %</TableHead>
+          <TableHead>Fixed Rate</TableHead>
+          <TableHead>Variable Base</TableHead>
           <TableHead>Active</TableHead>
           <TableHead>Actions</TableHead>
         </TableRow>
@@ -41,11 +42,9 @@ export function InterestRateTiersTable({
       <TableBody>
         {tiers.map((tier) => (
           <TableRow key={tier.id}>
-            <TableCell>
-              {formatAmount(tier.amount_from)} - {formatAmount(tier.amount_to)}
-            </TableCell>
-            <TableCell>{tier.fixed_rate}%</TableCell>
-            <TableCell>{tier.variable_base}%</TableCell>
+            <TableCell>{formatAmountRange(tier.amount_from, tier.amount_to)}</TableCell>
+            <TableCell>{formatPercent(tier.fixed_rate)}</TableCell>
+            <TableCell>{formatPercent(tier.variable_base)}</TableCell>
             <TableCell>
               <Badge variant={tier.active ? 'default' : 'secondary'}>
                 {tier.active ? 'Active' : 'Inactive'}

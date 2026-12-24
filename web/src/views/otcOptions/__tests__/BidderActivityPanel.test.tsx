@@ -226,7 +226,7 @@ describe('BidderActivityPanel — flag-driven buttons', () => {
     )
 
     fireEvent.click(await screen.findByRole('button', { name: /^accept$/i }))
-    fireEvent.click(screen.getByRole('button', { name: /confirm accept/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^confirm$/i }))
 
     await waitFor(() =>
       expect(otcOptionsApi.acceptNegotiation).toHaveBeenCalledWith(42, 99, {
@@ -284,7 +284,7 @@ describe('BidderActivityPanel — flag-driven buttons', () => {
     renderWithProviders(<BidderActivityPanel {...defaultProps} offer={offer} />)
     // Withdraw is always present while chain is live; wait for revisions to
     // resolve so the waiting-hint and Counter-absence assertions are stable.
-    expect(await screen.findByText(/waiting on the other side/i)).toBeInTheDocument()
+    expect(await screen.findByText(/waiting for the owner/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /withdraw/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /counter/i })).not.toBeInTheDocument()
   })

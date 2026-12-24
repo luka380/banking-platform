@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/table'
 import { hasOwnNegotiationChain } from '@/views/otcOptions/lib/myNegotiation'
 import { otcRowKey } from '@/views/otcOptions/lib/listingId'
+import { formatDate, formatNumber, formatPrice } from '@/lib/utils/format'
 import type { OtcOptionRow } from '@/views/otcOptions/types'
 import { hoverLift, rowEnter } from '@/views/shared'
 
@@ -37,12 +38,7 @@ interface Props {
 // Shown across the strike + premium columns when a listing was posted without
 // starting terms (`has_preset_terms === false`) — the first bidder opens the
 // position, so there are no seller numbers to display.
-const NO_PRESET_TERMS_LABEL = "This option doesn't have a starting position"
-
-function fmt(value: string | number | undefined | null, fallback = '—'): string {
-  if (value == null || value === '') return fallback
-  return String(value)
-}
+const NO_PRESET_TERMS_LABEL = 'The first bidder names the price'
 
 export function OtcOptionsTable({ rows, forceOwn, myBids, onBid, onActivity, onRowOpen }: Props) {
   if (rows.length === 0) {
@@ -54,10 +50,10 @@ export function OtcOptionsTable({ rows, forceOwn, myBids, onBid, onActivity, onR
         <TableRow>
           <TableHead>Ticker</TableHead>
           <TableHead>Direction</TableHead>
-          <TableHead className="text-right">Qty</TableHead>
-          <TableHead className="text-right">Strike</TableHead>
+          <TableHead className="text-right">Quantity</TableHead>
+          <TableHead className="text-right">Strike price</TableHead>
           <TableHead className="text-right">Premium</TableHead>
-          <TableHead className="text-right">Best Bid / Ask</TableHead>
+          <TableHead className="text-right">Best price</TableHead>
           <TableHead className="text-right">Bidders</TableHead>
           <TableHead>Settles</TableHead>
           <TableHead>Bank</TableHead>
@@ -87,9 +83,9 @@ export function OtcOptionsTable({ rows, forceOwn, myBids, onBid, onActivity, onR
             >
               <TableCell className="font-medium">{row.ticker}</TableCell>
               <TableCell className="text-xs text-muted-foreground">
-                {row.direction === 'sell_initiated' ? 'SELL' : 'BUY'}
+                {row.direction === 'sell_initiated' ? 'Sell' : 'Buy'}
               </TableCell>
-              <TableCell className="text-right">{fmt(row.amount)}</TableCell>
+              <TableCell className="text-right">{formatNumber(row.amount)}</TableCell>
               {row.has_preset_terms === false && !myBid ? (
                 <TableCell colSpan={2} className="text-center text-xs italic text-muted-foreground">
                   {NO_PRESET_TERMS_LABEL}
@@ -97,22 +93,20 @@ export function OtcOptionsTable({ rows, forceOwn, myBids, onBid, onActivity, onR
               ) : (
                 <>
                   <TableCell className="text-right" title={myBid ? 'Your latest bid' : undefined}>
-                    {strikePrice} {row.strike_currency}
+                    {formatPrice(strikePrice, row.strike_currency)}
                   </TableCell>
                   <TableCell className="text-right" title={myBid ? 'Your latest bid' : undefined}>
-                    {premiumPrice != null && premiumPrice !== ''
-                      ? `${premiumPrice} ${row.premium_currency}`
-                      : '—'}
+                    {formatPrice(premiumPrice, row.premium_currency)}
                   </TableCell>
                 </>
               )}
-              <TableCell className="text-right">{fmt(bestPrice)}</TableCell>
-              <TableCell className="text-right">{fmt(row.active_chains_count, '0')}</TableCell>
-              <TableCell className="text-xs">
-                {row.settlement_date ? row.settlement_date.slice(0, 10) : '—'}
+              <TableCell className="text-right">
+                {formatPrice(bestPrice, row.premium_currency)}
               </TableCell>
+              <TableCell className="text-right">{row.active_chains_count ?? 0}</TableCell>
+              <TableCell className="text-xs">{formatDate(row.settlement_date)}</TableCell>
               <TableCell className="text-xs">
-                {row.kind === 'remote' ? `bank ${row.bank_code}` : 'local'}
+                {row.kind === 'remote' ? `Bank ${row.bank_code}` : 'This bank'}
               </TableCell>
               <TableCell className="text-right">
                 {own ? (
@@ -135,7 +129,7 @@ export function OtcOptionsTable({ rows, forceOwn, myBids, onBid, onActivity, onR
                       onBid(row)
                     }}
                   >
-                    {hasBid ? 'Counter' : 'Bid'}
+                    {hasBid ? 'Counteroffer' : 'Bid'}
                   </Button>
                 )}
               </TableCell>

@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { formatDate, formatLabel, formatNumber, formatPrice } from '@/lib/utils/format'
+import { CounterForm } from '@/views/otcOptions/components/CounterForm'
 import type { Account } from '@/types/account'
 import type {
   CounterNegotiationPayload,
@@ -68,11 +68,11 @@ export function BidderActivityPanel({ offer, accounts, currentBidder, onBack, on
           </Button>
           <div className="min-w-0">
             <h2 className="text-xl font-semibold truncate">
-              {offer.ticker} · #{String(offerId)}
+              {offer.ticker} · offer {offerId}
             </h2>
             <p className="text-xs text-muted-foreground">
-              {offer.direction === 'sell_initiated' ? 'Sell listing' : 'Buy listing'} ·{' '}
-              {offer.kind === 'remote' ? `bank ${offer.bank_code}` : 'local'} ·{' '}
+              {offer.direction === 'sell_initiated' ? 'Sell offer' : 'Buy offer'} ·{' '}
+              {offer.kind === 'remote' ? `Bank ${offer.bank_code}` : 'This bank'} ·{' '}
               {offer.active_chains_count ?? 0} bidder
               {offer.active_chains_count === 1 ? '' : 's'}
             </p>
@@ -82,13 +82,16 @@ export function BidderActivityPanel({ offer, accounts, currentBidder, onBack, on
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Owner's listing</CardTitle>
+          <CardTitle className="text-base">The offer</CardTitle>
         </CardHeader>
         <CardContent className="text-sm space-y-1">
-          <Row label="Quantity" value={String(offer.amount)} />
-          <Row label="Strike price" value={`${offer.strike_price} ${offer.strike_currency}`} />
-          <Row label="Premium" value={`${offer.premium} ${offer.premium_currency}`} />
-          <Row label="Settlement" value={offer.settlement_date?.slice(0, 10)} />
+          <Row label="Quantity" value={formatNumber(offer.amount)} />
+          <Row
+            label="Strike price"
+            value={formatPrice(offer.strike_price, offer.strike_currency)}
+          />
+          <Row label="Premium" value={formatPrice(offer.premium, offer.premium_currency)} />
+          <Row label="Settlement" value={formatDate(offer.settlement_date)} />
         </CardContent>
       </Card>
 
@@ -98,10 +101,10 @@ export function BidderActivityPanel({ offer, accounts, currentBidder, onBack, on
         </CardHeader>
         <CardContent className="text-sm">
           {isLoading && <p className="text-muted-foreground">Loading…</p>}
-          {error && <p className="text-destructive">Could not load chain.</p>}
+          {error && <p className="text-destructive">Could not load your bids.</p>}
           {!isLoading && !error && !myChain && (
             <div className="space-y-3">
-              <p className="text-muted-foreground">You haven't placed a bid on this listing yet.</p>
+              <p className="text-muted-foreground">You haven't placed a bid on this offer yet.</p>
               <Button size="sm" onClick={() => onPlaceBid(offer)}>
                 Place bid
               </Button>
@@ -110,6 +113,7 @@ export function BidderActivityPanel({ offer, accounts, currentBidder, onBack, on
           {!isLoading && !error && myChain && (
             <YourChainBody
               chain={myChain}
+              currency={offer.strike_currency}
               currentBidder={currentBidder}
               accounts={accounts}
               counterPending={counter.isPending}
@@ -131,17 +135,18 @@ export function BidderActivityPanel({ offer, accounts, currentBidder, onBack, on
   )
 }
 
-function Row({ label, value }: { label: string; value: string | undefined }) {
+function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-2">
       <span className="text-muted-foreground">{label}</span>
-      <span className="font-medium text-right break-all">{value ?? '—'}</span>
+      <span className="font-medium text-right break-words">{value}</span>
     </div>
   )
 }
 
 function YourChainBody({
   chain,
+  currency,
   currentBidder,
   accounts,
   counterPending,
@@ -152,6 +157,7 @@ function YourChainBody({
   onAccept,
 }: {
   chain: OtcNegotiation
+  currency: string
   currentBidder: OtcParty
   accounts: Account[]
   counterPending: boolean
@@ -174,17 +180,21 @@ function YourChainBody({
   return (
     <div className="space-y-3">
       <div className="space-y-1">
-        <Row label="Status" value={chain.status.toUpperCase()} />
+        <Row label="Status" value={formatLabel(chain.status)} />
         {whoseTurn && (
-          <Row label="Waiting on" value={whoseTurn === 'you' ? 'You (owner countered)' : 'Owner'} />
+          <Row
+            label="Waiting for"
+            value={whoseTurn === 'you' ? 'You: the owner sent a counteroffer' : 'The owner'}
+          />
         )}
       </div>
 
       <div className="border-t pt-3">
         {revisionsQ.isLoading && <p className="text-muted-foreground">Loading history…</p>}
-        {revisionsQ.error && <p className="text-destructive">Could not load revision history.</p>}
+        {revisionsQ.error && <p className="text-destructive">Could not load the history.</p>}
         {!revisionsQ.isLoading && !revisionsQ.error && (
           <NegotiationRevisionsTable
+            currency={currency}
             revisions={revisionsQ.data?.revisions ?? []}
             currentPrincipal={currentBidder}
             accept={myTurn ? { accounts, pending: acceptPending, onAccept } : undefined}
@@ -196,7 +206,7 @@ function YourChainBody({
         <div className="space-y-2 pt-1">
           {ownerMovedLast === false && (
             <p className="text-xs text-muted-foreground">
-              Waiting on the other side — you can counter or accept once they respond.
+              Waiting for the owner. You can accept or send a counteroffer after the answer.
             </p>
           )}
           <div className="flex gap-2">
@@ -207,7 +217,7 @@ function YourChainBody({
                 onClick={() => setShowCounterForm(true)}
                 disabled={counterPending}
               >
-                Counter
+                Counteroffer
               </Button>
             )}
             <Button size="sm" variant="destructive" onClick={onWithdraw} disabled={withdrawPending}>
@@ -219,8 +229,9 @@ function YourChainBody({
 
       {!isTerminal && showCounterForm && (
         <CounterForm
-          chain={chain}
-          accounts={accounts}
+          idPrefix="bidder-counter"
+          negotiation={chain}
+          currency={currency}
           submitting={counterPending}
           onCancel={() => setShowCounterForm(false)}
           onSubmit={(payload) => {
@@ -229,79 +240,6 @@ function YourChainBody({
           }}
         />
       )}
-    </div>
-  )
-}
-
-function CounterForm({
-  chain,
-  submitting,
-  onCancel,
-  onSubmit,
-}: {
-  chain: OtcNegotiation
-  accounts: Account[]
-  submitting: boolean
-  onCancel: () => void
-  onSubmit: (payload: CounterNegotiationPayload) => void
-}) {
-  const [qty, setQty] = useState(chain.quantity)
-  const [strike, setStrike] = useState(chain.strike_price)
-  const [premium, setPremium] = useState(chain.premium ?? '')
-  const [settle, setSettle] = useState(chain.settlement_date?.slice(0, 10) ?? '')
-
-  return (
-    <div className="space-y-2 border-t pt-3">
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <Label htmlFor="bidder-counter-qty">Qty</Label>
-          <Input id="bidder-counter-qty" value={qty} onChange={(e) => setQty(e.target.value)} />
-        </div>
-        <div>
-          <Label htmlFor="bidder-counter-strike">Strike</Label>
-          <Input
-            id="bidder-counter-strike"
-            value={strike}
-            onChange={(e) => setStrike(e.target.value)}
-          />
-        </div>
-        <div>
-          <Label htmlFor="bidder-counter-prem">Premium</Label>
-          <Input
-            id="bidder-counter-prem"
-            value={premium}
-            onChange={(e) => setPremium(e.target.value)}
-          />
-        </div>
-        <div>
-          <Label htmlFor="bidder-counter-settle">Settles</Label>
-          <Input
-            id="bidder-counter-settle"
-            type="date"
-            value={settle}
-            onChange={(e) => setSettle(e.target.value)}
-          />
-        </div>
-      </div>
-      <div className="flex justify-end gap-2 pt-1">
-        <Button size="sm" variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button
-          size="sm"
-          disabled={submitting}
-          onClick={() =>
-            onSubmit({
-              quantity: qty,
-              strike_price: strike,
-              premium,
-              settlement_date: settle,
-            })
-          }
-        >
-          {submitting ? 'Sending…' : 'Send counter'}
-        </Button>
-      </div>
     </div>
   )
 }

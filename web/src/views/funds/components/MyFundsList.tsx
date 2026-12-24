@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { formatShare } from '@/lib/utils/format'
+import { formatRsd, formatShare } from '@/lib/utils/format'
 import type { ClientFundPosition } from '@/types/fund'
 
 interface MyFundsListProps {
@@ -30,11 +30,11 @@ export function MyFundsList({ positions, onInvest, onRedeem }: MyFundsListProps)
           <CardContent className="space-y-2">
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Current value</span>
-              <span className="font-medium">{position.current_value_rsd} RSD</span>
+              <span className="font-medium">{formatRsd(position.current_value_rsd)}</span>
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Profit</span>
-              <span className="font-medium">{position.profit_rsd} RSD</span>
+              <span className="font-medium">{formatRsd(position.profit_rsd)}</span>
             </div>
             <div className="flex gap-2 pt-2">
               <Button size="sm" variant="outline" onClick={() => onInvest(position)}>

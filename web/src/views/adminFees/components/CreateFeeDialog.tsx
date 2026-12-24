@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { AmountField } from '@/components/shared/AmountField'
+import { amountError, amountSchema, rateSchema } from '@/lib/utils/validation'
 import type { CreateFeePayload } from '@/views/adminFees/types'
 import {
   Dialog,
@@ -38,8 +40,13 @@ function CreateFeeDialogInner({
   const [transactionType, setTransactionType] = useState<'payment' | 'transfer' | 'all'>('all')
   const [currencyCode, setCurrencyCode] = useState('')
 
+  const isValid =
+    name.trim() !== '' &&
+    amountError(feeValue, rateSchema) === null &&
+    [minAmount, maxFee].every((v) => v === '' || amountError(v, amountSchema) === null)
+
   function handleSubmit() {
-    if (!name.trim() || !feeValue) return
+    if (!isValid) return
     const payload: CreateFeePayload = {
       name: name.trim(),
       fee_type: feeType,
@@ -82,39 +89,25 @@ function CreateFeeDialogInner({
             </SelectContent>
           </Select>
         </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="fee-value">Fee Value *</Label>
-          <Input
-            id="fee-value"
-            type="number"
-            step="0.01"
-            value={feeValue}
-            onChange={(e) => setFeeValue(e.target.value)}
-            placeholder="0.00"
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="fee-min-amount">Min Amount</Label>
-          <Input
-            id="fee-min-amount"
-            type="number"
-            step="0.01"
-            value={minAmount}
-            onChange={(e) => setMinAmount(e.target.value)}
-            placeholder="0.00"
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="fee-max-fee">Max Fee Cap</Label>
-          <Input
-            id="fee-max-fee"
-            type="number"
-            step="0.01"
-            value={maxFee}
-            onChange={(e) => setMaxFee(e.target.value)}
-            placeholder="0.00"
-          />
-        </div>
+        <AmountField
+          id="fee-value"
+          label={feeType === 'percentage' ? 'Fee (%)' : 'Fee'}
+          value={feeValue}
+          onChange={setFeeValue}
+          schema={rateSchema}
+        />
+        <AmountField
+          id="fee-min-amount"
+          label="From Amount, empty for every amount"
+          value={minAmount}
+          onChange={setMinAmount}
+        />
+        <AmountField
+          id="fee-max-fee"
+          label="Highest Fee, empty for no limit"
+          value={maxFee}
+          onChange={setMaxFee}
+        />
         <div className="flex flex-col gap-2">
           <Label>Transaction Type</Label>
           <Select
@@ -149,7 +142,7 @@ function CreateFeeDialogInner({
         </div>
       </div>
       <DialogFooter>
-        <Button onClick={handleSubmit} disabled={!name.trim() || !feeValue || loading}>
+        <Button onClick={handleSubmit} disabled={!isValid || loading}>
           {loading ? 'Creating...' : 'Create'}
         </Button>
       </DialogFooter>

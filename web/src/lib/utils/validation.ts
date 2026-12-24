@@ -116,6 +116,12 @@ export const amountSchema = z
   .min(1, 'Enter an amount')
   .refine((value) => value === '' || isAmount(value), AMOUNT_FORMAT)
 
+/** A rate in percent, such as "6.25"; the bank keeps four decimals of it. */
+export const rateSchema = z
+  .string({ error: 'Enter a rate' })
+  .trim()
+  .regex(/^\d+(\.\d{1,4})?$/, 'Enter a number with at most four decimals, such as 6.25')
+
 export const positiveAmountSchema = amountSchema.refine(
   (value) => !isAmount(value) || compareDecimals(value, '0') > 0,
   'Amount must be greater than 0'

@@ -8,7 +8,7 @@ describe('AccountCard', () => {
     const account = createMockAccount()
     renderWithProviders(<AccountCard account={account} />)
     expect(screen.getByText('Tekući RSD')).toBeInTheDocument()
-    expect(screen.getByText(/aktivan/i)).toBeInTheDocument()
+    expect(screen.getByText('Active')).toBeInTheDocument()
   })
 
   it('shows available balance', () => {

@@ -79,7 +79,7 @@ export function CreateVirtualCardDialog({ open, onOpenChange, accounts, ownerId 
               ))}
             </select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
             <div>
               <Label htmlFor="vc-brand">Brand</Label>
               <select
@@ -108,7 +108,7 @@ export function CreateVirtualCardDialog({ open, onOpenChange, accounts, ownerId 
               </select>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
             <div>
               <Label htmlFor="vc-usage">Usage</Label>
               <select

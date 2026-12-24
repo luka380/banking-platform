@@ -18,6 +18,7 @@ import {
 import { useBidOrCounter } from '@/views/otcOptions/hooks/useBidOrCounter'
 import { resolveListingId } from '@/views/otcOptions/lib/listingId'
 import { useCreateOtcOption } from '@/views/otcOptions/hooks/useOtcOptionMutations'
+import { formatDateTime } from '@/lib/utils/format'
 import type { OtcOptionRow, OtcOptionsMode, OtcOwnerType } from '@/views/otcOptions/types'
 import { PaginationControls } from '@/components/shared/PaginationControls'
 import { ViewShell, LoadingState, ErrorState, panelEnter } from '@/views/shared'
@@ -73,9 +74,9 @@ export function OtcOptionsView() {
   const peersInfo = allQ.data
   const banner =
     mode === 'all' && peersInfo
-      ? `Local + ${peersInfo.peers_reached ?? 0}/${peersInfo.peers_total ?? 0} peer banks${
-          peersInfo.partial ? ' (partial)' : ''
-        }${peersInfo.last_refresh ? ` · refreshed ${peersInfo.last_refresh.slice(11, 19)}` : ''}`
+      ? `Offers of this bank and of ${peersInfo.peers_reached ?? 0} of ${
+          peersInfo.peers_total ?? 0
+        } other banks, updated ${formatDateTime(peersInfo.last_refresh)}`
       : null
 
   const loading = mode === 'all' ? allQ.isLoading : mineQ.isLoading
@@ -122,8 +123,8 @@ export function OtcOptionsView() {
 
   return (
     <ViewShell
-      title="OTC Options"
-      actions={<Button onClick={() => setCreateOpen(true)}>New listing</Button>}
+      title="Options"
+      actions={<Button onClick={() => setCreateOpen(true)}>New offer</Button>}
     >
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2">

@@ -29,7 +29,7 @@ describe('HoldingTransactionsView', () => {
   it('renders transaction data on load', async () => {
     renderWithProviders(<HoldingTransactionsView />)
     await screen.findByText('AAPL')
-    expect(screen.getByText('buy')).toBeInTheDocument()
+    expect(screen.getByText(/^buy$/i)).toBeInTheDocument()
   })
 
   it('shows empty state when no transactions', async () => {

@@ -61,7 +61,7 @@ export function AuthorizedPersonForm({
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
             <div>
               <Label htmlFor="ap-fname">First Name</Label>
               <Input id="ap-fname" {...register('first_name')} aria-label="First Name" />

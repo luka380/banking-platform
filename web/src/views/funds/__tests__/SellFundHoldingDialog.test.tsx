@@ -91,7 +91,7 @@ describe('SellFundHoldingDialog', () => {
     mockedGetStocks.mockResolvedValue({ stocks: [], total_count: 0 })
     setup()
 
-    await screen.findByText(/no sell venue found for AAPL/i)
+    await screen.findByText(/AAPL is not traded on any exchange/i)
     expect(screen.getByRole('button', { name: /place sell order/i })).toBeDisabled()
   })
 })

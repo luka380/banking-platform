@@ -1,4 +1,5 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts'
+import { formatPercent, formatNumber } from '@/lib/utils/format'
 import type { SecurityPosition } from '@/types/portfolio'
 
 interface PortfolioHoldingsPieChartProps {
@@ -47,7 +48,7 @@ export function PortfolioHoldingsPieChart({ positions }: PortfolioHoldingsPieCha
             paddingAngle={2}
             label={(entry) => {
               const datum = entry as unknown as { name: string; percent: number }
-              return `${datum.name} ${datum.percent.toFixed(1)}%`
+              return `${datum.name} ${formatPercent(datum.percent)}`
             }}
             labelLine={false}
           >
@@ -59,7 +60,7 @@ export function PortfolioHoldingsPieChart({ positions }: PortfolioHoldingsPieCha
             formatter={(value, name, item) => {
               const payload = item.payload as { percent?: number } | undefined
               const pct = payload?.percent ?? 0
-              return [`${value} (${pct.toFixed(1)}%)`, name]
+              return [`${formatNumber(Number(value))} (${formatPercent(pct)})`, name]
             }}
           />
           <Legend />

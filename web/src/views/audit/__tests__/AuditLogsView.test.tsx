@@ -64,9 +64,9 @@ describe('AuditLogsView', () => {
 
     renderWithProviders(<AuditLogsView />)
 
-    await waitFor(() => expect(screen.getByText('account')).toBeInTheDocument())
-    expect(screen.getByText(/#9/)).toBeInTheDocument()
-    expect(screen.getByText('status')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('Account')).toBeInTheDocument())
+    expect(screen.getByText('9')).toBeInTheDocument()
+    expect(screen.getByText('Status')).toBeInTheDocument()
     expect(screen.getByText('active')).toBeInTheDocument()
     expect(screen.getByText('inactive')).toBeInTheDocument()
   })

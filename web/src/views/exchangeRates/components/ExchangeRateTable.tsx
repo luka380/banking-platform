@@ -6,6 +6,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { formatPrice } from '@/lib/utils/format'
 import type { ExchangeRate } from '@/types/exchange'
 import { hoverLift, rowEnter } from '@/views/shared'
 
@@ -31,8 +32,12 @@ export function ExchangeRateTable({ rates }: ExchangeRateTableProps) {
         {rates.map((rate) => (
           <TableRow key={rate.from_currency} className={`${hoverLift} ${rowEnter}`}>
             <TableCell className="font-medium">{rate.from_currency}</TableCell>
-            <TableCell className="text-right">{Number(rate.buy_rate).toFixed(2)}</TableCell>
-            <TableCell className="text-right">{Number(rate.sell_rate).toFixed(2)}</TableCell>
+            <TableCell className="text-right">
+              {formatPrice(rate.buy_rate, rate.to_currency)}
+            </TableCell>
+            <TableCell className="text-right">
+              {formatPrice(rate.sell_rate, rate.to_currency)}
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>

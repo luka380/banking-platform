@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { useVerifyCardPin } from '@/hooks/useCards'
 import { notifyError } from '@/lib/errors'
+import { formatDate } from '@/lib/utils/format'
 import type { Card as CardModel } from '@/types/card'
 
 interface Props {
@@ -94,7 +95,7 @@ export function VerifyCardPinDialog({ open, onOpenChange, card }: Props) {
             <div className="space-y-3 py-2">
               <Detail label="Card number" value={card.card_number} />
               <Detail label="Cardholder" value={card.owner_name} />
-              <Detail label="Expires" value={new Date(card.expires_at).toLocaleDateString()} />
+              <Detail label="Expires" value={formatDate(card.expires_at)} />
               <Detail label="CVV" value={card.cvv} mono />
               <Detail label="PIN" value={pin} mono />
             </div>

@@ -1,6 +1,7 @@
 import { cn } from '@/lib/utils'
+import { formatPercent, formatRsd } from '@/lib/utils/format'
+import { signClass } from '@/views/funds/components/signClass'
 import type { FundDetailResponse } from '@/types/fund'
-import { formatPct, formatRsd, signClass } from '@/views/funds/components/fundFormat'
 
 interface FundSummaryCardsProps {
   detail: FundDetailResponse
@@ -8,11 +9,11 @@ interface FundSummaryCardsProps {
 
 export function FundSummaryCards({ detail }: FundSummaryCardsProps) {
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    <div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-4 gap-4 mb-6">
       <Stat label="Total value" value={formatRsd(detail.total_value_rsd)} />
       <Stat
         label="Profit"
-        value={`${formatRsd(detail.profit_rsd)} (${formatPct(detail.profit_pct)})`}
+        value={`${formatRsd(detail.profit_rsd)} (${formatPercent(detail.profit_pct)})`}
         valueClassName={signClass(detail.profit_rsd)}
         testId="fund-summary-profit"
       />

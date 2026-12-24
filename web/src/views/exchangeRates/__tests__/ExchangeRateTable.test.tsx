@@ -30,8 +30,8 @@ describe('ExchangeRateTable', () => {
     renderWithProviders(<ExchangeRateTable rates={mockRates} />)
     expect(screen.getByText(/buy rate/i)).toBeInTheDocument()
     expect(screen.getByText(/sell rate/i)).toBeInTheDocument()
-    expect(screen.getByText('116.50')).toBeInTheDocument()
-    expect(screen.getByText('117.80')).toBeInTheDocument()
+    expect(screen.getByText('116.50 RSD')).toBeInTheDocument()
+    expect(screen.getByText('117.80 RSD')).toBeInTheDocument()
   })
 
   it('shows empty state when no rates', () => {
@@ -50,7 +50,7 @@ describe('ExchangeRateTable', () => {
       },
     ]
     renderWithProviders(<ExchangeRateTable rates={ratesWithStringValues} />)
-    expect(screen.getByText('116.50')).toBeInTheDocument()
-    expect(screen.getByText('117.80')).toBeInTheDocument()
+    expect(screen.getByText('116.50 RSD')).toBeInTheDocument()
+    expect(screen.getByText('117.80 RSD')).toBeInTheDocument()
   })
 })

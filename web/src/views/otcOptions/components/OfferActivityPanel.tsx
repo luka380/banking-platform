@@ -10,17 +10,15 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { AccountSelect } from '@/components/shared/AccountSelect'
+import { normalizeDecimal } from '@/lib/utils/decimal'
+import { formatDate, formatLabel, formatNumber, formatPrice } from '@/lib/utils/format'
+import { CounterForm } from '@/views/otcOptions/components/CounterForm'
+import { formatActor } from '@/views/otcOptions/lib/actor'
+import { isPositive } from '@/views/otcOptions/lib/terms'
 import type { Account } from '@/types/account'
-import { formatAccountOption } from '@/lib/utils/format'
 import type {
   OtcNegotiation,
   OtcOptionRow,
@@ -112,12 +110,13 @@ export function OfferActivityPanel({ offer, accounts, currentPrincipal, onBack }
           </Button>
           <div className="min-w-0">
             <h2 className="text-xl font-semibold truncate">
-              {offer.ticker} · #{String(offerId)}
+              {offer.ticker} · offer {offerId}
             </h2>
             <p className="text-xs text-muted-foreground">
-              {offer.direction === 'sell_initiated' ? 'Sell listing' : 'Buy listing'} · strike{' '}
-              {offer.strike_price} {offer.strike_currency} · premium {offer.premium}{' '}
-              {offer.premium_currency} · settles {offer.settlement_date?.slice(0, 10)}
+              {offer.direction === 'sell_initiated' ? 'Sell offer' : 'Buy offer'} · strike price{' '}
+              {formatPrice(offer.strike_price, offer.strike_currency)} · premium{' '}
+              {formatPrice(offer.premium, offer.premium_currency)} · settles{' '}
+              {formatDate(offer.settlement_date)}
             </p>
             <AmountEditor offerId={offerId} amount={offer.amount} />
           </div>
@@ -128,7 +127,7 @@ export function OfferActivityPanel({ offer, accounts, currentPrincipal, onBack }
           onClick={handleCancelListing}
           disabled={cancelListing.isPending}
         >
-          {cancelListing.isPending ? 'Cancelling…' : 'Cancel listing'}
+          {cancelListing.isPending ? 'Withdrawing…' : 'Withdraw offer'}
         </Button>
       </div>
 
@@ -141,8 +140,8 @@ export function OfferActivityPanel({ offer, accounts, currentPrincipal, onBack }
           {error && (
             <p className="text-sm text-destructive">
               {parseApiError(error).status === 403
-                ? "You're not the poster of this listing — it may belong to another account. Try going back and refreshing."
-                : 'Could not load chains.'}
+                ? 'This offer belongs to somebody else. Go back and open it again.'
+                : 'Could not load the bids.'}
             </p>
           )}
           {!isLoading && !error && negotiations.length === 0 && (
@@ -154,8 +153,8 @@ export function OfferActivityPanel({ offer, accounts, currentPrincipal, onBack }
                 <TableRow>
                   <TableHead>Bidder</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Qty</TableHead>
-                  <TableHead className="text-right">Strike</TableHead>
+                  <TableHead className="text-right">Quantity</TableHead>
+                  <TableHead className="text-right">Strike price</TableHead>
                   <TableHead className="text-right">Premium</TableHead>
                   <TableHead>Settles</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
@@ -172,19 +171,16 @@ export function OfferActivityPanel({ offer, accounts, currentPrincipal, onBack }
                   return (
                     <Fragment key={neg.id}>
                       <TableRow>
-                        <TableCell className="text-xs">
-                          {neg.bidder_name ??
-                            (neg.bidder
-                              ? `${neg.bidder.owner_type}-${neg.bidder.owner_id ?? '?'}`
-                              : '—')}
+                        <TableCell className="text-xs">{bidderName(neg)}</TableCell>
+                        <TableCell className="text-xs">{formatLabel(neg.status)}</TableCell>
+                        <TableCell className="text-right">{formatNumber(neg.quantity)}</TableCell>
+                        <TableCell className="text-right">
+                          {formatPrice(neg.strike_price, offer.strike_currency)}
                         </TableCell>
-                        <TableCell className="text-xs uppercase">{neg.status}</TableCell>
-                        <TableCell className="text-right">{neg.quantity}</TableCell>
-                        <TableCell className="text-right">{neg.strike_price}</TableCell>
-                        <TableCell className="text-right">{neg.premium ?? '—'}</TableCell>
-                        <TableCell className="text-xs">
-                          {neg.settlement_date?.slice(0, 10)}
+                        <TableCell className="text-right">
+                          {formatPrice(neg.premium, offer.premium_currency)}
                         </TableCell>
+                        <TableCell className="text-xs">{formatDate(neg.settlement_date)}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex gap-1 justify-end flex-wrap">
                             <Button size="sm" variant="ghost" onClick={() => setHistoryChain(neg)}>
@@ -205,7 +201,7 @@ export function OfferActivityPanel({ offer, accounts, currentPrincipal, onBack }
                                   onClick={() => setCounteringId(neg.id)}
                                   disabled={counter.isPending}
                                 >
-                                  Counter
+                                  Counteroffer
                                 </Button>
                                 <Button
                                   size="sm"
@@ -219,7 +215,7 @@ export function OfferActivityPanel({ offer, accounts, currentPrincipal, onBack }
                             )}
                             {showWaiting && (
                               <span className="text-xs text-muted-foreground self-center">
-                                Waiting on bidder
+                                Waiting for the bidder
                               </span>
                             )}
                           </div>
@@ -235,12 +231,18 @@ export function OfferActivityPanel({ offer, accounts, currentPrincipal, onBack }
                         />
                       )}
                       {counteringId === neg.id && (
-                        <CounterRow
-                          neg={neg}
-                          onCancel={() => setCounteringId(null)}
-                          onConfirm={(payload) => handleCounter(neg, payload)}
-                          submitting={counter.isPending}
-                        />
+                        <TableRow className="bg-muted/30">
+                          <TableCell colSpan={7}>
+                            <CounterForm
+                              idPrefix={`counter-${neg.id}`}
+                              negotiation={neg}
+                              currency={offer.strike_currency}
+                              onCancel={() => setCounteringId(null)}
+                              onSubmit={(payload) => handleCounter(neg, payload)}
+                              submitting={counter.isPending}
+                            />
+                          </TableCell>
+                        </TableRow>
                       )}
                     </Fragment>
                   )
@@ -258,10 +260,11 @@ export function OfferActivityPanel({ offer, accounts, currentPrincipal, onBack }
         <CardContent>
           {revisionsQ.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
           {!!revisionsQ.error && (
-            <p className="text-sm text-destructive">Could not load bid history.</p>
+            <p className="text-sm text-destructive">Could not load the history.</p>
           )}
           {!revisionsQ.isLoading && !revisionsQ.error && (
             <OfferHistoryTable
+              currency={offer.strike_currency}
               revisions={revisionsQ.revisions}
               currentPrincipal={currentPrincipal}
             />
@@ -270,6 +273,10 @@ export function OfferActivityPanel({ offer, accounts, currentPrincipal, onBack }
       </Card>
     </div>
   )
+}
+
+function bidderName({ bidder, bidder_name }: OtcNegotiation): string {
+  return bidder_name || formatActor(bidder?.owner_type, bidder?.owner_id)
 }
 
 function ChainRevisionsView({
@@ -284,9 +291,7 @@ function ChainRevisionsView({
   onBack: () => void
 }) {
   const { data, isLoading, error } = useOtcNegotiationRevisions(chain.id)
-  const bidderLabel =
-    chain.bidder_name ??
-    (chain.bidder ? `${chain.bidder.owner_type}-${chain.bidder.owner_id ?? '?'}` : '—')
+  const bidderLabel = bidderName(chain)
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 min-w-0">
@@ -296,7 +301,7 @@ function ChainRevisionsView({
         </Button>
         <div className="min-w-0">
           <h2 className="text-xl font-semibold truncate">
-            {offer.ticker} · chain #{chain.id}
+            {offer.ticker} · negotiation {chain.id}
           </h2>
           <p className="text-xs text-muted-foreground">Bidder: {bidderLabel}</p>
         </div>
@@ -304,13 +309,14 @@ function ChainRevisionsView({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Revision history</CardTitle>
+          <CardTitle className="text-base">History</CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
-          {error && <p className="text-sm text-destructive">Could not load revisions.</p>}
+          {error && <p className="text-sm text-destructive">Could not load the history.</p>}
           {!isLoading && !error && (
             <NegotiationRevisionsTable
+              currency={offer.strike_currency}
               revisions={data?.revisions ?? []}
               currentPrincipal={currentPrincipal}
             />
@@ -335,111 +341,31 @@ function AcceptRow({
   submitting: boolean
 }) {
   const [accId, setAccId] = useState<number | undefined>(accounts[0]?.id)
-  const selectedAccount = accounts.find((a) => a.id === accId)
   return (
     <TableRow className="bg-muted/30">
       <TableCell colSpan={7}>
         <div className="flex flex-wrap items-end gap-2 py-2">
           <div className="grow min-w-[220px]">
             <Label htmlFor={`accept-acc-${neg.id}`}>Settlement account</Label>
-            <Select value={accId?.toString() ?? ''} onValueChange={(v) => setAccId(Number(v))}>
-              <SelectTrigger id={`accept-acc-${neg.id}`} className="w-full">
-                <SelectValue placeholder="Select account">
-                  {selectedAccount ? formatAccountOption(selectedAccount) : null}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {accounts.map((a) => (
-                  <SelectItem key={a.id} value={a.id.toString()}>
-                    {formatAccountOption(a)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <AccountSelect
+              id={`accept-acc-${neg.id}`}
+              label="Settlement account"
+              accounts={accounts}
+              valueKey="id"
+              value={accId?.toString()}
+              onChange={(id) => setAccId(Number(id))}
+            />
           </div>
           <Button
             size="sm"
             disabled={accId == null || submitting}
             onClick={() => accId != null && onConfirm(accId)}
           >
-            {submitting ? 'Accepting…' : 'Confirm accept'}
+            {submitting ? 'Accepting…' : 'Confirm'}
           </Button>
           <Button size="sm" variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
-        </div>
-      </TableCell>
-    </TableRow>
-  )
-}
-
-function CounterRow({
-  neg,
-  onCancel,
-  onConfirm,
-  submitting,
-}: {
-  neg: OtcNegotiation
-  onCancel: () => void
-  onConfirm: (payload: CounterNegotiationPayload) => void
-  submitting: boolean
-}) {
-  const [qty, setQty] = useState(neg.quantity)
-  const [strike, setStrike] = useState(neg.strike_price)
-  const [premium, setPremium] = useState(neg.premium ?? '')
-  const [settle, setSettle] = useState(neg.settlement_date?.slice(0, 10) ?? '')
-  return (
-    <TableRow className="bg-muted/30">
-      <TableCell colSpan={7}>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-2 py-2 items-end">
-          <div>
-            <Label htmlFor={`c-qty-${neg.id}`}>Qty</Label>
-            <Input id={`c-qty-${neg.id}`} value={qty} onChange={(e) => setQty(e.target.value)} />
-          </div>
-          <div>
-            <Label htmlFor={`c-strike-${neg.id}`}>Strike</Label>
-            <Input
-              id={`c-strike-${neg.id}`}
-              value={strike}
-              onChange={(e) => setStrike(e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor={`c-prem-${neg.id}`}>Premium</Label>
-            <Input
-              id={`c-prem-${neg.id}`}
-              value={premium}
-              onChange={(e) => setPremium(e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor={`c-settle-${neg.id}`}>Settles</Label>
-            <Input
-              id={`c-settle-${neg.id}`}
-              type="date"
-              value={settle}
-              onChange={(e) => setSettle(e.target.value)}
-            />
-          </div>
-          <div className="md:col-span-4 flex justify-end gap-2">
-            <Button
-              size="sm"
-              disabled={submitting}
-              onClick={() =>
-                onConfirm({
-                  quantity: qty,
-                  strike_price: strike,
-                  premium,
-                  settlement_date: settle,
-                })
-              }
-            >
-              {submitting ? 'Sending…' : 'Send counter'}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={onCancel}>
-              Cancel
-            </Button>
-          </div>
         </div>
       </TableCell>
     </TableRow>
@@ -454,13 +380,13 @@ function AmountEditor({ offerId, amount }: { offerId: number; amount: number | s
   if (!editing) {
     return (
       <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
-        <span>Amount: {amount}</span>
+        <span>Quantity: {formatNumber(amount)}</span>
         <Button
           variant="ghost"
           size="sm"
           className="h-6 px-2"
           onClick={() => {
-            setValue(String(amount))
+            setValue(normalizeDecimal(String(amount)))
             setEditing(true)
           }}
         >
@@ -470,13 +396,12 @@ function AmountEditor({ offerId, amount }: { offerId: number; amount: number | s
     )
   }
 
-  const numeric = Number(value)
-  const valid = value.trim() !== '' && !Number.isNaN(numeric) && numeric > 0
+  const valid = isPositive(value.trim())
 
   return (
     <div className="flex items-center gap-2 mt-1">
       <Label htmlFor="edit-amount" className="text-xs">
-        Amount
+        Quantity
       </Label>
       <Input
         id="edit-amount"
@@ -491,7 +416,7 @@ function AmountEditor({ offerId, amount }: { offerId: number; amount: number | s
         disabled={!valid || update.isPending}
         onClick={() =>
           update.mutate(
-            { offerId, payload: { quantity: value } },
+            { offerId, payload: { quantity: value.trim() } },
             { onSuccess: () => setEditing(false) }
           )
         }

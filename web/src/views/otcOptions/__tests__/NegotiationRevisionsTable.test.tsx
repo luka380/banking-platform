@@ -42,13 +42,14 @@ function rev(overrides: Partial<OtcNegotiationRevision> = {}): OtcNegotiationRev
 
 describe('NegotiationRevisionsTable', () => {
   it('shows an empty state when no revisions are provided', () => {
-    render(<NegotiationRevisionsTable revisions={[]} />)
-    expect(screen.getByText(/no revisions yet/i)).toBeInTheDocument()
+    render(<NegotiationRevisionsTable currency="USD" revisions={[]} />)
+    expect(screen.getByText(/no bids yet/i)).toBeInTheDocument()
   })
 
   it('renders one row per revision in the order received', () => {
     render(
       <NegotiationRevisionsTable
+        currency="USD"
         revisions={[
           rev({ id: 1, revision_number: 1, action: 'BID', quantity: '10' }),
           rev({ id: 2, revision_number: 2, action: 'COUNTER', quantity: '8' }),
@@ -61,14 +62,15 @@ describe('NegotiationRevisionsTable', () => {
       .getAllByRole('row')
       .slice(1)
       .map((r) => r.textContent ?? '')
-    expect(rowText[0]).toContain('BID')
-    expect(rowText[1]).toContain('COUNTER')
-    expect(rowText[2]).toContain('ACCEPT')
+    expect(rowText[0]).toContain('Bid')
+    expect(rowText[1]).toContain('Counter')
+    expect(rowText[2]).toContain('Accept')
   })
 
   it('labels the current principal\'s actions as "You"', () => {
     render(
       <NegotiationRevisionsTable
+        currency="USD"
         revisions={[
           rev({ id: 1, action_by_principal_type: 'client', action_by_principal_id: 42 }),
           rev({ id: 2, action_by_principal_type: 'employee', action_by_principal_id: 99 }),
@@ -78,16 +80,17 @@ describe('NegotiationRevisionsTable', () => {
     )
 
     expect(screen.getByText('You')).toBeInTheDocument()
-    expect(screen.getByText('employee-99')).toBeInTheDocument()
+    expect(screen.getByText('Employee 99')).toBeInTheDocument()
   })
 
   it('falls back to raw identity when no current principal is provided', () => {
     render(
       <NegotiationRevisionsTable
+        currency="USD"
         revisions={[rev({ action_by_principal_type: 'client', action_by_principal_id: 42 })]}
       />
     )
-    expect(screen.getByText('client-42')).toBeInTheDocument()
+    expect(screen.getByText('Client 42')).toBeInTheDocument()
     expect(screen.queryByText('You')).not.toBeInTheDocument()
   })
 
@@ -103,6 +106,7 @@ describe('NegotiationRevisionsTable', () => {
     it('shows an Accept button on the latest revision not authored by the caller', () => {
       render(
         <NegotiationRevisionsTable
+          currency="USD"
           revisions={[
             rev({
               id: 1,
@@ -121,6 +125,7 @@ describe('NegotiationRevisionsTable', () => {
     it('does not show Accept when is_latest is false', () => {
       render(
         <NegotiationRevisionsTable
+          currency="USD"
           revisions={[
             rev({
               id: 1,
@@ -139,6 +144,7 @@ describe('NegotiationRevisionsTable', () => {
     it('does not show Accept when no accept config is given (owner view)', () => {
       render(
         <NegotiationRevisionsTable
+          currency="USD"
           revisions={[
             rev({
               action_by_principal_type: 'seller',
@@ -156,6 +162,7 @@ describe('NegotiationRevisionsTable', () => {
       const onAccept = jest.fn()
       render(
         <NegotiationRevisionsTable
+          currency="USD"
           revisions={[
             rev({
               id: 1,
@@ -169,7 +176,7 @@ describe('NegotiationRevisionsTable', () => {
         />
       )
       fireEvent.click(screen.getByRole('button', { name: /^accept$/i }))
-      fireEvent.click(screen.getByRole('button', { name: /confirm accept/i }))
+      fireEvent.click(screen.getByRole('button', { name: /^confirm$/i }))
       expect(onAccept).toHaveBeenCalledWith(7)
     })
   })
@@ -177,6 +184,7 @@ describe('NegotiationRevisionsTable', () => {
   it('shows the trade role (not "<role>-undefined") when the actor has no numeric id', () => {
     render(
       <NegotiationRevisionsTable
+        currency="USD"
         revisions={[rev({ action_by_principal_type: 'buyer', action_by_principal_id: null })]}
       />
     )
@@ -185,7 +193,7 @@ describe('NegotiationRevisionsTable', () => {
   })
 
   it('labels a revision authored by the caller as "You" via the mine flag', () => {
-    render(<NegotiationRevisionsTable revisions={[rev({ mine: true })]} />)
+    render(<NegotiationRevisionsTable currency="USD" revisions={[rev({ mine: true })]} />)
     expect(screen.getByText('You')).toBeInTheDocument()
   })
 
@@ -193,6 +201,7 @@ describe('NegotiationRevisionsTable', () => {
     const accept = { accounts: [], pending: false, onAccept: jest.fn() }
     render(
       <NegotiationRevisionsTable
+        currency="USD"
         revisions={[
           rev({ id: 1, revision_number: 1, action: 'BID', mine: true, is_latest: false }),
           rev({ id: 2, revision_number: 2, action: 'COUNTER', mine: false, is_latest: true }),
@@ -207,6 +216,7 @@ describe('NegotiationRevisionsTable', () => {
     const accept = { accounts: [], pending: false, onAccept: jest.fn() }
     render(
       <NegotiationRevisionsTable
+        currency="USD"
         revisions={[
           rev({ id: 2, revision_number: 2, action: 'COUNTER', mine: true, is_latest: true }),
         ]}

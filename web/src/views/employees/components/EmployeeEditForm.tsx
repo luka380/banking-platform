@@ -14,7 +14,7 @@ import { updateEmployeeSchema } from '@/lib/utils/validation'
 import { FormField } from '@/components/shared/FormField'
 import { PhoneInput } from '@/views/employees/components/PhoneInput'
 import { EMPLOYEE_ROLES as ROLES, GENDERS, formatRoleLabel } from '@/lib/utils/constants'
-import { formatDateDisplay } from '@/lib/utils/dateFormatter'
+import { formatDate } from '@/lib/utils/format'
 import type { Employee, UpdateEmployeeRequest } from '@/types/employee'
 
 type EditFormData = z.infer<typeof updateEmployeeSchema>
@@ -86,7 +86,7 @@ export function EmployeeEditForm({
         <Input
           id="date_of_birth"
           type="text"
-          defaultValue={formatDateDisplay(employee.date_of_birth)}
+          defaultValue={formatDate(employee.date_of_birth)}
           disabled
         />
       </FormField>

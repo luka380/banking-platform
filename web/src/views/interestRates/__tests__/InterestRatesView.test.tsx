@@ -14,20 +14,20 @@ jest.mock('@/lib/api/bankMargins')
 const mockTiers: InterestRateTier[] = [
   {
     id: 1,
-    amount_from: 0,
-    amount_to: 50000,
-    fixed_rate: 3.5,
-    variable_base: 1.2,
+    amount_from: '0',
+    amount_to: '50000',
+    fixed_rate: '3.5',
+    variable_base: '1.2',
     active: true,
     created_at: '2025-01-01T00:00:00Z',
     updated_at: '2025-01-01T00:00:00Z',
   },
   {
     id: 2,
-    amount_from: 50001,
-    amount_to: 200000,
-    fixed_rate: 4.0,
-    variable_base: 1.5,
+    amount_from: '50001',
+    amount_to: '200000',
+    fixed_rate: '4.0',
+    variable_base: '1.5',
     active: false,
     created_at: '2025-01-01T00:00:00Z',
     updated_at: '2025-01-01T00:00:00Z',
@@ -38,7 +38,7 @@ const mockMargins: BankMargin[] = [
   {
     id: 1,
     loan_type: 'HOUSING',
-    margin: 2.5,
+    margin: '2.5',
     active: true,
     created_at: '2025-01-01T00:00:00Z',
     updated_at: '2025-06-15T00:00:00Z',
@@ -68,24 +68,24 @@ describe('InterestRatesView', () => {
   it('displays tiers table with data', async () => {
     renderWithProviders(<InterestRatesView />)
 
-    await screen.findByText('0 - 50,000')
-    expect(screen.getByText('3.5%')).toBeInTheDocument()
-    expect(screen.getByText('1.2%')).toBeInTheDocument()
-    expect(screen.getByText('50,001 - 200,000')).toBeInTheDocument()
-    expect(screen.getByText('4%')).toBeInTheDocument()
+    await screen.findByText('0.00 RSD – 50,000.00 RSD')
+    expect(screen.getByText('3.50%')).toBeInTheDocument()
+    expect(screen.getByText('1.20%')).toBeInTheDocument()
+    expect(screen.getByText('50,001.00 RSD – 200,000.00 RSD')).toBeInTheDocument()
+    expect(screen.getByText('4.00%')).toBeInTheDocument()
   })
 
   it('shows Create Tier button', async () => {
     renderWithProviders(<InterestRatesView />)
 
-    await screen.findByText('0 - 50,000')
+    await screen.findByText('0.00 RSD – 50,000.00 RSD')
     expect(screen.getByRole('button', { name: /create tier/i })).toBeInTheDocument()
   })
 
   it('shows active/inactive badges for tiers', async () => {
     renderWithProviders(<InterestRatesView />)
 
-    await screen.findByText('0 - 50,000')
+    await screen.findByText('0.00 RSD – 50,000.00 RSD')
     // "Active" appears as table header + badge, so use getAllByText
     const activeElements = screen.getAllByText('Active')
     expect(activeElements.length).toBeGreaterThanOrEqual(2) // header + badge
@@ -96,14 +96,14 @@ describe('InterestRatesView', () => {
     const user = userEvent.setup()
     renderWithProviders(<InterestRatesView />)
 
-    await screen.findByText('0 - 50,000')
+    await screen.findByText('0.00 RSD – 50,000.00 RSD')
 
     const marginsTab = screen.getByRole('tab', { name: /bank margins/i })
     await user.click(marginsTab)
 
     await waitFor(() => {
       expect(screen.getByText('Housing')).toBeInTheDocument()
-      expect(screen.getByText('2.5%')).toBeInTheDocument()
+      expect(screen.getByText('2.50%')).toBeInTheDocument()
     })
   })
 
@@ -118,7 +118,7 @@ describe('InterestRatesView', () => {
   it('renders edit, delete, and apply buttons for each tier', async () => {
     renderWithProviders(<InterestRatesView />)
 
-    await screen.findByText('0 - 50,000')
+    await screen.findByText('0.00 RSD – 50,000.00 RSD')
     const editButtons = screen.getAllByRole('button', { name: /^edit$/i })
     const deleteButtons = screen.getAllByRole('button', { name: /delete/i })
     const applyButtons = screen.getAllByRole('button', { name: /apply to loans/i })
@@ -134,7 +134,7 @@ describe('InterestRatesView', () => {
 
     renderWithProviders(<InterestRatesView />)
 
-    await screen.findByText('0 - 50,000')
+    await screen.findByText('0.00 RSD – 50,000.00 RSD')
 
     const applyButtons = screen.getAllByRole('button', { name: /apply to loans/i })
     await user.click(applyButtons[0])
@@ -152,7 +152,7 @@ describe('InterestRatesView', () => {
 
     renderWithProviders(<InterestRatesView />)
 
-    await screen.findByText('0 - 50,000')
+    await screen.findByText('0.00 RSD – 50,000.00 RSD')
 
     const applyButtons = screen.getAllByRole('button', { name: /apply to loans/i })
     await user.click(applyButtons[0])
@@ -169,7 +169,7 @@ describe('InterestRatesView', () => {
 
     renderWithProviders(<InterestRatesView />)
 
-    await screen.findByText('0 - 50,000')
+    await screen.findByText('0.00 RSD – 50,000.00 RSD')
 
     const applyButtons = screen.getAllByRole('button', { name: /apply to loans/i })
     await user.click(applyButtons[0])

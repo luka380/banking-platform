@@ -40,10 +40,10 @@ describe('ActuaryTable', () => {
     renderWithProviders(<ActuaryTable {...defaultProps} />)
     expect(screen.getByText('Name')).toBeInTheDocument()
     expect(screen.getByText('Email')).toBeInTheDocument()
-    expect(screen.getByText('Position')).toBeInTheDocument()
+    expect(screen.getByText('Role')).toBeInTheDocument()
     expect(screen.getByText('Limit')).toBeInTheDocument()
     expect(screen.getByText('Used Limit')).toBeInTheDocument()
-    expect(screen.getByText('Approval')).toBeInTheDocument()
+    expect(screen.getByText('Needs Approval')).toBeInTheDocument()
     expect(screen.getByText('Actions')).toBeInTheDocument()
   })
 
@@ -57,9 +57,9 @@ describe('ActuaryTable', () => {
 
   it('displays limit and used_limit values', () => {
     renderWithProviders(<ActuaryTable {...defaultProps} />)
-    expect(screen.getByText('100000.00')).toBeInTheDocument()
-    expect(screen.getByText('15000.00')).toBeInTheDocument()
-    expect(screen.getByText('50000.00')).toBeInTheDocument()
+    expect(screen.getByText('100,000.00 RSD')).toBeInTheDocument()
+    expect(screen.getByText('15,000.00 RSD')).toBeInTheDocument()
+    expect(screen.getByText('50,000.00 RSD')).toBeInTheDocument()
   })
 
   it('displays approval status as Yes/No', () => {

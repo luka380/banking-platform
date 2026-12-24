@@ -23,7 +23,7 @@ describe('SettingsView', () => {
     expect(screen.getByRole('heading', { name: 'Settings', level: 1 })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Notifications' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Transfer Fees' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Peer Banks' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Other Banks' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Roles & Permissions' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Interest Rates' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Employee Limits' })).toBeInTheDocument()

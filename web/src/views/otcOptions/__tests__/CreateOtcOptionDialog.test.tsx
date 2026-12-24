@@ -71,10 +71,10 @@ describe('CreateOtcOptionDialog', () => {
     )
 
     // Direction defaults to sell_initiated; pick the held ticker.
-    await userEvent.click(screen.getByLabelText(/ticker/i))
+    await userEvent.click(screen.getByLabelText('Stock'))
     await userEvent.click(await screen.findByRole('option', { name: /AAPL/i }))
     await userEvent.type(screen.getByLabelText(/quantity/i), '10')
-    await userEvent.click(screen.getByRole('button', { name: /post listing/i }))
+    await userEvent.click(screen.getByRole('button', { name: /publish offer/i }))
 
     expect(onSubmit).toHaveBeenCalledWith({
       direction: 'sell_initiated',

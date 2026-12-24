@@ -38,14 +38,14 @@ describe('FundDetailsPanel', () => {
     expect(screen.getByText(/Dividends paid/i)).toBeInTheDocument()
     expect(screen.getByText(/Min\. contribution/i)).toBeInTheDocument()
     expect(screen.getByText(/Manager/i)).toBeInTheDocument()
-    expect(screen.getByText(/Account #/i)).toBeInTheDocument()
+    expect(screen.getByText('Account number')).toBeInTheDocument()
     // Headline stats (Total value / Profit / Total contributed / Investors) are
     // shown by FundSummaryCards, not this panel.
     expect(screen.queryByText(/Total value/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/Total contributed/i)).not.toBeInTheDocument()
   })
 
-  it('renders "— RSD" instead of "undefined RSD" when a numeric field is null/empty', () => {
+  it('shows a dash when a numeric field is null/empty', () => {
     const detail = createMockFundDetailResponse({
       fund: createMockFund({ minimum_contribution_rsd: null }),
       liquid_rsd_balance: '',
@@ -60,7 +60,7 @@ describe('FundDetailsPanel', () => {
       preloadedState: { auth: adminAuth },
     })
     expect(screen.queryByText(/undefined rsd/i)).not.toBeInTheDocument()
-    expect(screen.getAllByText(/—\s*RSD/i).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(1)
   })
 
   it.each([
@@ -76,7 +76,7 @@ describe('FundDetailsPanel', () => {
       preloadedState: { auth },
     })
     expect(screen.getByText('Ana Petrović')).toBeInTheDocument()
-    expect(screen.getByText('111000121080858611')).toBeInTheDocument()
+    expect(screen.getByText('111-0001210808586-11')).toBeInTheDocument()
   })
 
   it('shows the employee id when the name is unknown', () => {
@@ -84,6 +84,6 @@ describe('FundDetailsPanel', () => {
     renderWithProviders(<FundDetailsPanel detail={createMockFundDetailResponse({ fund })} />, {
       preloadedState: { auth: clientAuth },
     })
-    expect(screen.getByText('Employee #7')).toBeInTheDocument()
+    expect(screen.getByText('Employee 7')).toBeInTheDocument()
   })
 })

@@ -1,18 +1,11 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { PaginationControls } from '@/components/shared/PaginationControls'
 import { useAccountActivity } from '@/hooks/useAccounts'
 import { parseApiError } from '@/lib/errors'
 import { EmptyState, LoadingState, ViewShell } from '@/views/shared'
+import { AccountActivityTable } from '@/views/accounts/components/AccountActivityTable'
 
 const PAGE_SIZE = 20
 
@@ -51,48 +44,13 @@ export function AccountActivityView() {
           }
           hint={
             isForbidden
-              ? 'Only the account owner can see the full activity ledger for personal accounts.'
+              ? 'Only the account owner can see the activity of a personal account.'
               : undefined
           }
         />
       ) : data?.entries.length ? (
         <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Date</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Amount</TableHead>
-                <TableHead>Currency</TableHead>
-                <TableHead>Balance Before</TableHead>
-                <TableHead>Balance After</TableHead>
-                <TableHead>Description</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.entries.map((entry) => (
-                <TableRow key={entry.id}>
-                  <TableCell>{new Date(entry.occurred_at * 1000).toLocaleString()}</TableCell>
-                  <TableCell>
-                    <span
-                      className={
-                        entry.entry_type === 'credit'
-                          ? 'text-green-600 font-medium'
-                          : 'text-red-600 font-medium'
-                      }
-                    >
-                      {entry.entry_type}
-                    </span>
-                  </TableCell>
-                  <TableCell>{entry.amount}</TableCell>
-                  <TableCell>{entry.currency}</TableCell>
-                  <TableCell>{entry.balance_before}</TableCell>
-                  <TableCell>{entry.balance_after}</TableCell>
-                  <TableCell className="max-w-xs truncate">{entry.description}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <AccountActivityTable entries={data.entries} />
           <p className="text-sm text-muted-foreground mt-2">{data.total_count} entries</p>
           <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />
         </>

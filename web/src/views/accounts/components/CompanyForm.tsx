@@ -22,7 +22,7 @@ export function CompanyForm({ register, errors, prefix = 'company' }: CompanyFor
         <Input id={field('name')} {...register(field('name'))} />
         {error('name') && <p className="text-sm text-destructive mt-1">{error('name')}</p>}
       </div>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-4">
         <div>
           <Label htmlFor={field('registration_number')}>Registration Number</Label>
           <Input

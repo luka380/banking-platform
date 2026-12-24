@@ -39,14 +39,14 @@ describe('PriceAlertDialog (create mode)', () => {
 
   it('disables submit when threshold is not a positive decimal', () => {
     setup()
-    fireEvent.change(screen.getByLabelText(/threshold/i), { target: { value: 'abc' } })
+    fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'abc' } })
     expect(screen.getByRole('button', { name: /create alert/i })).toBeDisabled()
   })
 
   it('submits with condition + threshold + is_recurring=false (single-shot) by default', () => {
     const onSubmit = jest.fn()
     setup({ onSubmit })
-    fireEvent.change(screen.getByLabelText(/threshold/i), { target: { value: '199.99' } })
+    fireEvent.change(screen.getByLabelText('Value'), { target: { value: '199.99' } })
     fireEvent.click(screen.getByRole('button', { name: /create alert/i }))
     expect(onSubmit).toHaveBeenCalledWith({
       listing_id: 42,
@@ -59,8 +59,8 @@ describe('PriceAlertDialog (create mode)', () => {
   it('converts cooldown hours to seconds (default 1 hour → 3600s) when recurring', () => {
     const onSubmit = jest.fn()
     setup({ onSubmit })
-    fireEvent.change(screen.getByLabelText(/threshold/i), { target: { value: '50' } })
-    fireEvent.click(screen.getByRole('checkbox', { name: /recurring/i }))
+    fireEvent.change(screen.getByLabelText('Value'), { target: { value: '50' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: /repeat the alert/i }))
     fireEvent.click(screen.getByRole('button', { name: /create alert/i }))
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -75,9 +75,9 @@ describe('PriceAlertDialog (create mode)', () => {
   it('converts a user-entered 6 hours into 21600 seconds', () => {
     const onSubmit = jest.fn()
     setup({ onSubmit })
-    fireEvent.change(screen.getByLabelText(/threshold/i), { target: { value: '50' } })
-    fireEvent.click(screen.getByRole('checkbox', { name: /recurring/i }))
-    fireEvent.change(screen.getByLabelText(/cooldown.*hours/i), { target: { value: '6' } })
+    fireEvent.change(screen.getByLabelText('Value'), { target: { value: '50' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: /repeat the alert/i }))
+    fireEvent.change(screen.getByLabelText(/hours between two alerts/i), { target: { value: '6' } })
     fireEvent.click(screen.getByRole('button', { name: /create alert/i }))
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ cooldown_seconds: 21600 }))
   })
@@ -103,7 +103,7 @@ describe('PriceAlertDialog (edit mode)', () => {
     setup({
       initialAlert: createMockPriceAlert({ threshold: '123.45' }),
     })
-    expect(screen.getByLabelText(/threshold/i)).toHaveValue('123.45')
+    expect(screen.getByLabelText('Value')).toHaveValue('123.45')
   })
 
   it('shows "Save changes" as the submit button instead of "Create alert"', () => {
@@ -116,7 +116,7 @@ describe('PriceAlertDialog (edit mode)', () => {
     setup({
       initialAlert: createMockPriceAlert({ is_recurring: true, cooldown_seconds: 21600 }),
     })
-    expect(screen.getByLabelText(/cooldown.*hours/i)).toHaveValue(6)
+    expect(screen.getByLabelText(/hours between two alerts/i)).toHaveValue(6)
   })
 
   it('emits the edited payload when Save changes is clicked', () => {
@@ -130,7 +130,7 @@ describe('PriceAlertDialog (edit mode)', () => {
         is_recurring: false,
       }),
     })
-    fireEvent.change(screen.getByLabelText(/threshold/i), { target: { value: '250' } })
+    fireEvent.change(screen.getByLabelText('Value'), { target: { value: '250' } })
     fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ listing_id: 42, threshold: '250', is_recurring: false })

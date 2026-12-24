@@ -12,6 +12,8 @@ import {
 import { PaginationControls } from '@/components/shared/PaginationControls'
 import { useHoldingTransactions } from '@/hooks/usePortfolio'
 import { EmptyState, LoadingState, ViewShell } from '@/views/shared'
+import { DirectionBadge } from '@/components/shared/DirectionBadge'
+import { formatCurrency, formatDateTime, formatPrice } from '@/lib/utils/format'
 
 const PAGE_SIZE = 10
 
@@ -46,39 +48,29 @@ export function HoldingTransactionsView() {
                 <TableHead>Ticker</TableHead>
                 <TableHead>Direction</TableHead>
                 <TableHead>Quantity</TableHead>
-                <TableHead>Price / Unit</TableHead>
-                <TableHead>Native Amount</TableHead>
-                <TableHead>Native Currency</TableHead>
-                <TableHead>Converted Amount</TableHead>
-                <TableHead>Account Currency</TableHead>
-                <TableHead>FX Rate</TableHead>
+                <TableHead>Price per Unit</TableHead>
+                <TableHead>Amount</TableHead>
+                <TableHead>Amount on the Account</TableHead>
+                <TableHead>Exchange Rate</TableHead>
                 <TableHead>Commission</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {data.transactions.map((txn) => (
                 <TableRow key={txn.id}>
-                  <TableCell>{new Date(txn.executed_at).toLocaleString()}</TableCell>
+                  <TableCell>{formatDateTime(txn.executed_at)}</TableCell>
                   <TableCell className="font-mono font-semibold">{txn.ticker}</TableCell>
                   <TableCell>
-                    <span
-                      className={
-                        txn.direction === 'buy'
-                          ? 'text-green-600 font-medium'
-                          : 'text-red-600 font-medium'
-                      }
-                    >
-                      {txn.direction}
-                    </span>
+                    <DirectionBadge direction={txn.direction} />
                   </TableCell>
                   <TableCell>{txn.quantity}</TableCell>
-                  <TableCell>{txn.price_per_unit}</TableCell>
-                  <TableCell>{txn.native_amount}</TableCell>
-                  <TableCell>{txn.native_currency}</TableCell>
-                  <TableCell>{txn.converted_amount}</TableCell>
-                  <TableCell>{txn.account_currency}</TableCell>
-                  <TableCell>{txn.fx_rate}</TableCell>
-                  <TableCell>{txn.commission}</TableCell>
+                  <TableCell>{formatPrice(txn.price_per_unit, txn.native_currency)}</TableCell>
+                  <TableCell>{formatCurrency(txn.native_amount, txn.native_currency)}</TableCell>
+                  <TableCell>
+                    {formatCurrency(txn.converted_amount, txn.account_currency)}
+                  </TableCell>
+                  <TableCell>{formatPrice(txn.fx_rate)}</TableCell>
+                  <TableCell>{formatCurrency(txn.commission, txn.account_currency)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

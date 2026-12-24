@@ -260,7 +260,8 @@ function EmployeeNav({
   )
 }
 
-export function Sidebar() {
+/** The links of the user, and below them the account, the theme and the logout. */
+export function SidebarContent() {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -299,9 +300,9 @@ export function Sidebar() {
   }
 
   return (
-    <aside className="relative w-64 bg-sidebar text-sidebar-foreground flex flex-col p-4 h-full">
+    <div className="flex h-full flex-col bg-sidebar p-4 text-sidebar-foreground">
       <div className="text-lg font-bold mb-6 text-accent-2">EXBanka</div>
-      <nav className="flex-1 space-y-1 overflow-y-auto">
+      <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto">
         {isClient ? (
           <ClientNav canManageFunds={canManageFunds} />
         ) : (
@@ -339,6 +340,15 @@ export function Sidebar() {
           Log Out
         </Button>
       </div>
+    </div>
+  )
+}
+
+/** The menu beside the page; a phone shows it in the MobileMenu instead. */
+export function Sidebar() {
+  return (
+    <aside className="hidden w-64 shrink-0 md:block">
+      <SidebarContent />
     </aside>
   )
 }

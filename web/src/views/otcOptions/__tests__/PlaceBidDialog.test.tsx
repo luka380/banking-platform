@@ -77,7 +77,7 @@ describe('PlaceBidDialog premium floor', () => {
     await typePremium('800')
 
     expect(screen.getByRole('button', { name: /submit bid/i })).toBeDisabled()
-    const err = screen.getByText(/must be at least 850/i)
+    const err = screen.getByText(/at least 850/i)
     expect(err).toBeInTheDocument()
     expect(err.textContent?.toLowerCase()).toContain('best bid')
   })
@@ -105,7 +105,7 @@ describe('PlaceBidDialog premium floor', () => {
     await typePremium('100')
 
     expect(screen.getByRole('button', { name: /submit bid/i })).toBeDisabled()
-    const err = screen.getByText(/must be at least 175\.50/i)
+    const err = screen.getByText(/at least 175\.50/i)
     expect(err).toBeInTheDocument()
     expect(err.textContent?.toLowerCase()).toContain('strike')
   })
@@ -122,7 +122,7 @@ describe('PlaceBidDialog premium floor', () => {
     renderDialog(makeOffer({ best_bid: '850' }))
 
     // Helper text describes either the best-bid floor or the seller-strike floor.
-    const helper = screen.getByText(/minimum/i)
+    const helper = screen.getByText(/at least/i)
     expect(helper).toBeInTheDocument()
     const txt = helper.textContent?.toLowerCase() ?? ''
     expect(txt.includes('best bid') || txt.includes('seller strike')).toBe(true)
@@ -137,7 +137,7 @@ describe('PlaceBidDialog — countering (existing chain) has no premium floor', 
     await typePremium('100') // far below the 850 best-bid "floor"
 
     expect(screen.getByRole('button', { name: /submit bid/i })).not.toBeDisabled()
-    expect(screen.queryByText(/minimum/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/at least/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/must be at least/i)).not.toBeInTheDocument()
   })
 })

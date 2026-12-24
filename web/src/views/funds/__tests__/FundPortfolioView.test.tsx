@@ -82,7 +82,7 @@ describe('FundPortfolioView', () => {
     })
   })
 
-  it('renders "— RSD" (not "undefined RSD") when a financial field is empty', async () => {
+  it('shows a dash when a financial field is empty', async () => {
     mockedGetFund.mockResolvedValue(
       createMockFundDetailResponse({
         fund: createMockFund({ id: 7, name: 'Sparse Fund' }),
@@ -102,7 +102,7 @@ describe('FundPortfolioView', () => {
       expect(screen.getByText('Sparse Fund')).toBeInTheDocument()
     })
     expect(screen.queryByText(/undefined/i)).not.toBeInTheDocument()
-    expect(screen.getAllByText(/—\s*RSD/).length).toBeGreaterThanOrEqual(3)
+    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3)
   })
 
   it('renders a per-holding Sell button for employees', async () => {

@@ -7,8 +7,11 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { AmountField } from '@/components/shared/AmountField'
+import { toJsonNumber } from '@/lib/api/amount'
+import { normalizeDecimal } from '@/lib/utils/decimal'
+import { formatLabel } from '@/lib/utils/format'
+import { amountError, rateSchema } from '@/lib/utils/validation'
 import { Button } from '@/components/ui/button'
 
 interface EditMarginDialogProps {
@@ -28,39 +31,26 @@ function EditMarginDialogInner({
   onSave: (id: number, margin: number) => void
   loading: boolean
 }) {
-  const [value, setValue] = useState(String(margin.margin))
-
-  function handleSave() {
-    const numValue = Number(value)
-    if (isNaN(numValue) || numValue < 0) return
-    onSave(margin.id, numValue)
-  }
+  const [value, setValue] = useState(normalizeDecimal(margin.margin))
 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>
-          Edit Margin -{' '}
-          {margin.loan_type.charAt(0).toUpperCase() + margin.loan_type.slice(1).toLowerCase()}
-        </DialogTitle>
+        <DialogTitle>Edit Margin — {formatLabel(margin.loan_type)}</DialogTitle>
       </DialogHeader>
-      <div className="flex flex-col gap-4 py-2">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="edit-margin-value">Margin % *</Label>
-          <Input
-            id="edit-margin-value"
-            type="number"
-            step="0.01"
-            min="0"
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-          />
-        </div>
+      <div className="py-2">
+        <AmountField
+          id="edit-margin-value"
+          label="Margin (%)"
+          value={value}
+          onChange={setValue}
+          schema={rateSchema}
+        />
       </div>
       <DialogFooter>
         <Button
-          onClick={handleSave}
-          disabled={!value || Number(value) < 0 || isNaN(Number(value)) || loading}
+          onClick={() => onSave(margin.id, toJsonNumber(value))}
+          disabled={amountError(value, rateSchema) !== null || loading}
         >
           {loading ? 'Saving...' : 'Save'}
         </Button>

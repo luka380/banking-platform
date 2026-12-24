@@ -9,6 +9,8 @@ import { notifySuccess } from '@/lib/errors'
 import { ExerciseContractDialog } from '@/views/otcContracts/components/ExerciseContractDialog'
 import { OtcOptionStatusBadge } from '@/views/otcContracts/components/OtcOptionStatusBadge'
 import { ViewShell } from '@/views/shared'
+import { formatDate, formatNumber, formatPrice } from '@/lib/utils/format'
+import { formatActor } from '@/views/otcOptions/lib/actor'
 
 export function OtcContractDetailView() {
   const { id } = useParams<{ id: string }>()
@@ -33,7 +35,7 @@ export function OtcContractDetailView() {
   if (isError || !data?.contract) {
     return (
       <ViewShell title="Contract">
-        <ErrorFallback message="Could not load contract. If you just accepted a cross-bank deal, it may still be settling — check back shortly." />
+        <ErrorFallback message="Could not load the contract. If you just accepted a deal with another bank, it may still be settling — check back shortly." />
       </ViewShell>
     )
   }
@@ -50,7 +52,7 @@ export function OtcContractDetailView() {
           <Button variant="ghost" size="sm" onClick={() => navigate('/otc/contracts')}>
             ← Back
           </Button>
-          Contract #{contract.id}
+          Contract {contract.id}
           <OtcOptionStatusBadge status={contract.status} />
         </span>
       }
@@ -64,15 +66,22 @@ export function OtcContractDetailView() {
         <CardHeader>
           <CardTitle>Details</CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
+        <CardContent className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
           <Metric label="Stock" value={contract.ticker} />
-          <Metric label="Quantity" value={contract.quantity} />
-          <Metric label="Strike" value={contract.strike_price} />
-          <Metric label="Premium" value={contract.premium} />
-          <Metric label="Settlement" value={contract.settlement_date} />
+          <Metric label="Quantity" value={formatNumber(contract.quantity)} />
           <Metric
-            label="Buyer / Seller"
-            value={`${contract.buyer.owner_type}#${contract.buyer.owner_id ?? '-'} → ${contract.seller.owner_type}#${contract.seller.owner_id ?? '-'}`}
+            label="Strike price"
+            value={formatPrice(contract.strike_price, contract.strike_currency)}
+          />
+          <Metric label="Premium" value={formatPrice(contract.premium, contract.strike_currency)} />
+          <Metric label="Settlement" value={formatDate(contract.settlement_date)} />
+          <Metric
+            label="Buyer"
+            value={formatActor(contract.buyer.owner_type, contract.buyer.owner_id)}
+          />
+          <Metric
+            label="Seller"
+            value={formatActor(contract.seller.owner_type, contract.seller.owner_id)}
           />
         </CardContent>
       </Card>
@@ -86,7 +95,7 @@ export function OtcContractDetailView() {
           onSubmit={(payload) =>
             exerciseMutation.mutate(payload, {
               onSuccess: () => {
-                notifySuccess(`Contract #${contract.id} exercised.`)
+                notifySuccess(`Contract ${contract.id} exercised.`)
                 setExerciseOpen(false)
                 navigate('/portfolio')
               },

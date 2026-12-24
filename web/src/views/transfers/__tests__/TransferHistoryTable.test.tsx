@@ -26,6 +26,6 @@ describe('TransferHistoryTable', () => {
   it('displays formatted commission value', () => {
     const transfer = createMockTransfer({ commission: '0.7' })
     renderWithProviders(<TransferHistoryTable transfers={[transfer]} />)
-    expect(screen.getByText('0.70')).toBeInTheDocument()
+    expect(screen.getByText(/^0\.70 /)).toBeInTheDocument()
   })
 })

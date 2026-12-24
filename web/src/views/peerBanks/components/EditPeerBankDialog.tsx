@@ -60,7 +60,7 @@ function EditPeerBankDialogInner({
         <DialogTitle>Edit Peer Bank — {peerBank.bank_code}</DialogTitle>
       </DialogHeader>
       <div className="flex flex-col gap-4 py-2 max-h-[60vh] overflow-y-auto pr-1">
-        <div className="grid grid-cols-2 gap-2 text-sm">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2 text-sm">
           <span className="text-muted-foreground">Bank Code</span>
           <span className="font-mono">{peerBank.bank_code}</span>
           <span className="text-muted-foreground">Routing Number</span>

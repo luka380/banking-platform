@@ -7,28 +7,20 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { AccountSelect } from '@/components/shared/AccountSelect'
+import { compareDecimals } from '@/lib/utils/decimal'
+import { formatPrice } from '@/lib/utils/format'
+import { OtcTermsFields } from '@/views/otcOptions/components/OtcTermsFields'
+import { areTermsValid, isPositive, toTerms, type OtcTerms } from '@/views/otcOptions/lib/terms'
 import type { Account } from '@/types/account'
-import { formatAccountOption } from '@/lib/utils/format'
 import type { OtcOptionRow } from '@/views/otcOptions/types'
 import { resolveListingId } from '@/views/otcOptions/lib/listingId'
 import { hasOwnNegotiationChain } from '@/views/otcOptions/lib/myNegotiation'
 
-interface BidInput {
+interface BidInput extends OtcTerms {
   account_id: number
-  quantity: string
-  strike_price: string
-  premium: string
-  settlement_date: string
 }
 
 interface Props {
@@ -56,8 +48,9 @@ export function PlaceBidDialog({
         <DialogHeader>
           <DialogTitle>Bid on {offer.ticker}</DialogTitle>
           <DialogDescription>
-            The bank routes your first bid to <code>/bid</code>; if you already have an open chain
-            on this listing, your terms become a counter on that chain automatically.
+            {hasOwnNegotiationChain(offer.my_negotiation_id)
+              ? 'You already negotiate about this offer, so your terms go to the owner as a counteroffer.'
+              : 'Your terms go to the owner, who can accept them, refuse them or send a counteroffer.'}
           </DialogDescription>
         </DialogHeader>
         <PlaceBidForm
@@ -73,24 +66,16 @@ export function PlaceBidDialog({
   )
 }
 
-// Premium floor: prefer the current best_bid; fall back to the seller's
-// original strike if best_bid is absent or not a finite positive number.
-// Returns the floor as a number for comparison and as a string for display,
-// keeping the seller's original string so "175.50" doesn't render as "175.5".
-function computePremiumFloor(offer: OtcOptionRow): {
-  floor: number | null
-  floorLabel: string
-  floorSource: 'best_bid' | 'strike' | null
-} {
-  const bestBidNum = Number(offer.best_bid)
-  if (Number.isFinite(bestBidNum) && bestBidNum > 0) {
-    return { floor: bestBidNum, floorLabel: offer.best_bid as string, floorSource: 'best_bid' }
-  }
-  const strikeNum = Number(offer.strike_price)
-  if (Number.isFinite(strikeNum) && strikeNum > 0) {
-    return { floor: strikeNum, floorLabel: offer.strike_price, floorSource: 'strike' }
-  }
-  return { floor: null, floorLabel: '', floorSource: null }
+interface PremiumFloor {
+  value: string
+  source: 'best_bid' | 'strike'
+}
+
+/** The lowest premium of a first bid: the best bid so far, otherwise the strike price. */
+function premiumFloor(offer: OtcOptionRow): PremiumFloor | null {
+  if (isPositive(offer.best_bid ?? '')) return { value: offer.best_bid!, source: 'best_bid' }
+  if (isPositive(offer.strike_price)) return { value: offer.strike_price, source: 'strike' }
+  return null
 }
 
 function PlaceBidForm({
@@ -107,14 +92,8 @@ function PlaceBidForm({
   onSubmit: (input: BidInput) => void
 }) {
   const [accountId, setAccountId] = useState<number | undefined>(accounts[0]?.id)
-  const selectedAccount = accounts.find((a) => a.id === accountId)
-  const [quantity, setQuantity] = useState(String(offer.amount ?? ''))
-  const [strike, setStrike] = useState(offer.strike_price ?? '')
-  const [premium, setPremium] = useState(offer.premium ?? '')
+  const [terms, setTerms] = useState(() => toTerms({ ...offer, quantity: offer.amount }))
   const [premiumTouched, setPremiumTouched] = useState(false)
-  const [settlement, setSettlement] = useState(
-    offer.settlement_date ? offer.settlement_date.slice(0, 10) : ''
-  )
 
   const minSettlement = (() => {
     const d = new Date()
@@ -125,102 +104,49 @@ function PlaceBidForm({
     return `${y}-${m}-${day}`
   })()
 
-  // The premium floor (best-bid / seller-strike) only guards a FIRST bid. Once
-  // the caller has an open chain on this listing, this submit is a *counter* —
-  // the bidder may propose any premium, so the floor does not apply.
-  const isCounter = hasOwnNegotiationChain(offer.my_negotiation_id)
-  const { floor, floorLabel, floorSource } = isCounter
-    ? { floor: null, floorLabel: '', floorSource: null as 'best_bid' | 'strike' | null }
-    : computePremiumFloor(offer)
-  const premiumNum = Number(premium)
-  const premiumIsNumber = premium !== '' && Number.isFinite(premiumNum)
-  const premiumMeetsFloor = floor == null || !premiumIsNumber || premiumNum >= floor
-  // Destructive variant fires only once the user has edited — a prefilled
-  // below-floor value on initial mount shouldn't shout. Submit is still
-  // blocked by `premiumMeetsFloor` regardless.
-  const premiumBelowFloor = premiumTouched && floor != null && premiumIsNumber && premiumNum < floor
-
+  // Only a first bid has a lowest premium; a counteroffer may name any.
+  const floor = hasOwnNegotiationChain(offer.my_negotiation_id) ? null : premiumFloor(offer)
+  const meetsFloor =
+    floor === null || !isPositive(terms.premium) || compareDecimals(terms.premium, floor.value) >= 0
   const isValid =
-    accountId != null &&
-    quantity !== '' &&
-    strike !== '' &&
-    premium !== '' &&
-    settlement !== '' &&
-    settlement >= minSettlement &&
-    premiumMeetsFloor
+    accountId !== undefined &&
+    areTermsValid(terms) &&
+    terms.settlement_date >= minSettlement &&
+    meetsFloor
 
   return (
     <>
       <div className="space-y-3 py-2">
         <div>
           <Label htmlFor="bid-account">Account</Label>
-          <Select
-            value={accountId?.toString() ?? ''}
-            onValueChange={(v) => setAccountId(Number(v))}
-          >
-            <SelectTrigger id="bid-account">
-              <SelectValue placeholder="Select account">
-                {selectedAccount ? formatAccountOption(selectedAccount) : null}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {accounts.map((a) => (
-                <SelectItem key={a.id} value={a.id.toString()}>
-                  {formatAccountOption(a)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <AccountSelect
+            id="bid-account"
+            label="Account"
+            accounts={accounts}
+            valueKey="id"
+            value={accountId?.toString()}
+            onChange={(id) => setAccountId(Number(id))}
+          />
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label htmlFor="bid-qty">Quantity</Label>
-            <Input
-              id="bid-qty"
-              inputMode="decimal"
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="bid-strike">Strike price</Label>
-            <Input
-              id="bid-strike"
-              inputMode="decimal"
-              value={strike}
-              onChange={(e) => setStrike(e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="bid-premium">Premium</Label>
-            <Input
-              id="bid-premium"
-              inputMode="decimal"
-              value={premium}
-              onChange={(e) => {
-                setPremium(e.target.value)
-                setPremiumTouched(true)
-              }}
-            />
-            {floor != null && floorSource && (
+        <OtcTermsFields
+          idPrefix="bid"
+          terms={terms}
+          onChange={(next) => {
+            if (next.premium !== terms.premium) setPremiumTouched(true)
+            setTerms(next)
+          }}
+          currency={offer.strike_currency}
+          minDate={minSettlement}
+          premiumHelp={
+            floor && (
               <PremiumFloorHelp
-                floorLabel={floorLabel}
-                source={floorSource}
-                violated={premiumBelowFloor}
+                floor={floor}
+                currency={offer.premium_currency}
+                violated={premiumTouched && !meetsFloor}
               />
-            )}
-          </div>
-          <div>
-            <Label htmlFor="bid-settlement">Settlement date</Label>
-            <Input
-              id="bid-settlement"
-              type="date"
-              min={minSettlement}
-              value={settlement}
-              onChange={(e) => setSettlement(e.target.value)}
-            />
-          </div>
-        </div>
+            )
+          }
+        />
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={onCancel}>
@@ -229,14 +155,7 @@ function PlaceBidForm({
         <Button
           disabled={!isValid || submitting}
           onClick={() => {
-            if (!isValid) return
-            onSubmit({
-              account_id: accountId!,
-              quantity,
-              strike_price: strike,
-              premium,
-              settlement_date: settlement,
-            })
+            if (accountId !== undefined) onSubmit({ account_id: accountId, ...terms })
           }}
         >
           {submitting ? 'Submitting…' : 'Submit bid'}
@@ -247,26 +166,18 @@ function PlaceBidForm({
 }
 
 function PremiumFloorHelp({
-  floorLabel,
-  source,
+  floor,
+  currency,
   violated,
 }: {
-  floorLabel: string
-  source: 'best_bid' | 'strike'
+  floor: PremiumFloor
+  currency: string
   violated: boolean
 }) {
-  const label = source === 'best_bid' ? 'current best bid' : 'seller strike'
-  if (violated) {
-    const reason = source === 'best_bid' ? 'the current best bid' : "the seller's strike"
-    return (
-      <p className="text-xs text-destructive mt-1">
-        Bid must be at least {floorLabel} — {reason}.
-      </p>
-    )
-  }
+  const reason = floor.source === 'best_bid' ? 'the best bid so far' : 'the strike price'
   return (
-    <p className="text-xs text-muted-foreground mt-1">
-      Minimum {floorLabel} ({label})
+    <p className={`text-xs mt-1 ${violated ? 'text-destructive' : 'text-muted-foreground'}`}>
+      At least {formatPrice(floor.value, currency)}, {reason}
     </p>
   )
 }

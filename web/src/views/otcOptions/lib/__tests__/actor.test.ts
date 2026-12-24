@@ -1,9 +1,9 @@
 import { formatActor } from '@/views/otcOptions/lib/actor'
 
 describe('formatActor', () => {
-  it('renders <type>-<id> when a numeric principal id is present', () => {
-    expect(formatActor('client', 42)).toBe('client-42')
-    expect(formatActor('employee', 99)).toBe('employee-99')
+  it('renders the type and the id when a numeric principal id is present', () => {
+    expect(formatActor('client', 42)).toBe('Client 42')
+    expect(formatActor('employee', 99)).toBe('Employee 99')
   })
 
   it('returns "You" when the actor matches the current principal', () => {
@@ -11,7 +11,7 @@ describe('formatActor', () => {
   })
 
   it('does not return "You" when the principal differs', () => {
-    expect(formatActor('employee', 99, { owner_type: 'client', owner_id: 42 })).toBe('employee-99')
+    expect(formatActor('employee', 99, { owner_type: 'client', owner_id: 42 })).toBe('Employee 99')
   })
 
   // The live backend identifies some actors only by trade role ("buyer" /
@@ -33,6 +33,6 @@ describe('formatActor', () => {
 
   it('falls back to principal/role rendering when mine is false or absent', () => {
     expect(formatActor('seller', null, undefined, false)).toBe('Seller')
-    expect(formatActor('client', 99, undefined)).toBe('client-99')
+    expect(formatActor('client', 99, undefined)).toBe('Client 99')
   })
 })

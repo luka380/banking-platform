@@ -72,8 +72,8 @@ describe('AdminFeesView', () => {
   it('shows fee type badges', async () => {
     renderWithProviders(<AdminFeesView />)
     await screen.findByText('Standard Transfer Fee')
-    expect(screen.getByText('percentage')).toBeInTheDocument()
-    expect(screen.getByText('fixed')).toBeInTheDocument()
+    expect(screen.getByText('Percentage')).toBeInTheDocument()
+    expect(screen.getByText('Fixed')).toBeInTheDocument()
   })
 
   it('shows Deactivate for active fees and Reactivate for inactive', async () => {

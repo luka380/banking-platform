@@ -7,8 +7,9 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { AmountField } from '@/components/shared/AmountField'
+import { normalizeDecimal } from '@/lib/utils/decimal'
+import { amountError, amountSchema } from '@/lib/utils/validation'
 import type { Actuary } from '@/types/actuary'
 
 interface EditLimitDialogProps {
@@ -23,7 +24,7 @@ function EditLimitDialogInner({
   onClose,
   onConfirm,
 }: Pick<EditLimitDialogProps, 'actuary' | 'onClose' | 'onConfirm'>) {
-  const [limit, setLimit] = useState(actuary?.limit ?? '')
+  const [limit, setLimit] = useState(actuary ? normalizeDecimal(actuary.limit) : '')
 
   return (
     <>
@@ -33,20 +34,18 @@ function EditLimitDialogInner({
         </DialogTitle>
       </DialogHeader>
       <div className="py-4">
-        <Label htmlFor="limit-input">New Limit</Label>
-        <Input
-          id="limit-input"
-          type="text"
-          value={limit}
-          onChange={(e) => setLimit(e.target.value)}
-          className="mt-1"
-        />
+        <AmountField id="limit-input" label="New Limit (RSD)" value={limit} onChange={setLimit} />
       </div>
       <DialogFooter>
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
-        <Button onClick={() => onConfirm(limit)}>Save</Button>
+        <Button
+          onClick={() => onConfirm(limit.trim())}
+          disabled={amountError(limit, amountSchema) !== null}
+        >
+          Save
+        </Button>
       </DialogFooter>
     </>
   )

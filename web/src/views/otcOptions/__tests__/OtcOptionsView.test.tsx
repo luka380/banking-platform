@@ -379,7 +379,7 @@ describe('OtcOptionsView', () => {
     await waitFor(() =>
       expect(otcOptionsApi.placeBid).toHaveBeenCalledWith(
         17,
-        expect.objectContaining({ quantity: '10', strike_price: '175.50', premium: '700.00' })
+        expect.objectContaining({ quantity: '10', strike_price: '175.5', premium: '700' })
       )
     )
   })
@@ -415,7 +415,7 @@ describe('OtcOptionsView', () => {
     const cell = await screen.findByText('AAPL')
     await userEvent.click(cell.closest('tr')!)
 
-    await screen.findByRole('button', { name: /cancel listing/i })
+    await screen.findByRole('button', { name: /withdraw offer/i })
     // Both the per-listing detail routes are keyed on local_id (17), not offer_id (42).
     await waitFor(() => expect(otcOptionsApi.getOfferTimeline).toHaveBeenCalledWith(17))
     expect(otcOptionsApi.listNegotiations).toHaveBeenCalledWith(17)
@@ -557,7 +557,7 @@ describe('OtcOptionsView', () => {
     // these two assertions together guard against the regression of an
     // employee being routed away from accept/counter/reject for bank-owned
     // local offers.
-    expect(await screen.findByRole('button', { name: /cancel listing/i })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /withdraw offer/i })).toBeInTheDocument()
     expect(screen.getByText(/bidders/i)).toBeInTheDocument()
   })
 
@@ -617,7 +617,7 @@ describe('OtcOptionsView', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /activity/i }))
     await userEvent.click(await screen.findByRole('button', { name: /^edit$/i }))
-    const input = screen.getByLabelText(/^amount$/i)
+    const input = screen.getByLabelText(/^quantity$/i)
     await userEvent.clear(input)
     await userEvent.type(input, '25')
     await userEvent.click(screen.getByRole('button', { name: /^save$/i }))
@@ -657,7 +657,7 @@ describe('OtcOptionsView', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /activity/i }))
     await userEvent.click(await screen.findByRole('button', { name: /^edit$/i }))
-    const input = screen.getByLabelText(/^amount$/i)
+    const input = screen.getByLabelText(/^quantity$/i)
 
     await userEvent.clear(input)
     await userEvent.type(input, 'abc')

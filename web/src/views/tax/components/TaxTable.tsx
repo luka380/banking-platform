@@ -7,6 +7,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
+import { formatDate, formatRsd } from '@/lib/utils/format'
 import type { TaxRecord } from '@/views/tax/types'
 import { hoverLift, rowEnter } from '@/views/shared'
 
@@ -26,7 +27,7 @@ export function TaxTable({ records }: TaxTableProps) {
         <TableRow>
           <TableHead>Name</TableHead>
           <TableHead>Type</TableHead>
-          <TableHead className="text-right">Total Debt (RSD)</TableHead>
+          <TableHead className="text-right">Total Debt</TableHead>
           <TableHead>Last Collection</TableHead>
         </TableRow>
       </TableHeader>
@@ -44,10 +45,10 @@ export function TaxTable({ records }: TaxTableProps) {
                 {USER_TYPE_LABEL[record.user_type] ?? record.user_type}
               </Badge>
             </TableCell>
-            <TableCell className="text-right font-mono">{record.total_debt_rsd}</TableCell>
-            <TableCell>
-              {record.last_collection ? new Date(record.last_collection).toLocaleDateString() : '—'}
+            <TableCell className="text-right font-mono">
+              {formatRsd(record.total_debt_rsd)}
             </TableCell>
+            <TableCell>{formatDate(record.last_collection)}</TableCell>
           </TableRow>
         ))}
         {records.length === 0 && (

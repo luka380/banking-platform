@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useListingMap } from '@/hooks/useSecurities'
 import { CancelRecurringOrderDialog } from '@/views/portfolio/components/CancelRecurringOrderDialog'
+import { DirectionBadge } from '@/components/shared/DirectionBadge'
 import type { RecurringOrder, RecurringOrderStatus } from '@/types/recurringOrder'
 
 interface RecurringOrdersTableProps {
@@ -76,9 +77,11 @@ export function RecurringOrdersTable({
             return (
               <TableRow key={o.id}>
                 <TableCell className="font-mono font-semibold">
-                  {listing?.ticker ?? `#${o.listing_id}`}
+                  {listing?.ticker ?? `Listing ${o.listing_id}`}
                 </TableCell>
-                <TableCell className="capitalize">{o.side}</TableCell>
+                <TableCell>
+                  <DirectionBadge direction={o.side} />
+                </TableCell>
                 <TableCell className="text-right">{o.quantity}</TableCell>
                 <TableCell>{formatFrequency(o)}</TableCell>
                 <TableCell>

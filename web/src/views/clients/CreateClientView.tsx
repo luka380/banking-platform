@@ -57,7 +57,7 @@ export function CreateClientView() {
       <Card className="max-w-lg">
         <CardContent className="pt-6">
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="first_name">First Name</Label>
                 <Input id="first_name" {...register('first_name')} />

@@ -18,7 +18,7 @@ interface TabDef {
 const TABS: readonly TabDef[] = [
   { value: 'notifications', label: 'Notifications' },
   { value: 'fees', label: 'Transfer Fees' },
-  { value: 'peer-banks', label: 'Peer Banks' },
+  { value: 'peer-banks', label: 'Other Banks' },
   { value: 'roles', label: 'Roles & Permissions' },
   { value: 'interest-rates', label: 'Interest Rates' },
   { value: 'employee-limits', label: 'Employee Limits' },
@@ -38,17 +38,16 @@ export function SettingsView() {
   const currentTab = useMemo(() => extractTab(location.pathname), [location.pathname])
 
   return (
-    <section data-testid="settings-view" className={cn('px-6 pt-6 pb-0 space-y-4', viewEnter)}>
-      <div>
+    <section data-testid="settings-view" className={cn('pt-6 pb-0 space-y-4', viewEnter)}>
+      <div className="px-4 sm:px-6">
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Bank-wide configuration — notification copy, fees, peer banks, roles, interest rate tiers,
-          and operating limits.
+          Texts of notifications, fees, other banks, roles, interest rates and limits.
         </p>
       </div>
 
       <Tabs value={currentTab} onValueChange={(v) => navigate(`/admin/settings/${v}`)}>
-        <TabsList className="flex-wrap h-auto">
+        <TabsList className="mx-4 max-w-[calc(100%-2rem)] sm:mx-6">
           {TABS.map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value}>
               {tab.label}
@@ -57,7 +56,7 @@ export function SettingsView() {
         </TabsList>
       </Tabs>
 
-      <div className={cn('-mx-6', viewEnter)} key={currentTab}>
+      <div className={viewEnter} key={currentTab}>
         <Outlet />
       </div>
     </section>

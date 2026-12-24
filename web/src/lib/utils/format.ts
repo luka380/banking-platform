@@ -51,6 +51,9 @@ export function formatCurrency(amount: Numeric, currency: string): string {
   return number === NO_VALUE ? number : `${number} ${currency}`.trim()
 }
 
+/** An amount of dinars: "1,234.50 RSD". */
+export const formatRsd = (amount: Numeric): string => formatCurrency(amount, 'RSD')
+
 /** A price or an exchange rate, which may need more than two decimals: "1.0823". */
 export function formatPrice(price: Numeric, currency = ''): string {
   const number = formatNumber(price, 2, 4)

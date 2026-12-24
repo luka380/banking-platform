@@ -36,7 +36,7 @@ describe('ExerciseContractDialog', () => {
   describe('local contract', () => {
     it('does not render a buyer account selector (accounts are read from contract)', () => {
       render(<ExerciseContractDialog {...baseProps} />)
-      expect(screen.queryByLabelText(/buyer account/i)).not.toBeInTheDocument()
+      expect(screen.queryByLabelText(/account that pays/i)).not.toBeInTheDocument()
     })
 
     it('submits an empty body when Exercise is clicked', () => {
@@ -48,7 +48,7 @@ describe('ExerciseContractDialog', () => {
 
     it('shows the total cost', () => {
       render(<ExerciseContractDialog {...baseProps} />)
-      expect(screen.getByText(/500000\.00/)).toBeInTheDocument()
+      expect(screen.getByText(/500,000\.00/)).toBeInTheDocument()
     })
   })
 
@@ -57,7 +57,7 @@ describe('ExerciseContractDialog', () => {
 
     it('renders a buyer account selector', () => {
       render(<ExerciseContractDialog {...baseProps} contract={remote} accounts={[account()]} />)
-      expect(screen.getByLabelText(/buyer account/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/account that pays/i)).toBeInTheDocument()
     })
 
     it('disables Exercise until a buyer account is chosen', () => {
@@ -90,7 +90,7 @@ describe('ExerciseContractDialog', () => {
           onSubmit={onSubmit}
         />
       )
-      fireEvent.change(screen.getByLabelText(/buyer account/i), {
+      fireEvent.change(screen.getByLabelText(/account that pays/i), {
         target: { value: '111000000000000001' },
       })
       fireEvent.click(screen.getByRole('button', { name: /^exercise$/i }))

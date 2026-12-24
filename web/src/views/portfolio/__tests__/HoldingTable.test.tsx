@@ -33,7 +33,7 @@ describe('HoldingTable', () => {
     expect(screen.getByText('Symbol')).toBeInTheDocument()
     expect(screen.getByText('Type')).toBeInTheDocument()
     expect(screen.getByText('Quantity')).toBeInTheDocument()
-    expect(screen.getByText('Avg Cost')).toBeInTheDocument()
+    expect(screen.getByText('Average Cost')).toBeInTheDocument()
     expect(screen.getByText('Current Price')).toBeInTheDocument()
     expect(screen.getByText('Current Value')).toBeInTheDocument()
   })
@@ -58,7 +58,7 @@ describe('HoldingTable', () => {
     expect(screen.getByRole('cell', { name: '7' })).toBeInTheDocument()
   })
 
-  it('shows "-" for reserved/available when absent from the body', () => {
+  it('shows a dash for reserved/available when absent from the body', () => {
     renderWithProviders(
       <HoldingTable
         {...defaultProps}
@@ -72,7 +72,7 @@ describe('HoldingTable', () => {
         ]}
       />
     )
-    expect(screen.getAllByRole('cell', { name: '-' }).length).toBeGreaterThanOrEqual(2)
+    expect(screen.getAllByRole('cell', { name: '—' }).length).toBeGreaterThanOrEqual(2)
   })
 
   it('renders position rows', () => {

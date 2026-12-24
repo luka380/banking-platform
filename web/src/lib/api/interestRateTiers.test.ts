@@ -43,7 +43,10 @@ describe('createTier', () => {
     }
     const created: InterestRateTier = {
       id: 1,
-      ...payload,
+      amount_from: '0',
+      amount_to: '50000',
+      fixed_rate: '5.5',
+      variable_base: '3.0',
       active: true,
       created_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-01T00:00:00Z',
@@ -61,10 +64,10 @@ describe('updateTier', () => {
   it('PUT /api/interest-rate-tiers/:id updates a tier', async () => {
     const updated: InterestRateTier = {
       id: 1,
-      amount_from: 0,
-      amount_to: 50000,
-      fixed_rate: 6.0,
-      variable_base: 3.0,
+      amount_from: '0',
+      amount_to: '50000',
+      fixed_rate: '6.0',
+      variable_base: '3.0',
       active: true,
       created_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-01T00:00:00Z',

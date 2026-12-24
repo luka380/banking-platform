@@ -9,7 +9,7 @@ interface ViewShellProps {
   subtitle?: ReactNode
   // Right-aligned action slot — typically primary buttons (New, Export, …).
   actions?: ReactNode
-  // Override the default `p-6 space-y-4` shell padding.
+  // Override the default `p-4 sm:p-6 space-y-4` shell padding.
   className?: string
   children: ReactNode
 }
@@ -24,10 +24,10 @@ interface ViewShellProps {
 export function ViewShell({ title, subtitle, actions, className, children }: ViewShellProps) {
   const hasHeader = title != null || actions != null
   return (
-    <section data-testid="view-shell" className={cn('p-6 space-y-4', viewEnter, className)}>
+    <section data-testid="view-shell" className={cn('p-4 sm:p-6 space-y-4', viewEnter, className)}>
       {hasHeader && (
         <div className="flex items-start justify-between gap-4 flex-wrap">
-          <div>
+          <div className="min-w-0">
             {title != null && <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>}
             {subtitle != null && <p className="text-sm text-muted-foreground mt-1">{subtitle}</p>}
           </div>

@@ -6,6 +6,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { formatLabel, formatRsd } from '@/lib/utils/format'
 import type { ActuaryPerformance } from '@/types/profit'
 
 interface ActuaryPerformanceTableProps {
@@ -26,7 +27,7 @@ export function ActuaryPerformanceTable({ actuaries }: ActuaryPerformanceTablePr
           <TableHead>Name</TableHead>
           <TableHead>Position</TableHead>
           <TableHead>Trades</TableHead>
-          <TableHead className="text-right">Realised profit (RSD)</TableHead>
+          <TableHead className="text-right">Realised profit</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -35,9 +36,9 @@ export function ActuaryPerformanceTable({ actuaries }: ActuaryPerformanceTablePr
             <TableCell className="font-medium">
               {a.first_name} {a.last_name}
             </TableCell>
-            <TableCell className="capitalize">{a.position}</TableCell>
+            <TableCell>{formatLabel(a.position)}</TableCell>
             <TableCell>{a.trade_count}</TableCell>
-            <TableCell className="text-right">{a.realised_profit_rsd}</TableCell>
+            <TableCell className="text-right">{formatRsd(a.realised_profit_rsd)}</TableCell>
           </TableRow>
         ))}
       </TableBody>
