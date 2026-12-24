@@ -1,7 +1,7 @@
 import Foundation
 import CryptoKit
 
-enum RequestSigner {
+nonisolated enum RequestSigner {
 
     struct SignatureHeaders {
         let deviceId: String
@@ -41,7 +41,7 @@ enum RequestSigner {
     }
 }
 
-extension Data {
+nonisolated extension Data {
     init(hexString: String) {
         self.init()
         var hex = hexString

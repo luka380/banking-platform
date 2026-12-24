@@ -10,8 +10,8 @@ final class PortfolioViewModel: ObservableObject {
 
     private let appState: AppState
 
-    init(appState: AppState = .shared) {
-        self.appState = appState
+    init(appState: AppState? = nil) {
+        self.appState = appState ?? .shared
     }
 
     var securityPositions: [SecurityPosition] {

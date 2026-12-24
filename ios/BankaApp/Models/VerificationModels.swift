@@ -1,6 +1,6 @@
 import Foundation
 
-enum VerificationMethod: String, Codable, CaseIterable {
+nonisolated enum VerificationMethod: String, Codable, CaseIterable {
     case codePull = "code_pull"
     case email = "email"
     case qrScan = "qr_scan"
@@ -25,7 +25,7 @@ enum VerificationMethod: String, Codable, CaseIterable {
     }
 }
 
-struct PendingVerificationItem: Decodable, Identifiable {
+nonisolated struct PendingVerificationItem: Decodable, Identifiable {
     let id: Int
     let challengeId: Int
     let method: VerificationMethod
@@ -47,7 +47,7 @@ struct PendingVerificationItem: Decodable, Identifiable {
     }
 }
 
-struct VerificationDisplayData: Decodable {
+nonisolated struct VerificationDisplayData: Decodable {
     let code: String?
     let message: String?
     let options: [Int]?
@@ -61,38 +61,28 @@ struct VerificationDisplayData: Decodable {
     }
 }
 
-struct PendingVerificationsResponse: Decodable {
+nonisolated struct PendingVerificationsResponse: Decodable {
     let items: [PendingVerificationItem]
 }
 
 // POST /api/v1/mobile/verifications/:challenge_id/submit
-struct VerificationSubmitRequest: Encodable {
+nonisolated struct VerificationSubmitRequest: Encodable {
     let response: String
 }
 
-struct VerificationSubmitResponse: Decodable {
+nonisolated struct VerificationSubmitResponse: Decodable {
     let success: Bool?
     let status: String?
     let remainingAttempts: Int?
 }
 
 // POST /api/v1/mobile/verifications/:id/ack
-struct VerificationAckResponse: Decodable {
+nonisolated struct VerificationAckResponse: Decodable {
     let success: Bool
 }
 
 // POST /api/v1/mobile/verifications/:id/biometric
-struct BiometricVerificationResponse: Decodable {
+nonisolated struct BiometricVerificationResponse: Decodable {
     let success: Bool
-}
-
-// POST /api/v1/mobile/device/biometrics
-struct BiometricSettingRequest: Encodable {
-    let enabled: Bool
-}
-
-// GET /api/v1/mobile/device/biometrics
-struct BiometricStatusResponse: Decodable {
-    let enabled: Bool
 }
 

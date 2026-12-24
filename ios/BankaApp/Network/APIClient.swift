@@ -1,6 +1,6 @@
 import Foundation
 
-enum APIError: LocalizedError {
+nonisolated enum APIError: LocalizedError {
     case invalidURL
     case networkError(Error)
     case httpError(statusCode: Int, message: String)
@@ -40,7 +40,7 @@ actor APIClient {
 
     func request<T: Decodable>(
         endpoint: Endpoint,
-        body: Encodable? = nil,
+        body: (Encodable & Sendable)? = nil,
         accessToken: String? = nil,
         deviceId: String? = nil
     ) async throws -> T {
@@ -86,7 +86,7 @@ actor APIClient {
 
     func signedRequest<T: Decodable>(
         endpoint: Endpoint,
-        body: Encodable? = nil,
+        body: (Encodable & Sendable)? = nil,
         accessToken: String,
         deviceId: String,
         deviceSecret: String
@@ -229,7 +229,7 @@ actor APIClient {
 }
 
 // Structured error: {"error": {"code": "...", "message": "..."}}
-private struct APIErrorBody: Decodable {
+private nonisolated struct APIErrorBody: Decodable {
     let error: APIErrorDetail
     struct APIErrorDetail: Decodable {
         let code: String
@@ -238,6 +238,6 @@ private struct APIErrorBody: Decodable {
 }
 
 // Simple error: {"error": "message"}
-private struct APIErrorSimple: Decodable {
+private nonisolated struct APIErrorSimple: Decodable {
     let error: String
 }

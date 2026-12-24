@@ -13,8 +13,8 @@ final class NotificationsViewModel: ObservableObject {
     private var currentPage: Int = 1
     private let pageSize: Int = 20
 
-    init(appState: AppState = .shared) {
-        self.appState = appState
+    init(appState: AppState? = nil) {
+        self.appState = appState ?? .shared
     }
 
     func fetchNotifications(page: Int = 1) async {

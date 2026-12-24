@@ -1,6 +1,6 @@
 import Foundation
 
-struct Transfer: Decodable, Identifiable {
+nonisolated struct Transfer: Decodable, Identifiable {
     let id: Int
     let fromAccountNumber: String
     let toAccountNumber: String
@@ -13,7 +13,7 @@ struct Transfer: Decodable, Identifiable {
     let timestamp: String
 }
 
-struct TransfersResponse: Decodable {
+nonisolated struct TransfersResponse: Decodable {
     let transfers: [Transfer]
     let total: Int
 }

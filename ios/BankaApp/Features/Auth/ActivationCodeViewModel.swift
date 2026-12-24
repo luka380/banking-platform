@@ -11,9 +11,9 @@ final class ActivationCodeViewModel: ObservableObject {
     let email: String
     private let appState: AppState
 
-    init(email: String, appState: AppState = .shared) {
+    init(email: String, appState: AppState? = nil) {
         self.email = email
-        self.appState = appState
+        self.appState = appState ?? .shared
     }
 
     func activate() async {
@@ -27,7 +27,7 @@ final class ActivationCodeViewModel: ObservableObject {
         defer { isLoading = false }
 
         do {
-            let deviceName = await UIDevice.current.name
+            let deviceName = UIDevice.current.name
             let response: ActivateDeviceResponse = try await APIClient.shared.request(
                 endpoint: .mobileActivate,
                 body: ActivateDeviceRequest(

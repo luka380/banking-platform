@@ -1,7 +1,7 @@
 import Foundation
 
 // Unified grouped portfolio (GET /api/v3/me/portfolio, §48.1).
-struct PortfolioResponse: Decodable {
+nonisolated struct PortfolioResponse: Decodable {
     let portfolioId: String?
     let ownerType: String?
     let ownerName: String?
@@ -12,14 +12,14 @@ struct PortfolioResponse: Decodable {
     let funds: PortfolioGroup<FundPosition>?
 }
 
-struct PortfolioGroup<Position: Decodable>: Decodable {
+nonisolated struct PortfolioGroup<Position: Decodable>: Decodable {
     let totalValueRsd: String?
     let totalProfitRsd: String?
     let totalProfitPct: String?
     let positions: [Position]?
 }
 
-struct SecurityPosition: Decodable, Identifiable {
+nonisolated struct SecurityPosition: Decodable, Identifiable {
     let assetType: String
     let symbol: String
     let holdingId: Int
@@ -44,7 +44,7 @@ struct SecurityPosition: Decodable, Identifiable {
     }
 }
 
-struct FundPosition: Decodable, Identifiable {
+nonisolated struct FundPosition: Decodable, Identifiable {
     let assetType: String?
     let fundId: Int
     let fundName: String
@@ -69,7 +69,7 @@ struct FundPosition: Decodable, Identifiable {
 }
 
 // Per-trade breakdown of a holding (GET /api/v3/me/holdings/{id}/transactions).
-struct HoldingTransaction: Decodable, Identifiable {
+nonisolated struct HoldingTransaction: Decodable, Identifiable {
     let id: Int
     let orderId: Int?
     let executedAt: String?
@@ -88,12 +88,12 @@ struct HoldingTransaction: Decodable, Identifiable {
     var isBuy: Bool { direction.lowercased() == "buy" }
 }
 
-struct HoldingTransactionsResponse: Decodable {
+nonisolated struct HoldingTransactionsResponse: Decodable {
     let transactions: [HoldingTransaction]
     let totalCount: Int
 }
 
-enum TradeDirectionFilter: String, CaseIterable, Identifiable {
+nonisolated enum TradeDirectionFilter: String, CaseIterable, Identifiable {
     case all
     case buy
     case sell
@@ -115,7 +115,7 @@ enum TradeDirectionFilter: String, CaseIterable, Identifiable {
 
 // Summary endpoint (GET /api/v3/me/portfolio/summary). The doc does not pin the
 // object's shape, so every field is optional and unknown keys are ignored.
-struct PortfolioSummary: Decodable {
+nonisolated struct PortfolioSummary: Decodable {
     let totalValue: String?
     let totalCost: String?
     let totalProfitLoss: String?
@@ -124,7 +124,7 @@ struct PortfolioSummary: Decodable {
 }
 
 // Display helpers for the API's decimal strings (e.g. "11000.0000").
-enum RSDFormat {
+nonisolated enum RSDFormat {
     private static let formatter: NumberFormatter = {
         let f = NumberFormatter()
         f.numberStyle = .decimal

@@ -66,7 +66,7 @@ struct ApprovalDetailsView: View {
         }
     }
 
-    private func fetch<T: Decodable>(_ endpoint: Endpoint) async throws -> T {
+    private func fetch<T: Decodable & Sendable>(_ endpoint: Endpoint) async throws -> T {
         try await APIClient.shared.request(
             endpoint: endpoint,
             accessToken: AppState.shared.accessToken,

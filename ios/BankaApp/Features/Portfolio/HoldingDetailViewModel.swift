@@ -18,9 +18,9 @@ final class HoldingDetailViewModel: ObservableObject {
 
     var hasMore: Bool { transactions.count < totalCount }
 
-    init(holdingId: Int, appState: AppState = .shared) {
+    init(holdingId: Int, appState: AppState? = nil) {
         self.holdingId = holdingId
-        self.appState = appState
+        self.appState = appState ?? .shared
     }
 
     func load() async {

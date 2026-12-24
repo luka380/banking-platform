@@ -10,9 +10,9 @@ final class LoanDetailViewModel: ObservableObject {
     private let appState: AppState
     let loanId: Int
 
-    init(loanId: Int, appState: AppState = .shared) {
+    init(loanId: Int, appState: AppState? = nil) {
         self.loanId = loanId
-        self.appState = appState
+        self.appState = appState ?? .shared
     }
 
     func loadInstallments() async {

@@ -1,6 +1,6 @@
 import Foundation
 
-struct Payment: Decodable, Identifiable {
+nonisolated struct Payment: Decodable, Identifiable {
     let id: Int
     let fromAccountNumber: String
     let toAccountNumber: String
@@ -17,7 +17,7 @@ struct Payment: Decodable, Identifiable {
     let exchangeRate: String?
 }
 
-struct PaymentsResponse: Decodable {
+nonisolated struct PaymentsResponse: Decodable {
     let payments: [Payment]
     let total: Int
 }

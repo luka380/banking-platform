@@ -1,6 +1,6 @@
 import Foundation
 
-struct ExchangeRate: Decodable, Identifiable {
+nonisolated struct ExchangeRate: Decodable, Identifiable {
     var id: String { "\(fromCurrency)_\(toCurrency)" }
     let fromCurrency: String
     let toCurrency: String
@@ -9,6 +9,6 @@ struct ExchangeRate: Decodable, Identifiable {
     let updatedAt: String?
 }
 
-struct ExchangeRatesResponse: Decodable {
+nonisolated struct ExchangeRatesResponse: Decodable {
     let rates: [ExchangeRate]
 }

@@ -1,23 +1,23 @@
 import Foundation
 
 // POST /api/v1/mobile/auth/request-activation
-struct ActivationRequest: Encodable {
+nonisolated struct ActivationRequest: Encodable {
     let email: String
 }
 
-struct ActivationRequestResponse: Decodable {
+nonisolated struct ActivationRequestResponse: Decodable {
     let success: Bool?
     let message: String
 }
 
 // POST /api/v1/mobile/auth/activate
-struct ActivateDeviceRequest: Encodable {
+nonisolated struct ActivateDeviceRequest: Encodable {
     let email: String
     let code: String
     let deviceName: String
 }
 
-struct ActivateDeviceResponse: Decodable {
+nonisolated struct ActivateDeviceResponse: Decodable {
     let accessToken: String
     let refreshToken: String
     let deviceId: String
@@ -25,11 +25,11 @@ struct ActivateDeviceResponse: Decodable {
 }
 
 // POST /api/v1/mobile/auth/refresh
-struct MobileRefreshRequest: Encodable {
+nonisolated struct MobileRefreshRequest: Encodable {
     let refreshToken: String
 }
 
-struct MobileRefreshResponse: Decodable {
+nonisolated struct MobileRefreshResponse: Decodable {
     let accessToken: String
     let refreshToken: String
 }

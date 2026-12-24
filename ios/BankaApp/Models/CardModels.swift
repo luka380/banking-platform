@@ -1,6 +1,6 @@
 import Foundation
 
-struct Card: Decodable, Identifiable {
+nonisolated struct Card: Decodable, Identifiable {
     let id: Int
     let cardNumber: String
     let cardType: String
@@ -29,10 +29,10 @@ struct Card: Decodable, Identifiable {
     }
 }
 
-struct CardNumberResponse: Decodable {
+nonisolated struct CardNumberResponse: Decodable {
     let cardNumber: String
 }
 
-struct CardsResponse: Decodable {
+nonisolated struct CardsResponse: Decodable {
     let cards: [Card]
 }

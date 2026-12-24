@@ -1,15 +1,12 @@
 import Foundation
 
-enum Endpoint {
+nonisolated enum Endpoint {
     // Selected at runtime via the backend selector on the activation screen.
     static var baseURL: String { BackendConfig.currentBaseURL }
 
-    // Existing
     case login
-    case logout
     case me
     case myAccounts
-    case paymentsForAccount(accountId: Int)
 
     // Mobile Auth
     case mobileRequestActivation
@@ -28,10 +25,6 @@ enum Endpoint {
     case biometricVerification(challengeId: Int)
     case qrVerify(challengeId: Int)
 
-    // Biometric Settings
-    case setBiometrics
-    case getBiometrics
-
     // Notifications
     case notifications
     case notificationUnreadCount
@@ -47,27 +40,20 @@ enum Endpoint {
     case myTransfers
     case myTransferDetail(id: Int)
     case myLoans
-    case myLoanDetail(id: Int)
     case myLoanInstallments(loanId: Int)
     case myPortfolio
     case myPortfolioSummary
     case myHoldingTransactions(holdingId: Int, direction: String?, page: Int, pageSize: Int)
-    case myOrders
-    case myOrderDetail(id: Int)
     case exchangeRates
 
     var urlString: String {
         switch self {
         case .login:
             return "\(Endpoint.baseURL)/api/v3/auth/login"
-        case .logout:
-            return "\(Endpoint.baseURL)/api/v3/auth/logout"
         case .me:
             return "\(Endpoint.baseURL)/api/v3/me"
         case .myAccounts:
             return "\(Endpoint.baseURL)/api/v3/me/accounts"
-        case .paymentsForAccount(let id):
-            return "\(Endpoint.baseURL)/api/v3/accounts/\(id)/payments"
 
         case .mobileRequestActivation:
             return "\(Endpoint.baseURL)/api/v3/mobile/auth/request-activation"
@@ -94,9 +80,6 @@ enum Endpoint {
         case .qrVerify(let id):
             return "\(Endpoint.baseURL)/api/v3/verify/\(id)"
 
-        case .setBiometrics, .getBiometrics:
-            return "\(Endpoint.baseURL)/api/v3/mobile/device/biometrics"
-
         case .notifications:
             return "\(Endpoint.baseURL)/api/v3/me/notifications"
         case .notificationUnreadCount:
@@ -122,8 +105,6 @@ enum Endpoint {
             return "\(Endpoint.baseURL)/api/v3/me/transfers/\(id)"
         case .myLoans:
             return "\(Endpoint.baseURL)/api/v3/me/loans"
-        case .myLoanDetail(let id):
-            return "\(Endpoint.baseURL)/api/v3/me/loans/\(id)"
         case .myLoanInstallments(let id):
             return "\(Endpoint.baseURL)/api/v3/me/loans/\(id)/installments"
         case .myPortfolio:
@@ -136,10 +117,6 @@ enum Endpoint {
                 url += "&direction=\(direction)"
             }
             return url
-        case .myOrders:
-            return "\(Endpoint.baseURL)/api/v3/me/orders"
-        case .myOrderDetail(let id):
-            return "\(Endpoint.baseURL)/api/v3/me/orders/\(id)"
         case .exchangeRates:
             return "\(Endpoint.baseURL)/api/v3/exchange/rates"
         }
@@ -148,11 +125,8 @@ enum Endpoint {
     var path: String {
         switch self {
         case .login: return "/api/v3/auth/login"
-        case .logout: return "/api/v3/auth/logout"
         case .me: return "/api/v3/me"
         case .myAccounts: return "/api/v3/me/accounts"
-        case .paymentsForAccount(let id):
-            return "/api/v3/accounts/\(id)/payments"
         case .mobileRequestActivation: return "/api/v3/mobile/auth/request-activation"
         case .mobileActivate: return "/api/v3/mobile/auth/activate"
         case .mobileRefresh: return "/api/v3/mobile/auth/refresh"
@@ -164,7 +138,6 @@ enum Endpoint {
         case .ackVerification(let id): return "/api/v3/mobile/verifications/\(id)/ack"
         case .biometricVerification(let id): return "/api/v3/mobile/verifications/\(id)/biometric"
         case .qrVerify(let id): return "/api/v3/verify/\(id)"
-        case .setBiometrics, .getBiometrics: return "/api/v3/mobile/device/biometrics"
         case .notifications: return "/api/v3/me/notifications"
         case .notificationUnreadCount: return "/api/v3/me/notifications/unread-count"
         case .markNotificationRead(let id): return "/api/v3/me/notifications/\(id)/read"
@@ -177,24 +150,19 @@ enum Endpoint {
         case .myTransfers: return "/api/v3/me/transfers"
         case .myTransferDetail(let id): return "/api/v3/me/transfers/\(id)"
         case .myLoans: return "/api/v3/me/loans"
-        case .myLoanDetail(let id): return "/api/v3/me/loans/\(id)"
         case .myLoanInstallments(let id): return "/api/v3/me/loans/\(id)/installments"
         case .myPortfolio: return "/api/v3/me/portfolio"
         case .myPortfolioSummary: return "/api/v3/me/portfolio/summary"
         case .myHoldingTransactions(let holdingId, _, _, _): return "/api/v3/me/holdings/\(holdingId)/transactions"
-        case .myOrders: return "/api/v3/me/orders"
-        case .myOrderDetail(let id): return "/api/v3/me/orders/\(id)"
         case .exchangeRates: return "/api/v3/exchange/rates"
         }
     }
 
     var method: String {
         switch self {
-        case .login, .logout,
-             .mobileRequestActivation, .mobileActivate, .mobileRefresh,
+        case .login, .mobileRequestActivation, .mobileActivate, .mobileRefresh,
              .mobileDeviceDeactivate, .mobileDeviceTransfer,
              .submitVerification, .ackVerification, .biometricVerification, .qrVerify,
-             .setBiometrics,
              .markNotificationRead, .markAllNotificationsRead:
             return "POST"
         default:

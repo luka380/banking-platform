@@ -1,6 +1,6 @@
 import Foundation
 
-struct AppNotification: Decodable, Identifiable {
+nonisolated struct AppNotification: Decodable, Identifiable {
     let id: Int
     let type: String
     let title: String
@@ -15,20 +15,20 @@ struct AppNotification: Decodable, Identifiable {
     }
 }
 
-struct NotificationsResponse: Decodable {
+nonisolated struct NotificationsResponse: Decodable {
     let notifications: [AppNotification]
     let total: Int
 }
 
-struct UnreadCountResponse: Decodable {
+nonisolated struct UnreadCountResponse: Decodable {
     let unreadCount: Int
 }
 
-struct MarkReadResponse: Decodable {
+nonisolated struct MarkReadResponse: Decodable {
     let success: Bool
 }
 
-struct MarkAllReadResponse: Decodable {
+nonisolated struct MarkAllReadResponse: Decodable {
     let success: Bool
     let count: Int
 }

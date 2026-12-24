@@ -11,8 +11,8 @@ final class VerificationViewModel: ObservableObject {
     private let appState: AppState
     private var pollTimer: Timer?
 
-    init(appState: AppState = .shared) {
-        self.appState = appState
+    init(appState: AppState? = nil) {
+        self.appState = appState ?? .shared
     }
 
     func startMonitoring() {

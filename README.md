@@ -45,6 +45,11 @@ flowchart LR
 You need Docker with the Compose plugin and `openssl`. The running bank uses about 2 GB of memory. The
 first build takes a while.
 
+These ports must be free: 5173 and 8080 for the bank, and for the developer tools, which only this
+computer can reach, 3001, 3100, 5432 to 5443, 6379, 8086, 9090, 9092, 9094, 9100 to 9112 and 50051 to
+50062. If a program uses one of them, change the first number of that port in
+[`backend/docker-compose.yml`](backend/docker-compose.yml).
+
 ```bash
 scripts/init-env.sh
 ```

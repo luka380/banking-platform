@@ -1,6 +1,6 @@
 import Foundation
 
-struct BankAccount: Decodable, Identifiable {
+nonisolated struct BankAccount: Decodable, Identifiable {
     let id: Int
     let accountNumber: String
     let accountName: String?
@@ -21,7 +21,7 @@ struct BankAccount: Decodable, Identifiable {
     }
 }
 
-struct AccountsResponse: Decodable {
+nonisolated struct AccountsResponse: Decodable {
     let accounts: [BankAccount]
     let total: Int
 }

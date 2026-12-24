@@ -1,6 +1,6 @@
 import Foundation
 
-struct Stock: Decodable, Identifiable {
+nonisolated struct Stock: Decodable, Identifiable {
     let id: Int
     let ticker: String
     let name: String
@@ -18,12 +18,12 @@ struct Stock: Decodable, Identifiable {
     let initialMarginCost: String?
 }
 
-struct StocksResponse: Decodable {
+nonisolated struct StocksResponse: Decodable {
     let stocks: [Stock]
     let totalCount: Int
 }
 
-struct FuturesContract: Decodable, Identifiable {
+nonisolated struct FuturesContract: Decodable, Identifiable {
     let id: Int
     let ticker: String
     let name: String
@@ -41,12 +41,12 @@ struct FuturesContract: Decodable, Identifiable {
     let initialMarginCost: String?
 }
 
-struct FuturesResponse: Decodable {
+nonisolated struct FuturesResponse: Decodable {
     let futures: [FuturesContract]
     let totalCount: Int
 }
 
-struct ForexPair: Decodable, Identifiable {
+nonisolated struct ForexPair: Decodable, Identifiable {
     let id: Int
     let ticker: String
     let name: String
@@ -64,7 +64,7 @@ struct ForexPair: Decodable, Identifiable {
     let initialMarginCost: String?
 }
 
-struct ForexResponse: Decodable {
+nonisolated struct ForexResponse: Decodable {
     let forexPairs: [ForexPair]
     let totalCount: Int
 }

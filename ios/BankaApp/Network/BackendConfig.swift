@@ -1,7 +1,7 @@
 import Foundation
 import Combine
 
-private enum BackendDefaults {
+private nonisolated enum BackendDefaults {
     static let storageKey = "backendBaseURL"
     static let baseURL = "http://localhost:8080"
 }

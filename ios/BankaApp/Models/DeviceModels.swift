@@ -1,6 +1,6 @@
 import Foundation
 
-struct DeviceInfo: Decodable {
+nonisolated struct DeviceInfo: Decodable {
     let deviceId: String
     let deviceName: String
     let status: String
@@ -8,11 +8,11 @@ struct DeviceInfo: Decodable {
     let lastSeenAt: String
 }
 
-struct DeviceTransferRequest: Encodable {
+nonisolated struct DeviceTransferRequest: Encodable {
     let email: String
 }
 
-struct DeviceActionResponse: Decodable {
+nonisolated struct DeviceActionResponse: Decodable {
     let success: Bool?
     let message: String?
 }
