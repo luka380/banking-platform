@@ -1,4 +1,4 @@
-// "todo test" — Feature: Statistika fondova (Scenarios 73–77)
+// Feature: Statistika fondova (Scenarios 73–77)
 //
 // IMPORTANT: the SP3 fund metrics (annualized return, reward-to-variability,
 // max drawdown, volatility) are now rendered on the fund DETAIL page (hero
@@ -53,7 +53,7 @@ const FUND_DETAIL = {
   ],
 }
 
-describe('todo test — Statistika fondova', () => {
+describe('Statistika fondova', () => {
   const stubDiscovery = () => {
     cy.intercept('GET', '**/api/v3/investment-funds*', { body: { funds: [FUND], total: 1 } }).as(
       'getFunds'

@@ -77,12 +77,8 @@ describe('Celina3 - Orderi', () => {
 
   // ── Scenario 27: Order below minimum allowed quantity ─────────────────────
 
-  it('Scenario 27 — Submitting quantity 0 sends the request and backend rejects it with 400', () => {
+  it('Scenario 27 — An order for 0 shares is not sent', () => {
     stubAccountsForClient()
-    cy.intercept('POST', '**/api/v3/me/orders', {
-      statusCode: 400,
-      body: { message: 'Quantity must be at least 1' },
-    }).as('rejectMinQty')
 
     cy.loginAsClient('/securities/order/new?listingId=1&direction=buy')
     cy.wait('@getClientAccounts')
@@ -90,9 +86,7 @@ describe('Celina3 - Orderi', () => {
     cy.get('#quantity').type('0')
     cy.contains('button', 'Place Order').click()
 
-    cy.wait('@rejectMinQty')
-    cy.get('@rejectMinQty').its('request.body').should('have.property', 'quantity', 0)
-    // Order rejected — user does not navigate away
+    cy.contains('Enter a whole number greater than 0').should('be.visible')
     cy.url().should('include', '/securities/order/new')
   })
 
@@ -118,7 +112,7 @@ describe('Celina3 - Orderi', () => {
 
   // ── Scenario 29: Limit BUY order ─────────────────────────────────────────
 
-  it('Scenario 29 — Selecting Limit order type shows Limit Value field and hides Stop Value', () => {
+  it('Scenario 29 — Selecting Limit order type shows the limit price and hides the stop price', () => {
     stubAccountsForClient()
     cy.loginAsClient('/securities/order/new?listingId=1&direction=buy')
     cy.wait('@getClientAccounts')
@@ -155,7 +149,7 @@ describe('Celina3 - Orderi', () => {
 
   // ── Scenario 30: Stop BUY order ──────────────────────────────────────────
 
-  it('Scenario 30 — Selecting Stop order type shows Stop Value field and hides Limit Value', () => {
+  it('Scenario 30 — Selecting Stop order type shows the stop price and hides the limit price', () => {
     stubAccountsForClient()
     cy.loginAsClient('/securities/order/new?listingId=1&direction=buy')
     cy.wait('@getClientAccounts')
@@ -192,7 +186,7 @@ describe('Celina3 - Orderi', () => {
 
   // ── Scenario 31: Stop-Limit BUY order ────────────────────────────────────
 
-  it('Scenario 31 — Stop-Limit order type shows both Limit Value and Stop Value fields', () => {
+  it('Scenario 31 — Stop-Limit order type shows both the limit and the stop price', () => {
     stubAccountsForClient()
     cy.loginAsClient('/securities/order/new?listingId=1&direction=buy')
     cy.wait('@getClientAccounts')
@@ -504,7 +498,7 @@ describe('Celina3 - Orderi', () => {
         accounts: [{
           id: 99, account_number: '265000000000000099', account_name: 'Crypto Wallet',
           currency_code: 'BTC', account_kind: 'current', account_type: 'standard',
-          account_category: 'personal', balance: 1, available_balance: 1,
+          account_category: 'personal', balance: '1', available_balance: '1',
           status: 'ACTIVE', owner_id: 42, daily_limit: 100, monthly_limit: 1000,
           created_at: '2026-01-01T00:00:00Z',
         }],
@@ -537,7 +531,7 @@ describe('Celina3 - Orderi', () => {
         accounts: [{
           id: 1, account_number: '265000000000000011', account_name: 'Prazan račun',
           currency_code: 'RSD', account_kind: 'current', account_type: 'standard',
-          account_category: 'personal', balance: 0, available_balance: 0,
+          account_category: 'personal', balance: '0', available_balance: '0',
           status: 'ACTIVE', owner_id: 42, daily_limit: 1000000, monthly_limit: 10000000,
           created_at: '2026-01-15T10:00:00Z',
         }],

@@ -50,7 +50,7 @@ describe('Celina 2: Plaćanja — Izvršavanje plaćanja između klijenata', () 
       // Step 2: Confirmation screen — verify details shown
       cy.contains('Confirm Payment').should('be.visible')
       cy.contains('Ana Petrović').should('be.visible')
-      cy.contains('265000000000000099').should('be.visible')
+      cy.contains('265-0000000000000-99').should('be.visible')
 
       cy.contains('button', 'Confirm').click()
       cy.wait('@createPayment')
@@ -193,7 +193,7 @@ describe('Celina 2: Plaćanja — Izvršavanje plaćanja između klijenata', () 
 
       // Confirmation — verify EUR account shown
       cy.contains('Confirm Payment').should('be.visible')
-      cy.contains('265000000000000022').should('be.visible')
+      cy.contains('265-0000000000000-22').should('be.visible')
 
       cy.contains('button', 'Confirm').click()
       cy.wait('@createPayment')

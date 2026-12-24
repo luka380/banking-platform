@@ -1,4 +1,4 @@
-// "todo test" — cross-cutting scenarios (Validacija 1–6, Brute-force 7–11,
+// cross-cutting scenarios (Validacija 1–6, Brute-force 7–11,
 // TOTP 12–15, Notifikacije 16–19, Order-notifikacije 20–25, Price Alert 26–29,
 // Istorija ordera 30–34).
 //
@@ -17,7 +17,7 @@
 // constraints: email is <input type="email">, date_of_birth is
 // <input type="date" max={today}>, phone is digit-filtered at the input.
 // ─────────────────────────────────────────────────────────────────────────────
-describe('todo test — Validacija podataka (kreiranje zaposlenog)', () => {
+describe('Validacija podataka (kreiranje zaposlenog)', () => {
   const fillValidEmployee = (overrides: { email?: string } = {}) => {
     cy.get('#first_name').type('Petar')
     cy.get('#last_name').type('Petrović')
@@ -143,7 +143,7 @@ describe('todo test — Validacija podataka (kreiranje zaposlenog)', () => {
 // lockout counter/timer, lock email, and counter reset are enforced by the
 // backend.
 // ─────────────────────────────────────────────────────────────────────────────
-describe('todo test — Brute-force zaštita', () => {
+describe('Brute-force zaštita', () => {
   // ── Scenario 7: Nalog se zaključava nakon 5 neuspešnih pokušaja ───────────
   it('Scenario 7 — a failed login is rejected (lockout + email are backend-enforced)', () => {
     cy.intercept('POST', '**/api/v3/auth/login', {
@@ -232,7 +232,7 @@ describe('todo test — Brute-force zaštita', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 // Feature: Verifikacioni kod (TOTP) — payment flow (Scenarios 12–15)
 // ─────────────────────────────────────────────────────────────────────────────
-describe('todo test — Verifikacioni kod (TOTP)', () => {
+describe('Verifikacioni kod (TOTP)', () => {
   beforeEach(() => {
     cy.intercept('GET', '**/api/v3/me/accounts', { fixture: 'accounts.json' }).as('getAccounts')
     cy.intercept('GET', '**/api/v3/me', {
@@ -359,7 +359,7 @@ describe('todo test — Verifikacioni kod (TOTP)', () => {
 // notification panel, which renders any notification's title/message regardless
 // of type. Each scenario stubs the matching notification and asserts it shows.
 // ─────────────────────────────────────────────────────────────────────────────
-describe('todo test — Notifikacije (in-app panel mirrors backend events)', () => {
+describe('Notifikacije (in-app panel mirrors backend events)', () => {
   const stubNotifications = (title: string, message: string) => {
     cy.intercept('GET', '**/api/v3/me/notifications/unread-count', {
       body: { unread_count: 1 },
@@ -464,7 +464,7 @@ describe('todo test — Notifikacije (in-app panel mirrors backend events)', () 
 // Created from the Securities page (bell icon per row). Triggering + email are
 // backend-only.
 // ─────────────────────────────────────────────────────────────────────────────
-describe('todo test — Price Alert', () => {
+describe('Price Alert', () => {
   const stubSecurities = () => {
     cy.intercept('GET', '**/api/v3/securities/stocks*', { fixture: 'stocks-list.json' }).as(
       'getStocks'
@@ -490,7 +490,7 @@ describe('todo test — Price Alert', () => {
 
     cy.get('[aria-label="Create price alert for AAPL"]').click()
     cy.contains('Create price alert').should('be.visible')
-    // Default condition is "Price ≥ threshold" (gte) → ABOVE
+    // Default condition is "The price rises to" (gte) → ABOVE
     cy.get('#alert-threshold').type('200')
     cy.contains('button', 'Create alert').click()
 
@@ -515,16 +515,16 @@ describe('todo test — Price Alert', () => {
     cy.wait('@getStocks')
 
     cy.get('[aria-label="Create price alert for MSFT"]').click()
-    // Switch the condition to "Price ≤ threshold" (lte) → BELOW.
+    // Switch the condition to "The price falls to" (lte) → BELOW.
     // Pointer-clicking an option dismisses the conditionally-mounted dialog
     // (the select portal registers as an outside press), while a synthetic
     // .click() doesn't change the selection at all. So: open with realClick,
     // move the highlight with a real hover (no pointerdown ⇒ nothing to
     // dismiss), and commit the highlighted option with Enter.
     cy.get('#alert-condition').realClick()
-    cy.contains('[role="option"]', 'Price ≤ threshold').should('be.visible').realHover()
+    cy.contains('[role="option"]', 'The price falls to').should('be.visible').realHover()
     cy.realPress('Enter')
-    cy.get('#alert-condition').should('contain.text', 'Price ≤ threshold')
+    cy.get('#alert-condition').should('contain.text', 'The price falls to')
     cy.get('#alert-threshold').type('300')
     cy.contains('button', 'Create alert').click()
 
@@ -602,7 +602,7 @@ describe('todo test — Price Alert', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 // Feature: Istorija ordera — "Moji orderi" (Scenarios 30–34)
 // ─────────────────────────────────────────────────────────────────────────────
-describe('todo test — Istorija ordera', () => {
+describe('Istorija ordera', () => {
   beforeEach(() => {
     cy.intercept('GET', '**/api/v3/securities/stocks*', { body: { stocks: [], total_count: 0 } })
     cy.intercept('GET', '**/api/v3/securities/futures*', { body: { futures: [], total_count: 0 } })
@@ -612,9 +612,6 @@ describe('todo test — Istorija ordera', () => {
   })
 
   // ── Scenario 30: Klijent vidi sve svoje prošle ordere ─────────────────────
-  // The FE order table shows Ticker, Security, Direction, Type, Quantity, Filled,
-  // Status, Actions. (Execution price, dates and commission are not columns in the
-  // current table — documented.)
   it('Scenario 30 — client sees their orders with type, ticker, quantity and status', () => {
     cy.intercept('GET', '**/api/v3/me/orders*', { fixture: 'my-orders-list.json' }).as('getOrders')
 
@@ -622,12 +619,11 @@ describe('todo test — Istorija ordera', () => {
     cy.wait('@getOrders')
 
     cy.contains('h1', 'My Orders').should('be.visible')
-    cy.contains('th', 'Ticker').should('be.visible')
+    cy.contains('th', 'Security').should('be.visible')
     cy.contains('th', 'Type').should('be.visible')
-    cy.contains('th', 'Quantity').should('be.visible')
     cy.contains('th', 'Status').should('be.visible')
     cy.contains('td', 'AAPL').should('be.visible')
-    cy.contains('td', 'market').should('be.visible')
+    cy.contains('td', 'Market').should('be.visible')
     cy.contains('2 orders').should('be.visible')
   })
 
@@ -639,45 +635,28 @@ describe('todo test — Istorija ordera', () => {
     cy.wait('@getOrders')
 
     cy.contains('h1', 'My Orders').should('be.visible')
-    cy.contains('th', 'Ticker').should('be.visible')
+    cy.contains('th', 'Security').should('be.visible')
     cy.contains('th', 'Status').should('be.visible')
     cy.contains('td', 'AAPL').should('be.visible')
   })
 
-  // ── Scenario 32: Filtriranje ordera po statusu ────────────────────────────
-  // The orders API accepts a `status` filter, but MyOrdersView renders only a
-  // Search control — there is no status dropdown in the current UI. Documented.
-  it('Scenario 32 — status filtering has no UI control (only Search is rendered)', () => {
-    cy.intercept('GET', '**/api/v3/me/orders*', { fixture: 'my-orders-list.json' }).as('getOrders')
+  // ── Scenarios 32 and 34: Filtriranje ordera po statusu i tipu ─────────────
+  for (const [scenario, label, option, query] of [
+    [32, 'Status', 'Declined', 'status=declined'],
+    [34, 'Type', 'Limit', 'order_type=limit'],
+  ] as const) {
+    it(`Scenario ${scenario} — orders can be filtered by ${label.toLowerCase()}`, () => {
+      cy.intercept('GET', '**/api/v3/me/orders*', { fixture: 'my-orders-list.json' })
+      cy.loginAsClient('/orders')
+      cy.contains('2 orders').should('be.visible')
 
-    cy.loginAsClient('/orders')
-    cy.wait('@getOrders')
+      cy.intercept('GET', `**/api/v3/me/orders*${query}*`, {
+        body: { orders: [], total_count: 0 },
+      }).as('getFilteredOrders')
+      cy.get(`[aria-label="${label}"]`).select(option)
 
-    cy.get('input[placeholder="Search"]').should('be.visible')
-    cy.contains('label', 'Status').should('not.exist')
-  })
-
-  // ── Scenario 33: Filtriranje ordera po datumu ─────────────────────────────
-  // No date-range control exists on the orders page. Documented.
-  it('Scenario 33 — date-range filtering is not implemented on the orders page', () => {
-    cy.intercept('GET', '**/api/v3/me/orders*', { fixture: 'my-orders-list.json' }).as('getOrders')
-
-    cy.loginAsClient('/orders')
-    cy.wait('@getOrders')
-
-    cy.get('input[placeholder="Search"]').should('be.visible')
-    cy.get('input[type="date"]').should('not.exist')
-  })
-
-  // ── Scenario 34: Filtriranje ordera po tipu hartije ───────────────────────
-  // No order-type control exists on the orders page. Documented.
-  it('Scenario 34 — order-type filtering is not implemented on the orders page', () => {
-    cy.intercept('GET', '**/api/v3/me/orders*', { fixture: 'my-orders-list.json' }).as('getOrders')
-
-    cy.loginAsClient('/orders')
-    cy.wait('@getOrders')
-
-    cy.get('input[placeholder="Search"]').should('be.visible')
-    cy.contains('label', 'Type').should('not.exist')
-  })
+      cy.wait('@getFilteredOrders')
+      cy.contains('No orders found.').should('be.visible')
+    })
+  }
 })

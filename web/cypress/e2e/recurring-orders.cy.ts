@@ -1,4 +1,4 @@
-// "todo test" — Feature: DCA / trajni nalozi (recurring orders) (Scenarios 47–53)
+// Feature: DCA / trajni nalozi (recurring orders) (Scenarios 47–53)
 //
 // Created from the order page (/securities/order/new) by checking "Schedule
 // order"; managed from the portfolio "Recurring Orders" tab. The cron execution
@@ -14,7 +14,7 @@ const CLIENT_RSD_ACCOUNT = {
   account_number: '111000000000000001',
   account_name: 'Tekući račun',
   currency_code: 'RSD',
-  available_balance: 1_000_000,
+  available_balance: '1000000.0000',
 }
 
 const recurringOrder = (over: Record<string, unknown> = {}) => ({
@@ -28,7 +28,7 @@ const recurringOrder = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-describe('todo test — DCA: kreiranje trajnog naloga', () => {
+describe('DCA: kreiranje trajnog naloga', () => {
   const stubOrderPage = () => {
     cy.intercept('GET', '**/api/v3/me/accounts', {
       body: { accounts: [CLIENT_RSD_ACCOUNT], total: 1 },
@@ -80,7 +80,7 @@ describe('todo test — DCA: kreiranje trajnog naloga', () => {
   })
 })
 
-describe('todo test — DCA: izvršavanje i upravljanje', () => {
+describe('DCA: izvršavanje i upravljanje', () => {
   const stubRecurringList = (orders: unknown[]) => {
     cy.intercept('GET', '**/api/v3/me/recurring-orders', { body: { recurring_orders: orders } }).as(
       'getRecurring'

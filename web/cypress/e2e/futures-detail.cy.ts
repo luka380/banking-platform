@@ -29,12 +29,12 @@ describe('Futures Detail Page', () => {
     cy.contains('Ticker').should('be.visible')
     cy.contains('ESM26').should('be.visible')
     cy.contains('Price').should('be.visible')
-    cy.contains('5250.00').should('be.visible')
+    cy.contains('5,250.00').should('be.visible')
     cy.contains('Exchange').should('be.visible')
     cy.contains('CME').should('be.visible')
     cy.contains('Contract Size').should('be.visible')
     cy.contains('Settlement Date').should('be.visible')
-    cy.contains('2026-06-20').should('be.visible')
+    cy.contains('20 Jun 2026').should('be.visible')
   })
 
   it('should show not found for invalid futures id', () => {

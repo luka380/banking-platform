@@ -1,4 +1,4 @@
-// "todo test" — Feature: Isplata dividendi (54–59) i Raspodela dividendi u
+// Feature: Isplata dividendi (54–59) i Raspodela dividendi u
 // fondovima (69–72).
 //
 // Dividend calculation, account routing, FX conversion, capital-gains tax and
@@ -10,7 +10,7 @@
 // only cumulative figures exist. Tests assert the real surface and document the
 // backend mechanics.
 
-describe('todo test — Isplata dividendi (klijent)', () => {
+describe('Isplata dividendi (klijent)', () => {
   beforeEach(() => {
     cy.intercept('GET', '**/api/v3/securities/stocks/1', { fixture: 'stock-detail.json' }).as(
       'getStock'
@@ -57,9 +57,8 @@ describe('todo test — Isplata dividendi (klijent)', () => {
   })
 
   // ── Scenario 59: Istorija dividendi vidljiva u portfoliju ─────────────────
-  // Not implemented: the FE shows cumulative dividend figures only; the holding
-  // transactions view lists buy/sell entries with no per-dividend records.
-  it('Scenario 59 — per-position dividend history is not implemented (only buy/sell transactions)', () => {
+  // Dividends are shown as a sum; the transactions of a holding are its trades.
+  it('Scenario 59 — the transactions of a holding list its trades, not its dividends', () => {
     cy.intercept('GET', '**/api/v3/me/holdings/1/transactions*', {
       body: {
         transactions: [
@@ -84,12 +83,12 @@ describe('todo test — Isplata dividendi (klijent)', () => {
     cy.loginAsClient('/portfolio/holdings/1/transactions')
     cy.wait('@getTx')
 
-    cy.contains('td', 'buy').should('be.visible')
+    cy.contains('td', 'Buy').should('be.visible')
     cy.contains('Dividend').should('not.exist')
   })
 })
 
-describe('todo test — Raspodela dividendi u fondovima', () => {
+describe('Raspodela dividendi u fondovima', () => {
   const fundDetail = (over: Record<string, unknown> = {}) => ({
     fund: {
       id: 7,

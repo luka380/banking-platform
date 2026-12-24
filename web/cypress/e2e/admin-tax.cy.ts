@@ -13,12 +13,12 @@ describe('Admin Tax Management Page', () => {
     // Table headers (new format)
     cy.contains('th', 'Name').should('be.visible')
     cy.contains('th', 'Type').should('be.visible')
-    cy.contains('th', 'Total Debt (RSD)').should('be.visible')
+    cy.contains('th', 'Total Debt').should('be.visible')
     cy.contains('th', 'Last Collection').should('be.visible')
 
     // Tax record data (new field names)
     cy.contains('Marko Jovanović').should('be.visible')
-    cy.contains('138.75').should('be.visible')
+    cy.contains('138.75 RSD').should('be.visible')
 
     cy.contains('Petar Nikolić').should('be.visible')
     cy.contains('780.00').should('be.visible')

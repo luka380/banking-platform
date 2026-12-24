@@ -66,7 +66,7 @@ const CLIENT_RSD_ACCOUNT = {
   account_number: '111000000000000001',
   account_name: 'Tekući račun',
   currency_code: 'RSD',
-  available_balance: 1_000_000,
+  available_balance: '1000000.0000',
 }
 
 describe('Celina 4 — Investicioni fondovi: Discovery i detalji', () => {
@@ -153,7 +153,7 @@ describe('Celina 4 — Investicioni fondovi: Discovery i detalji', () => {
   // Not implemented: the fund holdings tables (FundHoldingsTable /
   // FundPortfolioHoldingsTable) render no per-holding Sell action for any role.
   // Documented; the employee can view the holdings list on the detail page.
-  it('Scenario 32 — per-holding Sell button is not implemented on the fund detail (holdings still listed)', () => {
+  it('Scenario 32 — the fund page lists the holdings of the fund', () => {
     cy.intercept('GET', '**/api/v3/investment-funds/7', { body: FUND_DETAIL }).as('getFund')
     cy.intercept('GET', '**/api/v3/bank-accounts', { body: { accounts: [CLIENT_RSD_ACCOUNT] } })
     cy.intercept('GET', '**/api/v3/employees/3', { statusCode: 404, body: {} })
@@ -233,7 +233,7 @@ describe('Celina 4 — Investicioni fondovi: Ulaganje i povlačenje', () => {
 
     cy.get('#invest-amount').type('500') // below the 1000 RSD minimum
     cy.get('[role="dialog"]').within(() => {
-      cy.contains('Minimum contribution is 1000 RSD.').should('be.visible')
+      cy.contains('Minimum contribution is 1,000.00 RSD.').should('be.visible')
       cy.contains('button', 'Invest').should('be.disabled')
     })
   })
@@ -345,7 +345,7 @@ describe('Celina 4 — Investicioni fondovi: Ulaganje i povlačenje', () => {
             account_number: '111000000000000002',
             account_name: 'EUR račun',
             currency_code: 'EUR',
-            available_balance: 5000,
+            available_balance: '5000.0000',
           },
         ],
         total: 2,
@@ -410,14 +410,14 @@ describe('Celina 4 — Kupovina hartija za fond', () => {
         account_number: '900000000000000500',
         account_name: 'Fund RSD',
         currency_code: 'RSD',
-        available_balance: 10_000,
+        available_balance: '10000.0000',
       },
       {
         id: 501,
         account_number: '900000000000000501',
         account_name: 'Bank RSD',
         currency_code: 'RSD',
-        available_balance: 5_000_000,
+        available_balance: '5000000.0000',
       },
     ],
   }
@@ -493,8 +493,8 @@ describe('Celina 4 — Moj portfolio: Moji fondovi i upravljanje zaposlenima', (
 
     cy.contains('Alpha Growth').should('be.visible')
     cy.contains('Share: 10.00%').should('be.visible')
-    cy.contains('6000.00 RSD').should('be.visible')
-    cy.contains('1000.00 RSD').should('be.visible')
+    cy.contains('6,000.00 RSD').should('be.visible')
+    cy.contains('1,000.00 RSD').should('be.visible')
     cy.contains('button', 'Invest').should('be.visible')
     cy.contains('button', 'Redeem').should('be.visible')
   })

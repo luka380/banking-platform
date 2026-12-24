@@ -12,7 +12,7 @@ describe('Home Page — Client Dashboard', () => {
     cy.wait('@getAccounts')
 
     cy.contains('h1', 'Welcome').should('be.visible')
-    cy.contains('Your Accounts Overview').should('be.visible')
+    cy.contains('Your accounts overview').should('be.visible')
     cy.contains('h2', 'My Accounts').should('be.visible')
 
     // Account cards

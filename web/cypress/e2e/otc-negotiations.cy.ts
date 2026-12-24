@@ -1,4 +1,4 @@
-// "todo test" — OTC pregovaranje notifikacije (60–63) i Istorija pregovora (64–68).
+// OTC pregovaranje notifikacije (60–63) i Istorija pregovora (64–68).
 //
 // OTC negotiation emails are backend-only — there is no OTC NotificationType in
 // the FE, so the in-app panel mirrors them generically. Negotiation history has
@@ -13,7 +13,7 @@ const RSD_ACCOUNT = {
   account_number: '111000000000000001',
   account_name: 'Tekući račun',
   currency_code: 'RSD',
-  available_balance: 1_000_000,
+  available_balance: '1000000.0000',
 }
 
 const optionRow = (over: Record<string, unknown> = {}) => ({
@@ -54,7 +54,7 @@ const offersBody = (offers: unknown[]) => ({
 // ─────────────────────────────────────────────────────────────────────────────
 // Notifikacije za OTC pregovaranje (Scenarios 60–63) — email-only on the backend.
 // ─────────────────────────────────────────────────────────────────────────────
-describe('todo test — Notifikacije za OTC pregovaranje (in-app mirror)', () => {
+describe('Notifikacije za OTC pregovaranje (in-app mirror)', () => {
   const stubNotifications = (title: string, message: string) => {
     cy.intercept('GET', '**/api/v3/me/notifications/unread-count', {
       body: { unread_count: 1 },
@@ -117,7 +117,7 @@ describe('todo test — Notifikacije za OTC pregovaranje (in-app mirror)', () =>
 // ─────────────────────────────────────────────────────────────────────────────
 // Istorija pregovora (Scenarios 64–68)
 // ─────────────────────────────────────────────────────────────────────────────
-describe('todo test — Istorija pregovora', () => {
+describe('Istorija pregovora', () => {
   const stubOtcOptions = (rows: unknown[]) => {
     cy.intercept('GET', '**/api/v3/otc/options*', offersBody(rows)).as('getAll')
     cy.intercept('GET', '**/api/v3/me/otc/options*', offersBody([])).as('getMine')
@@ -133,7 +133,7 @@ describe('todo test — Istorija pregovora', () => {
     cy.loginAsClient('/otc/options')
     cy.wait('@getAll')
 
-    cy.contains('h1', 'OTC Options').should('be.visible')
+    cy.contains('h1', 'OTC Trading').should('be.visible')
     cy.contains('button', 'My').click()
   })
 
@@ -199,39 +199,8 @@ describe('todo test — Istorija pregovora', () => {
     cy.wait('@getRevisions')
 
     cy.contains('th', 'Action').should('be.visible')
-    cy.contains('th', 'Strike').should('be.visible')
-    // The action is uppercased via CSS only — the DOM text stays lowercase, so
-    // match the actual cell text (scoped to <td> to avoid the "bidding history"
-    // heading).
-    cy.contains('td', 'bid').should('be.visible')
-    cy.contains('td', 'counter').should('be.visible')
-  })
-
-  // ── Scenario 66: Filtriranje istorije po statusu ──────────────────────────
-  // Not implemented: the OTC Options view has no status filter for history.
-  it('Scenario 66 — status filtering of negotiation history is not implemented', () => {
-    stubOtcOptions([optionRow()])
-    cy.loginAsClient('/otc/options')
-    cy.wait('@getAll')
-
-    cy.contains('label', 'Status').should('not.exist')
-  })
-
-  // ── Scenario 67: Filtriranje istorije po datumu ───────────────────────────
-  it('Scenario 67 — date-range filtering of negotiation history is not implemented', () => {
-    stubOtcOptions([optionRow()])
-    cy.loginAsClient('/otc/options')
-    cy.wait('@getAll')
-
-    cy.get('input[type="date"]').should('not.exist')
-  })
-
-  // ── Scenario 68: Filtriranje istorije po drugoj strani ────────────────────
-  it('Scenario 68 — counterparty filtering of negotiation history is not implemented', () => {
-    stubOtcOptions([optionRow()])
-    cy.loginAsClient('/otc/options')
-    cy.wait('@getAll')
-
-    cy.get('input[placeholder="Search"]').should('not.exist')
+    cy.contains('th', 'Strike price').should('be.visible')
+    cy.contains('td', 'Bid').should('be.visible')
+    cy.contains('td', 'Counter').should('be.visible')
   })
 })

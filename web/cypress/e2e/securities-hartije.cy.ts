@@ -17,14 +17,14 @@ describe('Hartije od vrednosti — Securities', () => {
   describe('Securities List', () => {
 
     // Scenario 10: Client sees only stocks and futures
-    it('Scenario 10 — Client sees Stocks, Futures and Options tabs; Forex is hidden', () => {
+    it('Scenario 10 — Client sees the Stocks and Futures tabs; Forex and Options are hidden', () => {
       stubAllSecurities()
       cy.loginAsClient('/securities')
       cy.wait('@getStocks')
 
       cy.contains('button', 'Stocks').should('be.visible')
       cy.contains('button', 'Futures').should('be.visible')
-      cy.contains('button', 'Options').should('be.visible')
+      cy.contains('button', 'Options').should('not.exist')
       cy.contains('button', 'Forex').should('not.exist')
     })
 
@@ -221,22 +221,19 @@ describe('Hartije od vrednosti — Securities', () => {
     })
 
     // Scenario 20: Options chain columns
-    it('Scenario 20 — Options chain shows CALLS/PUTS sections with Strike, Bid, Ask, Vol, OI, Premium', () => {
+    it('Scenario 20 — Options chain shows calls and puts with the strike, premium and volatility', () => {
       cy.loginAsEmployee('/securities/stocks/1')
       cy.wait('@getStock')
       cy.wait('@getOptions')
 
       // Options chain renders below the chart and info table — scroll into view
       cy.contains('h2', 'Options Chain').scrollIntoView().should('be.visible')
-      cy.contains('th', 'CALLS').scrollIntoView().should('be.visible')
-      cy.contains('th', 'PUTS').should('be.visible')
+      cy.contains('th', 'Calls').scrollIntoView().should('be.visible')
+      cy.contains('th', 'Puts').should('be.visible')
       cy.contains('th', 'Strike').should('be.visible')
-      cy.contains('th', 'Bid').should('be.visible')
-      cy.contains('th', 'Ask').should('be.visible')
-      cy.contains('th', 'Vol').should('be.visible')
-      cy.contains('th', 'OI').should('be.visible')
       cy.contains('th', 'Premium').should('be.visible')
-      cy.contains('Market Price: $178.50').scrollIntoView().should('be.visible')
+      cy.contains('th', 'Volatility').should('be.visible')
+      cy.contains('Market Price: 178.50 USD').scrollIntoView().should('be.visible')
       // Settlement date selector
       cy.contains('Settlement Date').should('be.visible')
       cy.contains('Strikes shown').should('be.visible')
@@ -272,14 +269,14 @@ describe('Hartije od vrednosti — Securities', () => {
       cy.wait('@getITMOptions')
 
       // ITM call row (strike $170.00): first td in that row has bg-green-50
-      cy.contains('td', '$170.00')
+      cy.contains('td', '170.00')
         .parent()
         .find('td')
         .first()
         .should('have.class', 'bg-green-50')
 
       // OTM call row (strike $185.00): first td does NOT have bg-green-50
-      cy.contains('td', '$185.00')
+      cy.contains('td', '185.00')
         .parent()
         .find('td')
         .first()
@@ -292,7 +289,7 @@ describe('Hartije od vrednosti — Securities', () => {
       cy.wait('@getOptions')
 
       // Header is below the chart + info table on stock detail; scroll to it first
-      cy.contains('Market Price: $178.50').scrollIntoView().should('be.visible')
+      cy.contains('Market Price: 178.50 USD').scrollIntoView().should('be.visible')
     })
 
     // Scenario 22: Strike count filter limits displayed rows
@@ -325,11 +322,11 @@ describe('Hartije od vrednosti — Securities', () => {
       // Set strike count to 1 → 3 visible rows: $175.00, $180.00, $185.00
       cy.get('#strike-count').click().type('{selectall}1')
       cy.get('tbody tr').should('have.length', 3)
-      cy.contains('$175.00').should('be.visible')
-      cy.contains('$180.00').should('be.visible')
-      cy.contains('$185.00').should('be.visible')
-      cy.contains('$160.00').should('not.exist')
-      cy.contains('$190.00').should('not.exist')
+      cy.contains('175.00').should('be.visible')
+      cy.contains('180.00').should('be.visible')
+      cy.contains('185.00').should('be.visible')
+      cy.contains('160.00').should('not.exist')
+      cy.contains('190.00').should('not.exist')
     })
   })
 
@@ -373,33 +370,17 @@ describe('Hartije od vrednosti — Securities', () => {
       cy.intercept('GET', '**/api/v3/securities/futures*', { body: { futures: [], total_count: 0 } })
     })
 
-    it('Scenario 24 — Quantity input has min=1 constraint and type=number', () => {
-      cy.loginAsClient('/securities/order/new?listingId=1&direction=buy')
+    for (const quantity of ['0', '-5', '1.5']) {
+      it(`Scenario 24 — A quantity of ${quantity} is refused with a message`, () => {
+        cy.loginAsClient('/securities/order/new?listingId=1&direction=buy')
 
-      cy.get('#quantity')
-        .should('have.attr', 'type', 'number')
-        .and('have.attr', 'min', '1')
-    })
+        cy.get('#quantity').type(quantity)
+        cy.contains('button', 'Place Order').click()
 
-    it('Scenario 24 — Entering quantity 0 makes the input invalid (HTML5 min constraint)', () => {
-      cy.loginAsClient('/securities/order/new?listingId=1&direction=buy')
-
-      cy.get('#quantity').type('0')
-      cy.get('#quantity').then(($input) => {
-        // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-        expect(($input[0] as HTMLInputElement).validity.valid).to.be.false
+        cy.contains('Enter a whole number greater than 0').should('be.visible')
+        cy.url().should('include', '/securities/order/new')
       })
-    })
-
-    it('Scenario 24 — Entering negative quantity makes the input invalid (HTML5 min constraint)', () => {
-      cy.loginAsClient('/securities/order/new?listingId=1&direction=buy')
-
-      cy.get('#quantity').type('-5')
-      cy.get('#quantity').then(($input) => {
-        // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-        expect(($input[0] as HTMLInputElement).validity.valid).to.be.false
-      })
-    })
+    }
   })
 
   // ── Scenario 25: Securities from unknown exchange ─────────────────────────

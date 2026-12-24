@@ -45,13 +45,13 @@ describe('Portfolio Page', () => {
 
     cy.contains('h1', 'Portfolio').should('be.visible')
 
-    cy.contains('Unrealized P&L').should('be.visible')
+    cy.contains('Unrealised profit').should('be.visible')
     cy.contains('750.00').should('be.visible')
-    cy.contains('Realized (Lifetime)').should('be.visible')
+    cy.contains('Realised profit, all time').should('be.visible')
     cy.contains('175.00 RSD').should('be.visible')
-    cy.contains('Tax Paid (Year)').should('be.visible')
+    cy.contains('Tax paid this year').should('be.visible')
     cy.contains('50.00 RSD').should('be.visible')
-    cy.contains('Open Positions').should('be.visible')
+    cy.contains('Open positions').should('be.visible')
     cy.contains('2').should('be.visible')
   })
 
@@ -65,7 +65,7 @@ describe('Portfolio Page', () => {
     cy.contains('th', 'Quantity').should('be.visible')
     cy.contains('th', 'Reserved').should('be.visible')
     cy.contains('th', 'Available').should('be.visible')
-    cy.contains('th', 'Avg Cost').should('be.visible')
+    cy.contains('th', 'Average Cost').should('be.visible')
     cy.contains('th', 'Current Price').should('be.visible')
     cy.contains('th', 'Current Value').should('be.visible')
     cy.contains('th', 'Last Updated').should('be.visible')
@@ -83,16 +83,16 @@ describe('Portfolio Page', () => {
         cy.get('td').eq(3).should('have.text', '10') // Reserved (derived)
         cy.get('td').eq(4).should('have.text', '40') // Available
       })
-    cy.contains('td', 'stock').should('be.visible')
+    cy.contains('td', 'Stock').should('be.visible')
 
     cy.contains('td', 'ESM26')
       .should('be.visible')
       .parent('tr')
       .within(() => {
-        cy.get('td').eq(3).should('have.text', '-') // Reserved → "-"
-        cy.get('td').eq(4).should('have.text', '-') // Available → "-"
+        cy.get('td').eq(3).should('have.text', '—') // Reserved → "—"
+        cy.get('td').eq(4).should('have.text', '—') // Available → "—"
       })
-    cy.contains('td', 'future').should('be.visible')
+    cy.contains('td', 'Future').should('be.visible')
 
     cy.contains('2 holdings').scrollIntoView().should('be.visible')
   })
@@ -138,12 +138,12 @@ describe('Portfolio Page', () => {
 
     // AAPL stock row
     cy.contains('td', 'AAPL').scrollIntoView().should('be.visible')
-    cy.contains('td', 'stock').should('be.visible')
+    cy.contains('td', 'Stock').should('be.visible')
     cy.contains('td', '50').should('be.visible')
 
     // ESM26 futures row (spec uses singular 'future')
     cy.contains('td', 'ESM26').should('be.visible')
-    cy.contains('td', 'future').should('be.visible')
+    cy.contains('td', 'Future').should('be.visible')
     cy.contains('td', '5').should('be.visible')
 
     // Last Updated column is rendered
@@ -158,13 +158,13 @@ describe('Portfolio Page', () => {
     cy.wait('@getPortfolio')
     cy.wait('@getSummary')
 
-    cy.contains('Unrealized P&L').should('be.visible')
+    cy.contains('Unrealised profit').should('be.visible')
     cy.contains('750.00').should('be.visible')
 
-    cy.contains('Realized (Lifetime)').should('be.visible')
+    cy.contains('Realised profit, all time').should('be.visible')
     cy.contains('175.00 RSD').should('be.visible')
 
-    cy.contains('Open Positions').should('be.visible')
+    cy.contains('Open positions').should('be.visible')
     cy.contains('2').should('be.visible')
   })
 
@@ -175,7 +175,7 @@ describe('Portfolio Page', () => {
     cy.wait('@getPortfolio')
     cy.wait('@getSummary')
 
-    cy.contains('Tax Paid (Year)').should('be.visible')
+    cy.contains('Tax paid this year').should('be.visible')
     cy.contains('50.00 RSD').should('be.visible')
   })
 
@@ -200,7 +200,7 @@ describe('Portfolio Page', () => {
     cy.wait('@getPortfolio')
     cy.wait('@getSummaryZeroUnpaid')
 
-    cy.contains('Tax Paid (Year)').should('be.visible')
+    cy.contains('Tax paid this year').should('be.visible')
     cy.contains('75.00 RSD').should('be.visible')
   })
 
@@ -378,7 +378,7 @@ describe('Portfolio Page', () => {
     cy.wait('@getNewHolding')
 
     cy.contains('td', 'MSFT').scrollIntoView().should('be.visible')
-    cy.contains('td', 'stock').should('be.visible')
+    cy.contains('td', 'Stock').should('be.visible')
     // The Make Public action was removed; a newly acquired stock holding still
     // exposes the Sell action.
     cy.contains('button', 'Sell').scrollIntoView().should('be.visible')

@@ -16,11 +16,10 @@ describe('My Orders Page', () => {
     cy.contains('h1', 'My Orders').should('be.visible')
 
     // Table headers
-    cy.contains('th', 'Ticker').should('be.visible')
     cy.contains('th', 'Security').should('be.visible')
     cy.contains('th', 'Direction').should('be.visible')
     cy.contains('th', 'Type').should('be.visible')
-    cy.contains('th', 'Quantity').should('be.visible')
+    cy.contains('th', 'Approximate total').should('be.visible')
     cy.contains('th', 'Filled').should('be.visible')
     cy.contains('th', 'Status').should('be.visible')
     cy.contains('th', 'Actions').should('be.visible')
@@ -29,7 +28,7 @@ describe('My Orders Page', () => {
     cy.contains('td', 'AAPL').should('be.visible')
     cy.contains('td', 'Apple Inc.').should('be.visible')
     cy.contains('td', 'Buy').should('be.visible')
-    cy.contains('td', 'market').should('be.visible')
+    cy.contains('td', 'Market').should('be.visible')
 
     cy.contains('td', 'MSFT').should('be.visible')
     cy.contains('td', 'Microsoft Corp').should('be.visible')

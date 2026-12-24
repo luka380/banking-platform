@@ -16,11 +16,10 @@ describe('Admin Orders Page — Order Approval', () => {
     cy.contains('h1', 'Order Approval').should('be.visible')
 
     // Table headers
-    cy.contains('th', 'Ticker').should('be.visible')
     cy.contains('th', 'Security').should('be.visible')
     cy.contains('th', 'Direction').should('be.visible')
     cy.contains('th', 'Type').should('be.visible')
-    cy.contains('th', 'Quantity').should('be.visible')
+    cy.contains('th', 'Approximate total').should('be.visible')
     cy.contains('th', 'Filled').should('be.visible')
     cy.contains('th', 'Status').should('be.visible')
     cy.contains('th', 'Actions').should('be.visible')

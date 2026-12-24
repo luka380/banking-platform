@@ -19,7 +19,7 @@ const RSD_ACCOUNT = {
   account_number: '111000000000000001',
   account_name: 'Tekući račun',
   currency_code: 'RSD',
-  available_balance: 1_000_000,
+  available_balance: '1000000.0000',
 }
 
 const offersBody = (offers: unknown[]) => ({
@@ -86,8 +86,8 @@ describe('Celina 4 — OTC Trgovina: Pristup i prikaz', () => {
     cy.loginAsEmployee('/otc/options')
     cy.wait('@getAllOptions')
 
-    cy.contains('h1', 'OTC Options').should('be.visible')
-    cy.contains('button', 'New listing').should('be.visible')
+    cy.contains('h1', 'OTC Trading').should('be.visible')
+    cy.contains('button', 'New offer').should('be.visible')
     cy.contains('td', 'AAPL').should('be.visible')
   })
 })
@@ -135,7 +135,7 @@ describe('Celina 4 — OTC Pregovaranje', () => {
             id: 19,
             status: 'ACTIVE',
             ticker: 'AAPL',
-            quantity: 10,
+            quantity: '10',
             strike_price: '150.00',
             premium: '5.00',
             settlement_date: '2026-12-31',
@@ -152,8 +152,8 @@ describe('Celina 4 — OTC Pregovaranje', () => {
     cy.loginAsClient('/otc/contracts')
     cy.wait('@getContracts')
 
-    cy.contains('h1', 'OTC Option Contracts').should('be.visible')
-    cy.contains('a', '#19').should('be.visible')
+    cy.contains('h1', 'Option Contracts').should('be.visible')
+    cy.contains('a', '19').should('be.visible')
     cy.contains('td', 'AAPL').should('be.visible')
   })
 
@@ -199,13 +199,13 @@ describe('Celina 4 — OTC Pregovaranje', () => {
     stubOptionsLists([optionRow()])
     cy.loginAsClient('/otc/options')
     cy.wait('@getAllOptions')
-    cy.contains('h1', 'OTC Options').should('be.visible')
+    cy.contains('h1', 'OTC Trading').should('be.visible')
   })
 
   // ── Scenario 22: Istekao ugovor oslobađa akcije za nove pregovore ─────────
   // Expiry frees reserved shares — a time/settlement-driven backend job. The FE
-  // surfaces expired contracts in the "Concluded / Expired" group.
-  it('Scenario 22 — expired contracts are listed under "Concluded / Expired"', () => {
+  // surfaces expired contracts in the "Exercised or expired" group.
+  it('Scenario 22 — expired contracts are listed under "Exercised or expired"', () => {
     cy.intercept('GET', '**/api/v3/me/otc/contracts*', {
       body: {
         contracts: [
@@ -213,7 +213,7 @@ describe('Celina 4 — OTC Pregovaranje', () => {
             id: 22,
             status: 'EXPIRED',
             ticker: 'AAPL',
-            quantity: 3,
+            quantity: '3',
             strike_price: '150.00',
             premium: '5.00',
             settlement_date: '2026-01-01',
@@ -230,8 +230,8 @@ describe('Celina 4 — OTC Pregovaranje', () => {
     cy.loginAsClient('/otc/contracts')
     cy.wait('@getContracts')
 
-    cy.contains('h2', 'Concluded / Expired').should('be.visible')
-    cy.contains('a', '#22').should('be.visible')
+    cy.contains('h2', 'Exercised or expired').should('be.visible')
+    cy.contains('a', '22').should('be.visible')
   })
 })
 
@@ -244,32 +244,18 @@ describe('Celina 4 — Portal OTC Ponude i Ugovori', () => {
     cy.wait('@getAllOptions')
 
     cy.contains('th', 'Ticker').should('be.visible')
-    cy.contains('th', 'Qty').should('be.visible')
-    cy.contains('th', 'Strike').should('be.visible')
+    cy.contains('th', 'Quantity').should('be.visible')
+    cy.contains('th', 'Strike price').should('be.visible')
     cy.contains('th', 'Premium').should('be.visible')
     cy.contains('th', 'Settles').should('be.visible')
     cy.contains('th', 'Bank').should('be.visible')
     cy.contains('td', 'AAPL').should('be.visible')
-    cy.contains('td', '2026-12-31').should('be.visible')
-  })
-
-  // ── Scenario 24: Vizualizacija odstupanja u ponudama bojama ───────────────
-  // The price-deviation colour coding (green ≤5%, yellow 5–20%, red >20%) is
-  // NOT implemented on the current OTC offers table — there is no deviation
-  // styling in OtcOptionsTable. Documented as not-implemented; the table renders
-  // the offers without colour buckets.
-  it('Scenario 24 — deviation colour coding is not implemented (offers render without colour buckets)', () => {
-    stubOptionsLists([optionRow()])
-
-    cy.loginAsClient('/otc/options')
-    cy.wait('@getAllOptions')
-
-    cy.contains('td', 'AAPL').should('be.visible')
+    cy.contains('td', '31 Dec 2026').should('be.visible')
   })
 
   // ── Scenario 25: Filtriranje sklopljenih ugovora po statusu "važeći" ──────
   // The contracts page groups by status: "Active" (važeći, each with an
-  // "Iskoristi"/Exercise button) and "Concluded / Expired".
+  // "Iskoristi"/Exercise button) and "Exercised or expired".
   it('Scenario 25 — valid contracts appear under "Active" with an Exercise action', () => {
     cy.intercept('GET', '**/api/v3/me/otc/contracts*', {
       body: {
@@ -278,7 +264,7 @@ describe('Celina 4 — Portal OTC Ponude i Ugovori', () => {
             id: 25,
             status: 'ACTIVE',
             ticker: 'AAPL',
-            quantity: 10,
+            quantity: '10',
             strike_price: '150.00',
             premium: '5.00',
             settlement_date: '2026-12-31',
@@ -292,7 +278,7 @@ describe('Celina 4 — Portal OTC Ponude i Ugovori', () => {
             id: 26,
             status: 'EXPIRED',
             ticker: 'TSLA',
-            quantity: 4,
+            quantity: '4',
             strike_price: '200.00',
             premium: '8.00',
             settlement_date: '2026-01-01',
@@ -310,7 +296,7 @@ describe('Celina 4 — Portal OTC Ponude i Ugovori', () => {
     cy.wait('@getContracts')
 
     cy.contains('h2', 'Active').should('be.visible')
-    cy.contains('a', '#25').should('be.visible')
+    cy.contains('a', '25').should('be.visible')
     cy.contains('button', 'Exercise').should('be.visible')
   })
 
@@ -326,7 +312,7 @@ describe('Celina 4 — Portal OTC Ponude i Ugovori', () => {
             id: 250,
             status: 'ACTIVE',
             ticker: 'AAPL',
-            quantity: 10,
+            quantity: '10',
             strike_price: '150.00',
             premium: '5.00',
             settlement_date: '2026-12-31',
@@ -344,7 +330,7 @@ describe('Celina 4 — Portal OTC Ponude i Ugovori', () => {
     cy.wait('@getContracts')
 
     cy.contains('h2', 'Active').should('be.visible')
-    cy.contains('a', '#250').should('be.visible')
+    cy.contains('a', '250').should('be.visible')
     cy.contains('button', 'Exercise').should('not.exist')
   })
 
@@ -357,7 +343,7 @@ describe('Celina 4 — Portal OTC Ponude i Ugovori', () => {
             id: 26,
             status: 'ACTIVE',
             ticker: 'AAPL',
-            quantity: 10,
+            quantity: '10',
             strike_price: '150.00',
             premium: '5.00',
             settlement_date: '2026-12-31',
@@ -372,30 +358,7 @@ describe('Celina 4 — Portal OTC Ponude i Ugovori', () => {
     }).as('getContracts')
     cy.intercept('POST', '**/api/v3/otc/contracts/26/exercise', {
       statusCode: 200,
-      // The API normalizes the returned `contract` (and `holding`), so the mock
-      // must mirror the real response shape — a bare { status } would make
-      // normalizeContract throw and route the mutation to the error path.
-      body: {
-        contract: {
-          id: 26,
-          status: 'EXERCISED',
-          ticker: 'AAPL',
-          quantity: 10,
-          strike_price: '150.00',
-          premium_paid: '5.00',
-          settlement_date: '2026-12-31',
-          buyer_owner_type: 'client',
-          buyer_owner_id: 42,
-          seller_owner_type: 'client',
-          seller_owner_id: 99,
-        },
-        holding: {
-          id: 1,
-          stock_id: 1,
-          quantity: '10',
-          owner: { owner_type: 'client', owner_id: 42 },
-        },
-      },
+      body: { contract_id: 26, status: 'EXERCISED' },
     }).as('exercise')
 
     cy.loginAsClient('/otc/contracts')
@@ -408,7 +371,7 @@ describe('Celina 4 — Portal OTC Ponude i Ugovori', () => {
       cy.contains('button', 'Exercise').click()
     })
     cy.wait('@exercise').its('response.statusCode').should('eq', 200)
-    cy.contains('Contract #26 exercised.').should('be.visible')
+    cy.contains('Contract 26 exercised.').should('be.visible')
   })
 
   // ── Scenario 27: Pokušaj iskorišćavanja isteklog ugovora ──────────────────
@@ -420,7 +383,7 @@ describe('Celina 4 — Portal OTC Ponude i Ugovori', () => {
             id: 27,
             status: 'EXPIRED',
             ticker: 'AAPL',
-            quantity: 10,
+            quantity: '10',
             strike_price: '150.00',
             premium: '5.00',
             settlement_date: '2026-01-01',
@@ -437,8 +400,8 @@ describe('Celina 4 — Portal OTC Ponude i Ugovori', () => {
     cy.loginAsClient('/otc/contracts')
     cy.wait('@getContracts')
 
-    cy.contains('a', '#27').should('be.visible')
-    cy.contains('h2', 'Concluded / Expired')
+    cy.contains('a', '27').should('be.visible')
+    cy.contains('h2', 'Exercised or expired')
       .parents('.space-y-2')
       .within(() => {
         cy.contains('button', 'Exercise').should('not.exist')
@@ -457,7 +420,7 @@ describe('Celina 4 — Portal OTC Ponude i Ugovori', () => {
             id: 28,
             status: 'EXPIRED',
             ticker: 'AAPL',
-            quantity: 10,
+            quantity: '10',
             strike_price: '150.00',
             premium: '5.00',
             settlement_date: '2026-01-01',
@@ -474,8 +437,8 @@ describe('Celina 4 — Portal OTC Ponude i Ugovori', () => {
     cy.loginAsClient('/otc/contracts')
     cy.wait('@getContracts')
 
-    cy.contains('a', '#28').should('be.visible')
-    cy.contains('EXPIRED').should('be.visible')
+    cy.contains('a', '28').should('be.visible')
+    cy.contains('Expired').should('be.visible')
   })
 
   // ── Scenario 29: Cross-bank (remote) contract exercise requires a buyer account ──
@@ -493,7 +456,7 @@ describe('Celina 4 — Portal OTC Ponude i Ugovori', () => {
             status: 'active',
             // Remote rows ship the symbol as `stock_ticker`, not `ticker`.
             stock_ticker: 'AAPL',
-            quantity: 10,
+            quantity: '10',
             strike_price: '150.00',
             strike_currency: 'USD',
             premium: '5.00',
@@ -516,10 +479,6 @@ describe('Celina 4 — Portal OTC Ponude i Ugovori', () => {
         ],
       },
     }).as('getBankAccounts')
-    // A cross-bank exercise dispatches the SI-TX flow asynchronously, so the
-    // 201 carries `saga_id` + `status` (e.g. "pending") and NO contract/holding
-    // yet (REST_API_v3 §30). The FE must handle the absent contract without
-    // crashing in normalizeContract.
     cy.intercept('POST', '**/api/v3/otc/contracts/29/exercise', {
       statusCode: 201,
       body: {
@@ -532,10 +491,8 @@ describe('Celina 4 — Portal OTC Ponude i Ugovori', () => {
     cy.wait('@getContracts')
 
     cy.contains('h2', 'Active').should('be.visible')
-    // The remote row's `stock_ticker` maps into the Stock column, and
-    // `strike_currency` into the Currency column.
     cy.contains('td', 'AAPL').should('be.visible')
-    cy.contains('td', 'USD').should('be.visible')
+    cy.contains('td', '150.00 USD').should('be.visible')
     cy.contains('button', 'Exercise').click()
     cy.get('[role="dialog"]').within(() => {
       // Only the USD account is offered (RSD filtered out by strike currency).
