@@ -1,4 +1,4 @@
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Input } from '@/components/ui/input'
@@ -14,7 +14,8 @@ import { updateEmployeeSchema } from '@/lib/utils/validation'
 import { FormField } from '@/components/shared/FormField'
 import { PhoneInput } from '@/views/employees/components/PhoneInput'
 import { EMPLOYEE_ROLES as ROLES, GENDERS, formatRoleLabel } from '@/lib/utils/constants'
-import { formatDateDisplay } from '@/lib/utils/dateFormatter'
+import { formatDate } from '@/lib/utils/format'
+import { formatLabel } from '@/lib/utils/format'
 import type { Employee, UpdateEmployeeRequest } from '@/types/employee'
 
 type EditFormData = z.infer<typeof updateEmployeeSchema>
@@ -36,15 +37,13 @@ export function EmployeeEditForm({
     register,
     handleSubmit,
     setValue,
-    watch,
+    control,
     formState: { errors },
   } = useForm<EditFormData>({
     resolver: zodResolver(updateEmployeeSchema),
     defaultValues: {
       last_name: employee.last_name,
-      gender: (GENDERS as readonly string[]).includes(employee.gender ?? '')
-        ? employee.gender
-        : 'Misha',
+      gender: employee.gender || undefined,
       phone: employee.phone,
       address: employee.address,
       position: employee.position,
@@ -55,10 +54,10 @@ export function EmployeeEditForm({
     },
   })
 
-  const role = watch('role')
-  const active = watch('active')
-  const phone = watch('phone') ?? ''
-  const gender = watch('gender')
+  const role = useWatch({ control, name: 'role' })
+  const active = useWatch({ control, name: 'active' })
+  const phone = useWatch({ control, name: 'phone' }) ?? ''
+  const gender = useWatch({ control, name: 'gender' })
 
   const handleEditSubmit = (data: EditFormData) => {
     onSubmit({ ...data, jmbg: data.jmbg || undefined })
@@ -88,7 +87,7 @@ export function EmployeeEditForm({
         <Input
           id="date_of_birth"
           type="text"
-          defaultValue={formatDateDisplay(employee.date_of_birth)}
+          defaultValue={formatDate(employee.date_of_birth)}
           disabled
         />
       </FormField>
@@ -100,7 +99,7 @@ export function EmployeeEditForm({
           disabled={readOnly}
         >
           <SelectTrigger id="gender" aria-label="Gender">
-            <SelectValue placeholder="Select gender" />
+            <SelectValue>{gender ? formatLabel(gender) : 'Select gender'}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             {GENDERS.map((g) => (

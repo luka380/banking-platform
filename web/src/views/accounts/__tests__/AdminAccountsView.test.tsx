@@ -56,13 +56,6 @@ const companyAccount = createMockAccount({
   owner_id: 3,
   owner_name: 'Jovana Jović',
   account_number: '333000300000000033',
-  company: {
-    name: 'Firma d.o.o.',
-    registration_number: '12345678',
-    tax_number: '123456789',
-    activity_code: '01.1',
-    address: 'Beograd',
-  },
 })
 
 beforeEach(() => {

@@ -4,10 +4,8 @@ export interface Actuary {
   first_name: string
   last_name: string
   email: string
-  phone: string
-  position: string
-  department: string
-  active: boolean
+  position?: string
+  role?: string
   limit: string
   used_limit: string
   need_approval: boolean

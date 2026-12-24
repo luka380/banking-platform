@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { AmountField } from '@/components/shared/AmountField'
+import { normalizeDecimal } from '@/lib/utils/decimal'
+import { amountError, amountSchema, rateSchema } from '@/lib/utils/validation'
 import type { TransferFee, UpdateFeePayload } from '@/views/adminFees/types'
 import {
   Dialog,
@@ -28,6 +31,11 @@ interface EditFeeDialogProps {
   loading: boolean
 }
 
+/** The bank stores zero when a fee has no limit; the form shows an empty field. */
+function limitText(value: string | undefined): string {
+  return Number(value) > 0 ? normalizeDecimal(value as string) : ''
+}
+
 function EditFeeDialogInner({
   fee,
   onSave,
@@ -39,23 +47,28 @@ function EditFeeDialogInner({
 }) {
   const [name, setName] = useState(fee.name)
   const [feeType, setFeeType] = useState<'percentage' | 'fixed'>(fee.fee_type)
-  const [feeValue, setFeeValue] = useState(fee.fee_value)
-  const [minAmount, setMinAmount] = useState(fee.min_amount || '')
-  const [maxFee, setMaxFee] = useState(fee.max_fee || '')
+  const [feeValue, setFeeValue] = useState(normalizeDecimal(fee.fee_value))
+  const [minAmount, setMinAmount] = useState(limitText(fee.min_amount))
+  const [maxFee, setMaxFee] = useState(limitText(fee.max_fee))
   const [transactionType, setTransactionType] = useState<'payment' | 'transfer' | 'all'>(
     fee.transaction_type
   )
   const [currencyCode, setCurrencyCode] = useState(fee.currency_code || '')
   const [active, setActive] = useState(fee.active)
 
+  const isValid =
+    name.trim() !== '' &&
+    amountError(feeValue, rateSchema) === null &&
+    [minAmount, maxFee].every((v) => v === '' || amountError(v, amountSchema) === null)
+
   function handleSave() {
-    if (!name.trim() || !feeValue) return
+    if (!isValid) return
     const payload: UpdateFeePayload = {
       name: name.trim(),
       fee_type: feeType,
       fee_value: feeValue,
-      min_amount: minAmount || undefined,
-      max_fee: maxFee || undefined,
+      min_amount: minAmount || '0',
+      max_fee: maxFee || '0',
       transaction_type: transactionType,
       currency_code: currencyCode || undefined,
       active,
@@ -88,36 +101,25 @@ function EditFeeDialogInner({
             </SelectContent>
           </Select>
         </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="edit-fee-value">Fee Value *</Label>
-          <Input
-            id="edit-fee-value"
-            type="number"
-            step="0.01"
-            value={feeValue}
-            onChange={(e) => setFeeValue(e.target.value)}
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="edit-fee-min-amount">Min Amount</Label>
-          <Input
-            id="edit-fee-min-amount"
-            type="number"
-            step="0.01"
-            value={minAmount}
-            onChange={(e) => setMinAmount(e.target.value)}
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="edit-fee-max-fee">Max Fee Cap</Label>
-          <Input
-            id="edit-fee-max-fee"
-            type="number"
-            step="0.01"
-            value={maxFee}
-            onChange={(e) => setMaxFee(e.target.value)}
-          />
-        </div>
+        <AmountField
+          id="edit-fee-value"
+          label={feeType === 'percentage' ? 'Fee (%)' : 'Fee'}
+          value={feeValue}
+          onChange={setFeeValue}
+          schema={rateSchema}
+        />
+        <AmountField
+          id="edit-fee-min-amount"
+          label="From Amount, empty for every amount"
+          value={minAmount}
+          onChange={setMinAmount}
+        />
+        <AmountField
+          id="edit-fee-max-fee"
+          label="Highest Fee, empty for no limit"
+          value={maxFee}
+          onChange={setMaxFee}
+        />
         <div className="flex flex-col gap-2">
           <Label>Transaction Type</Label>
           <Select
@@ -162,7 +164,7 @@ function EditFeeDialogInner({
         </div>
       </div>
       <DialogFooter>
-        <Button onClick={handleSave} disabled={!name.trim() || !feeValue || loading}>
+        <Button onClick={handleSave} disabled={!isValid || loading}>
           {loading ? 'Saving...' : 'Save'}
         </Button>
       </DialogFooter>

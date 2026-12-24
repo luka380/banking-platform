@@ -54,8 +54,8 @@ describe('E2E Scenario: Kompletan radni dan na berzi', () => {
     account_number: '265000000000000044',
     account_name: 'USD Trading Account',
     currency_code: 'USD',
-    balance: 5000,
-    available_balance: 5000,
+    balance: '5000.0000',
+    available_balance: '5000.0000',
     status: 'ACTIVE',
     owner_id: 10,
     daily_limit: 100000,
@@ -305,7 +305,7 @@ describe('E2E Scenario: Kompletan radni dan na berzi', () => {
     cy.contains('td', 'MSFT').should('be.visible')
     cy.contains('td', 'Microsoft Corp').should('be.visible')
     cy.contains('td', 'Buy').should('be.visible')
-    cy.contains('td', 'market').should('be.visible')
+    cy.contains('td', 'Market').should('be.visible')
 
     cy.contains('button', 'Approve').click()
     cy.wait('@approveBuyOrder')
@@ -340,16 +340,16 @@ describe('E2E Scenario: Kompletan radni dan na berzi', () => {
     cy.contains('h1', 'Portfolio').should('be.visible')
 
     // Summary card (top of page)
-    cy.contains('Unrealized P&L').should('be.visible')
+    cy.contains('Unrealised profit').should('be.visible')
     cy.contains('250.00').should('be.visible')
-    cy.contains('Open Positions').should('be.visible')
-    cy.contains('Tax Paid (Year)').should('be.visible')
+    cy.contains('Open positions').should('be.visible')
+    cy.contains('Tax paid this year').should('be.visible')
     cy.contains('0.00 RSD').should('be.visible')
 
     // Holdings table — scroll into view (charts render between summary and table)
     cy.contains('td', 'MSFT').scrollIntoView().should('be.visible')
-    cy.contains('td', 'stock').should('be.visible')
-    cy.contains('1 holdings').scrollIntoView().should('be.visible')
+    cy.contains('td', 'Stock').should('be.visible')
+    cy.contains('1 holding').scrollIntoView().should('be.visible')
 
     // The Make Public action was removed; the Sell action is the surviving
     // holding action.
@@ -457,20 +457,20 @@ describe('E2E Scenario: Kompletan radni dan na berzi', () => {
 
     // Summary card (top of page)
     // Unrealized profit still positive (remaining 5 shares)
-    cy.contains('Unrealized P&L').should('be.visible')
+    cy.contains('Unrealised profit').should('be.visible')
     cy.contains('125.00').should('be.visible')
 
     // Realized (Lifetime) shows profit from the 5-share sale
-    cy.contains('Realized (Lifetime)').should('be.visible')
-    cy.contains('29250.00 RSD').should('be.visible')
+    cy.contains('Realised profit, all time').should('be.visible')
+    cy.contains('29,250.00 RSD').should('be.visible')
 
     // Tax is not yet paid
-    cy.contains('Tax Paid (Year)').should('be.visible')
+    cy.contains('Tax paid this year').should('be.visible')
     cy.contains('0.00 RSD').should('be.visible')
 
     // Holdings table — scroll into view (below charts)
     cy.contains('td', 'MSFT').scrollIntoView().should('be.visible')
-    cy.contains('1 holdings').scrollIntoView().should('be.visible')
+    cy.contains('1 holding').scrollIntoView().should('be.visible')
   })
 
   // ── DEO 10: Supervisor triggers tax collection ────────────────────────────
@@ -501,7 +501,7 @@ describe('E2E Scenario: Kompletan radni dan na berzi', () => {
 
     cy.contains('h1', 'Tax Management').should('be.visible')
     cy.contains('td', 'Marko Markovic').should('be.visible')
-    cy.contains('td', '3937.50').should('be.visible')
+    cy.contains('td', '3,937.50 RSD').should('be.visible')
     cy.contains('td', 'Actuary').should('be.visible')
 
     cy.contains('button', 'Collect Taxes').click()
@@ -537,15 +537,15 @@ describe('E2E Scenario: Kompletan radni dan na berzi', () => {
     cy.contains('h1', 'Portfolio').should('be.visible')
 
     // Summary card (top of page) — Realized (Lifetime) profit persists
-    cy.contains('Realized (Lifetime)').should('be.visible')
-    cy.contains('29250.00 RSD').should('be.visible')
+    cy.contains('Realised profit, all time').should('be.visible')
+    cy.contains('29,250.00 RSD').should('be.visible')
 
     // Tax paid is now updated — tax collection succeeded
-    cy.contains('Tax Paid (Year)').should('be.visible')
-    cy.contains('3937.50 RSD').should('be.visible')
+    cy.contains('Tax paid this year').should('be.visible')
+    cy.contains('3,937.50 RSD').should('be.visible')
 
     // 5 MSFT shares remain — table is below charts, scroll into view
     cy.contains('td', 'MSFT').scrollIntoView().should('be.visible')
-    cy.contains('1 holdings').scrollIntoView().should('be.visible')
+    cy.contains('1 holding').scrollIntoView().should('be.visible')
   })
 })

@@ -50,7 +50,7 @@ describe('useTestingMode', () => {
   it('fetches current testing mode', async () => {
     jest.mocked(stockExchangesApi.getTestingMode).mockResolvedValue({ testing_mode: false })
 
-    const { result } = renderHook(() => useTestingMode(), {
+    const { result } = renderHook(() => useTestingMode(true), {
       wrapper: createQueryWrapper(),
     })
 

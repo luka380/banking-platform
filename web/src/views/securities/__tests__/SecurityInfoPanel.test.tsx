@@ -22,6 +22,11 @@ describe('SecurityInfoPanel', () => {
     expect(screen.getByText('52,000,000')).toBeInTheDocument()
   })
 
+  it('shows a dash when the bank sends no value', () => {
+    renderWithProviders(<SecurityInfoPanel entries={[{ label: 'Exchange', value: '' }]} />)
+    expect(screen.getByText('—')).toBeInTheDocument()
+  })
+
   it('renders title when provided', () => {
     renderWithProviders(<SecurityInfoPanel entries={entries} title="Stock Details" />)
     expect(screen.getByText('Stock Details')).toBeInTheDocument()

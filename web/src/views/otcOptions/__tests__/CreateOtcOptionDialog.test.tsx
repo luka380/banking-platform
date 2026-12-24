@@ -20,9 +20,9 @@ const account: Account = {
   account_kind: 'current',
   account_type: 'standard',
   account_category: 'personal',
-  balance: 0,
-  available_balance: 0,
-  reserved_balance: 0,
+  balance: '0',
+  available_balance: '0',
+  reserved_balance: '0',
   status: 'ACTIVE',
   owner_id: 1,
 }
@@ -71,10 +71,10 @@ describe('CreateOtcOptionDialog', () => {
     )
 
     // Direction defaults to sell_initiated; pick the held ticker.
-    await userEvent.click(screen.getByLabelText(/ticker/i))
+    await userEvent.click(screen.getByLabelText('Stock'))
     await userEvent.click(await screen.findByRole('option', { name: /AAPL/i }))
     await userEvent.type(screen.getByLabelText(/quantity/i), '10')
-    await userEvent.click(screen.getByRole('button', { name: /post listing/i }))
+    await userEvent.click(screen.getByRole('button', { name: /publish offer/i }))
 
     expect(onSubmit).toHaveBeenCalledWith({
       direction: 'sell_initiated',

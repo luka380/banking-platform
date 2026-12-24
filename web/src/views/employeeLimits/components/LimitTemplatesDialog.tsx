@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import { useLimitTemplates, useCreateLimitTemplate } from '@/hooks/useLimits'
+import { AmountField } from '@/components/shared/AmountField'
+import { formatRsd } from '@/lib/utils/format'
+import { amountError, amountSchema } from '@/lib/utils/validation'
 import type { CreateLimitTemplatePayload } from '@/types/limits'
 import {
   Dialog,
@@ -27,14 +30,12 @@ interface LimitTemplatesDialogProps {
 }
 
 const TEMPLATE_LIMIT_FIELDS = [
-  { key: 'max_loan_approval_amount', label: 'Max Loan Approval' },
-  { key: 'max_single_transaction', label: 'Max Single Txn' },
-  { key: 'max_daily_transaction', label: 'Max Daily Txn' },
-  { key: 'max_client_daily_limit', label: 'Max Client Daily' },
-  { key: 'max_client_monthly_limit', label: 'Max Client Monthly' },
+  { key: 'max_loan_approval_amount', label: 'Highest Loan to Approve (RSD)' },
+  { key: 'max_single_transaction', label: 'Highest Single Transaction (RSD)' },
+  { key: 'max_daily_transaction', label: 'Highest Daily Total (RSD)' },
+  { key: 'max_client_daily_limit', label: 'Highest Daily Limit of a Client (RSD)' },
+  { key: 'max_client_monthly_limit', label: 'Highest Monthly Limit of a Client (RSD)' },
 ] as const
-
-type TemplateLimitKey = (typeof TEMPLATE_LIMIT_FIELDS)[number]['key']
 
 const EMPTY_TEMPLATE: CreateLimitTemplatePayload = {
   name: '',
@@ -54,12 +55,16 @@ function LimitTemplatesInner({ onOpenChange }: LimitTemplatesDialogProps) {
 
   const templates = data?.templates ?? []
 
+  const isValid =
+    form.name.trim() !== '' &&
+    TEMPLATE_LIMIT_FIELDS.every(({ key }) => amountError(form[key], amountSchema) === null)
+
   function handleFieldChange(key: string, value: string) {
     setForm((prev) => ({ ...prev, [key]: value }))
   }
 
   function handleCreate() {
-    if (!form.name.trim()) return
+    if (!isValid) return
     createMutation.mutate(form, {
       onSuccess: () => {
         setShowCreate(false)
@@ -105,22 +110,20 @@ function LimitTemplatesInner({ onOpenChange }: LimitTemplatesDialogProps) {
             />
           </div>
           {TEMPLATE_LIMIT_FIELDS.map(({ key, label }) => (
-            <div key={key} className="flex flex-col gap-2">
-              <Label htmlFor={`template-${key}`}>{label}</Label>
-              <Input
-                id={`template-${key}`}
-                type="number"
-                value={form[key as TemplateLimitKey]}
-                onChange={(e) => handleFieldChange(key, e.target.value)}
-              />
-            </div>
+            <AmountField
+              key={key}
+              id={`template-${key}`}
+              label={label}
+              value={form[key]}
+              onChange={(value) => handleFieldChange(key, value)}
+            />
           ))}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setShowCreate(false)}>
             Back
           </Button>
-          <Button onClick={handleCreate} disabled={!form.name.trim() || createMutation.isPending}>
+          <Button onClick={handleCreate} disabled={!isValid || createMutation.isPending}>
             {createMutation.isPending ? 'Creating...' : 'Create'}
           </Button>
         </DialogFooter>
@@ -140,9 +143,9 @@ function LimitTemplatesInner({ onOpenChange }: LimitTemplatesDialogProps) {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Description</TableHead>
-                <TableHead>Loan Approval</TableHead>
-                <TableHead>Single Txn</TableHead>
-                <TableHead>Daily Txn</TableHead>
+                <TableHead>Loan to Approve</TableHead>
+                <TableHead>Single Transaction</TableHead>
+                <TableHead>Daily Total</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -150,9 +153,9 @@ function LimitTemplatesInner({ onOpenChange }: LimitTemplatesDialogProps) {
                 <TableRow key={t.id}>
                   <TableCell className="font-medium">{t.name}</TableCell>
                   <TableCell>{t.description}</TableCell>
-                  <TableCell>{t.max_loan_approval_amount}</TableCell>
-                  <TableCell>{t.max_single_transaction}</TableCell>
-                  <TableCell>{t.max_daily_transaction}</TableCell>
+                  <TableCell>{formatRsd(t.max_loan_approval_amount)}</TableCell>
+                  <TableCell>{formatRsd(t.max_single_transaction)}</TableCell>
+                  <TableCell>{formatRsd(t.max_daily_transaction)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

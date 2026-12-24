@@ -83,14 +83,14 @@ describe('CreateTransferForm', () => {
         account_number: '111000100000000011',
         account_name: 'Checking RSD',
         currency_code: 'RSD',
-        available_balance: 1000,
+        available_balance: '1000',
       }),
       createMockAccount({
         id: 2,
         account_number: '111000100000000022',
         account_name: 'Savings RSD',
         currency_code: 'RSD',
-        available_balance: 2000,
+        available_balance: '2000',
       }),
     ]
 

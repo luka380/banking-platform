@@ -27,7 +27,19 @@ function defaultByStatus(s: number): string {
   if (s === 401) return 'Your session expired. Please log in again.'
   if (s === 403) return 'You do not have permission to do that.'
   if (s === 404) return 'We could not find what you were looking for.'
-  return 'Request could not be completed.'
+  return 'The bank could not accept this request. Check what you entered and try again.'
+}
+
+// Names of fields and functions, and the messages of libraries and of the database.
+const TECHNICAL =
+  /[a-z0-9]_[a-z]|\w\(|rpc error|desc = |SQLSTATE|\bjson\b|unmarshal|Field validation|constraint|\bnil\b|dial tcp|panic|connection refused/i
+
+/** A sentence a user can read, made from a text of the server, or null when it has none. */
+export function toPlainMessage(text: string): string | null {
+  // Services put details in front: "SetActuaryLimit(employee=2): invalid actuary limit".
+  const lastPart = text.split(/(?:: | desc = )/).at(-1) ?? ''
+  const plain = [text, lastPart].map((t) => t.trim()).find((t) => t && !TECHNICAL.test(t))
+  return plain ? plain[0].toUpperCase() + plain.slice(1) : null
 }
 
 function isAxiosError(err: unknown): err is AxiosError {
@@ -47,25 +59,12 @@ export function parseApiError(err: unknown): AppError {
       const data = err.response.data as { error?: unknown; code?: unknown } | undefined
       const rawError = data?.error
 
-      let message: string
-      let code: string | undefined = typeof data?.code === 'string' ? data.code : undefined
-
-      if (typeof rawError === 'string') {
-        message = rawError
-      } else if (
-        status < 500 &&
-        Boolean(rawError) &&
-        typeof rawError === 'object' &&
-        typeof (rawError as { message?: unknown }).message === 'string'
-      ) {
-        message = (rawError as { message: string }).message
-        const nestedCode = (rawError as { code?: unknown }).code
-        if (typeof nestedCode === 'string') {
-          code = nestedCode
-        }
-      } else {
-        message = defaultByStatus(status)
-      }
+      const nested = (rawError ?? {}) as { message?: unknown; code?: unknown }
+      const text = typeof rawError === 'string' ? rawError : nested.message
+      const code = [data?.code, nested.code].find((c) => typeof c === 'string')
+      const message =
+        (status < 500 && typeof text === 'string' && toPlainMessage(text)) ||
+        defaultByStatus(status)
 
       return {
         title: titleByStatus(status),
@@ -79,11 +78,10 @@ export function parseApiError(err: unknown): AppError {
       message: 'Could not reach the server. Check your connection.',
     }
   }
-  if (err instanceof Error) {
-    return { title: 'Something went wrong', message: err.message }
+  // A plain Error carries a message of the app; TypeError and the like are bugs.
+  const text = err instanceof Error && err.name === 'Error' ? err.message : err
+  return {
+    title: 'Something went wrong',
+    message: (typeof text === 'string' && toPlainMessage(text)) || 'Unexpected error occurred.',
   }
-  if (typeof err === 'string') {
-    return { title: 'Something went wrong', message: err }
-  }
-  return { title: 'Something went wrong', message: 'Unexpected error occurred.' }
 }

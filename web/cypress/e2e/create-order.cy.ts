@@ -47,7 +47,7 @@ describe('Create Order Page', () => {
 
     // Change to limit order
     cy.get('#order-type').select('limit')
-    cy.contains('label', 'Limit Value').should('be.visible')
+    cy.contains('label', 'Limit Price').should('be.visible')
     cy.get('#limit-value').should('be.visible')
   })
 
@@ -56,7 +56,7 @@ describe('Create Order Page', () => {
     cy.wait('@getAccounts')
 
     cy.get('#order-type').select('stop')
-    cy.contains('label', 'Stop Value').should('be.visible')
+    cy.contains('label', 'Stop Price').should('be.visible')
     cy.get('#stop-value').should('be.visible')
   })
 

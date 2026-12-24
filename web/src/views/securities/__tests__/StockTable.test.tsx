@@ -9,24 +9,17 @@ describe('StockTable', () => {
     onBuy: jest.fn(),
   }
 
-  it('renders a Currency column header', () => {
-    renderWithProviders(
-      <StockTable stocks={[createMockStock({ currency: 'USD' })]} {...defaultProps} />
-    )
-    expect(screen.getByRole('columnheader', { name: 'Currency' })).toBeInTheDocument()
-  })
-
-  it('shows each stock currency from the API response', () => {
+  it('shows every price with its currency', () => {
     renderWithProviders(
       <StockTable
         stocks={[
-          createMockStock({ id: 1, ticker: 'AAPL', currency: 'USD' }),
-          createMockStock({ id: 2, ticker: 'BMW', currency: 'EUR' }),
+          createMockStock({ id: 1, ticker: 'AAPL', price: '178.5000', currency: 'USD' }),
+          createMockStock({ id: 2, ticker: 'BMW', price: '91.2000', currency: 'EUR' }),
         ]}
         {...defaultProps}
       />
     )
-    expect(screen.getByText('USD')).toBeInTheDocument()
-    expect(screen.getByText('EUR')).toBeInTheDocument()
+    expect(screen.getByText('178.50 USD')).toBeInTheDocument()
+    expect(screen.getByText('91.20 EUR')).toBeInTheDocument()
   })
 })

@@ -2,7 +2,7 @@
 
 > **Readable spec** distilled from *"A protocol for bank-to-bank asset exchange"*
 > by Arsen Arsenović & Dimitrije Andžić (draft, 2025-10-21).
-> Source document: [`docs/A protocol for bank-to-bank asset exchange.htm`](A protocol for bank-to-bank asset exchange.htm).
+> Source document: <https://arsen.srht.site/si-tx-proto/>.
 > Internally this is the protocol our SI-TX / interbank code (`contract/sitx/`,
 > `transaction-service/internal/sitx/`, `stock-service/internal/otccache/`) conforms to.
 >

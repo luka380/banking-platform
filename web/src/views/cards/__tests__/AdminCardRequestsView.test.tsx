@@ -62,8 +62,8 @@ describe('AdminCardRequestsView', () => {
     renderWithProviders(<AdminCardRequestsView />)
     expect(screen.getByText('Ana')).toBeInTheDocument()
     expect(screen.getByText('Anić')).toBeInTheDocument()
-    expect(screen.getByText('111000100000000011')).toBeInTheDocument()
-    expect(screen.getByText('debit')).toBeInTheDocument()
+    expect(screen.getByText('111-0001000000000-11')).toBeInTheDocument()
+    expect(screen.getByText('Debit')).toBeInTheDocument()
   })
 
   it('calls approve mutation with request id when Approve clicked', async () => {

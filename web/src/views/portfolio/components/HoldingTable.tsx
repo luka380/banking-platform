@@ -7,6 +7,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Button } from '@/components/ui/button'
+import { formatDate, formatLabel, formatNumber, formatPercent, formatRsd } from '@/lib/utils/format'
 import type { SecurityPosition } from '@/types/portfolio'
 
 interface HoldingTableProps {
@@ -26,10 +27,10 @@ export function HoldingTable({ positions, onRowClick, onSell, onExercise }: Hold
           <TableHead className="text-right">Quantity</TableHead>
           <TableHead className="text-right">Reserved</TableHead>
           <TableHead className="text-right">Available</TableHead>
-          <TableHead className="text-right">Avg Cost</TableHead>
+          <TableHead className="text-right">Average Cost</TableHead>
           <TableHead className="text-right">Current Price</TableHead>
           <TableHead className="text-right">Current Value</TableHead>
-          <TableHead className="text-right">P&amp;L</TableHead>
+          <TableHead className="text-right">Profit</TableHead>
           <TableHead>Last Updated</TableHead>
           <TableHead>Actions</TableHead>
         </TableRow>
@@ -42,17 +43,17 @@ export function HoldingTable({ positions, onRowClick, onSell, onExercise }: Hold
             onClick={() => onRowClick(p.holding_id)}
           >
             <TableCell className="font-mono font-semibold">{p.symbol}</TableCell>
-            <TableCell>{p.asset_type}</TableCell>
-            <TableCell className="text-right">{p.quantity}</TableCell>
-            <TableCell className="text-right">{p.reserved ?? '-'}</TableCell>
-            <TableCell className="text-right">{p.available ?? '-'}</TableCell>
-            <TableCell className="text-right">{p.avg_cost_rsd}</TableCell>
-            <TableCell className="text-right">{p.current_price_rsd}</TableCell>
-            <TableCell className="text-right">{p.current_value_rsd}</TableCell>
+            <TableCell>{formatLabel(p.asset_type)}</TableCell>
+            <TableCell className="text-right">{formatNumber(p.quantity)}</TableCell>
+            <TableCell className="text-right">{formatNumber(p.reserved)}</TableCell>
+            <TableCell className="text-right">{formatNumber(p.available)}</TableCell>
+            <TableCell className="text-right">{formatRsd(p.avg_cost_rsd)}</TableCell>
+            <TableCell className="text-right">{formatRsd(p.current_price_rsd)}</TableCell>
+            <TableCell className="text-right">{formatRsd(p.current_value_rsd)}</TableCell>
             <TableCell className="text-right">
-              {p.p_l_rsd} ({p.p_l_pct}%)
+              {formatRsd(p.p_l_rsd)} ({formatPercent(p.p_l_pct)})
             </TableCell>
-            <TableCell>{new Date(p.last_updated).toLocaleDateString()}</TableCell>
+            <TableCell>{formatDate(p.last_updated)}</TableCell>
             <TableCell>
               <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
                 <Button size="sm" variant="outline" onClick={() => onSell(p.holding_id)}>

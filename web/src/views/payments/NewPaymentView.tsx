@@ -224,7 +224,7 @@ export function NewPaymentView() {
   }
 
   return (
-    <ViewShell title="New Payment" subtitle="Send funds to a recipient outside your accounts.">
+    <ViewShell title="New Payment" subtitle="Send money to another person or company.">
       <Card>
         <CardContent className="pt-6">
           <NewPaymentForm accounts={accounts} recipients={recipients} onSubmit={onSubmit} />

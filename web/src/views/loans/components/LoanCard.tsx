@@ -8,7 +8,7 @@ import type { Loan } from '@/types/loan'
 const STATUS_LABELS: Record<string, string> = {
   ACTIVE: 'Active',
   PAID_OFF: 'Paid Off',
-  DELINQUENT: 'Delinquent',
+  DELINQUENT: 'Overdue',
 }
 
 // PAID_OFF -> neutral (dim), DELINQUENT -> danger; ACTIVE handled by tone map
@@ -34,7 +34,7 @@ export function LoanCard({ loan, onClick }: LoanCardProps) {
       className="cursor-pointer hover:bg-accent/50 transition-colors"
       onClick={onClick}
     >
-      <CardContent className="p-4 flex justify-between items-center">
+      <CardContent className="flex items-center justify-between gap-4 p-4">
         <div className="space-y-1">
           <p className="font-semibold">{loanTypeLabel(loan.loan_type)}</p>
           <p className="text-sm text-muted-foreground">{loan.loan_number}</p>

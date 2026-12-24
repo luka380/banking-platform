@@ -27,16 +27,22 @@ describe('EditLimitDialog', () => {
 
   it('renders input pre-filled with current limit', () => {
     renderWithProviders(<EditLimitDialog {...defaultProps} />)
-    const input = screen.getByDisplayValue('100000.00')
+    const input = screen.getByDisplayValue('100000')
     expect(input).toBeInTheDocument()
   })
 
   it('calls onConfirm with new limit value when Save is clicked', () => {
     renderWithProviders(<EditLimitDialog {...defaultProps} />)
-    const input = screen.getByDisplayValue('100000.00')
+    const input = screen.getByDisplayValue('100000')
     fireEvent.change(input, { target: { value: '200000.00' } })
     fireEvent.click(screen.getByRole('button', { name: /save/i }))
     expect(defaultProps.onConfirm).toHaveBeenCalledWith('200000.00')
+  })
+
+  it.each(['-5', '', 'abc'])('does not save the limit "%s"', (limit) => {
+    renderWithProviders(<EditLimitDialog {...defaultProps} />)
+    fireEvent.change(screen.getByLabelText('New Limit (RSD)'), { target: { value: limit } })
+    expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()
   })
 
   it('calls onClose when Cancel is clicked', () => {

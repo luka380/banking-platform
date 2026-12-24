@@ -9,6 +9,7 @@ import {
   SelectItem,
 } from '@/components/ui/select'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { formatAccountOption } from '@/lib/utils/format'
 import type { Account } from '@/types/account'
 import type { CardBrand } from '@/types/card'
 
@@ -28,6 +29,8 @@ export function CardRequestForm({ accounts, onSubmit, loading }: CardRequestForm
   const [selected, setSelected] = useState<string>('')
   const [cardBrand, setCardBrand] = useState<CardBrand | ''>('')
 
+  const account = accounts.find((acc) => acc.account_number === selected)
+
   return (
     <Card>
       <CardHeader>
@@ -37,13 +40,13 @@ export function CardRequestForm({ accounts, onSubmit, loading }: CardRequestForm
         <div>
           <Label>Account</Label>
           <Select value={selected} onValueChange={(v) => setSelected(v ?? '')}>
-            <SelectTrigger aria-label="Account">
-              <SelectValue placeholder="Select account" />
+            <SelectTrigger aria-label="Account" className="w-full">
+              <SelectValue>{account ? formatAccountOption(account) : 'Select account'}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {accounts.map((acc) => (
                 <SelectItem key={acc.account_number} value={acc.account_number}>
-                  {acc.account_name} — {acc.account_number} ({acc.currency_code})
+                  {formatAccountOption(acc)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -54,7 +57,10 @@ export function CardRequestForm({ accounts, onSubmit, loading }: CardRequestForm
           <Label>Card Type</Label>
           <Select value={cardBrand} onValueChange={(v) => setCardBrand(v as CardBrand)}>
             <SelectTrigger aria-label="Card Type">
-              <SelectValue placeholder="Select card type" />
+              <SelectValue>
+                {CARD_BRAND_OPTIONS.find((opt) => opt.value === cardBrand)?.label ??
+                  'Select card type'}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {CARD_BRAND_OPTIONS.map((opt) => (

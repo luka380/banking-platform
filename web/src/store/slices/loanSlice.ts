@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit'
 import { createLoanRequest } from '@/lib/api/loans'
+import { parseApiError } from '@/lib/errors'
 import type { LoanRequest, CreateLoanRequest } from '@/types/loan'
 
 export interface LoanApplicationState {
@@ -24,8 +25,7 @@ export const submitLoanRequest = createAsyncThunk(
     try {
       return await createLoanRequest(payload)
     } catch (err: unknown) {
-      const error = err as { response?: { data?: { error?: { message?: string } } } }
-      return rejectWithValue(error.response?.data?.error?.message ?? 'Loan request failed')
+      return rejectWithValue(parseApiError(err).message)
     }
   }
 )

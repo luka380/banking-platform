@@ -88,13 +88,6 @@ export interface CreateFundPayload {
   minimum_contribution_rsd?: string
 }
 
-export interface UpdateFundPayload {
-  name?: string
-  description?: string
-  minimum_contribution_rsd?: string
-  active?: boolean
-}
-
 export interface InvestPayload {
   source_account_id: number
   amount: string
@@ -103,7 +96,9 @@ export interface InvestPayload {
 }
 
 export interface RedeemPayload {
-  amount_rsd: string
+  /** Left out with `all`, which takes the whole share at its value now. */
+  amount_rsd?: string
+  all?: boolean
   target_account_id: number
   on_behalf_of_type?: 'self' | 'bank'
 }

@@ -6,6 +6,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog'
+import { parseApiError } from '@/lib/errors'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import {
@@ -51,11 +52,7 @@ export function CreateCardDialog({ open, onClose }: CreateCardDialogProps) {
       { account: selectedAccount, client: selectedClient, cardBrand },
       {
         onSuccess: () => handleClose(),
-        onError: (err: unknown) => {
-          const message =
-            err instanceof Error ? err.message : 'Failed to create card. Please try again.'
-          setError(message)
-        },
+        onError: (err) => setError(parseApiError(err).message),
       }
     )
   }

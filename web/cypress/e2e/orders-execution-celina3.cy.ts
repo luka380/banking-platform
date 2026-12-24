@@ -231,7 +231,7 @@ describe('Celina3 - Orderi-Execution', () => {
     cy.loginAsClient('/orders')
     cy.wait('@getStopLimitOrder')
 
-    cy.contains('td', 'stop_limit').should('be.visible')
+    cy.contains('td', 'Stop limit').should('be.visible')
     cy.contains('td', 'Pending').should('be.visible')
   })
 

@@ -2,6 +2,13 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { useFuture, useFutureHistory } from '@/hooks/useSecurities'
+import {
+  formatChange,
+  formatCurrency,
+  formatDate,
+  formatNumber,
+  formatPrice,
+} from '@/lib/utils/format'
 import type { PriceHistoryPeriod } from '@/types/security'
 import { PriceChart } from '@/views/securities/components/PriceChart'
 import { SecurityInfoPanel } from '@/views/securities/components/SecurityInfoPanel'
@@ -34,14 +41,23 @@ export function FuturesDetailView() {
   const infoEntries = [
     { label: 'Ticker', value: future.ticker },
     { label: 'Name', value: future.name },
-    { label: 'Price', value: future.price },
-    { label: 'Change', value: future.change },
-    { label: 'Volume', value: (future.volume ?? 0).toLocaleString() },
+    { label: 'Price', value: formatPrice(future.price, future.currency) },
+    { label: 'Change', value: formatChange(future.change) },
+    { label: 'Volume', value: formatNumber(future.volume) },
     { label: 'Exchange', value: future.exchange_acronym },
-    { label: 'Contract Size', value: `${future.contract_size} ${future.contract_unit}` },
-    { label: 'Settlement Date', value: future.settlement_date },
-    { label: 'Maintenance Margin', value: future.maintenance_margin },
-    { label: 'Initial Margin Cost', value: future.initial_margin_cost },
+    {
+      label: 'Contract Size',
+      value: `${formatNumber(future.contract_size)} ${future.contract_unit}`,
+    },
+    { label: 'Settlement Date', value: formatDate(future.settlement_date) },
+    {
+      label: 'Maintenance Margin',
+      value: formatCurrency(future.maintenance_margin, future.currency),
+    },
+    {
+      label: 'Initial Margin Cost',
+      value: formatCurrency(future.initial_margin_cost, future.currency),
+    },
   ]
 
   return (

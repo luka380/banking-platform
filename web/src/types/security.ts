@@ -3,13 +3,11 @@ export interface Stock {
   listing_id?: number
   ticker: string
   name: string
-  outstanding_shares: number
-  dividend_yield: number
+  outstanding_shares?: number
+  dividend_yield: string
   exchange_acronym: string
   currency: string
   price: string
-  ask: string
-  bid: string
   change: string
   volume: number
   last_refresh: string
@@ -27,9 +25,8 @@ export interface FuturesContract {
   contract_unit: string
   settlement_date: string
   exchange_acronym: string
+  currency: string
   price: string
-  ask: string
-  bid: string
   change: string
   volume: number
   last_refresh: string
@@ -46,9 +43,8 @@ export interface ForexPair {
   quote_currency: string
   exchange_rate: string
   liquidity: 'high' | 'medium' | 'low'
+  contract_size: number
   price: string
-  ask: string
-  bid: string
   change: string
   volume: number
   last_refresh: string
@@ -58,19 +54,19 @@ export interface ForexPair {
 
 export interface Option {
   id: number
+  listing_id?: number
   ticker: string
   name: string
+  stock_ticker: string
   stock_listing_id: number
   option_type: 'call' | 'put'
   strike_price: string
   implied_volatility: string
   premium: string
-  open_interest: number
   settlement_date: string
-  price: string
-  ask: string
-  bid: string
-  volume: number
+  contract_size: number
+  maintenance_margin?: string
+  initial_margin_cost: string
 }
 
 export interface PriceHistoryEntry {
@@ -87,7 +83,6 @@ export interface PriceHistoryResponse {
   total_count: number
 }
 
-export type SecurityType = 'stock' | 'futures' | 'forex'
 export type PriceHistoryPeriod = 'day' | 'week' | 'month' | 'year' | '5y' | 'all'
 export type SortOrder = 'asc' | 'desc'
 

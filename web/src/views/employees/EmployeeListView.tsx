@@ -6,6 +6,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { EmployeeProfileTab } from '@/views/employees/components/EmployeeProfileTab'
 import { PaginationControls } from '@/components/shared/PaginationControls'
 import { useEmployees } from '@/hooks/useEmployees'
+import { formatCount } from '@/lib/utils/format'
 import type { EmployeeFilters as EmployeeFiltersType } from '@/types/employee'
 import type { FilterFieldDef, FilterValues } from '@/types/filters'
 import { EmptyState, LoadingState, ViewShell } from '@/views/shared'
@@ -72,7 +73,9 @@ export function EmployeeListView() {
           ) : data?.employees.length ? (
             <>
               <EmployeeTable employees={data.employees} onRowClick={handleRowClick} />
-              <p className="text-sm text-muted-foreground mt-2">{data.total_count} employees</p>
+              <p className="text-sm text-muted-foreground mt-2">
+                {formatCount(data.total_count, 'employee')}
+              </p>
               <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />
             </>
           ) : (

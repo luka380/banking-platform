@@ -7,6 +7,8 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { multiplyDecimals } from '@/lib/utils/decimal'
+import { formatAccountOption, formatCurrency, formatNumber, formatPrice } from '@/lib/utils/format'
 import type { Account } from '@/types/account'
 import type { ExerciseContractPayload, OptionContract } from '@/types/otcOption'
 
@@ -32,7 +34,8 @@ export function ExerciseContractDialog({
   const isRemote = contract.kind === 'remote'
   const [buyerAccount, setBuyerAccount] = useState('')
 
-  const totalCost = (Number(contract.quantity) * Number(contract.strike_price)).toFixed(2)
+  const currency = contract.strike_currency ?? ''
+  const totalCost = multiplyDecimals(contract.quantity, contract.strike_price)
   const eligibleAccounts = contract.strike_currency
     ? accounts.filter((a) => a.currency_code === contract.strike_currency)
     : accounts
@@ -51,13 +54,13 @@ export function ExerciseContractDialog({
         </DialogHeader>
         <div className="space-y-3 py-2">
           <p className="text-sm text-muted-foreground">
-            Total to pay: <strong>{totalCost}</strong> ({contract.quantity} ×{' '}
-            {contract.strike_price})
+            Total to pay: <strong>{formatCurrency(totalCost, currency)}</strong> (
+            {formatNumber(contract.quantity)} × {formatPrice(contract.strike_price, currency)})
           </p>
           {isRemote ? (
             <div className="space-y-1">
               <label htmlFor="buyer-account" className="text-sm font-medium">
-                Buyer account (pays the strike)
+                Account that pays
               </label>
               <select
                 id="buyer-account"
@@ -68,20 +71,19 @@ export function ExerciseContractDialog({
                 <option value="">Select account</option>
                 {eligibleAccounts.map((a) => (
                   <option key={a.id} value={a.account_number}>
-                    {a.account_number} ({a.currency_code}) — {a.account_name}
+                    {formatAccountOption(a)}
                   </option>
                 ))}
               </select>
               {eligibleAccounts.length === 0 && (
                 <p className="text-sm text-destructive">
-                  No eligible {contract.strike_currency ?? ''} account to pay the strike.
+                  You have no {currency} account to pay from.
                 </p>
               )}
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
-              The settlement accounts were bound at contract creation, so no further account
-              selection is needed.
+              The money moves between the accounts that both sides chose when they agreed.
             </p>
           )}
         </div>

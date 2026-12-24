@@ -15,6 +15,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { formatCount } from '@/lib/utils/format'
 import type { Client } from '@/types/client'
 import type { ClientFilters } from '@/types/client'
 import type { FilterFieldDef, FilterValues } from '@/types/filters'
@@ -48,7 +49,7 @@ export function ClientLimitsView() {
   }, [])
 
   return (
-    <ViewShell title="Client Limits" subtitle="Per-client transactional ceilings.">
+    <ViewShell title="Client Limits" subtitle="How much each client may spend.">
       <Tabs value="clients">
         <TabsList className="mb-4">
           <TabsTrigger
@@ -102,7 +103,9 @@ export function ClientLimitsView() {
                   ))}
                 </TableBody>
               </Table>
-              <p className="text-sm text-muted-foreground mt-2">{data.total} clients</p>
+              <p className="text-sm text-muted-foreground mt-2">
+                {formatCount(data.total, 'client')}
+              </p>
               <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />
             </>
           ) : (

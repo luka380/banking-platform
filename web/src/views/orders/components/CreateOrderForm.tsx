@@ -1,6 +1,9 @@
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { FieldError } from '@/components/shared/FieldError'
+import { formatAccountOption, formatCurrency } from '@/lib/utils/format'
+import { approximateTotal, type TradedSecurity } from '@/lib/utils/trading'
 import type { CreateOrderPayload, OrderDirection } from '@/types/order'
 import type { RecurringOrderInterval } from '@/types/recurringOrder'
 import type { Account } from '@/types/account'
@@ -13,6 +16,8 @@ interface CreateOrderFormProps {
   onSubmit: (payload: CreateOrderPayload, frequency?: RecurringOrderInterval) => void
   submitting: boolean
   listingId?: number
+  /** What the order is for; shown with an approximate total. */
+  security?: TradedSecurity
   accounts?: Account[]
   depositAccounts?: Account[]
   schedulingEnabled?: boolean
@@ -24,6 +29,7 @@ export function CreateOrderForm({
   onSubmit,
   submitting,
   listingId,
+  security,
   accounts = [],
   depositAccounts,
   schedulingEnabled,
@@ -38,8 +44,9 @@ export function CreateOrderForm({
   })
 
   const handlePlace = () =>
-    f.isScheduling ? onSubmit(f.buildPayload(), f.frequency) : onSubmit(f.buildPayload())
-  const handleScheduleOnly = () => onScheduleOnly?.(f.buildPayload(), f.frequency)
+    f.submit((payload) => (f.isScheduling ? onSubmit(payload, f.frequency) : onSubmit(payload)))
+  const handleScheduleOnly = () => f.submit((payload) => onScheduleOnly?.(payload, f.frequency))
+  const total = security ? approximateTotal(security, f) : null
 
   return (
     <div className="space-y-4 max-w-md">
@@ -54,10 +61,11 @@ export function CreateOrderForm({
           <option value="">Select account</option>
           {accounts.map((acc) => (
             <option key={acc.id} value={acc.id}>
-              {acc.account_number} ({acc.currency_code}) - {acc.account_name}
+              {formatAccountOption(acc)}
             </option>
           ))}
         </select>
+        <FieldError message={f.errors.account} />
       </div>
 
       {depositAccounts && (
@@ -71,12 +79,15 @@ export function CreateOrderForm({
             onChange={(e) => f.setDepositAccountId(Number(e.target.value) || undefined)}
           >
             <option value="">Select deposit account</option>
-            {depositAccounts.map((acc) => (
-              <option key={acc.id} value={acc.id}>
-                {acc.account_number} ({acc.currency_code}) - {acc.account_name}
-              </option>
-            ))}
+            {depositAccounts
+              .filter((acc) => acc.id !== f.accountId)
+              .map((acc) => (
+                <option key={acc.id} value={acc.id}>
+                  {formatAccountOption(acc)}
+                </option>
+              ))}
           </select>
+          <FieldError message={f.errors.depositAccount} />
         </div>
       )}
 
@@ -89,18 +100,27 @@ export function CreateOrderForm({
         onStopValueChange={f.setStopValue}
         showLimit={f.showLimit}
         showStop={f.showStop}
+        limitError={f.errors.limitValue}
+        stopError={f.errors.stopValue}
       />
 
       <div>
         <Label htmlFor="quantity">Quantity</Label>
         <Input
           id="quantity"
-          type="number"
-          min={1}
+          inputMode="numeric"
+          autoComplete="off"
           value={f.quantity}
           onChange={(e) => f.setQuantity(e.target.value)}
           className="mt-1"
         />
+        <FieldError message={f.errors.quantity} />
+        {security && (
+          <p className="text-sm text-muted-foreground mt-1">
+            Approximate total:{' '}
+            {total ? formatCurrency(total, security.currency) : 'enter the quantity to see it'}
+          </p>
+        )}
       </div>
 
       <div className="flex items-center gap-4">
@@ -131,7 +151,7 @@ export function CreateOrderForm({
         />
       )}
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button onClick={handlePlace} disabled={submitting}>
           {f.isScheduling ? 'Place order and schedule' : 'Place Order'}
         </Button>

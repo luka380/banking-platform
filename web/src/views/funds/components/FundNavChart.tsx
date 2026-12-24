@@ -8,6 +8,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import { formatDate, formatNumber } from '@/lib/utils/format'
 import type { FundNavPoint } from '@/types/fund'
 
 interface FundNavChartProps {
@@ -45,9 +46,17 @@ export function FundNavChart({ history = [], averageHistory = [] }: FundNavChart
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" />
-          <XAxis dataKey="date" tick={{ fontSize: 12 }} minTickGap={24} />
+          <XAxis
+            dataKey="date"
+            tickFormatter={formatDate}
+            tick={{ fontSize: 12 }}
+            minTickGap={24}
+          />
           <YAxis tick={{ fontSize: 12 }} domain={['auto', 'auto']} width={44} />
-          <Tooltip formatter={(value) => `${Number(value).toFixed(2)}`} />
+          <Tooltip
+            labelFormatter={(date) => formatDate(String(date))}
+            formatter={(value) => formatNumber(Number(value), 2, 2)}
+          />
           <Legend />
           <Line
             type="monotone"
@@ -60,7 +69,7 @@ export function FundNavChart({ history = [], averageHistory = [] }: FundNavChart
           <Line
             type="monotone"
             dataKey="average"
-            name="System avg"
+            name="Average of all funds"
             stroke="var(--muted-foreground)"
             strokeDasharray="4 4"
             dot={false}

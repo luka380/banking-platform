@@ -7,7 +7,7 @@ const defaultFormData = {
   from_account_number: '111000100000000011',
   to_account_number: '111000100000000099',
   recipient_name: 'Elektro Beograd',
-  amount: 5000,
+  amount: '5000',
   payment_code: '221',
   reference_number: '97 1234567890',
   payment_purpose: 'Račun za struju',
@@ -31,8 +31,8 @@ describe('PaymentConfirmation', () => {
       />
     )
     expect(screen.getByText('Elektro Beograd')).toBeInTheDocument()
-    expect(screen.getByText('111000100000000011')).toBeInTheDocument()
-    expect(screen.getByText('111000100000000099')).toBeInTheDocument()
+    expect(screen.getByText('111-0001000000000-11')).toBeInTheDocument()
+    expect(screen.getByText('111-0001000000000-99')).toBeInTheDocument()
   })
 
   it('renders Confirm and Back buttons', () => {
@@ -129,8 +129,8 @@ describe('PaymentConfirmation', () => {
         error={null}
       />
     )
-    expect(screen.getByText('Total debit').nextSibling).toHaveTextContent(/5\.025/)
-    expect(screen.getByText('Recipient gets').nextSibling).toHaveTextContent(/42,50.*EUR/)
+    expect(screen.getByText('Total debit').nextSibling).toHaveTextContent('5,025.00 RSD')
+    expect(screen.getByText('Recipient gets').nextSibling).toHaveTextContent('42.50 EUR')
     expect(screen.getByText('Rate').nextSibling).toHaveTextContent('0.0085')
   })
 })

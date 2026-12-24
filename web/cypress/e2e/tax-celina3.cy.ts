@@ -36,12 +36,12 @@ describe('Celina3 - Takse', () => {
 
     cy.contains('h1', 'Tax Management').should('be.visible')
     cy.contains('th', 'Name').should('be.visible')
-    cy.contains('th', 'Total Debt (RSD)').should('be.visible')
+    cy.contains('th', 'Total Debt').should('be.visible')
 
     cy.contains('Marko Jovanović').should('be.visible')
-    cy.contains('138.75').should('be.visible')
+    cy.contains('138.75 RSD').should('be.visible')
     cy.contains('Petar Nikolić').should('be.visible')
-    cy.contains('780.00').should('be.visible')
+    cy.contains('780.00 RSD').should('be.visible')
   })
 
   // ── Scenario 75: Klijent nema pristup portalu za porez tracking ───────────
@@ -52,11 +52,8 @@ describe('Celina3 - Takse', () => {
   })
 
   // ── Scenario 76: Filtriranje korisnika po tipu na portalu za porez ────────
-  // Note: TaxPage FilterBar only has a 'search' field — user_type is wired in
-  // apiFilters but there is no corresponding UI control (no dropdown). Filtering
-  // by user type from the tax portal is not implemented in the current frontend.
 
-  it('Scenario 76 — Tax portal has a search filter field (user_type UI filter not implemented)', () => {
+  it('Scenario 76 — Tax portal has a search field', () => {
     stubTaxPage()
     cy.loginAsEmployee('/admin/tax')
     cy.wait('@getTaxRecords')
@@ -109,7 +106,7 @@ describe('Celina3 - Takse', () => {
     cy.wait('@getTaxRecords')
 
     cy.contains('h1', 'Tax Management').should('be.visible')
-    cy.contains('138.75').should('be.visible')
+    cy.contains('138.75 RSD').should('be.visible')
   })
 
   // ── Scenario 79: Ručno pokretanje obračuna poreza ─────────────────────────
@@ -134,15 +131,15 @@ describe('Celina3 - Takse', () => {
   // tax calculation. The frontend always displays Total Debt in RSD as returned
   // by the API regardless of the account currency.
 
-  it('Scenario 80 — Total Debt column is always in RSD (conversion is backend-only)', () => {
+  it('Scenario 80 — the debt is always shown in RSD', () => {
     stubTaxPage()
     cy.loginAsEmployee('/admin/tax')
     cy.wait('@getTaxRecords')
 
-    cy.contains('th', 'Total Debt (RSD)').should('be.visible')
+    cy.contains('th', 'Total Debt').should('be.visible')
     // Fixture amounts are already in RSD as returned by the API
-    cy.contains('138.75').should('be.visible')
-    cy.contains('780.00').should('be.visible')
+    cy.contains('138.75 RSD').should('be.visible')
+    cy.contains('780.00 RSD').should('be.visible')
   })
 
   // ── Scenario 81: Nema poreza ako nije ostvarena dobit ────────────────────
@@ -177,7 +174,7 @@ describe('Celina3 - Takse', () => {
     cy.contains('th', 'MIC Code').should('be.visible')
     cy.contains('th', 'Currency').should('be.visible')
     cy.contains('th', 'Time Zone').should('be.visible')
-    cy.contains('th', 'Working').should('be.visible')
+    cy.contains('th', 'Open').should('be.visible')
 
     cy.contains('New York Stock Exchange').should('be.visible')
     cy.contains('NYSE').should('be.visible')

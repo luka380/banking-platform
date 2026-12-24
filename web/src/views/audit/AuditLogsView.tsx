@@ -34,7 +34,7 @@ export function AuditLogsView() {
   return (
     <ViewShell
       title="Logs"
-      subtitle="Field-level audit trail across services. Pick a category to inspect its changelog."
+      subtitle="Who changed what and when. Choose a category to see its changes."
     >
       <Card>
         <CardContent className="pt-6 space-y-4">

@@ -139,7 +139,7 @@ describe('Celina 7: Krediti — Upravljanje kreditima', () => {
 
       // Verify request row shows client name and amount
       cy.contains('Marko Jovanović').should('be.visible')
-      cy.contains('265000000000000011').should('be.visible')
+      cy.contains('265-0000000000000-11').should('be.visible')
       cy.contains('36 months').should('be.visible')
 
       // Click "Approve"

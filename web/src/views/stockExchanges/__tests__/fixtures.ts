@@ -8,7 +8,7 @@ export function createMockStockExchange(overrides: Partial<StockExchange> = {}):
     mic_code: 'XNYS',
     polity: 'United States',
     currency: 'Dollar',
-    time_zone: '-5',
+    time_zone: 'America/New_York',
     is_open: true,
     ...overrides,
   }

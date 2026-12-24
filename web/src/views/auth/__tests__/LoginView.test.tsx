@@ -47,9 +47,9 @@ describe('LoginView', () => {
     expect(screen.getByLabelText(/password/i)).toBeInTheDocument()
   })
 
-  it('renders the backend selector above the login form', () => {
+  it('renders the server selector above the login form', () => {
     renderWithProviders(<LoginView />, { route: '/login' })
-    expect(screen.getByLabelText(/backend/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^server$/i)).toBeInTheDocument()
   })
 
   it('dispatches login on form submit', async () => {

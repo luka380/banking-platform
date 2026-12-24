@@ -1,15 +1,15 @@
 import { apiClient } from '@/lib/api/axios'
-import { getExchangeRates, getExchangeRate, convertCurrency } from '@/lib/api/exchange'
+import { getExchangeRates, convertCurrency } from '@/lib/api/exchange'
 
 jest.mock('@/lib/api/axios', () => ({
-  apiClient: { get: jest.fn() },
+  apiClient: { get: jest.fn(), post: jest.fn() },
 }))
 
 const mockRate = {
   from_currency: 'EUR',
   to_currency: 'RSD',
-  buy_rate: 116.5,
-  sell_rate: 117.8,
+  buy_rate: '116.5',
+  sell_rate: '117.8',
   updated_at: '2026-03-13T08:00:00Z',
 }
 
@@ -26,38 +26,29 @@ describe('getExchangeRates', () => {
   })
 })
 
-describe('getExchangeRate', () => {
-  it('calls /api/exchange/rates/:from/:to with path parameters', async () => {
-    jest.mocked(apiClient.get).mockResolvedValue({ data: mockRate })
-
-    const result = await getExchangeRate('EUR', 'RSD')
-
-    expect(apiClient.get).toHaveBeenCalledWith('/exchange/rates/EUR/RSD')
-    expect(result).toEqual(mockRate)
-  })
-})
-
 describe('convertCurrency', () => {
-  it('fetches exchange rate via GET and computes ConversionResult using buy_rate', async () => {
-    jest.mocked(apiClient.get).mockResolvedValue({
-      data: {
-        from_currency: 'EUR',
-        to_currency: 'RSD',
-        buy_rate: 117.5,
-        sell_rate: 118.2,
-        updated_at: '2026-03-13T08:00:00Z',
-      },
-    })
-
-    const result = await convertCurrency({ from_currency: 'EUR', to_currency: 'RSD', amount: 100 })
-
-    expect(apiClient.get).toHaveBeenCalledWith('/exchange/rates/EUR/RSD')
-    expect(result).toEqual({
-      from_amount: 100,
+  it('lets the bank calculate and passes the amount as text', async () => {
+    const answer = {
       from_currency: 'EUR',
-      to_amount: 11750,
       to_currency: 'RSD',
-      rate: 117.5,
+      input_amount: '100.5000',
+      converted_amount: '11714.8300',
+      commission_rate: '0.005',
+      effective_rate: '116.5655',
+    }
+    jest.mocked(apiClient.post).mockResolvedValue({ data: answer })
+
+    const result = await convertCurrency({
+      from_currency: 'EUR',
+      to_currency: 'RSD',
+      amount: '100.50',
     })
+
+    expect(apiClient.post).toHaveBeenCalledWith('/exchange/calculate', {
+      fromCurrency: 'EUR',
+      toCurrency: 'RSD',
+      amount: '100.50',
+    })
+    expect(result).toEqual(answer)
   })
 })

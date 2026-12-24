@@ -9,6 +9,7 @@ import {
   useResetActuaryLimit,
   useSetActuaryApproval,
 } from '@/hooks/useActuaries'
+import { formatCount } from '@/lib/utils/format'
 import type { ActuaryFilters } from '@/types/actuary'
 import type { Actuary } from '@/types/actuary'
 import type { FilterFieldDef, FilterValues } from '@/types/filters'
@@ -79,7 +80,7 @@ export function ActuaryListView() {
   return (
     <ViewShell
       title="Actuaries"
-      subtitle="Trading employees — manage per-actuary limits and approval policy."
+      subtitle="Employees who trade: their limits, and whose orders need approval."
     >
       <FilterBar
         fields={ACTUARY_FILTER_FIELDS}
@@ -97,7 +98,9 @@ export function ActuaryListView() {
             onResetLimit={handleResetLimit}
             onToggleApproval={handleToggleApproval}
           />
-          <p className="text-sm text-muted-foreground mt-2">{data.total_count} actuaries</p>
+          <p className="text-sm text-muted-foreground mt-2">
+            {formatCount(data.total_count, 'actuary', 'actuaries')}
+          </p>
           <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />
         </>
       ) : (

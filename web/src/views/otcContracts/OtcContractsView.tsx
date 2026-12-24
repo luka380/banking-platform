@@ -37,7 +37,7 @@ export function OtcContractsView() {
 
   return (
     <ViewShell
-      title="OTC Option Contracts"
+      title="Option Contracts"
       subtitle="Contracts you've signed as buyer or seller. Exercise active ones at any time."
     >
       <Tabs value={role} onValueChange={(v) => v && setRole(v as MyContractsFilters['role'])}>
@@ -63,7 +63,7 @@ export function OtcContractsView() {
               </Card>
               <Card>
                 <CardContent className="pt-6 space-y-2">
-                  <h2 className="text-lg font-semibold">Concluded / Expired</h2>
+                  <h2 className="text-lg font-semibold">Exercised or expired</h2>
                   <OtcContractsTable
                     contracts={expiredOrExercised}
                     onExercise={setExerciseTarget}
@@ -85,7 +85,7 @@ export function OtcContractsView() {
           onSubmit={(payload) =>
             exerciseMutation.mutate(payload, {
               onSuccess: () => {
-                notifySuccess(`Contract #${exerciseTarget.id} exercised.`)
+                notifySuccess(`Contract ${exerciseTarget.id} exercised.`)
                 setExerciseTarget(null)
               },
             })

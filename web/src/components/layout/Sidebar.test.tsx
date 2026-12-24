@@ -186,14 +186,14 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('link', { name: /^settings$/i })).not.toBeInTheDocument()
   })
 
-  it('exposes a Backend button that opens the backend selector', async () => {
+  it('exposes a Server button that opens the server selector', async () => {
     const user = userEvent.setup()
     renderWithProviders(<Sidebar />, {
       preloadedState: { auth: createMockAuthState() },
     })
-    await user.click(screen.getByRole('button', { name: /^backend$/i }))
-    expect(await screen.findByText(/switch backend/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/^backend$/i)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^server$/i }))
+    expect(await screen.findByText(/switch server/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^server$/i)).toBeInTheDocument()
   })
 
   it('clears auth and tokens when the backend host is changed mid-session', async () => {
@@ -203,9 +203,11 @@ describe('Sidebar', () => {
     const { store } = renderWithProviders(<Sidebar />, {
       preloadedState: { auth: createMockAuthState() },
     })
-    await user.click(screen.getByRole('button', { name: /^backend$/i }))
+    await user.click(screen.getByRole('button', { name: /^server$/i }))
     await user.click(await screen.findByRole('combobox'))
-    await user.click(await screen.findByRole('option', { name: /instance 2/i }))
+    await user.click(await screen.findByRole('option', { name: /another server/i }))
+    await user.type(await screen.findByLabelText(/server address/i), 'https://staging.example.com')
+    await user.click(screen.getByRole('button', { name: /apply/i }))
 
     await waitFor(() => {
       expect(store.getState().auth.user).toBeNull()

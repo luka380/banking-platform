@@ -8,25 +8,19 @@ import {
 } from '@/components/ui/table'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
-import { formatCurrency, formatAccountNumber } from '@/lib/utils/format'
+import { formatAccountNumber, formatCurrency, formatLabel } from '@/lib/utils/format'
 import type { Account } from '@/types/account'
 import type { Client } from '@/types/client'
 
-const STATUS_LABELS: Record<string, string> = {
-  ACTIVE: 'Active',
-  INACTIVE: 'Inactive',
-  BLOCKED: 'Blocked',
-  CLOSED: 'Closed',
-}
-
 const ACCOUNT_KIND_LABELS: Record<string, string> = {
-  current: 'Checking',
-  foreign: 'Foreign Currency',
+  current: 'Current',
+  foreign: 'Foreign currency',
 }
 
 const ACCOUNT_CATEGORY_LABELS: Record<string, string> = {
   personal: 'Personal',
   business: 'Business',
+  investment_fund: 'Investment fund',
 }
 
 interface AccountTableProps {
@@ -68,17 +62,13 @@ export function AccountTable({
             <TableCell className="font-mono text-sm">
               {formatAccountNumber(acc.account_number)}
             </TableCell>
-            <TableCell>{acc.account_name}</TableCell>
+            <TableCell>{acc.account_name || '—'}</TableCell>
             <TableCell>{ACCOUNT_KIND_LABELS[acc.account_kind] ?? acc.account_kind}</TableCell>
-            <TableCell>
-              {ACCOUNT_CATEGORY_LABELS[acc.account_category] ?? acc.account_category}
-            </TableCell>
+            <TableCell>{ACCOUNT_CATEGORY_LABELS[acc.account_category] ?? 'Bank'}</TableCell>
             <TableCell>{acc.currency_code}</TableCell>
             <TableCell>{formatCurrency(acc.available_balance, acc.currency_code)}</TableCell>
             <TableCell>
-              <StatusBadge status={acc.status}>
-                {STATUS_LABELS[acc.status] ?? acc.status}
-              </StatusBadge>
+              <StatusBadge status={acc.status}>{formatLabel(acc.status)}</StatusBadge>
             </TableCell>
             <TableCell>
               <div className="flex gap-2">

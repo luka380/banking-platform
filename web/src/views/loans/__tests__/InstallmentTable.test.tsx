@@ -8,14 +8,14 @@ const mockInstallments = [
     id: 1,
     loan_id: 1,
     expected_date: '2026-02-01',
-    amount: 10234,
+    amount: '10234',
     status: 'PAID',
   }),
   createMockInstallment({
     id: 2,
     loan_id: 1,
     expected_date: '2026-03-01',
-    amount: 10234,
+    amount: '10234',
     status: 'PENDING',
   }),
 ]
@@ -23,7 +23,7 @@ const mockInstallments = [
 describe('InstallmentTable', () => {
   it('renders installment rows with amounts', () => {
     renderWithProviders(<InstallmentTable installments={mockInstallments} />)
-    expect(screen.getAllByText(/10\.234/)).toHaveLength(2)
+    expect(screen.getAllByText(/10,234/)).toHaveLength(2)
   })
 
   it('renders paid and pending status badges', () => {

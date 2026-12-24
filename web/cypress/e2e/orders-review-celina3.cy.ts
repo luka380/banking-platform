@@ -210,11 +210,10 @@ describe('Celina3 - Orderi-Review', () => {
     cy.wait('@getOrders')
 
     cy.contains('h1', 'Order Approval').should('be.visible')
-    cy.contains('th', 'Ticker').should('be.visible')
     cy.contains('th', 'Security').should('be.visible')
     cy.contains('th', 'Direction').should('be.visible')
     cy.contains('th', 'Type').should('be.visible')
-    cy.contains('th', 'Quantity').should('be.visible')
+    cy.contains('th', 'Approximate total').should('be.visible')
     cy.contains('th', 'Filled').should('be.visible')
     cy.contains('th', 'Status').should('be.visible')
     cy.contains('th', 'Actions').should('be.visible')
@@ -223,13 +222,10 @@ describe('Celina3 - Orderi-Review', () => {
     cy.contains('td', 'AAPL').should('be.visible')
     cy.contains('td', 'Apple Inc.').should('be.visible')
     cy.contains('td', 'Buy').should('be.visible')
-    cy.contains('td', 'market').should('be.visible')
+    cy.contains('td', 'Market').should('be.visible')
   })
 
   // ── Scenario 56: Filter — only pending orders shown ───────────────────────
-  // The FilterBar on AdminOrdersPage only exposes a Search field; a dedicated
-  // status dropdown is not in the current UI. These tests verify that pending
-  // orders returned by the API are displayed with their correct action buttons.
 
   it('Scenario 56 — Pending orders are shown with Approve and Decline action buttons', () => {
     stubAdminOrdersPage()
@@ -253,20 +249,18 @@ describe('Celina3 - Orderi-Review', () => {
     cy.contains('td', 'Pending').should('be.visible')
     cy.contains('button', 'Approve').should('be.visible')
     cy.contains('button', 'Decline').should('be.visible')
-    cy.contains('1 orders').should('be.visible')
+    cy.contains('1 order').should('be.visible')
   })
 
-  it('Scenario 56 — Search input is present on the Order Approval portal', () => {
-    // Note: AdminOrdersPage builds apiFilters from status/direction/order_type/agent_email
-    // but not from filterValues.search, so typing in Search does not trigger a new API call.
-    // The field is present in the UI but status-based filtering is enforced server-side.
+  it('Scenario 56 — the list of orders can be limited to the pending ones', () => {
     stubAdminOrdersPage()
     cy.intercept('GET', '**/api/v3/orders*', { fixture: 'admin-orders-list.json' }).as('getOrders')
 
     cy.loginAsEmployee('/admin/orders')
     cy.wait('@getOrders')
 
-    cy.get('input[placeholder="Search"]').should('be.visible')
+    cy.get('[aria-label="Status"]').select('Pending')
+    cy.wait('@getOrders').its('request.url').should('include', 'status=pending')
   })
 
   // ── Scenario 57: Filter — only done/filled orders shown ──────────────────
@@ -294,7 +288,7 @@ describe('Celina3 - Orderi-Review', () => {
     cy.contains('td', 'Filled').should('be.visible')
     cy.contains('button', 'Approve').should('not.exist')
     cy.contains('button', 'Decline').should('not.exist')
-    cy.contains('1 orders').should('be.visible')
+    cy.contains('1 order').should('be.visible')
   })
 
   // ── Scenario 58: Supervisor cancels unfilled order ────────────────────────

@@ -12,7 +12,7 @@ export function createMockCard(overrides: Partial<Card> = {}): Card {
     expires_at: '2030-01-01T00:00:00Z',
     account_number: '111000100000000011',
     cvv: '123',
-    limit: 1000000,
+    limit: '1000000',
     status: 'ACTIVE',
     owner_name: 'Petar Petrovic',
     ...overrides,

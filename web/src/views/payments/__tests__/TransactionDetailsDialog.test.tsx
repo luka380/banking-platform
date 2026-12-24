@@ -11,7 +11,12 @@ describe('TransactionDetailsDialog', () => {
   it('renders payment details when open', () => {
     const payment = createMockPayment()
     renderWithProviders(
-      <TransactionDetailsDialog payment={payment} open onOpenChange={jest.fn()} />
+      <TransactionDetailsDialog
+        ownAccountNumbers={['mine']}
+        payment={payment}
+        open
+        onOpenChange={jest.fn()}
+      />
     )
     expect(screen.getByText(String(payment.id))).toBeInTheDocument()
     expect(screen.getByText(payment.recipient_name)).toBeInTheDocument()
@@ -19,7 +24,12 @@ describe('TransactionDetailsDialog', () => {
 
   it('renders nothing when payment is null', () => {
     renderWithProviders(
-      <TransactionDetailsDialog payment={null} open={false} onOpenChange={jest.fn()} />
+      <TransactionDetailsDialog
+        ownAccountNumbers={['mine']}
+        payment={null}
+        open={false}
+        onOpenChange={jest.fn()}
+      />
     )
     expect(screen.queryByText(/details/i)).not.toBeInTheDocument()
   })
@@ -27,7 +37,12 @@ describe('TransactionDetailsDialog', () => {
   it('renders PDF download button', () => {
     const payment = createMockPayment()
     renderWithProviders(
-      <TransactionDetailsDialog payment={payment} open onOpenChange={jest.fn()} />
+      <TransactionDetailsDialog
+        ownAccountNumbers={['mine']}
+        payment={payment}
+        open
+        onOpenChange={jest.fn()}
+      />
     )
     expect(screen.getByRole('button', { name: /print receipt/i })).toBeInTheDocument()
   })

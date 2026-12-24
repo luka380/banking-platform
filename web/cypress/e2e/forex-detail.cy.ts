@@ -29,13 +29,13 @@ describe('Forex Detail Page', () => {
     cy.contains('Ticker').should('be.visible')
     cy.contains('EUR/USD').should('be.visible')
     cy.contains('Exchange Rate').should('be.visible')
-    cy.contains('1.0850').should('be.visible')
+    cy.contains('1.085 USD').should('be.visible')
     cy.contains('Base Currency').should('be.visible')
     cy.contains('EUR').should('be.visible')
     cy.contains('Quote Currency').should('be.visible')
     cy.contains('USD').should('be.visible')
     cy.contains('Liquidity').should('be.visible')
-    cy.contains('high').should('be.visible')
+    cy.contains('High').should('be.visible')
   })
 
   it('should show not found for invalid forex id', () => {

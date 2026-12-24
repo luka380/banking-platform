@@ -30,7 +30,7 @@ const samplePayload: CreatePaymentRequest = {
   from_account_number: '111',
   to_account_number: '222',
   recipient_name: 'Test Recipient',
-  amount: 100,
+  amount: '100',
   payment_code: '289',
   reference_number: 'ref',
   payment_purpose: 'test',
@@ -39,7 +39,7 @@ const samplePayload: CreatePaymentRequest = {
 const sampleTransferPayload: CreateInternalTransferRequest = {
   from_account_number: '111',
   to_account_number: '222',
-  amount: 50,
+  amount: '50',
 }
 
 beforeEach(() => jest.clearAllMocks())

@@ -9,14 +9,7 @@
 // alongside the legacy offer-status palette used by other (non-options)
 // status rows in the OTC area.
 export type OtcOfferStatus =
-  | 'open'
-  | 'consumed'
-  | 'cancelled'
-  | 'expired'
-  | 'PENDING'
-  | 'ACCEPTED'
-  | 'REJECTED'
-  | 'EXPIRED'
+  'open' | 'consumed' | 'cancelled' | 'expired' | 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED'
 
 export type OptionContractStatus = 'ACTIVE' | 'EXERCISED' | 'EXPIRED'
 
@@ -80,18 +73,4 @@ export interface MyContractsFilters {
 export interface MyOtcContractsResponse {
   contracts: OptionContract[]
   total: number
-}
-
-export interface ExerciseOtcContractResponse {
-  // A LOCAL exercise settles inline and returns the exercised contract + the
-  // buyer's new holding. A cross-bank (remote) exercise dispatches the SI-TX
-  // flow asynchronously (REST_API_v3 §30): the 201 carries `saga_id` + a
-  // `status` like "pending" and NO contract/holding yet — both are null/absent
-  // until settlement completes. Hence both are nullable here.
-  contract: OptionContract | null
-  holding?: { id: number; stock_id: number; quantity: string; owner: OtcParty } | null
-  // Cross-bank dispatch correlation handle + SI-TX state (poll via
-  // GET /me/otc/transactions/:txid/status). Absent for a local exercise.
-  saga_id?: string
-  status?: string
 }

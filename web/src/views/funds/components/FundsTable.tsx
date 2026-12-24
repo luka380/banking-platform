@@ -9,23 +9,13 @@ import {
 } from '@/components/ui/table'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { formatRsd } from '@/lib/utils/format'
 import type { Fund } from '@/types/fund'
 import { hoverLift, rowEnter } from '@/views/shared'
 
 interface FundsTableProps {
   funds: Fund[]
   onInvest: (fund: Fund) => void
-}
-
-function formatRsd(value: string | null | undefined): string {
-  if (value === null || value === undefined) return '—'
-  const num = Number(value)
-  if (Number.isNaN(num)) return value
-  return new Intl.NumberFormat('sr-RS', {
-    style: 'currency',
-    currency: 'RSD',
-    maximumFractionDigits: 2,
-  }).format(num)
 }
 
 export function FundsTable({ funds, onInvest }: FundsTableProps) {

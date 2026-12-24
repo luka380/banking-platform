@@ -6,6 +6,7 @@ import { PaginationControls } from '@/components/shared/PaginationControls'
 import { notifySuccess } from '@/lib/errors'
 import { TaxTable } from '@/views/tax/components/TaxTable'
 import { useCollectTaxes, useTaxRecords } from '@/views/tax/hooks/useTax'
+import { formatCount } from '@/lib/utils/format'
 import type { TaxFilters } from '@/views/tax/types'
 import type { FilterFieldDef, FilterValues } from '@/types/filters'
 import { EmptyState, LoadingState, ViewShell } from '@/views/shared'
@@ -36,7 +37,7 @@ export function TaxView() {
   return (
     <ViewShell
       title="Tax Management"
-      subtitle="Outstanding tax debts across clients and actuaries; trigger a collection sweep manually."
+      subtitle="Unpaid capital gains tax of clients and actuaries."
       actions={
         <Button
           onClick={() =>
@@ -59,7 +60,9 @@ export function TaxView() {
           {!isLoading && data?.tax_records.length ? (
             <>
               <TaxTable records={data.tax_records} />
-              <p className="text-sm text-muted-foreground mt-2">{data.total_count} records</p>
+              <p className="text-sm text-muted-foreground mt-2">
+                {formatCount(data.total_count, 'record')}
+              </p>
               <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />
             </>
           ) : null}

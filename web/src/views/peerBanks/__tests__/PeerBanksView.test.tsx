@@ -51,10 +51,10 @@ beforeEach(() => {
 describe('PeerBanksView', () => {
   it('renders the title, shell, and Add button', async () => {
     renderWithProviders(<PeerBanksView />)
-    expect(screen.getByRole('heading', { name: /peer banks/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /other banks/i })).toBeInTheDocument()
     expect(screen.getByTestId('view-shell')).toHaveClass('animate-in')
     await screen.findByText('http://peer-222/api/v3')
-    expect(screen.getByRole('button', { name: /add peer bank/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /add bank/i })).toBeInTheDocument()
   })
 
   it('shows the loading state while data loads', () => {
@@ -76,14 +76,14 @@ describe('PeerBanksView', () => {
     renderWithProviders(<PeerBanksView />)
     await screen.findByText('http://peer-222/api/v3')
 
-    await user.click(screen.getByRole('button', { name: /add peer bank/i }))
+    await user.click(screen.getByRole('button', { name: /add bank/i }))
 
     await user.type(screen.getByLabelText(/bank code/i), '444')
     await user.type(screen.getByLabelText(/routing number/i), '444')
-    await user.type(screen.getByLabelText(/base url/i), 'https://peer-444.example.com/api/v3')
+    await user.type(screen.getByLabelText(/address/i), 'https://peer-444.example.com/api/v3')
     await user.type(screen.getByLabelText(/^api token/i), 'super-secret')
 
-    const submitBtn = screen.getAllByRole('button', { name: /add peer bank/i }).at(-1)!
+    const submitBtn = screen.getAllByRole('button', { name: /add bank/i }).at(-1)!
     await user.click(submitBtn)
 
     await waitFor(() => {
@@ -102,16 +102,16 @@ describe('PeerBanksView', () => {
     renderWithProviders(<PeerBanksView />)
     await screen.findByText('http://peer-222/api/v3')
 
-    await user.click(screen.getByRole('button', { name: /add peer bank/i }))
+    await user.click(screen.getByRole('button', { name: /add bank/i }))
     await user.type(screen.getByLabelText(/bank code/i), '444')
     await user.type(screen.getByLabelText(/routing number/i), '444')
-    await user.type(screen.getByLabelText(/base url/i), 'not-a-url')
+    await user.type(screen.getByLabelText(/address/i), 'not-a-url')
     await user.type(screen.getByLabelText(/^api token/i), 'super-secret')
 
-    const submitBtn = screen.getAllByRole('button', { name: /add peer bank/i }).at(-1)!
+    const submitBtn = screen.getAllByRole('button', { name: /add bank/i }).at(-1)!
     await user.click(submitBtn)
 
-    expect(await screen.findByText(/valid http\(s\) url/i)).toBeInTheDocument()
+    expect(await screen.findByText(/enter a full address/i)).toBeInTheDocument()
     expect(peerBanksApi.create).not.toHaveBeenCalled()
   })
 
@@ -152,7 +152,7 @@ describe('PeerBanksView', () => {
     const editButtons = screen.getAllByRole('button', { name: /^edit$/i })
     await user.click(editButtons[0])
 
-    const urlInput = await screen.findByLabelText(/base url/i)
+    const urlInput = await screen.findByLabelText(/address/i)
     await user.clear(urlInput)
     await user.type(urlInput, 'https://peer-222-new.example.com/api/v3')
 

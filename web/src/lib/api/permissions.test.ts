@@ -1,12 +1,11 @@
 import { apiClient } from '@/lib/api/axios'
-import { getPermissions, setEmployeeRoles, setEmployeePermissions } from '@/lib/api/permissions'
+import { getPermissions } from '@/lib/api/permissions'
 
 jest.mock('@/lib/api/axios', () => ({
-  apiClient: { get: jest.fn(), put: jest.fn() },
+  apiClient: { get: jest.fn() },
 }))
 
 const mockGet = jest.mocked(apiClient.get)
-const mockPut = jest.mocked(apiClient.put)
 
 beforeEach(() => jest.clearAllMocks())
 
@@ -31,59 +30,5 @@ describe('permissions API', () => {
     const result = await getPermissions()
 
     expect(result).toEqual({ permissions: [] })
-  })
-
-  it('PUT /api/employees/:id/roles sets employee roles', async () => {
-    const mockEmployee = {
-      id: 3,
-      first_name: 'John',
-      last_name: 'Doe',
-      date_of_birth: 631152000,
-      gender: 'M',
-      email: 'john.doe@bank.com',
-      phone: '123456789',
-      address: '123 Main St',
-      username: 'johndoe',
-      position: 'Loan Officer',
-      department: 'Loans',
-      active: true,
-      role: 'EmployeeBasic',
-      permissions: [],
-    }
-    mockPut.mockResolvedValue({ data: mockEmployee })
-
-    const result = await setEmployeeRoles(3, ['EmployeeBasic'])
-
-    expect(mockPut).toHaveBeenCalledWith('/employees/3/roles', {
-      role_names: ['EmployeeBasic'],
-    })
-    expect(result).toEqual(mockEmployee)
-  })
-
-  it('PUT /api/employees/:id/permissions sets employee permissions', async () => {
-    const mockEmployee = {
-      id: 3,
-      first_name: 'John',
-      last_name: 'Doe',
-      date_of_birth: 631152000,
-      gender: 'M',
-      email: 'john.doe@bank.com',
-      phone: '123456789',
-      address: '123 Main St',
-      username: 'johndoe',
-      position: 'Loan Officer',
-      department: 'Loans',
-      active: true,
-      role: 'EmployeeBasic',
-      permissions: ['clients.read'],
-    }
-    mockPut.mockResolvedValue({ data: mockEmployee })
-
-    const result = await setEmployeePermissions(3, ['clients.read'])
-
-    expect(mockPut).toHaveBeenCalledWith('/employees/3/permissions', {
-      permission_codes: ['clients.read'],
-    })
-    expect(result).toEqual(mockEmployee)
   })
 })

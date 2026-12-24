@@ -1,17 +1,18 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { formatAccountNumber, formatCurrency } from '@/lib/utils/format'
+import { formatAccountNumber, formatCurrency, formatRate } from '@/lib/utils/format'
 
 interface TransferPreviewProps {
   clientName: string
   fromAccount: string
   toAccount: string
-  amount: number
+  amount: string
   fromCurrency: string
   toCurrency: string
-  rate: number
-  commission: number
-  finalAmount: number
+  /** The bank's answer; missing while it is still on its way. */
+  rate: string | undefined
+  commission: string | undefined
+  finalAmount: string | undefined
   onConfirm: () => void
   onBack: () => void
   submitting: boolean
@@ -19,7 +20,7 @@ interface TransferPreviewProps {
 
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between border-b pb-2">
+    <div className="flex justify-between gap-4 border-b pb-2 [&>span:last-child]:text-right">
       <span className="text-muted-foreground">{label}</span>
       <span className="font-medium">{value}</span>
     </div>
@@ -50,9 +51,9 @@ export function TransferPreview({
         <DetailRow label="From Account" value={formatAccountNumber(fromAccount)} />
         <DetailRow label="To Account" value={formatAccountNumber(toAccount)} />
         <DetailRow label="Amount" value={formatCurrency(amount, fromCurrency)} />
-        <DetailRow label="Rate" value={String(rate)} />
+        <DetailRow label="Rate" value={formatRate(rate)} />
         <DetailRow label="Commission" value={formatCurrency(commission, fromCurrency)} />
-        <DetailRow label="Final Amount" value={formatCurrency(finalAmount, toCurrency)} />
+        <DetailRow label="Amount Received" value={formatCurrency(finalAmount, toCurrency)} />
 
         <div className="flex gap-3 pt-4">
           <Button variant="outline" onClick={onBack} className="flex-1">

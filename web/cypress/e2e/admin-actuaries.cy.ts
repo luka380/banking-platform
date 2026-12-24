@@ -14,18 +14,18 @@ describe('Admin Actuaries Page', () => {
     // Table headers
     cy.contains('th', 'Name').should('be.visible')
     cy.contains('th', 'Email').should('be.visible')
-    cy.contains('th', 'Position').should('be.visible')
+    cy.contains('th', 'Role').should('be.visible')
     cy.contains('th', 'Limit').should('be.visible')
     cy.contains('th', 'Used Limit').should('be.visible')
-    cy.contains('th', 'Approval').should('be.visible')
+    cy.contains('th', 'Needs Approval').should('be.visible')
     cy.contains('th', 'Actions').should('be.visible')
 
     // Actuary data
     cy.contains('Petar Nikolić').should('be.visible')
     cy.contains('petar@banka.rs').should('be.visible')
     cy.contains('Senior Actuary').should('be.visible')
-    cy.contains('100000').should('be.visible')
-    cy.contains('45000').should('be.visible')
+    cy.contains('100,000.00 RSD').should('be.visible')
+    cy.contains('45,000.00 RSD').should('be.visible')
 
     cy.contains('Jovana Đorđević').should('be.visible')
     cy.contains('jovana@banka.rs').should('be.visible')
@@ -128,12 +128,7 @@ describe('Admin Actuaries Page', () => {
     cy.get('@setInvalidLimit').its('request.body').should('have.property', 'limit', '0')
   })
 
-  it('should submit negative limit to API which rejects it (Scenario 4)', () => {
-    cy.intercept('PUT', '**/api/v3/actuaries/1/limit', {
-      statusCode: 400,
-      body: { message: 'Limit must be greater than 0' },
-    }).as('setNegativeLimit')
-
+  it('should not accept a negative limit (Scenario 4)', () => {
     cy.loginAsEmployee('/admin/actuaries')
     cy.wait('@getActuaries')
 
@@ -141,11 +136,8 @@ describe('Admin Actuaries Page', () => {
 
     cy.get('[role="dialog"]').within(() => {
       cy.get('#limit-input').clear().type('-5000')
-      cy.contains('button', 'Save').click()
+      cy.contains('button', 'Save').should('be.disabled')
     })
-
-    cy.wait('@setNegativeLimit')
-    cy.get('@setNegativeLimit').its('request.body').should('have.property', 'limit', '-5000')
   })
 
   // ── Scenario 5: Supervisor resets usedLimit ───────────────────────────────

@@ -107,19 +107,19 @@ describe('useAcceptNegotiation', () => {
     expect(toastSuccess).toHaveBeenCalledTimes(1)
     const message = toastSuccess.mock.calls[0][0] as string
     expect(message).toMatch(/cross-bank contract is settling/i)
-    expect(message).not.toMatch(/insufficient shares or premium/i)
+    expect(message).not.toMatch(/Insufficient shares or premium/i)
     expect(message).not.toMatch(/formation saga aborted/i)
   })
 
   it('surfaces the backend reason on a genuine 412 abort, without any success toast', async () => {
-    acceptNegotiation.mockRejectedValue(make412('seller has insufficient shares'))
+    acceptNegotiation.mockRejectedValue(make412('seller has Insufficient shares'))
 
     const { result } = renderAccept()
     accept(result)
 
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(toastError).toHaveBeenCalledWith("Couldn't form the contract", {
-      description: 'seller has insufficient shares',
+      description: 'Seller has Insufficient shares',
     })
     expect(toastSuccess).not.toHaveBeenCalled()
     expect(toastWarning).not.toHaveBeenCalled()

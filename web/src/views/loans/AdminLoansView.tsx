@@ -23,7 +23,7 @@ const PAGE_SIZE = 10
 const STATUS_LABELS: Record<string, string> = {
   ACTIVE: 'Active',
   PAID_OFF: 'Paid Off',
-  DELINQUENT: 'Delinquent',
+  DELINQUENT: 'Overdue',
 }
 const LOAN_TONE_OVERRIDES: Record<string, StatusTone> = {
   PAID_OFF: 'neutral',

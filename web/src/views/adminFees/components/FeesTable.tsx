@@ -1,3 +1,4 @@
+import { formatCurrency, formatLabel, formatPercent } from '@/lib/utils/format'
 import type { TransferFee } from '@/views/adminFees/types'
 import {
   Table,
@@ -18,6 +19,11 @@ interface FeesTableProps {
   onReactivate: (fee: TransferFee) => void
 }
 
+/** The bank stores zero when a fee has no limit. */
+function formatLimit(value: string | undefined, currency: string | undefined): string {
+  return Number(value) > 0 ? formatCurrency(value, currency || 'RSD') : 'None'
+}
+
 export function FeesTable({ fees, onEdit, onDeactivate, onReactivate }: FeesTableProps) {
   return (
     <Table>
@@ -26,8 +32,8 @@ export function FeesTable({ fees, onEdit, onDeactivate, onReactivate }: FeesTabl
           <TableHead>Name</TableHead>
           <TableHead>Type</TableHead>
           <TableHead>Value</TableHead>
-          <TableHead>Min Amount</TableHead>
-          <TableHead>Max Fee Cap</TableHead>
+          <TableHead>From Amount</TableHead>
+          <TableHead>Highest Fee</TableHead>
           <TableHead>Transaction Type</TableHead>
           <TableHead>Currency</TableHead>
           <TableHead>Active</TableHead>
@@ -40,15 +46,17 @@ export function FeesTable({ fees, onEdit, onDeactivate, onReactivate }: FeesTabl
             <TableCell className="font-medium">{fee.name}</TableCell>
             <TableCell>
               <Badge variant={fee.fee_type === 'percentage' ? 'default' : 'secondary'}>
-                {fee.fee_type}
+                {formatLabel(fee.fee_type)}
               </Badge>
             </TableCell>
             <TableCell>
-              {fee.fee_type === 'percentage' ? `${fee.fee_value}%` : fee.fee_value}
+              {fee.fee_type === 'percentage'
+                ? formatPercent(fee.fee_value)
+                : formatCurrency(fee.fee_value, fee.currency_code || 'RSD')}
             </TableCell>
-            <TableCell>{fee.min_amount || '-'}</TableCell>
-            <TableCell>{fee.max_fee || '-'}</TableCell>
-            <TableCell>{fee.transaction_type}</TableCell>
+            <TableCell>{formatLimit(fee.min_amount, fee.currency_code)}</TableCell>
+            <TableCell>{formatLimit(fee.max_fee, fee.currency_code)}</TableCell>
+            <TableCell>{formatLabel(fee.transaction_type)}</TableCell>
             <TableCell>{fee.currency_code || 'All'}</TableCell>
             <TableCell>
               <Badge variant={fee.active ? 'default' : 'secondary'}>

@@ -40,7 +40,7 @@ function EditPeerBankDialogInner({
   function handleSave() {
     const trimmedUrl = baseUrl.trim()
     if (trimmedUrl && !isValidUrl(trimmedUrl)) {
-      setError('Base URL must be a valid http(s) URL')
+      setError('Address must be a valid http(s) URL')
       return
     }
     setError(null)
@@ -57,7 +57,7 @@ function EditPeerBankDialogInner({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Edit Peer Bank — {peerBank.bank_code}</DialogTitle>
+        <DialogTitle>Edit Bank {peerBank.bank_code}</DialogTitle>
       </DialogHeader>
       <div className="flex flex-col gap-4 py-2 max-h-[60vh] overflow-y-auto pr-1">
         <div className="grid grid-cols-2 gap-2 text-sm">
@@ -69,7 +69,7 @@ function EditPeerBankDialogInner({
           <span className="font-mono">{peerBank.api_token_preview}</span>
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="edit-peer-base-url">Base URL</Label>
+          <Label htmlFor="edit-peer-base-url">Address</Label>
           <Input
             id="edit-peer-base-url"
             type="url"
@@ -88,7 +88,7 @@ function EditPeerBankDialogInner({
           />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="edit-peer-hmac-inbound">HMAC Inbound Key</Label>
+          <Label htmlFor="edit-peer-hmac-inbound">Key for received requests</Label>
           <Input
             id="edit-peer-hmac-inbound"
             type="password"
@@ -98,7 +98,7 @@ function EditPeerBankDialogInner({
           />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="edit-peer-hmac-outbound">HMAC Outbound Key</Label>
+          <Label htmlFor="edit-peer-hmac-outbound">Key for sent requests</Label>
           <Input
             id="edit-peer-hmac-outbound"
             type="password"

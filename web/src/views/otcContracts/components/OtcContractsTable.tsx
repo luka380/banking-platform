@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/table'
 import { Button } from '@/components/ui/button'
 import { OtcOptionStatusBadge } from '@/views/otcContracts/components/OtcOptionStatusBadge'
+import { formatDate, formatNumber, formatPrice } from '@/lib/utils/format'
 import type { OptionContract } from '@/types/otcOption'
 
 interface Props {
@@ -18,7 +19,7 @@ interface Props {
 
 export function OtcContractsTable({ contracts, onExercise }: Props) {
   if (contracts.length === 0) {
-    return <p className="text-muted-foreground">No contracts in this view.</p>
+    return <p className="text-muted-foreground">No contracts.</p>
   }
   return (
     <Table>
@@ -26,10 +27,9 @@ export function OtcContractsTable({ contracts, onExercise }: Props) {
         <TableRow>
           <TableHead>Contract</TableHead>
           <TableHead>Stock</TableHead>
-          <TableHead className="text-right">Qty</TableHead>
-          <TableHead className="text-right">Strike</TableHead>
+          <TableHead className="text-right">Quantity</TableHead>
+          <TableHead className="text-right">Strike price</TableHead>
           <TableHead className="text-right">Premium</TableHead>
-          <TableHead>Currency</TableHead>
           <TableHead>Settlement</TableHead>
           <TableHead>Status</TableHead>
           <TableHead className="text-right">Actions</TableHead>
@@ -40,15 +40,18 @@ export function OtcContractsTable({ contracts, onExercise }: Props) {
           <TableRow key={c.id}>
             <TableCell className="font-medium">
               <Link to={`/otc/contracts/${c.id}`} className="hover:underline">
-                #{c.id}
+                {c.id}
               </Link>
             </TableCell>
             <TableCell>{c.ticker}</TableCell>
-            <TableCell className="text-right">{c.quantity}</TableCell>
-            <TableCell className="text-right">{c.strike_price}</TableCell>
-            <TableCell className="text-right">{c.premium || '-'}</TableCell>
-            <TableCell>{c.strike_currency || '-'}</TableCell>
-            <TableCell>{c.settlement_date}</TableCell>
+            <TableCell className="text-right">{formatNumber(c.quantity)}</TableCell>
+            <TableCell className="text-right">
+              {formatPrice(c.strike_price, c.strike_currency)}
+            </TableCell>
+            <TableCell className="text-right">
+              {formatPrice(c.premium, c.strike_currency)}
+            </TableCell>
+            <TableCell>{formatDate(c.settlement_date)}</TableCell>
             <TableCell>
               <OtcOptionStatusBadge status={c.status} />
             </TableCell>

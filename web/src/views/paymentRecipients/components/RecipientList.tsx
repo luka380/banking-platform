@@ -7,6 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { formatAccountNumber } from '@/lib/utils/format'
 import type { PaymentRecipient } from '@/types/payment'
 import { hoverLift, rowEnter } from '@/views/shared'
 
@@ -30,7 +31,9 @@ export function RecipientList({ recipients, onEdit, onDelete }: RecipientListPro
         {recipients.map((r) => (
           <TableRow key={r.id} className={`${hoverLift} ${rowEnter}`}>
             <TableCell>{r.recipient_name}</TableCell>
-            <TableCell className="font-mono text-sm">{r.account_number}</TableCell>
+            <TableCell className="font-mono text-sm">
+              {formatAccountNumber(r.account_number)}
+            </TableCell>
             <TableCell className="flex gap-2">
               <Button size="sm" variant="outline" onClick={() => onEdit(r)}>
                 Edit

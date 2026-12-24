@@ -24,7 +24,7 @@ export function StockExchangeTable({ exchanges }: StockExchangeTableProps) {
           <TableHead>Country</TableHead>
           <TableHead>Currency</TableHead>
           <TableHead>Time Zone</TableHead>
-          <TableHead>Working</TableHead>
+          <TableHead>Open</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -35,10 +35,7 @@ export function StockExchangeTable({ exchanges }: StockExchangeTableProps) {
             <TableCell>{exchange.mic_code}</TableCell>
             <TableCell>{exchange.polity}</TableCell>
             <TableCell>{exchange.currency}</TableCell>
-            <TableCell>
-              UTC{Number(exchange.time_zone) >= 0 ? '+' : ''}
-              {exchange.time_zone}
-            </TableCell>
+            <TableCell>{exchange.time_zone.replaceAll('_', ' ')}</TableCell>
             <TableCell>{exchange.is_open ? 'Yes' : 'No'}</TableCell>
           </TableRow>
         ))}

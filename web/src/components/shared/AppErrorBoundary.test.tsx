@@ -1,8 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { AppErrorBoundary } from './AppErrorBoundary'
-import { notifyError } from '@/lib/errors/notify'
-
-jest.mock('@/lib/errors/notify', () => ({ notifyError: jest.fn() }))
 
 function Bomb({ shouldThrow }: { shouldThrow: boolean }) {
   if (shouldThrow) throw new Error('boom')
@@ -29,15 +26,14 @@ describe('AppErrorBoundary', () => {
     expect(screen.getByText('safe child')).toBeInTheDocument()
   })
 
-  it('renders the fallback and notifies when a child throws', () => {
+  it('renders the fallback without the technical message when a child throws', () => {
     render(
       <AppErrorBoundary>
         <Bomb shouldThrow={true} />
       </AppErrorBoundary>
     )
     expect(screen.getByRole('alert')).toBeInTheDocument()
-    expect(screen.getByText('boom')).toBeInTheDocument()
-    expect(notifyError).toHaveBeenCalledWith(expect.any(Error))
+    expect(screen.queryByText('boom')).not.toBeInTheDocument()
   })
 
   it('resets when the user clicks "Try again"', () => {

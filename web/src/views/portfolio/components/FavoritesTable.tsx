@@ -7,6 +7,13 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Button } from '@/components/ui/button'
+import {
+  formatChange,
+  formatDate,
+  formatLabel,
+  formatPercentChange,
+  formatPrice,
+} from '@/lib/utils/format'
 import type { WatchlistItem } from '@/types/watchlist'
 import { hoverLift, rowEnter } from '@/views/shared'
 
@@ -21,7 +28,7 @@ export function FavoritesTable({ items, onRemove, busyListingId, onOrder }: Favo
   if (items.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        Your watchlist is empty. Tap the heart on any security to add it.
+        Your watchlist is empty. Choose the heart next to any security to add it.
       </p>
     )
   }
@@ -33,7 +40,7 @@ export function FavoritesTable({ items, onRemove, busyListingId, onOrder }: Favo
           <TableHead>Type</TableHead>
           <TableHead className="text-right">Price</TableHead>
           <TableHead className="text-right">Change</TableHead>
-          <TableHead className="text-right">Change %</TableHead>
+          <TableHead className="text-right">Change in %</TableHead>
           <TableHead>Added</TableHead>
           <TableHead className="w-28 text-right">Actions</TableHead>
         </TableRow>
@@ -49,17 +56,15 @@ export function FavoritesTable({ items, onRemove, busyListingId, onOrder }: Favo
           return (
             <TableRow key={item.id} className={`${hoverLift} ${rowEnter}`}>
               <TableCell className="font-mono font-semibold">{item.ticker}</TableCell>
-              <TableCell className="capitalize">{item.security_type}</TableCell>
-              <TableCell className="text-right">{item.current_price}</TableCell>
+              <TableCell>{formatLabel(item.security_type)}</TableCell>
+              <TableCell className="text-right">{formatPrice(item.current_price)}</TableCell>
               <TableCell className={`text-right ${changeClass}`}>
-                {Number.isFinite(change) && change >= 0 ? '+' : ''}
-                {item.daily_change}
+                {formatChange(item.daily_change)}
               </TableCell>
               <TableCell className={`text-right ${changeClass}`}>
-                {Number.isFinite(change) && change >= 0 ? '+' : ''}
-                {item.daily_change_percent}%
+                {formatPercentChange(item.daily_change_percent)}
               </TableCell>
-              <TableCell>{new Date(item.added_at_unix * 1000).toLocaleDateString()}</TableCell>
+              <TableCell>{formatDate(item.added_at_unix)}</TableCell>
               <TableCell className="text-right">
                 {onOrder && (
                   <Button

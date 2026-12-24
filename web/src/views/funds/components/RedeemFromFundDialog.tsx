@@ -6,17 +6,14 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { AccountSelect } from '@/components/shared/AccountSelect'
+import { AmountInput } from '@/components/shared/AmountInput'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { compareDecimals, truncateDecimal } from '@/lib/utils/decimal'
+import { formatCurrency } from '@/lib/utils/format'
+import { amountError } from '@/lib/utils/validation'
 import type { ClientFundPosition, RedeemPayload } from '@/types/fund'
 import type { Account } from '@/types/account'
 
@@ -29,8 +26,6 @@ interface Props {
   loading: boolean
   asBank?: boolean
 }
-
-const DECIMAL_RE = /^\d+(\.\d{1,2})?$/
 
 export function RedeemFromFundDialog({
   open,
@@ -47,23 +42,26 @@ export function RedeemFromFundDialog({
 
   const handleWithdrawAllChange = (next: boolean) => {
     setWithdrawAll(next)
-    if (next) setAmount(position.current_value_rsd)
+    if (next) setAmount(truncateDecimal(position.current_value_rsd, 2))
   }
 
-  const account = accounts.find((a) => a.id === accountId)
-
-  const decimalOk = DECIMAL_RE.test(amount)
-  const withinPosition = decimalOk && Number(amount) <= Number(position.current_value_rsd)
-  const isValid = accountId !== undefined && decimalOk && withinPosition
+  const problem =
+    amount === ''
+      ? null
+      : (amountError(amount) ??
+        (compareDecimals(amount, position.current_value_rsd) > 0
+          ? 'Cannot redeem more than the current position value.'
+          : null))
+  const isValid = accountId !== undefined && amount !== '' && !problem
 
   const handleSubmit = () => {
     if (!isValid || accountId === undefined) return
-    const payload: RedeemPayload = {
-      amount_rsd: amount,
+    onSubmit({
+      // The value of the share can change until the bank gets the request.
+      ...(withdrawAll ? { all: true } : { amount_rsd: amount }),
       target_account_id: accountId,
-    }
-    if (asBank) payload.on_behalf_of_type = 'bank'
-    onSubmit(payload)
+      ...(asBank && { on_behalf_of_type: 'bank' }),
+    })
   }
 
   return (
@@ -74,11 +72,13 @@ export function RedeemFromFundDialog({
         </DialogHeader>
         <div className="space-y-4 py-2">
           <p className="text-sm text-muted-foreground">
-            Current value: <strong>{position.current_value_rsd} RSD</strong>
+            Current value: <strong>{formatCurrency(position.current_value_rsd, 'RSD')}</strong>
           </p>
-          {asBank && (
-            <p className="text-sm text-muted-foreground">Bank redemptions are fee-free.</p>
-          )}
+          <p className="text-sm text-muted-foreground">
+            {asBank
+              ? 'Bank redemptions are fee-free.'
+              : 'The bank takes its redemption fee from the amount.'}
+          </p>
           <div className="flex items-center gap-2">
             <Checkbox
               id="redeem-all"
@@ -89,46 +89,25 @@ export function RedeemFromFundDialog({
           </div>
           <div>
             <Label htmlFor="redeem-amount">Amount (RSD)</Label>
-            <Input
+            <AmountInput
               id="redeem-amount"
-              inputMode="decimal"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               disabled={withdrawAll}
-              aria-invalid={amount.length > 0 && (!decimalOk || !withinPosition)}
+              aria-invalid={problem !== null}
             />
-            {amount.length > 0 && !decimalOk && (
-              <p className="text-xs text-destructive mt-1">Use a decimal value (e.g. 1000.00).</p>
-            )}
-            {decimalOk && !withinPosition && (
-              <p className="text-xs text-destructive mt-1">
-                Cannot redeem more than the current position value.
-              </p>
-            )}
+            {problem && <p className="text-xs text-destructive mt-1">{problem}</p>}
           </div>
           <div>
             <Label htmlFor="redeem-account">Target account</Label>
-            <Select
-              value={accountId?.toString() ?? ''}
-              onValueChange={(v) => v && setAccountId(Number(v))}
-            >
-              <SelectTrigger className="w-full" id="redeem-account" aria-label="Target account">
-                <SelectValue placeholder="Select account">
-                  {account ? (
-                    <span className="block min-w-0 truncate">
-                      {account.account_number} — {account.account_name} ({account.currency_code})
-                    </span>
-                  ) : null}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {accounts.map((a) => (
-                  <SelectItem key={a.id} value={a.id.toString()}>
-                    {a.account_number} — {a.account_name} ({a.currency_code})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <AccountSelect
+              id="redeem-account"
+              label="Target account"
+              accounts={accounts}
+              valueKey="id"
+              value={accountId?.toString()}
+              onChange={(id) => setAccountId(Number(id))}
+            />
           </div>
         </div>
         <DialogFooter>

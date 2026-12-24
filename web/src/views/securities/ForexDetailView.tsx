@@ -2,6 +2,13 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { useForexHistory, useForexPair } from '@/hooks/useSecurities'
+import {
+  formatChange,
+  formatCurrency,
+  formatLabel,
+  formatNumber,
+  formatPrice,
+} from '@/lib/utils/format'
 import type { PriceHistoryPeriod } from '@/types/security'
 import { PriceChart } from '@/views/securities/components/PriceChart'
 import { SecurityInfoPanel } from '@/views/securities/components/SecurityInfoPanel'
@@ -34,14 +41,20 @@ export function ForexDetailView() {
   const infoEntries = [
     { label: 'Ticker', value: pair.ticker },
     { label: 'Name', value: pair.name },
-    { label: 'Exchange Rate', value: pair.exchange_rate },
-    { label: 'Change', value: pair.change },
-    { label: 'Volume', value: (pair.volume ?? 0).toLocaleString() },
+    { label: 'Exchange Rate', value: formatPrice(pair.exchange_rate, pair.quote_currency) },
+    { label: 'Change', value: formatChange(pair.change) },
+    { label: 'Volume', value: formatNumber(pair.volume) },
     { label: 'Base Currency', value: pair.base_currency },
     { label: 'Quote Currency', value: pair.quote_currency },
-    { label: 'Liquidity', value: pair.liquidity },
-    { label: 'Maintenance Margin', value: pair.maintenance_margin },
-    { label: 'Initial Margin Cost', value: pair.initial_margin_cost },
+    { label: 'Liquidity', value: formatLabel(pair.liquidity) },
+    {
+      label: 'Maintenance Margin',
+      value: formatCurrency(pair.maintenance_margin, pair.quote_currency),
+    },
+    {
+      label: 'Initial Margin Cost',
+      value: formatCurrency(pair.initial_margin_cost, pair.quote_currency),
+    },
   ]
 
   return (

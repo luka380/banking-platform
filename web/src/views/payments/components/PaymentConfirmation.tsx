@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { formatCurrency } from '@/lib/utils/format'
+import { formatCurrency, formatAccountNumber, formatRate } from '@/lib/utils/format'
 import type { CreatePaymentRequest, PaymentPreview } from '@/types/payment'
 
 interface PaymentConfirmationProps {
@@ -15,7 +15,7 @@ interface PaymentConfirmationProps {
 
 function ConfirmRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between border-b pb-2">
+    <div className="flex justify-between gap-4 border-b pb-2 [&>span:last-child]:text-right">
       <span className="text-muted-foreground">{label}</span>
       <span className="font-medium">{value}</span>
     </div>
@@ -37,29 +37,29 @@ export function PaymentConfirmation({
         <CardTitle>Confirm Payment</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <ConfirmRow label="From Account" value={formData.from_account_number} />
-        <ConfirmRow label="To Account" value={formData.to_account_number} />
+        <ConfirmRow
+          label="From Account"
+          value={formatAccountNumber(formData.from_account_number)}
+        />
+        <ConfirmRow label="To Account" value={formatAccountNumber(formData.to_account_number)} />
         <ConfirmRow label="Recipient" value={formData.recipient_name} />
         <ConfirmRow label="Amount" value={formatCurrency(formData.amount, currency)} />
         {preview && (
           <>
             <ConfirmRow
               label="Commission"
-              value={formatCurrency(Number(preview.total_fee), preview.currency)}
+              value={formatCurrency(preview.total_fee, preview.currency)}
             />
             <ConfirmRow
               label="Total debit"
-              value={formatCurrency(Number(preview.total_debit), preview.currency)}
+              value={formatCurrency(preview.total_debit, preview.currency)}
             />
             {preview.recipient_currency !== preview.currency && (
               <>
-                <ConfirmRow label="Rate" value={String(Number(preview.exchange_rate))} />
+                <ConfirmRow label="Rate" value={formatRate(preview.exchange_rate)} />
                 <ConfirmRow
                   label="Recipient gets"
-                  value={formatCurrency(
-                    Number(preview.amount_received),
-                    preview.recipient_currency
-                  )}
+                  value={formatCurrency(preview.amount_received, preview.recipient_currency)}
                 />
               </>
             )}

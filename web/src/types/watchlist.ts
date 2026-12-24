@@ -30,13 +30,3 @@ export interface Watchlist {
 export interface WatchlistsResponse {
   watchlists: Watchlist[]
 }
-
-export interface CreateWatchlistPayload {
-  name: string
-}
-
-/** Identifies an item within a specific named list. */
-export interface WatchlistItemRef {
-  watchlistId: number
-  listingId: number
-}

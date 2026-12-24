@@ -1,7 +1,10 @@
 import { useState } from 'react'
+import { AmountInput } from '@/components/shared/AmountInput'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
+import { compareDecimals } from '@/lib/utils/decimal'
+import { amountError, amountSchema } from '@/lib/utils/validation'
 import type { CreateFundPayload } from '@/types/fund'
 
 interface CreateFundFormProps {
@@ -9,8 +12,7 @@ interface CreateFundFormProps {
   submitting: boolean
 }
 
-const DECIMAL_RE = /^\d+(\.\d{1,2})?$/
-const MAX_MINIMUM_RSD = 10_000_000
+const MAX_MINIMUM_RSD = '10000000'
 
 export function CreateFundForm({ onSubmit, submitting }: CreateFundFormProps) {
   const [name, setName] = useState('')
@@ -18,24 +20,21 @@ export function CreateFundForm({ onSubmit, submitting }: CreateFundFormProps) {
   const [minimum, setMinimum] = useState('')
   const [touched, setTouched] = useState(false)
 
-  const minimumIsDecimal = minimum.length === 0 || DECIMAL_RE.test(minimum)
-  const minimumTooLarge =
-    minimumIsDecimal && minimum.length > 0 && Number(minimum) > MAX_MINIMUM_RSD
-
-  const nameError = touched && name.trim().length === 0 ? 'Name is required.' : null
-  const minimumError =
-    touched && minimum.length > 0 && !DECIMAL_RE.test(minimum)
-      ? 'Use a decimal value (e.g. 1000.00).'
-      : touched && minimumTooLarge
-        ? 'Minimum contribution cannot exceed 10,000,000 RSD.'
-        : null
-
-  const isValid = name.trim().length > 0 && minimumIsDecimal && !minimumTooLarge
+  const nameProblem = name.trim() ? null : 'Name is required.'
+  const minimumProblem =
+    minimum === ''
+      ? null
+      : (amountError(minimum, amountSchema) ??
+        (compareDecimals(minimum, MAX_MINIMUM_RSD) > 0
+          ? 'Minimum contribution cannot exceed 10,000,000 RSD.'
+          : null))
+  const nameError = touched ? nameProblem : null
+  const minimumError = touched ? minimumProblem : null
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     setTouched(true)
-    if (!isValid) return
+    if (nameProblem || minimumProblem) return
     const payload: CreateFundPayload = { name: name.trim() }
     if (description.trim()) payload.description = description.trim()
     if (minimum) payload.minimum_contribution_rsd = minimum
@@ -64,12 +63,10 @@ export function CreateFundForm({ onSubmit, submitting }: CreateFundFormProps) {
       </div>
       <div>
         <Label htmlFor="fund-minimum">Minimum contribution (RSD)</Label>
-        <Input
+        <AmountInput
           id="fund-minimum"
-          inputMode="decimal"
           value={minimum}
           onChange={(e) => setMinimum(e.target.value)}
-          placeholder="0.00"
           aria-invalid={Boolean(minimumError)}
         />
         {minimumError && <p className="text-xs text-destructive mt-1">{minimumError}</p>}

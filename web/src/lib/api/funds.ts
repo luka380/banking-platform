@@ -5,7 +5,6 @@ import type {
   FundListResponse,
   FundDetailResponse,
   CreateFundPayload,
-  UpdateFundPayload,
   InvestPayload,
   RedeemPayload,
   FundContribution,
@@ -29,11 +28,6 @@ export async function getFund(id: number): Promise<FundDetailResponse> {
 
 export async function createFund(payload: CreateFundPayload): Promise<{ fund: Fund }> {
   const { data } = await apiClient.post<{ fund: Fund }>('/investment-funds', payload)
-  return data
-}
-
-export async function updateFund(id: number, payload: UpdateFundPayload): Promise<{ fund: Fund }> {
-  const { data } = await apiClient.put<{ fund: Fund }>(`/investment-funds/${id}`, payload)
   return data
 }
 

@@ -8,6 +8,7 @@ import {
   CartesianGrid,
   Cell,
 } from 'recharts'
+import { formatNumber, formatRsd } from '@/lib/utils/format'
 import type { PortfolioSummary } from '@/types/portfolio'
 
 interface PortfolioProfitChartProps {
@@ -33,18 +34,12 @@ export function PortfolioProfitChart({ summary }: PortfolioProfitChartProps) {
         <BarChart data={data} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" />
           <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-          <YAxis tick={{ fontSize: 12 }} />
-          <Tooltip
-            formatter={(value) => {
-              const num = Number(value)
-              if (Number.isNaN(num)) return String(value)
-              return new Intl.NumberFormat('sr-RS', {
-                style: 'currency',
-                currency: 'RSD',
-                maximumFractionDigits: 2,
-              }).format(num)
-            }}
+          <YAxis
+            tick={{ fontSize: 12 }}
+            width={72}
+            tickFormatter={(value) => formatNumber(value)}
           />
+          <Tooltip formatter={(value) => formatRsd(Number(value))} />
           <Bar dataKey="value" radius={[4, 4, 0, 0]}>
             {data.map((entry, i) => (
               <Cell key={i} fill={entry.value >= 0 ? 'var(--accent-2)' : 'var(--destructive)'} />

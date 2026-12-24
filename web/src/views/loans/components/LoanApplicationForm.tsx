@@ -1,4 +1,6 @@
 import { Controller } from 'react-hook-form'
+import { AccountSelect } from '@/components/shared/AccountSelect'
+import { AmountInput } from '@/components/shared/AmountInput'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
@@ -12,7 +14,6 @@ import {
 import { useLoanApplicationForm } from '@/hooks/useLoanApplicationForm'
 import { LOAN_TYPES, INTEREST_TYPES, EMPLOYMENT_STATUSES } from '@/lib/constants/banking'
 import type { Account } from '@/types/account'
-import { formatAccountOption } from '@/lib/utils/format'
 import type { CreateLoanRequest } from '@/types/loan'
 
 interface LoanApplicationFormProps {
@@ -86,29 +87,21 @@ export function LoanApplicationForm({
       </div>
 
       <div>
-        <Label>Disbursement Account</Label>
+        <Label htmlFor="account_number">Disbursement Account</Label>
         <Controller
           name="account_number"
           control={control}
           render={({ field }) => (
-            <Select
-              onValueChange={(v) => {
-                handleAccountChange(v)
-                field.onChange(v)
-              }}
+            <AccountSelect
+              id="account_number"
+              label="Disbursement Account"
+              accounts={accounts}
               value={field.value}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select account" />
-              </SelectTrigger>
-              <SelectContent>
-                {accounts.map((acc) => (
-                  <SelectItem key={acc.account_number} value={acc.account_number}>
-                    {formatAccountOption(acc)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              onChange={(number) => {
+                handleAccountChange(number)
+                field.onChange(number)
+              }}
+            />
           )}
         />
         {errors.account_number && (
@@ -120,7 +113,7 @@ export function LoanApplicationForm({
 
       <div>
         <Label htmlFor="amount">Amount</Label>
-        <Input id="amount" type="number" {...register('amount', { valueAsNumber: true })} />
+        <AmountInput id="amount" {...register('amount')} />
         {errors.amount && <p className="text-sm text-destructive">{errors.amount.message}</p>}
       </div>
 
@@ -159,11 +152,7 @@ export function LoanApplicationForm({
 
       <div>
         <Label htmlFor="monthly_salary">Monthly Salary</Label>
-        <Input
-          id="monthly_salary"
-          type="number"
-          {...register('monthly_salary', { valueAsNumber: true })}
-        />
+        <AmountInput id="monthly_salary" {...register('monthly_salary')} />
         {errors.monthly_salary && (
           <p className="text-sm text-destructive">{errors.monthly_salary.message}</p>
         )}
@@ -196,8 +185,14 @@ export function LoanApplicationForm({
         <Input
           id="employment_period"
           type="number"
-          {...register('employment_period', { valueAsNumber: true })}
+          min={0}
+          {...register('employment_period', {
+            setValueAs: (value: string) => (value === '' ? undefined : Number(value)),
+          })}
         />
+        {errors.employment_period && (
+          <p className="text-sm text-destructive">{errors.employment_period.message}</p>
+        )}
       </div>
 
       <div>

@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { EmptyState, LoadingState, ViewShell } from '@/views/shared'
+import { formatAccountNumber } from '@/lib/utils/format'
 
 type PendingAction = { type: 'block' | 'unblock' | 'deactivate'; cardId: number } | null
 
@@ -65,7 +66,8 @@ export function AdminAccountCardsView() {
           <Button variant="ghost" size="sm" onClick={() => navigate('/admin/accounts')}>
             ← Back
           </Button>
-          Cards — {account?.account_name ?? 'Account'}
+          Cards
+          {account && ` — ${account.account_name || formatAccountNumber(account.account_number)}`}
         </span>
       }
       actions={<Button onClick={() => setCreateCardOpen(true)}>Create Card</Button>}

@@ -18,11 +18,19 @@ import {
 import { useBidOrCounter } from '@/views/otcOptions/hooks/useBidOrCounter'
 import { resolveListingId } from '@/views/otcOptions/lib/listingId'
 import { useCreateOtcOption } from '@/views/otcOptions/hooks/useOtcOptionMutations'
+import { formatDateTime } from '@/lib/utils/format'
+import type { Account } from '@/types/account'
 import type { OtcOptionRow, OtcOptionsMode, OtcOwnerType } from '@/views/otcOptions/types'
 import { PaginationControls } from '@/components/shared/PaginationControls'
 import { ViewShell, LoadingState, ErrorState, panelEnter } from '@/views/shared'
 
 const PAGE_SIZE = 10
+
+/** The accounts in the currency of the offer come first, so one of them is the first choice. */
+function startWithCurrencyOf(offer: OtcOptionRow | null, accounts: Account[]): Account[] {
+  const matches = (account: Account) => account.currency_code === offer?.strike_currency
+  return [...accounts.filter(matches), ...accounts.filter((account) => !matches(account))]
+}
 
 export function OtcOptionsView() {
   const user = useAppSelector(selectCurrentUser)
@@ -73,9 +81,9 @@ export function OtcOptionsView() {
   const peersInfo = allQ.data
   const banner =
     mode === 'all' && peersInfo
-      ? `Local + ${peersInfo.peers_reached ?? 0}/${peersInfo.peers_total ?? 0} peer banks${
-          peersInfo.partial ? ' (partial)' : ''
-        }${peersInfo.last_refresh ? ` · refreshed ${peersInfo.last_refresh.slice(11, 19)}` : ''}`
+      ? `Offers of this bank and of ${peersInfo.peers_reached ?? 0} of ${
+          peersInfo.peers_total ?? 0
+        } other banks, updated ${formatDateTime(peersInfo.last_refresh)}`
       : null
 
   const loading = mode === 'all' ? allQ.isLoading : mineQ.isLoading
@@ -86,7 +94,7 @@ export function OtcOptionsView() {
       <ViewShell className={panelEnter}>
         <OfferActivityPanel
           offer={activityOffer}
-          accounts={accounts}
+          accounts={startWithCurrencyOf(activityOffer, accounts)}
           currentPrincipal={currentBidder}
           onBack={() => setActivityOffer(null)}
         />
@@ -99,7 +107,7 @@ export function OtcOptionsView() {
       <ViewShell className={panelEnter}>
         <BidderActivityPanel
           offer={bidderOffer}
-          accounts={accounts}
+          accounts={startWithCurrencyOf(bidderOffer, accounts)}
           currentBidder={currentBidder}
           onBack={() => setBidderOffer(null)}
           onPlaceBid={(row) => {
@@ -122,8 +130,8 @@ export function OtcOptionsView() {
 
   return (
     <ViewShell
-      title="OTC Options"
-      actions={<Button onClick={() => setCreateOpen(true)}>New listing</Button>}
+      title="Options"
+      actions={<Button onClick={() => setCreateOpen(true)}>New offer</Button>}
     >
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2">
@@ -165,7 +173,7 @@ export function OtcOptionsView() {
         open={bidOffer != null}
         onOpenChange={(v) => !v && setBidOffer(null)}
         offer={bidOffer}
-        accounts={accounts}
+        accounts={startWithCurrencyOf(bidOffer, accounts)}
         submitting={bidOrCounter.isPending}
         onSubmit={(input) => {
           if (!bidOffer || !currentBidder) return

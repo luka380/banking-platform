@@ -58,7 +58,15 @@ describe('RedeemFromFundDialog', () => {
   it('fills amount with current_value_rsd when withdraw-all is checked', () => {
     setup()
     fireEvent.click(screen.getByLabelText(/withdraw full position/i))
-    expect((screen.getByLabelText(/^amount/i) as HTMLInputElement).value).toBe('10000.00')
+    expect((screen.getByLabelText(/^amount/i) as HTMLInputElement).value).toBe('10000')
+  })
+
+  it('asks for the whole share, not for its old value, when withdraw-all is checked', () => {
+    const { onSubmit } = setup()
+    fireEvent.click(screen.getByLabelText(/withdraw full position/i))
+    fireEvent.click(screen.getByRole('option', { name: /tekući rsd/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^redeem$/i }))
+    expect(onSubmit).toHaveBeenCalledWith({ all: true, target_account_id: 5 })
   })
 
   it('submits payload {amount_rsd, target_account_id} for a client', () => {
@@ -88,9 +96,6 @@ describe('RedeemFromFundDialog', () => {
     setup()
     fireEvent.click(screen.getByRole('option', { name: /tekući rsd/i }))
     const trigger = screen.getByRole('combobox')
-    expect(trigger).toHaveTextContent('111000100000000011 — Tekući RSD (RSD)')
-    expect(trigger).toHaveClass('w-full')
-    const truncateSpan = trigger.querySelector('[data-testid="select-value"] span')
-    expect(truncateSpan).toHaveClass('truncate')
+    expect(trigger).toHaveTextContent('Tekući RSD · 111-0001000000000-11 (RSD)')
   })
 })

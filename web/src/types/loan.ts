@@ -9,8 +9,8 @@ export interface LoanInstallment {
   loan_id: number
   expected_date: string
   actual_date: string | null
-  amount: number
-  interest_rate?: number
+  amount: string
+  interest_rate?: string
   currency_code?: string
   status: InstallmentStatus
 }
@@ -24,18 +24,18 @@ export interface Loan {
   loan_number: string
   loan_type: LoanType
   account_number: string
-  amount: number
-  interest_rate?: number
-  nominal_interest_rate?: number
-  effective_interest_rate?: number
+  amount: string
+  interest_rate?: string
+  nominal_interest_rate?: string
+  effective_interest_rate?: string
   interest_type?: InterestType
   period?: number
-  installment_amount?: number
+  installment_amount?: string
   contract_date?: string
   maturity_date?: string
-  next_installment_amount?: number
+  next_installment_amount?: string
   next_installment_date?: string
-  remaining_debt?: number
+  remaining_debt?: string
   currency_code?: string
   status: LoanStatus
   created_at: string
@@ -53,11 +53,11 @@ export interface LoanRequest {
   loan_type: LoanType
   interest_type?: InterestType
   account_number: string
-  amount: number
-  interest_rate: number
+  amount: string
+  interest_rate: string
   currency_code?: string
   purpose?: string
-  monthly_salary?: number
+  monthly_salary?: string
   employment_status?: string
   employment_period?: number
   repayment_period: number
@@ -92,10 +92,10 @@ export interface CreateLoanRequest {
   loan_type: LoanType
   interest_type?: InterestType
   account_number: string
-  amount: number
+  amount: string
   currency_code?: string
   purpose?: string
-  monthly_salary?: number
+  monthly_salary?: string
   employment_status?: string
   employment_period?: number
   repayment_period: number

@@ -19,7 +19,7 @@ describe('Celina 1: Računi — Kreiranje i upravljanje računima', () => {
       cy.contains('li', 'Marko Jovanović').should('be.visible').click()
 
       // Account Type is "current" by default — verify
-      cy.get('[aria-label="Account Type"]').should('contain.text', 'current')
+      cy.get('[aria-label="Account Type"]').should('contain.text', 'Current')
 
       // Enter initial balance
       cy.get('#initial_balance').clear().type('10000')
@@ -74,7 +74,7 @@ describe('Celina 1: Računi — Kreiranje i upravljanje računima', () => {
       // Select card brand
       cy.get('[aria-label="Card Brand"]').click()
       cy.contains('[role="option"]', 'Visa').realClick()
-      cy.get('[aria-label="Card Brand"]').should('contain.text', 'visa')
+      cy.get('[aria-label="Card Brand"]').should('contain.text', 'Visa')
 
       cy.contains('button', 'Create Account').click()
       cy.wait('@createAccount')
@@ -97,11 +97,15 @@ describe('Celina 1: Računi — Kreiranje i upravljanje računima', () => {
       cy.get('[aria-label="Account Category"]').click()
       cy.contains('[role="option"]', 'Company').realClick()
 
+      cy.intercept('POST', '**/api/v3/companies', { statusCode: 201, body: { id: 77 } }).as(
+        'createCompany'
+      )
+
       // Fill company fields — wait for CompanyForm to render first
       cy.get('#company\\.name').should('be.visible').type('Tech DOO')
       cy.get('#company\\.tax_number').type('123456789')
       cy.get('#company\\.registration_number').type('12345678')
-      cy.get('#company\\.activity_code').type('6201')
+      cy.get('#company\\.activity_code').type('62.01')
       cy.get('#company\\.address').type('Nemanjina 5, Beograd')
 
       cy.contains('button', 'Create Account').click()
@@ -111,6 +115,7 @@ describe('Celina 1: Računi — Kreiranje i upravljanje računima', () => {
         .its('request.body')
         .should((body) => {
           expect(body.account_category).to.equal('business')
+          expect(body.company_id).to.equal(77)
         })
 
       cy.url().should('include', '/admin/accounts')
@@ -163,7 +168,7 @@ describe('Celina 1: Računi — Kreiranje i upravljanje računima', () => {
         'getAccountDetail'
       )
       cy.fixture('account-detail.json').then((account) => {
-        cy.intercept('PUT', '**/api/v3/accounts/1/name', {
+        cy.intercept('PUT', '**/api/v3/me/accounts/1/name', {
           statusCode: 200,
           body: { ...account, account_name: 'Glavni račun' },
         }).as('renameAccount')

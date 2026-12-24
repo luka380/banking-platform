@@ -9,61 +9,53 @@ import {
 } from '@/components/ui/table'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { compareDecimals } from '@/lib/utils/decimal'
+import { formatDate, formatPrice, formatShare } from '@/lib/utils/format'
+import { OPTION_CURRENCY } from '@/lib/utils/trading'
 import type { Option } from '@/types/security'
 
 interface OptionsChainProps {
-  calls: Option[]
-  puts: Option[]
-  sharedPrice: number
+  /** The options that settle on the selected date. */
+  options: Option[]
+  sharePrice: string
   settlementDates: string[]
   selectedDate: string
   onDateChange: (date: string) => void
 }
 
+const IN_THE_MONEY = 'bg-green-50 dark:bg-green-950'
+
 export function OptionsChain({
-  calls,
-  puts,
-  sharedPrice,
+  options,
+  sharePrice,
   settlementDates,
   selectedDate,
   onDateChange,
 }: OptionsChainProps) {
   const [strikeCount, setStrikeCount] = useState(5)
 
-  const strikeMap = new Map<string, { call?: Option; put?: Option }>()
-  calls.forEach((c) => {
-    const entry = strikeMap.get(c.strike_price) || {}
-    entry.call = c
-    strikeMap.set(c.strike_price, entry)
-  })
-  puts.forEach((p) => {
-    const entry = strikeMap.get(p.strike_price) || {}
-    entry.put = p
-    strikeMap.set(p.strike_price, entry)
-  })
+  const strikes = [...new Set(options.map((o) => o.strike_price))].sort(compareDecimals)
+  const firstAbove = strikes.findIndex((strike) => compareDecimals(strike, sharePrice) >= 0)
+  const middle = firstAbove === -1 ? strikes.length : firstAbove
+  const visibleStrikes = strikes.slice(Math.max(0, middle - strikeCount), middle + strikeCount + 1)
 
-  const sortedStrikes = [...strikeMap.keys()].map(Number).sort((a, b) => a - b)
-  const sharedIdx = sortedStrikes.findIndex((s) => s >= sharedPrice)
-  const start = Math.max(0, sharedIdx - strikeCount)
-  const end = Math.min(sortedStrikes.length, sharedIdx + strikeCount + 1)
-  const visibleStrikes = sortedStrikes.slice(start, end)
-
-  const isCallITM = (strike: number) => strike < sharedPrice
-  const isPutITM = (strike: number) => strike > sharedPrice
+  const find = (type: Option['option_type'], strike: string) =>
+    options.find((o) => o.option_type === type && o.strike_price === strike)
 
   return (
     <div>
-      <div className="flex items-center gap-4 mb-4">
+      <div className="flex flex-wrap items-center gap-4 mb-4">
         <div>
-          <Label>Settlement Date</Label>
+          <Label htmlFor="chain-date">Settlement Date</Label>
           <select
-            className="ml-2 border rounded px-2 py-1 text-sm"
+            id="chain-date"
+            className="mt-1 border rounded px-2 py-1 text-sm"
             value={selectedDate}
             onChange={(e) => onDateChange(e.target.value)}
           >
             {settlementDates.map((d) => (
               <option key={d} value={d}>
-                {d}
+                {formatDate(d)}
               </option>
             ))}
           </select>
@@ -75,63 +67,52 @@ export function OptionsChain({
             type="number"
             min={1}
             value={strikeCount}
-            onChange={(e) => setStrikeCount(Number(e.target.value) || 1)}
-            className="w-20 ml-2 inline-block"
+            onChange={(e) => setStrikeCount(Math.max(1, Math.trunc(Number(e.target.value)) || 1))}
+            className="w-20 mt-1"
           />
         </div>
-        <p className="text-sm font-semibold">Market Price: ${sharedPrice.toFixed(2)}</p>
+        <p className="text-sm font-semibold">
+          Market Price: {formatPrice(sharePrice, OPTION_CURRENCY)}
+        </p>
       </div>
 
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead colSpan={6} className="text-center border-r">
-              CALLS
+            <TableHead colSpan={2} className="text-center border-r">
+              Calls
             </TableHead>
             <TableHead className="text-center">Strike</TableHead>
-            <TableHead colSpan={6} className="text-center border-l">
-              PUTS
+            <TableHead colSpan={2} className="text-center border-l">
+              Puts
             </TableHead>
           </TableRow>
           <TableRow>
-            <TableHead>Last</TableHead>
-            <TableHead>Bid</TableHead>
-            <TableHead>Ask</TableHead>
-            <TableHead>Vol</TableHead>
-            <TableHead>OI</TableHead>
-            <TableHead className="border-r">Premium</TableHead>
-            <TableHead className="text-center font-bold">Price</TableHead>
-            <TableHead className="border-l">Last</TableHead>
-            <TableHead>Bid</TableHead>
-            <TableHead>Ask</TableHead>
-            <TableHead>Vol</TableHead>
-            <TableHead>OI</TableHead>
             <TableHead>Premium</TableHead>
+            <TableHead className="border-r">Volatility</TableHead>
+            <TableHead className="text-center font-bold">Price</TableHead>
+            <TableHead className="border-l">Premium</TableHead>
+            <TableHead>Volatility</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {visibleStrikes.map((strike) => {
-            const pair = strikeMap.get(String(strike)) || strikeMap.get(strike.toFixed(2))
-            const call = pair?.call
-            const put = pair?.put
-            const callBg = isCallITM(strike) ? 'bg-green-50 dark:bg-green-950' : ''
-            const putBg = isPutITM(strike) ? 'bg-green-50 dark:bg-green-950' : ''
-
+            const call = find('call', strike)
+            const put = find('put', strike)
+            const position = compareDecimals(strike, sharePrice)
+            const callColor = position < 0 ? IN_THE_MONEY : ''
+            const putColor = position > 0 ? IN_THE_MONEY : ''
             return (
               <TableRow key={strike}>
-                <TableCell className={callBg}>{call?.price ?? '—'}</TableCell>
-                <TableCell className={callBg}>{call?.bid ?? '—'}</TableCell>
-                <TableCell className={callBg}>{call?.ask ?? '—'}</TableCell>
-                <TableCell className={callBg}>{call?.volume ?? '—'}</TableCell>
-                <TableCell className={callBg}>{call?.open_interest ?? '—'}</TableCell>
-                <TableCell className={`${callBg} border-r`}>{call?.premium ?? '—'}</TableCell>
-                <TableCell className="text-center font-bold">${strike.toFixed(2)}</TableCell>
-                <TableCell className={`${putBg} border-l`}>{put?.price ?? '—'}</TableCell>
-                <TableCell className={putBg}>{put?.bid ?? '—'}</TableCell>
-                <TableCell className={putBg}>{put?.ask ?? '—'}</TableCell>
-                <TableCell className={putBg}>{put?.volume ?? '—'}</TableCell>
-                <TableCell className={putBg}>{put?.open_interest ?? '—'}</TableCell>
-                <TableCell className={putBg}>{put?.premium ?? '—'}</TableCell>
+                <TableCell className={callColor}>{formatPrice(call?.premium)}</TableCell>
+                <TableCell className={`${callColor} border-r`}>
+                  {formatShare(call?.implied_volatility)}
+                </TableCell>
+                <TableCell className="text-center font-bold">{formatPrice(strike)}</TableCell>
+                <TableCell className={`${putColor} border-l`}>
+                  {formatPrice(put?.premium)}
+                </TableCell>
+                <TableCell className={putColor}>{formatShare(put?.implied_volatility)}</TableCell>
               </TableRow>
             )
           })}

@@ -51,9 +51,9 @@ describe('AccountListView', () => {
     expect(headings.length).toBeGreaterThanOrEqual(1)
   })
 
-  it('shows details button after account selection', () => {
+  it('links to all payments', () => {
     renderWithProviders(<AccountListView />)
     fireEvent.click(screen.getByText('Tekući RSD'))
-    expect(screen.getByRole('button', { name: /account details/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /all payments/i })).toBeInTheDocument()
   })
 })

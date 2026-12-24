@@ -8,11 +8,11 @@ describe('AccountCard', () => {
     const account = createMockAccount()
     renderWithProviders(<AccountCard account={account} />)
     expect(screen.getByText('Tekući RSD')).toBeInTheDocument()
-    expect(screen.getByText(/aktivan/i)).toBeInTheDocument()
+    expect(screen.getByText('Active')).toBeInTheDocument()
   })
 
   it('shows available balance', () => {
-    const account = createMockAccount({ available_balance: 49000, currency_code: 'RSD' })
+    const account = createMockAccount({ available_balance: '49000', currency_code: 'RSD' })
     renderWithProviders(<AccountCard account={account} />)
     expect(screen.getByText(/49.000/)).toBeInTheDocument()
   })

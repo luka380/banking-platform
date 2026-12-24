@@ -229,11 +229,20 @@ describe('useListingMap', () => {
     await waitFor(() => expect(result.current.size).toBeGreaterThan(0))
 
     // Order with listing_id 101 should resolve to AAPL, not the forex pair
-    expect(result.current.get(101)).toEqual({ ticker: 'AAPL', name: 'Apple Inc.' })
+    expect(result.current.get(101)).toEqual({
+      ticker: 'AAPL',
+      name: 'Apple Inc.',
+      price: '178.50',
+      currency: 'USD',
+      contractSize: 1,
+    })
     // Order with listing_id 202 should resolve to the forex pair
     expect(result.current.get(202)).toEqual({
       ticker: 'RSD/CHF',
       name: 'Serbian Dinar to Swiss Franc',
+      price: '1.0850',
+      currency: 'USD',
+      contractSize: 1000,
     })
     // Security's own id (10) should NOT be in the map
     expect(result.current.get(10)).toBeUndefined()
@@ -251,7 +260,13 @@ describe('useListingMap', () => {
     })
 
     await waitFor(() =>
-      expect(result.current.get(101)).toEqual({ ticker: 'AAPL', name: 'Apple Inc.' })
+      expect(result.current.get(101)).toEqual({
+        ticker: 'AAPL',
+        name: 'Apple Inc.',
+        price: '178.50',
+        currency: 'USD',
+        contractSize: 1,
+      })
     )
     expect(securitiesApi.getForexPairs).not.toHaveBeenCalled()
   })

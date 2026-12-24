@@ -1,8 +1,10 @@
 import { apiClient } from '@/lib/api/axios'
+import { toJsonNumber } from '@/lib/api/amount'
 import type {
   Account,
   AccountListResponse,
   AccountFilters,
+  Company,
   CreateAccountRequest,
   UpdateAccountNameRequest,
   UpdateAccountLimitsRequest,
@@ -25,8 +27,24 @@ export async function getClientAccount(id: number): Promise<Account> {
   return response.data
 }
 
+/** Saves the company that will own a business account and returns its id. */
+export async function createCompany(
+  { name, ...details }: Company,
+  ownerId: number
+): Promise<number> {
+  const response = await apiClient.post<{ id: number }>('/companies', {
+    ...details,
+    company_name: name,
+    owner_id: ownerId,
+  })
+  return response.data.id
+}
+
 export async function createAccount(payload: CreateAccountRequest): Promise<Account> {
-  const response = await apiClient.post<Account>('/accounts', payload)
+  const response = await apiClient.post<Account>('/accounts', {
+    ...payload,
+    initial_balance: payload.initial_balance && toJsonNumber(payload.initial_balance),
+  })
   return response.data
 }
 
@@ -34,7 +52,7 @@ export async function updateAccountName(
   id: number,
   payload: UpdateAccountNameRequest
 ): Promise<Account> {
-  const response = await apiClient.put<Account>(`/accounts/${id}/name`, payload)
+  const response = await apiClient.put<Account>(`/me/accounts/${id}/name`, payload)
   return response.data
 }
 
@@ -42,7 +60,11 @@ export async function updateAccountLimits(
   id: number,
   payload: UpdateAccountLimitsRequest
 ): Promise<Account> {
-  const response = await apiClient.put<Account>(`/accounts/${id}/limits`, payload)
+  const response = await apiClient.put<Account>(`/me/accounts/${id}/limits`, {
+    ...payload,
+    daily_limit: toJsonNumber(payload.daily_limit),
+    monthly_limit: toJsonNumber(payload.monthly_limit),
+  })
   return response.data
 }
 

@@ -49,18 +49,18 @@ export function PeerBanksView() {
 
   return (
     <ViewShell
-      title="Peer Banks"
-      subtitle="Banks our bank exchanges interbank traffic with. Each entry is the base URL of a peer bank’s API plus the credentials used to authenticate to it. Disabling a peer immediately stops both inbound and outbound traffic without losing the configuration."
-      actions={<Button onClick={() => setCreateOpen(true)}>Add Peer Bank</Button>}
+      title="Other Banks"
+      subtitle="Banks with which this bank exchanges payments and OTC offers. A disabled bank keeps its settings, but nothing is sent to it or accepted from it."
+      actions={<Button onClick={() => setCreateOpen(true)}>Add Bank</Button>}
     >
       <Card>
         <CardContent className="pt-6">
           {isLoading && <LoadingState />}
-          {error && <ErrorState message="Could not load peer banks." />}
+          {error && <ErrorState message="Could not load the banks." />}
           {!isLoading && !error && peerBanks.length === 0 && (
             <EmptyState
-              title="No peer banks configured."
-              hint="Add a peer bank to enable interbank traffic."
+              title="No other banks yet."
+              hint="Add a bank to exchange payments with it."
             />
           )}
           {!isLoading && !error && peerBanks.length > 0 && (

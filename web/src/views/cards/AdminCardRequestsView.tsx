@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { PaginationControls } from '@/components/shared/PaginationControls'
 import { CardRequestDenyDialog } from '@/views/cards/components/CardRequestDenyDialog'
 import { LoadingState, ViewShell } from '@/views/shared'
+import { formatAccountNumber, formatLabel } from '@/lib/utils/format'
 
 const PAGE_SIZE = 10
 
@@ -67,8 +68,10 @@ export function AdminCardRequestsView() {
                   <TableRow key={req.id}>
                     <TableCell>{client?.first_name ?? '—'}</TableCell>
                     <TableCell>{client?.last_name ?? '—'}</TableCell>
-                    <TableCell className="font-mono text-sm">{req.account_number}</TableCell>
-                    <TableCell>{req.card_type}</TableCell>
+                    <TableCell className="font-mono text-sm">
+                      {formatAccountNumber(req.account_number)}
+                    </TableCell>
+                    <TableCell>{formatLabel(req.card_type)}</TableCell>
                     <TableCell>
                       <div className="flex gap-2">
                         <Button

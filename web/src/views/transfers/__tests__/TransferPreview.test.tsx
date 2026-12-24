@@ -8,12 +8,12 @@ describe('TransferPreview', () => {
     clientName: 'Petar Petrović',
     fromAccount: '111000100000000011',
     toAccount: '111000100000000022',
-    amount: 1300,
+    amount: '1300',
     fromCurrency: 'RSD',
     toCurrency: 'EUR',
-    rate: 117.5,
-    commission: 0.7,
-    finalAmount: 10.37,
+    rate: '117.5',
+    commission: '0.7',
+    finalAmount: '10.37',
     onConfirm: jest.fn(),
     onBack: jest.fn(),
     submitting: false,
@@ -25,8 +25,8 @@ describe('TransferPreview', () => {
     renderWithProviders(<TransferPreview {...defaultProps} />)
     expect(screen.getByText('Petar Petrović')).toBeInTheDocument()
     expect(screen.getByText(/117.5/)).toBeInTheDocument()
-    expect(screen.getByText('0,70 RSD')).toBeInTheDocument()
-    expect(screen.getByText('10,37 EUR')).toBeInTheDocument()
+    expect(screen.getByText('0.70 RSD')).toBeInTheDocument()
+    expect(screen.getByText('10.37 EUR')).toBeInTheDocument()
   })
 
   it('calls onConfirm', async () => {

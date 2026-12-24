@@ -1,5 +1,7 @@
-import { Input } from '@/components/ui/input'
+import { AmountInput } from '@/components/shared/AmountInput'
+import { FieldError } from '@/components/shared/FieldError'
 import { Label } from '@/components/ui/label'
+import { ORDER_TYPES } from '@/lib/utils/trading'
 import type { OrderType } from '@/types/order'
 
 interface OrderTypeFieldsProps {
@@ -11,6 +13,8 @@ interface OrderTypeFieldsProps {
   onStopValueChange: (value: string) => void
   showLimit: boolean
   showStop: boolean
+  limitError: string | null
+  stopError: string | null
 }
 
 export function OrderTypeFields({
@@ -22,6 +26,8 @@ export function OrderTypeFields({
   onStopValueChange,
   showLimit,
   showStop,
+  limitError,
+  stopError,
 }: OrderTypeFieldsProps) {
   return (
     <>
@@ -33,36 +39,37 @@ export function OrderTypeFields({
           value={orderType}
           onChange={(e) => onOrderTypeChange(e.target.value as OrderType)}
         >
-          <option value="market">Market</option>
-          <option value="limit">Limit</option>
-          <option value="stop">Stop</option>
-          <option value="stop_limit">Stop Limit</option>
+          {ORDER_TYPES.map((type) => (
+            <option key={type.value} value={type.value}>
+              {type.label}
+            </option>
+          ))}
         </select>
       </div>
 
       {showLimit && (
         <div>
-          <Label htmlFor="limit-value">Limit Value</Label>
-          <Input
+          <Label htmlFor="limit-value">Limit Price</Label>
+          <AmountInput
             id="limit-value"
-            type="text"
             value={limitValue}
             onChange={(e) => onLimitValueChange(e.target.value)}
             className="mt-1"
           />
+          <FieldError message={limitError} />
         </div>
       )}
 
       {showStop && (
         <div>
-          <Label htmlFor="stop-value">Stop Value</Label>
-          <Input
+          <Label htmlFor="stop-value">Stop Price</Label>
+          <AmountInput
             id="stop-value"
-            type="text"
             value={stopValue}
             onChange={(e) => onStopValueChange(e.target.value)}
             className="mt-1"
           />
+          <FieldError message={stopError} />
         </div>
       )}
     </>

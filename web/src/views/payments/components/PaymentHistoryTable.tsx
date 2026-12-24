@@ -10,21 +10,19 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { TransactionDetailsDialog } from '@/views/payments/components/TransactionDetailsDialog'
-import { formatCurrency, formatDate, formatAccountNumber } from '@/lib/utils/format'
+import { cn } from '@/lib/utils'
+import { formatDate, formatAccountNumber } from '@/lib/utils/format'
+import { formatPaymentAmount, isReceived, paymentStatusLabel } from '@/lib/utils/payment'
 import { generateReceiptPdf } from '@/lib/utils/receipt-pdf'
 import type { Payment } from '@/types/payment'
 
-const STATUS_LABELS: Record<string, string> = {
-  COMPLETED: 'Completed',
-  PENDING: 'Processing',
-  FAILED: 'Rejected',
-}
-
 interface PaymentHistoryTableProps {
   payments: Payment[]
+  /** Numbers of the client's accounts, to tell sent payments from received ones. */
+  ownAccountNumbers: string[]
 }
 
-export function PaymentHistoryTable({ payments }: PaymentHistoryTableProps) {
+export function PaymentHistoryTable({ payments, ownAccountNumbers }: PaymentHistoryTableProps) {
   const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null)
 
   return (
@@ -37,7 +35,7 @@ export function PaymentHistoryTable({ payments }: PaymentHistoryTableProps) {
             <TableHead>Recipient</TableHead>
             <TableHead>Amount</TableHead>
             <TableHead>Status</TableHead>
-            <TableHead></TableHead>
+            <TableHead>Receipt</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -48,9 +46,16 @@ export function PaymentHistoryTable({ payments }: PaymentHistoryTableProps) {
                 {formatAccountNumber(p.from_account_number)}
               </TableCell>
               <TableCell>{p.recipient_name}</TableCell>
-              <TableCell>{formatCurrency(p.initial_amount, p.currency_code ?? 'RSD')}</TableCell>
+              <TableCell
+                className={cn(
+                  'whitespace-nowrap',
+                  isReceived(p, ownAccountNumbers) && 'text-emerald-700 dark:text-emerald-400'
+                )}
+              >
+                {formatPaymentAmount(p, ownAccountNumbers)}
+              </TableCell>
               <TableCell>
-                <StatusBadge status={p.status}>{STATUS_LABELS[p.status] ?? p.status}</StatusBadge>
+                <StatusBadge status={p.status}>{paymentStatusLabel(p.status)}</StatusBadge>
               </TableCell>
               <TableCell>
                 <Button
@@ -77,6 +82,7 @@ export function PaymentHistoryTable({ payments }: PaymentHistoryTableProps) {
       </Table>
       <TransactionDetailsDialog
         payment={selectedPayment}
+        ownAccountNumbers={ownAccountNumbers}
         open={!!selectedPayment}
         onOpenChange={(open) => !open && setSelectedPayment(null)}
       />

@@ -5,7 +5,6 @@ import {
   useFund,
   useMyFundPositions,
   useCreateFund,
-  useUpdateFund,
   useInvestFund,
   useRedeemFund,
 } from '@/hooks/useFunds'
@@ -69,17 +68,6 @@ describe('useCreateFund', () => {
       await result.current.mutateAsync({ name: 'Alpha' })
     })
     expect(fundsApi.createFund).toHaveBeenCalledWith({ name: 'Alpha' })
-  })
-})
-
-describe('useUpdateFund', () => {
-  it('calls updateFund', async () => {
-    jest.mocked(fundsApi.updateFund).mockResolvedValue({ fund: createMockFund() })
-    const { result } = renderHook(() => useUpdateFund(101), { wrapper: createQueryWrapper() })
-    await act(async () => {
-      await result.current.mutateAsync({ active: false })
-    })
-    expect(fundsApi.updateFund).toHaveBeenCalledWith(101, { active: false })
   })
 })
 

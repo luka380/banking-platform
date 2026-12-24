@@ -8,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { formatLabel } from '@/lib/utils/format'
 import type { NotificationTemplate } from '@/views/notificationTemplates/types'
 import { hoverLift, rowEnter } from '@/views/shared'
 
@@ -39,8 +40,10 @@ export function TemplatesTable({ templates, onEdit }: Props) {
             onClick={() => onEdit(t)}
             className={`${hoverLift} ${rowEnter}`}
           >
-            <TableCell className="font-medium">{t.type}</TableCell>
-            <TableCell className="text-xs uppercase text-muted-foreground">{t.channel}</TableCell>
+            <TableCell className="font-medium">{formatLabel(t.type)}</TableCell>
+            <TableCell className="text-xs text-muted-foreground">
+              {formatLabel(t.channel)}
+            </TableCell>
             <TableCell className="text-xs text-muted-foreground max-w-[320px] truncate">
               {t.description}
             </TableCell>

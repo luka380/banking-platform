@@ -5,8 +5,8 @@ import { Card, CardContent } from '@/components/ui/card'
 import { useAppDispatch } from '@/hooks/useAppDispatch'
 import { useAppSelector } from '@/hooks/useAppSelector'
 import { useClientAccounts } from '@/hooks/useAccounts'
+import { useClientMe } from '@/hooks/useClients'
 import { useExecuteTransfer, useTransferPreview } from '@/hooks/useTransfers'
-import { selectCurrentUser } from '@/store/selectors/authSelectors'
 import {
   resetTransferFlow,
   setChallengeId,
@@ -24,7 +24,7 @@ import { LoadingState, ViewShell } from '@/views/shared'
 export function CreateTransferView() {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
-  const user = useAppSelector(selectCurrentUser)
+  const { data: client } = useClientMe()
   const {
     step,
     formData,
@@ -98,7 +98,7 @@ export function CreateTransferView() {
   const handleFormSubmit = (data: {
     from_account_number: string
     to_account_number: string
-    amount: number
+    amount: string
   }) => {
     dispatch(setTransferFormData(data))
     dispatch(setTransferStep('confirmation'))
@@ -173,15 +173,15 @@ export function CreateTransferView() {
     return (
       <ViewShell title="Confirm transfer">
         <TransferPreview
-          clientName={user?.email ?? ''}
+          clientName={client ? `${client.first_name} ${client.last_name}` : ''}
           fromAccount={formData.from_account_number}
           toAccount={formData.to_account_number}
           amount={formData.amount}
           fromCurrency={previewData?.from_currency ?? fromAcc?.currency_code ?? ''}
           toCurrency={previewData?.to_currency ?? toAcc?.currency_code ?? ''}
-          rate={Number(previewData?.exchange_rate ?? 1)}
-          commission={Number(previewData?.total_fee ?? 0)}
-          finalAmount={Number(previewData?.converted_amount ?? formData.amount)}
+          rate={previewData?.exchange_rate}
+          commission={previewData?.total_fee}
+          finalAmount={previewData?.converted_amount}
           onConfirm={handleConfirm}
           onBack={() => dispatch(setTransferStep('form'))}
           submitting={submitting}
@@ -191,7 +191,10 @@ export function CreateTransferView() {
   }
 
   return (
-    <ViewShell title="New Transfer" subtitle="Move funds between two of your accounts.">
+    <ViewShell
+      title="New Transfer"
+      subtitle="Move money between two of your accounts, also in different currencies."
+    >
       <Card>
         <CardContent className="pt-6">
           <CreateTransferForm accounts={accounts} onSubmit={handleFormSubmit} />

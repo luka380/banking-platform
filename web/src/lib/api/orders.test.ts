@@ -4,7 +4,6 @@ import {
   createOrderOnBehalf,
   createOrderOnBehalfFund,
   getMyOrders,
-  getMyOrder,
   cancelOrder,
   getAllOrders,
   approveOrder,
@@ -112,16 +111,6 @@ describe('getMyOrders', () => {
     const result = await getMyOrders()
     expect(result.orders[0].ticker).toBe('AAPL')
     expect(result.orders[0].security_name).toBe('Apple Inc.')
-  })
-})
-
-describe('getMyOrder', () => {
-  it('fetches by ID', async () => {
-    const order = createMockOrder()
-    mockGet.mockResolvedValue({ data: order })
-    const result = await getMyOrder(1)
-    expect(mockGet).toHaveBeenCalledWith('/me/orders/1')
-    expect(result).toEqual(order)
   })
 })
 

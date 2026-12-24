@@ -3,7 +3,6 @@ import {
   getFunds,
   getFund,
   createFund,
-  updateFund,
   investInFund,
   redeemFromFund,
   getMyFundPositions,
@@ -21,7 +20,6 @@ jest.mock('@/lib/api/axios', () => ({
 
 const mockGet = jest.mocked(apiClient.get)
 const mockPost = jest.mocked(apiClient.post)
-const mockPut = jest.mocked(apiClient.put)
 
 beforeEach(() => jest.clearAllMocks())
 
@@ -73,14 +71,6 @@ describe('createFund', () => {
       description: 'IT',
       minimum_contribution_rsd: '1000.00',
     })
-  })
-})
-
-describe('updateFund', () => {
-  it('PUT /investment-funds/:id with patch', async () => {
-    mockPut.mockResolvedValue({ data: { fund: createMockFund() } })
-    await updateFund(101, { active: false })
-    expect(mockPut).toHaveBeenCalledWith('/investment-funds/101', { active: false })
   })
 })
 

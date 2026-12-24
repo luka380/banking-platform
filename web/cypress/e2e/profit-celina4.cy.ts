@@ -37,10 +37,10 @@ describe('Celina 4 — Portal Profit Banke', () => {
     cy.contains('th', 'Name').should('be.visible')
     cy.contains('th', 'Position').should('be.visible')
     cy.contains('th', 'Trades').should('be.visible')
-    cy.contains('th', 'Realised profit (RSD)').should('be.visible')
+    cy.contains('th', 'Realised profit').should('be.visible')
 
     cy.contains('Jovan Jovanović').should('be.visible')
-    cy.contains('125000.00').should('be.visible')
+    cy.contains('125,000.00 RSD').should('be.visible')
     cy.contains('Ana Anić').should('be.visible')
   })
 
@@ -76,7 +76,7 @@ describe('Celina 4 — Portal Profit Banke', () => {
 
     cy.contains('h1', 'Bank Fund Positions').should('be.visible')
     cy.contains('th', 'Fund').should('be.visible')
-    cy.contains('th', '% Fund').should('be.visible')
+    cy.contains('th', 'Share of the fund').should('be.visible')
     cy.contains('th', 'Contributed').should('be.visible')
     cy.contains('th', 'Current value').should('be.visible')
     cy.contains('th', 'Profit').should('be.visible')
@@ -135,7 +135,7 @@ describe('Celina 4 — Portal Profit Banke', () => {
             account_number: '900000000000000600',
             account_name: 'Bank RSD',
             currency_code: 'RSD',
-            available_balance: 5_000_000,
+            available_balance: '5000000.0000',
           },
         ],
       },
@@ -175,7 +175,7 @@ describe('Celina 4 — Portal Profit Banke', () => {
             account_number: '900000000000000600',
             account_name: 'Bank RSD',
             currency_code: 'RSD',
-            available_balance: 5_000_000,
+            available_balance: '5000000.0000',
           },
         ],
       },

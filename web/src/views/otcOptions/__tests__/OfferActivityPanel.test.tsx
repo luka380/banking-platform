@@ -76,7 +76,7 @@ beforeEach(() => {
 })
 
 describe('OfferActivityPanel — 403 non-poster error', () => {
-  it('shows the "not the poster" message when listNegotiations rejects with 403', async () => {
+  it('shows the "belongs to somebody else" message when listNegotiations rejects with 403', async () => {
     const forbidden = Object.assign(new Error('Forbidden'), {
       isAxiosError: true,
       response: {
@@ -93,12 +93,8 @@ describe('OfferActivityPanel — 403 non-poster error', () => {
 
     renderWithProviders(<OfferActivityPanel {...defaultProps} />)
 
-    expect(
-      await screen.findByText(
-        /you're not the poster of this listing — it may belong to another account/i
-      )
-    ).toBeInTheDocument()
-    expect(screen.queryByText(/could not load chains/i)).not.toBeInTheDocument()
+    expect(await screen.findByText(/this offer belongs to somebody else/i)).toBeInTheDocument()
+    expect(screen.queryByText(/could not load the bids/i)).not.toBeInTheDocument()
   })
 })
 
@@ -134,9 +130,9 @@ describe('OfferActivityPanel — turn from revisions', () => {
     renderWithProviders(<OfferActivityPanel {...defaultProps} />)
 
     expect(await screen.findByRole('button', { name: /^accept$/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^counter$/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Counteroffer' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^reject$/i })).toBeInTheDocument()
-    expect(screen.queryByText(/waiting on bidder/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/waiting for the bidder/i)).not.toBeInTheDocument()
   })
 
   it('shows "Waiting on bidder" when the owner authored the latest revision', async () => {
@@ -185,13 +181,13 @@ describe('OfferActivityPanel — turn from revisions', () => {
 
     renderWithProviders(<OfferActivityPanel {...defaultProps} />)
 
-    expect(await screen.findByText(/waiting on bidder/i)).toBeInTheDocument()
+    expect(await screen.findByText(/waiting for the bidder/i)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^accept$/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^counter$/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Counteroffer' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^reject$/i })).not.toBeInTheDocument()
     // Unilateral controls always present
     expect(screen.getByRole('button', { name: /see history/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /cancel listing/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /withdraw offer/i })).toBeInTheDocument()
   })
 
   it('shows no action buttons and no "waiting" text while the timeline is empty (turn unknown)', async () => {
@@ -207,9 +203,9 @@ describe('OfferActivityPanel — turn from revisions', () => {
     // Wait for negotiations to render (the "See history" button appears per row)
     expect(await screen.findByRole('button', { name: /see history/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^accept$/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^counter$/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Counteroffer' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^reject$/i })).not.toBeInTheDocument()
-    expect(screen.queryByText(/waiting on bidder/i)).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /cancel listing/i })).toBeInTheDocument()
+    expect(screen.queryByText(/waiting for the bidder/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /withdraw offer/i })).toBeInTheDocument()
   })
 })

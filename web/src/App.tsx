@@ -344,8 +344,22 @@ export default function App() {
         <Route path="/securities" element={<SecuritiesView />} />
         <Route path="/securities/stocks/:id" element={<StockDetailView />} />
         <Route path="/securities/futures/:id" element={<FuturesDetailView />} />
-        <Route path="/securities/forex/:id" element={<ForexDetailView />} />
-        <Route path="/securities/options/:id" element={<OptionDetailView />} />
+        <Route
+          path="/securities/forex/:id"
+          element={
+            <ProtectedRoute requiredRole="Employee">
+              <ForexDetailView />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/securities/options/:id"
+          element={
+            <ProtectedRoute requiredRole="Employee">
+              <OptionDetailView />
+            </ProtectedRoute>
+          }
+        />
         <Route path="/securities/order/new" element={<CreateOrderView />} />
         <Route path="/orders" element={<MyOrdersView />} />
         {/* OTC hub — single sidebar entry, two internal tabs (options

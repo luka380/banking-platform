@@ -191,7 +191,7 @@ describe('Celina 3: Transferi — Prenos sredstava između sopstvenih računa', 
       // TransferPreview shows the exchange rate value and computed amounts
       cy.contains('.text-muted-foreground', 'Rate').parent().should('contain.text', '116.5')
       cy.contains('Commission').should('be.visible')
-      cy.contains('Final Amount').should('be.visible')
+      cy.contains('Amount Received').should('be.visible')
 
       cy.contains('button', 'Confirm').click()
       cy.wait('@createTransfer')
@@ -303,7 +303,7 @@ describe('Celina 3: Transferi — Prenos sredstava između sopstvenih računa', 
       cy.contains('th', 'From Account').should('be.visible')
       cy.contains('th', 'To Account').should('be.visible')
       cy.contains('th', 'Amount').should('be.visible')
-      cy.contains('th', 'Final Amount').should('be.visible')
+      cy.contains('th', 'Amount Received').should('be.visible')
       cy.contains('th', 'Rate').should('be.visible')
       cy.contains('th', 'Commission').should('be.visible')
 

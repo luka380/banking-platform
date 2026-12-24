@@ -9,6 +9,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useListingMap } from '@/hooks/useSecurities'
+import { formatNumber, formatPercent, formatPrice } from '@/lib/utils/format'
 import type { PriceAlert, PriceAlertCondition } from '@/types/priceAlert'
 
 interface MyPriceAlertsTableProps {
@@ -21,21 +22,16 @@ interface MyPriceAlertsTableProps {
   busyId?: number
 }
 
-const CONDITION_SYMBOL: Record<PriceAlertCondition, string> = {
-  gte: '≥',
-  lte: '≤',
-  daily_change_pct_gte: 'Δ% ≥',
-  daily_change_pct_lte: 'Δ% ≤',
-}
-
-function formatCondition(alert: PriceAlert): string {
-  return `${CONDITION_SYMBOL[alert.condition]} ${alert.threshold}`
+const CONDITION: Record<PriceAlertCondition, (threshold: string, currency: string) => string> = {
+  gte: (threshold, currency) => `Price rises to ${formatPrice(threshold, currency)}`,
+  lte: (threshold, currency) => `Price falls to ${formatPrice(threshold, currency)}`,
+  daily_change_pct_gte: (threshold) => `Daily change of at least ${formatPercent(threshold)}`,
+  daily_change_pct_lte: (threshold) => `Daily change of at most ${formatPercent(threshold)}`,
 }
 
 function formatCooldown(seconds: number): string {
   const hours = seconds / (60 * 60)
-  // Show whole hours when the value divides cleanly; otherwise show one decimal.
-  return Number.isInteger(hours) ? `Every ${hours}h` : `Every ${hours.toFixed(1)}h`
+  return hours === 1 ? 'Every hour' : `Every ${formatNumber(hours, 0, 1)} hours`
 }
 
 export function MyPriceAlertsTable({
@@ -59,7 +55,7 @@ export function MyPriceAlertsTable({
           <TableHead>Ticker</TableHead>
           <TableHead>Name</TableHead>
           <TableHead>Condition</TableHead>
-          <TableHead>Recurring</TableHead>
+          <TableHead>Repeats</TableHead>
           <TableHead>Status</TableHead>
           <TableHead className="text-right">Actions</TableHead>
         </TableRow>
@@ -71,13 +67,11 @@ export function MyPriceAlertsTable({
           return (
             <TableRow key={a.id}>
               <TableCell className="font-mono font-semibold">
-                {listing?.ticker ?? `#${a.listing_id}`}
+                {listing?.ticker ?? `Listing ${a.listing_id}`}
               </TableCell>
               <TableCell>{listing?.name ?? '—'}</TableCell>
-              <TableCell>{formatCondition(a)}</TableCell>
-              <TableCell>
-                {a.is_recurring ? formatCooldown(a.cooldown_seconds) : 'Single-shot'}
-              </TableCell>
+              <TableCell>{CONDITION[a.condition](a.threshold, listing?.currency ?? '')}</TableCell>
+              <TableCell>{a.is_recurring ? formatCooldown(a.cooldown_seconds) : 'No'}</TableCell>
               <TableCell>
                 {a.active ? <Badge>Active</Badge> : <Badge variant="secondary">Paused</Badge>}
               </TableCell>

@@ -162,7 +162,10 @@ export function InternalTransferView() {
   }
 
   return (
-    <ViewShell title="Internal Transfer" subtitle="Move funds to another EXBanka client.">
+    <ViewShell
+      title="Internal Transfer"
+      subtitle="Move money between two of your accounts in the same currency."
+    >
       <Card>
         <CardContent className="pt-6">
           <InternalTransferForm accounts={accounts} onSubmit={onSubmit} />

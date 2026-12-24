@@ -1,8 +1,12 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CreateAccountForm } from '@/views/accounts/components/CreateAccountForm'
 import { renderWithProviders } from '@/__tests__/utils/test-utils'
 import { createMockAuthState } from '@/__tests__/fixtures/auth-fixtures'
+
+import * as accountsApi from '@/lib/api/accounts'
+import * as clientsApi from '@/lib/api/clients'
+import { createMockClient } from '@/__tests__/fixtures/client-fixtures'
 
 jest.mock('@/lib/api/clients')
 jest.mock('@/lib/api/accounts')
@@ -69,8 +73,50 @@ describe('CreateAccountForm', () => {
     await user.click(screen.getByLabelText(/account category/i))
     await user.click(screen.getByText(/^company$/i))
     await user.click(screen.getByLabelText(/account kind/i))
-    expect(screen.getByText('DOO')).toBeInTheDocument()
+    expect(screen.getByText('Foundation')).toBeInTheDocument()
     expect(screen.getByText('AD')).toBeInTheDocument()
     expect(screen.getByText('Foundation')).toBeInTheDocument()
+  })
+
+  it('saves the company of a business account once, then opens the account for it', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const client = createMockClient({ id: 5, first_name: 'Ana', last_name: 'Kovac' })
+    jest.mocked(clientsApi.getClients).mockResolvedValue({ clients: [client], total: 1 })
+    jest.mocked(accountsApi.createCompany).mockResolvedValue(77)
+    jest.mocked(accountsApi.createAccount).mockRejectedValueOnce(new Error('The bank is busy.'))
+    renderWithProviders(<CreateAccountForm {...defaultProps} />, {
+      preloadedState: { auth: createMockAuthState() },
+    })
+    await user.click(screen.getByLabelText(/account category/i))
+    await user.click(screen.getByText(/^company$/i))
+    await user.type(screen.getByPlaceholderText(/search client/i), 'Ana')
+    await user.click(await screen.findByText(/Ana Kovac/))
+
+    await user.click(screen.getByRole('button', { name: 'Create Account' }))
+    expect(await screen.findByText('Company name is required')).toBeInTheDocument()
+    expect(accountsApi.createCompany).not.toHaveBeenCalled()
+
+    const company = {
+      name: 'Kovac Ltd',
+      registration_number: '12345678',
+      tax_number: '123456789',
+      activity_code: '62.01',
+      address: 'Main Street 1',
+    }
+    await user.type(screen.getByLabelText('Company Name'), company.name)
+    await user.type(screen.getByLabelText('Registration Number'), company.registration_number)
+    await user.type(screen.getByLabelText('Tax Number'), company.tax_number)
+    await user.type(screen.getByLabelText('Activity Code'), company.activity_code)
+    await user.type(screen.getByLabelText('Address'), company.address)
+    await user.click(screen.getByRole('button', { name: 'Create Account' }))
+    expect(await screen.findByText('The bank is busy.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Create Account' }))
+    await waitFor(() => expect(defaultProps.onSuccess).toHaveBeenCalled())
+    expect(accountsApi.createCompany).toHaveBeenCalledTimes(1)
+    expect(accountsApi.createCompany).toHaveBeenCalledWith(company, 5)
+    expect(accountsApi.createAccount).toHaveBeenLastCalledWith(
+      expect.objectContaining({ owner_id: 5, account_category: 'business', company_id: 77 })
+    )
   })
 })

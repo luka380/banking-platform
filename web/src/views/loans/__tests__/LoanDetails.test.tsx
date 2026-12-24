@@ -18,9 +18,9 @@ describe('LoanDetails', () => {
   })
 
   it('renders interest rate', () => {
-    const loan = createMockLoan({ interest_rate: 8.5 })
+    const loan = createMockLoan({ interest_rate: '8.5' })
     renderWithProviders(<LoanDetails loan={loan} />)
-    expect(screen.getByText(/8\.5%/)).toBeInTheDocument()
+    expect(screen.getByText('8.50%')).toBeInTheDocument()
   })
 
   it('renders effective interest rate', () => {
@@ -56,7 +56,7 @@ describe('LoanDetails', () => {
   it('shows fallback dash when loan_number, interest_rate, and period are undefined', () => {
     const loan = createMockLoan({
       loan_number: undefined as unknown as string,
-      interest_rate: undefined as unknown as number,
+      interest_rate: undefined,
       period: undefined as unknown as number,
     })
     renderWithProviders(<LoanDetails loan={loan} />)

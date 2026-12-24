@@ -1,32 +1,30 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useClientAccounts } from '@/hooks/useAccounts'
+import { useClientMe } from '@/hooks/useClients'
 import { usePayments } from '@/hooks/usePayments'
 import { AccountCard } from '@/views/accounts/components/AccountCard'
-import { useAppSelector } from '@/hooks/useAppSelector'
-import { selectCurrentUser } from '@/store/selectors/authSelectors'
 import { QuickPayment } from '@/views/home/components/QuickPayment'
 import { ExchangeCalculator } from '@/views/home/components/ExchangeCalculator'
 import { RecentTransactions } from '@/views/accounts/components/RecentTransactions'
-import { cn } from '@/lib/utils'
 import { ViewShell } from '@/views/shared'
 
 export function HomeView() {
   const navigate = useNavigate()
-  const user = useAppSelector(selectCurrentUser)
+  const { data: client } = useClientMe()
   const { data: accountsData, isLoading } = useClientAccounts()
   const accounts = accountsData?.accounts ?? []
-  const [selectedAccountIndex, setSelectedAccountIndex] = useState(0)
-  const selectedAccount = accounts[selectedAccountIndex] ?? null
 
   const { data: paymentsData } = usePayments({ page_size: 5 })
   const recentTransactions = paymentsData?.payments ?? []
 
   return (
-    <ViewShell title={`Welcome, ${user?.email ?? ''}!`} subtitle="Your Accounts Overview">
-      <div className="grid grid-cols-2 gap-4">
+    <ViewShell
+      title={client ? `Welcome, ${client.first_name}!` : 'Welcome!'}
+      subtitle="Your accounts overview"
+    >
+      <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">Quick Actions</CardTitle>
@@ -55,30 +53,28 @@ export function HomeView() {
             ))}
           </div>
         )}
-        {accounts.map((account, i) => (
-          <div
+        {accounts.map((account) => (
+          <AccountCard
             key={account.id}
-            className={cn(
-              'cursor-pointer',
-              i === selectedAccountIndex && 'ring-2 ring-primary rounded-lg'
-            )}
-            onClick={() => setSelectedAccountIndex(i)}
-          >
-            <AccountCard account={account} onClick={() => navigate(`/accounts/${account.id}`)} />
-          </div>
+            account={account}
+            onClick={() => navigate(`/accounts/${account.id}`)}
+          />
         ))}
         {!isLoading && accounts.length === 0 && (
           <p className="text-muted-foreground">You have no active accounts.</p>
         )}
       </div>
 
-      {selectedAccount && (
+      {accounts.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">Recent Transactions</CardTitle>
           </CardHeader>
           <CardContent>
-            <RecentTransactions transactions={recentTransactions} />
+            <RecentTransactions
+              transactions={recentTransactions}
+              ownAccountNumbers={accounts.map((a) => a.account_number)}
+            />
           </CardContent>
         </Card>
       )}

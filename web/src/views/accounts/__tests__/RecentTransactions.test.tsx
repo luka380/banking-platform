@@ -9,13 +9,13 @@ describe('RecentTransactions', () => {
       createMockPayment(),
       createMockPayment({ id: 2, recipient_name: 'Firma DOO' }),
     ]
-    renderWithProviders(<RecentTransactions transactions={payments} />)
+    renderWithProviders(<RecentTransactions transactions={payments} ownAccountNumbers={[]} />)
     expect(screen.getByText('Elektro Beograd')).toBeInTheDocument()
     expect(screen.getByText('Firma DOO')).toBeInTheDocument()
   })
 
   it('shows empty state when no transactions', () => {
-    renderWithProviders(<RecentTransactions transactions={[]} />)
+    renderWithProviders(<RecentTransactions transactions={[]} ownAccountNumbers={[]} />)
     expect(screen.getByText(/no transactions/i)).toBeInTheDocument()
   })
 })

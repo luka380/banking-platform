@@ -1,5 +1,5 @@
 // Self-contained types for the Notification Templates view module.
-// All shapes mirror the §15 contract in docs/REST_API_v3.md.
+// All shapes mirror the §15 contract in backend/docs/api/REST_API_v3.md.
 
 export type NotificationChannel = 'email' | 'push'
 
@@ -33,8 +33,3 @@ export interface UpdateTemplatePayload {
 // The view's channel-filter UI surfaces three options. 'all' is the local-only
 // "no filter" value — the API simply omits the `channel` query parameter.
 export type ChannelFilter = 'all' | NotificationChannel
-
-export interface TemplateKey {
-  channel: NotificationChannel
-  type: string
-}

@@ -8,6 +8,7 @@ import {
   YAxis,
 } from 'recharts'
 import { Button } from '@/components/ui/button'
+import { formatDate, formatDateTime, formatNumber, formatPrice } from '@/lib/utils/format'
 import type { PriceHistoryEntry, PriceHistoryPeriod } from '@/types/security'
 
 interface PriceChartProps {
@@ -72,37 +73,16 @@ function colorForDirection(d: Direction): string {
   return NEUTRAL_COLOR
 }
 
-function fmtTick(period: PriceHistoryPeriod): (value: number) => string {
-  return (value: number) => {
-    if (!Number.isFinite(value)) return ''
-    const d = new Date(value)
-    if (Number.isNaN(d.getTime())) return ''
-    if (period === 'day') {
-      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    }
-    if (period === 'week') {
-      return d.toLocaleDateString([], { weekday: 'short', day: '2-digit' })
-    }
-    if (period === 'month') {
-      return d.toLocaleDateString([], { month: 'short', day: '2-digit' })
-    }
-    return d.toLocaleDateString([], { month: 'short', year: 'numeric' })
-  }
+const TICK_FORMAT: Record<'day' | 'week' | 'month' | 'long', Intl.DateTimeFormatOptions> = {
+  day: { hour: '2-digit', minute: '2-digit' },
+  week: { weekday: 'short', day: '2-digit' },
+  month: { day: '2-digit', month: 'short' },
+  long: { month: 'short', year: 'numeric' },
 }
 
-function fmtTooltipDate(period: PriceHistoryPeriod, ts: number, fallback: string): string {
-  if (!Number.isFinite(ts)) return fallback
-  const d = new Date(ts)
-  if (Number.isNaN(d.getTime())) return fallback
-  if (period === 'day') {
-    return d.toLocaleString([], {
-      month: 'short',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-  }
-  return d.toLocaleDateString([], { month: 'short', day: '2-digit', year: 'numeric' })
+function fmtTick(period: PriceHistoryPeriod): (value: number) => string {
+  const key = period === 'day' || period === 'week' || period === 'month' ? period : 'long'
+  return (value) => new Date(value).toLocaleString('en-GB', TICK_FORMAT[key])
 }
 
 // For the 1D view, return a numeric domain centered on Date.now() so the
@@ -181,15 +161,15 @@ function CandleTooltip({
 }) {
   if (!active || !payload || payload.length === 0 || !payload[0].payload) return null
   const d = payload[0].payload
-  const label = fmtTooltipDate(period, d.ts, d.date)
+  const label = period === 'day' ? formatDateTime(d.date) : formatDate(d.date)
   return (
     <div className="rounded border bg-background p-2 text-xs shadow">
       <div className="font-medium">{label}</div>
-      <div>O: {d.open.toFixed(2)}</div>
-      <div>H: {d.high.toFixed(2)}</div>
-      <div>L: {d.low.toFixed(2)}</div>
-      <div>C: {d.close.toFixed(2)}</div>
-      <div>Vol: {d.volume.toLocaleString()}</div>
+      <div>Open: {formatPrice(d.open)}</div>
+      <div>High: {formatPrice(d.high)}</div>
+      <div>Low: {formatPrice(d.low)}</div>
+      <div>Close: {formatPrice(d.close)}</div>
+      <div>Volume: {formatNumber(d.volume)}</div>
     </div>
   )
 }
@@ -204,14 +184,13 @@ export function PriceChart({ data, selectedPeriod, onPeriodChange, isLoading }: 
   const visibleData =
     selectedPeriod === 'day' && Array.isArray(domain)
       ? chartData.filter(
-          (c) =>
-            c.ts >= (domain as [number, number])[0] && c.ts <= (domain as [number, number])[1],
+          (c) => c.ts >= (domain as [number, number])[0] && c.ts <= (domain as [number, number])[1]
         )
       : chartData
 
   return (
     <div>
-      <div className="flex gap-1 mb-4">
+      <div className="flex flex-wrap gap-1 mb-4">
         {PERIODS.map((p) => (
           <Button
             key={p.value}
@@ -244,7 +223,7 @@ export function PriceChart({ data, selectedPeriod, onPeriodChange, isLoading }: 
               tickFormatter={fmtTick(selectedPeriod)}
               minTickGap={40}
             />
-            <YAxis domain={['auto', 'auto']} />
+            <YAxis domain={['auto', 'auto']} width="auto" />
             <Tooltip content={<CandleTooltip period={selectedPeriod} />} />
             <Bar dataKey="range" shape={<Candle />} isAnimationActive={false} />
           </ComposedChart>

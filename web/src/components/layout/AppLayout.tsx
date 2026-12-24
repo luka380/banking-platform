@@ -1,18 +1,20 @@
 import { Outlet } from 'react-router-dom'
+import { MobileMenu } from '@/components/layout/MobileMenu'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { NotificationBell } from '@/components/notifications/NotificationBell'
 import { TopProgressBar } from '@/components/shared/TopProgressBar'
-import { useNotificationSound } from '@/hooks/useNotificationSound'
 
 export function AppLayout() {
-  useNotificationSound()
   return (
-    <div className="h-screen flex overflow-hidden">
+    <div className="h-dvh flex overflow-hidden">
       <TopProgressBar />
       <Sidebar />
-      <main className="flex-1 overflow-y-auto relative">
-        <div className="sticky top-0 z-10 flex justify-end items-center gap-3 p-3 bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b">
-          <NotificationBell />
+      <main className="relative min-w-0 flex-1 overflow-y-auto">
+        <div className="sticky top-0 z-10 flex items-center gap-3 p-3 bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b">
+          <MobileMenu />
+          <div className="ml-auto">
+            <NotificationBell />
+          </div>
         </div>
         <Outlet />
       </main>

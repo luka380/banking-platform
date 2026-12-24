@@ -27,7 +27,7 @@ describe('TaxTable', () => {
     renderWithProviders(<TaxTable records={mockRecords} />)
     expect(screen.getByText('Name')).toBeInTheDocument()
     expect(screen.getByText('Type')).toBeInTheDocument()
-    expect(screen.getByText('Total Debt (RSD)')).toBeInTheDocument()
+    expect(screen.getByText('Total Debt')).toBeInTheDocument()
     expect(screen.getByText('Last Collection')).toBeInTheDocument()
   })
 
@@ -39,8 +39,8 @@ describe('TaxTable', () => {
 
   it('renders total debt', () => {
     renderWithProviders(<TaxTable records={mockRecords} />)
-    expect(screen.getByText('750.00')).toBeInTheDocument()
-    expect(screen.getByText('1200.00')).toBeInTheDocument()
+    expect(screen.getByText('750.00 RSD')).toBeInTheDocument()
+    expect(screen.getByText('1,200.00 RSD')).toBeInTheDocument()
   })
 
   it('renders user type badges', () => {
@@ -63,5 +63,11 @@ describe('TaxTable', () => {
   it('shows empty state when no records', () => {
     renderWithProviders(<TaxTable records={[]} />)
     expect(screen.getByText('No tax records found.')).toBeInTheDocument()
+  })
+
+  it('names a user without a name by number', () => {
+    const record = createMockTaxRecord({ user_id: 7, first_name: undefined, last_name: undefined })
+    renderWithProviders(<TaxTable records={[record]} />)
+    expect(screen.getByText('Client 7')).toBeInTheDocument()
   })
 })

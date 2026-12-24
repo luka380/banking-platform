@@ -12,10 +12,11 @@ export function useStockExchanges(filters: StockExchangeFilters = {}) {
   })
 }
 
-export function useTestingMode() {
+export function useTestingMode(enabled: boolean) {
   return useQuery({
     queryKey: TESTING_MODE_KEY,
     queryFn: () => stockExchangesApi.getTestingMode(),
+    enabled,
   })
 }
 

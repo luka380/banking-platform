@@ -53,8 +53,8 @@ export function NotificationTemplatesView() {
       title="Notification Templates"
       subtitle={
         <>
-          Customise the subject and body text sent to clients. Each template type accepts a fixed
-          set of <code className="text-[11px]">{`{{variables}}`}</code>.
+          Change the messages sent to clients. Each message can use its own set of{' '}
+          <code className="text-[11px]">{`{{variables}}`}</code>.
         </>
       }
     >
@@ -66,7 +66,7 @@ export function NotificationTemplatesView() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search type, description, subject…"
-              className="h-8 w-64"
+              className="h-8 w-64 max-w-full"
             />
             <Tabs value={channel} onValueChange={(v) => setChannel(v as ChannelFilter)}>
               <TabsList>

@@ -1,3 +1,4 @@
+import { formatLabel } from '@/lib/utils/format'
 import type { OtcOfferStatus, OptionContractStatus } from '@/types/otcOption'
 
 const COLOR: Record<string, string> = {
@@ -24,9 +25,9 @@ export function OtcOptionStatusBadge({ status }: OtcOptionStatusBadgeProps) {
   const cls = COLOR[status] ?? 'bg-muted text-muted-foreground'
   return (
     <span
-      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium uppercase tracking-wider ${cls}`}
+      className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${cls}`}
     >
-      {status}
+      {formatLabel(status)}
     </span>
   )
 }

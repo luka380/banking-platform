@@ -12,7 +12,7 @@ describe('notifyError', () => {
     notifyError(new Error('boom'))
     expect(toast.error).toHaveBeenCalledWith(
       'Something went wrong',
-      expect.objectContaining({ description: 'boom' })
+      expect.objectContaining({ description: 'Boom' })
     )
   })
 

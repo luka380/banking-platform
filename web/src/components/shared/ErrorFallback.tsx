@@ -15,7 +15,7 @@ export function ErrorFallback({ message, onRetry }: ErrorFallbackProps) {
       <OctagonXIcon className="h-10 w-10 text-destructive" aria-hidden />
       <h1 className="text-xl font-semibold">Something went wrong</h1>
       <p className="text-sm text-muted-foreground max-w-md">
-        {message ?? 'An unexpected error occurred while rendering this page.'}
+        {message ?? 'This page could not be shown. Try again, or go to another page.'}
       </p>
       {onRetry && (
         <Button variant="outline" onClick={onRetry}>

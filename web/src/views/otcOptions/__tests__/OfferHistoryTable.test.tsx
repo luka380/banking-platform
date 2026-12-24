@@ -26,13 +26,14 @@ function rev(overrides: Partial<RevisionWithChain> = {}): RevisionWithChain {
 
 describe('OfferHistoryTable', () => {
   it('shows an empty state when there are no revisions', () => {
-    render(<OfferHistoryTable revisions={[]} />)
-    expect(screen.getByText(/no bid activity yet/i)).toBeInTheDocument()
+    render(<OfferHistoryTable currency="USD" revisions={[]} />)
+    expect(screen.getByText(/no bids yet/i)).toBeInTheDocument()
   })
 
   it('renders one row per revision', () => {
     render(
       <OfferHistoryTable
+        currency="USD"
         revisions={[
           rev({ id: 1, action: 'BID' }),
           rev({ id: 2, action: 'COUNTER' }),
@@ -41,14 +42,15 @@ describe('OfferHistoryTable', () => {
       />
     )
     expect(screen.getAllByRole('row').slice(1)).toHaveLength(3)
-    expect(screen.getByText('BID')).toBeInTheDocument()
-    expect(screen.getByText('COUNTER')).toBeInTheDocument()
-    expect(screen.getByText('ACCEPT')).toBeInTheDocument()
+    expect(screen.getByText('Bid')).toBeInTheDocument()
+    expect(screen.getByText('Counter')).toBeInTheDocument()
+    expect(screen.getByText('Accept')).toBeInTheDocument()
   })
 
   it('shows the chain bidder name when present, falling back to owner identity', () => {
     render(
       <OfferHistoryTable
+        currency="USD"
         revisions={[
           rev({
             id: 1,
@@ -66,12 +68,13 @@ describe('OfferHistoryTable', () => {
       />
     )
     expect(screen.getByText('Acme Corp')).toBeInTheDocument()
-    expect(screen.getByText('employee-99')).toBeInTheDocument()
+    expect(screen.getByText('Employee 99')).toBeInTheDocument()
   })
 
   it('labels actions taken by the current principal as "You"', () => {
     render(
       <OfferHistoryTable
+        currency="USD"
         revisions={[
           rev({
             id: 1,
@@ -94,17 +97,17 @@ describe('OfferHistoryTable', () => {
       />
     )
     expect(screen.getByText('You')).toBeInTheDocument()
-    expect(screen.getByText('client-42')).toBeInTheDocument()
+    expect(screen.getByText('Client 42')).toBeInTheDocument()
   })
 
   it('labels the actor "You" when mine is true', () => {
-    render(<OfferHistoryTable revisions={[rev({ mine: true })]} />)
+    render(<OfferHistoryTable currency="USD" revisions={[rev({ mine: true })]} />)
     expect(screen.getByText('You')).toBeInTheDocument()
   })
 
   it('renders the principal when mine is false', () => {
-    render(<OfferHistoryTable revisions={[rev({ mine: false })]} />)
-    expect(screen.getAllByText('client-42').length).toBeGreaterThanOrEqual(1)
+    render(<OfferHistoryTable currency="USD" revisions={[rev({ mine: false })]} />)
+    expect(screen.getAllByText('Client 42').length).toBeGreaterThanOrEqual(1)
     expect(screen.queryByText('You')).not.toBeInTheDocument()
   })
 })

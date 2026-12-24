@@ -70,16 +70,16 @@ describe('Celina 5: Menjačnica — Provera kursa i konverzija valuta', () => {
 
     // Scenario 25: Provera ekvivalentnosti valute
     it('should calculate equivalence without executing a transaction (Scenario 25)', () => {
-      // Stub the specific rate lookup (called by convertCurrency)
-      cy.intercept('GET', '**/api/v3/exchange/rates/RSD/EUR', {
+      cy.intercept('POST', '**/api/v3/exchange/calculate', {
         body: {
           from_currency: 'RSD',
           to_currency: 'EUR',
-          buy_rate: 0.0086,
-          sell_rate: 0.0085,
-          updated_at: '2026-03-26T08:00:00Z',
+          input_amount: '10000.0000',
+          converted_amount: '84.5800',
+          commission_rate: '0.0050',
+          effective_rate: '0.0085',
         },
-      }).as('getRate')
+      }).as('calculate')
 
       cy.contains('Check Equivalence').should('be.visible')
 
@@ -92,29 +92,23 @@ describe('Celina 5: Menjačnica — Provera kursa i konverzija valuta', () => {
 
       // Click "Calculate"
       cy.contains('button', 'Calculate').click()
-      cy.wait('@getRate')
+      cy.wait('@calculate')
 
-      // Result should display the conversion (10000 * 0.0086 = 86 EUR)
-      cy.contains('Rate:').should('be.visible')
-
-      // The result section shows formatted amounts
-      cy.contains('RSD').should('be.visible')
-      cy.contains('EUR').should('be.visible')
-
-      // No transaction was created — verify no POST requests were made
-      // (The calculator only uses GET for exchange rate lookup)
+      cy.contains('84.58 EUR').should('be.visible')
+      cy.contains('Rate: 0.0085').should('be.visible')
     })
 
     it('should allow changing currencies and recalculating (Scenario 25 — different pair)', () => {
-      cy.intercept('GET', '**/api/v3/exchange/rates/EUR/USD', {
+      cy.intercept('POST', '**/api/v3/exchange/calculate', {
         body: {
           from_currency: 'EUR',
           to_currency: 'USD',
-          buy_rate: 1.11,
-          sell_rate: 1.12,
-          updated_at: '2026-03-26T08:00:00Z',
+          input_amount: '100.0000',
+          converted_amount: '110.4500',
+          commission_rate: '0.0050',
+          effective_rate: '1.1100',
         },
-      }).as('getRate')
+      }).as('calculate')
 
       // Change From Currency to EUR
       cy.get('[aria-label="From Currency"]').click()
@@ -126,10 +120,9 @@ describe('Celina 5: Menjačnica — Provera kursa i konverzija valuta', () => {
 
       cy.get('#amount').type('100')
       cy.contains('button', 'Calculate').click()
-      cy.wait('@getRate')
+      cy.wait('@calculate')
 
-      // Result should show conversion result
-      cy.contains('Rate:').should('be.visible')
+      cy.contains('110.45 USD').should('be.visible')
     })
 
     it('should disable Calculate button when same currency selected', () => {
@@ -146,7 +139,7 @@ describe('Celina 5: Menjačnica — Provera kursa i konverzija valuta', () => {
       cy.contains('button', 'Calculate').should('be.disabled')
 
       // Error message should appear
-      cy.contains('Cannot convert to same currency').should('be.visible')
+      cy.contains('Choose two different currencies.').should('be.visible')
     })
   })
 
@@ -248,8 +241,8 @@ describe('Celina 5: Menjačnica — Provera kursa i konverzija valuta', () => {
       // Commission should be displayed
       cy.contains('Commission').should('be.visible')
 
-      // Final Amount should be displayed (converted amount in target currency)
-      cy.contains('Final Amount').should('be.visible')
+      // Amount Received should be displayed (converted amount in target currency)
+      cy.contains('Amount Received').should('be.visible')
 
       // Complete the transfer
       cy.contains('button', 'Confirm').click()

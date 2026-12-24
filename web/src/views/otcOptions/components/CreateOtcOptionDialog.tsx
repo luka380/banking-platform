@@ -6,7 +6,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import {
@@ -16,8 +15,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { AccountSelect } from '@/components/shared/AccountSelect'
+import { AmountInput } from '@/components/shared/AmountInput'
+import { FieldError } from '@/components/shared/FieldError'
+import { formatNumber } from '@/lib/utils/format'
+import { isPositive } from '@/views/otcOptions/lib/terms'
 import type { Account } from '@/types/account'
-import { formatAccountOption } from '@/lib/utils/format'
 import type { CreateOtcOptionPayload, OtcOptionDirection } from '@/views/otcOptions/types'
 import { useMyStockHoldings, useStockCatalog } from '@/views/otcOptions/hooks/useTickerPickers'
 
@@ -40,7 +43,7 @@ export function CreateOtcOptionDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>New OTC option listing</DialogTitle>
+          <DialogTitle>New option offer</DialogTitle>
         </DialogHeader>
         {open && (
           <CreateOtcOptionForm
@@ -75,7 +78,6 @@ function CreateOtcOptionForm({
   const [ticker, setTicker] = useState('')
   const [quantity, setQuantity] = useState('')
   const [accountId, setAccountId] = useState<number | undefined>(accounts[0]?.id)
-  const selectedAccount = accounts.find((a) => a.id === accountId)
 
   const isSell = direction === 'sell_initiated'
   const holdingsQ = useMyStockHoldings(isSell)
@@ -93,7 +95,7 @@ function CreateOtcOptionForm({
         seen.add(p.symbol)
         out.push({
           value: p.symbol,
-          label: `${p.symbol} (you hold ${p.quantity})`,
+          label: `${p.symbol} (you hold ${formatNumber(p.quantity)})`,
         })
       }
       return out
@@ -112,7 +114,7 @@ function CreateOtcOptionForm({
     setTicker('') // the previous picker source no longer applies
   }
 
-  const isValid = ticker !== '' && quantity !== '' && accountId != null
+  const isValid = ticker !== '' && isPositive(quantity.trim()) && accountId != null
 
   return (
     <>
@@ -127,13 +129,13 @@ function CreateOtcOptionForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="sell_initiated">Sell (I&apos;m offering shares)</SelectItem>
-              <SelectItem value="buy_initiated">Buy (I want shares)</SelectItem>
+              <SelectItem value="sell_initiated">Sell: I offer my shares</SelectItem>
+              <SelectItem value="buy_initiated">Buy: I want shares</SelectItem>
             </SelectContent>
           </Select>
         </div>
         <div>
-          <Label htmlFor="new-ticker">Ticker</Label>
+          <Label htmlFor="new-ticker">Stock</Label>
           <Select
             value={ticker}
             onValueChange={(v) => setTicker(v ?? '')}
@@ -147,8 +149,8 @@ function CreateOtcOptionForm({
                     : tickerEmpty
                       ? isSell
                         ? 'You hold no stocks to sell options on'
-                        : 'No tradable stocks available'
-                      : 'Select ticker'
+                        : 'No stocks available'
+                      : 'Select a stock'
                 }
               />
             </SelectTrigger>
@@ -162,42 +164,35 @@ function CreateOtcOptionForm({
           </Select>
           {isSell && !tickerLoading && !tickerEmpty && (
             <p className="text-xs text-muted-foreground mt-1">
-              Only stocks you currently hold are eligible.
+              You can offer only the stocks that you hold.
             </p>
           )}
         </div>
         <div>
           <Label htmlFor="new-qty">Quantity</Label>
-          <Input
+          <AmountInput
             id="new-qty"
-            inputMode="decimal"
             value={quantity}
             onChange={(e) => setQuantity(e.target.value)}
+          />
+          <FieldError
+            message={
+              quantity !== '' && !isPositive(quantity.trim())
+                ? 'Enter a number greater than 0'
+                : null
+            }
           />
         </div>
         <div>
           <Label htmlFor="new-account">Settlement account</Label>
-          <Select
-            value={accountId?.toString() ?? ''}
-            onValueChange={(v) => setAccountId(Number(v))}
-          >
-            <SelectTrigger id="new-account" className="w-full">
-              <SelectValue placeholder="Select account">
-                {selectedAccount ? (
-                  <span className="block min-w-0 truncate">
-                    {formatAccountOption(selectedAccount)}
-                  </span>
-                ) : null}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {accounts.map((a) => (
-                <SelectItem key={a.id} value={a.id.toString()}>
-                  {formatAccountOption(a)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <AccountSelect
+            id="new-account"
+            label="Settlement account"
+            accounts={accounts}
+            valueKey="id"
+            value={accountId?.toString()}
+            onChange={(id) => setAccountId(Number(id))}
+          />
         </div>
       </div>
       <DialogFooter>
@@ -211,12 +206,12 @@ function CreateOtcOptionForm({
             onSubmit({
               direction,
               ticker,
-              quantity,
+              quantity: quantity.trim(),
               account_id: accountId!,
             })
           }}
         >
-          {submitting ? 'Posting…' : 'Post listing'}
+          {submitting ? 'Publishing…' : 'Publish offer'}
         </Button>
       </DialogFooter>
     </>

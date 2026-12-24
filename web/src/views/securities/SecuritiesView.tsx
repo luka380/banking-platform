@@ -10,6 +10,7 @@ import { useAddToWatchlistItems, useWatchlistMembership, useWatchlists } from '@
 import { useAppSelector } from '@/hooks/useAppSelector'
 import { selectUserType } from '@/store/selectors/authSelectors'
 import { notifySuccess } from '@/lib/errors'
+import { amountFilter } from '@/lib/utils/validation'
 import type { FilterFieldDef, FilterValues } from '@/types/filters'
 import type { Stock, FuturesContract, ForexPair } from '@/types/security'
 import type { CreatePriceAlertPayload } from '@/types/priceAlert'
@@ -32,15 +33,15 @@ const PAGE_SIZE = 10
 const STOCK_FILTER_FIELDS: FilterFieldDef[] = [
   { key: 'search', label: 'Search', type: 'text' },
   { key: 'exchange_acronym', label: 'Exchange', type: 'text' },
-  { key: 'min_price', label: 'Min Price', type: 'number' },
-  { key: 'max_price', label: 'Max Price', type: 'number' },
+  { key: 'min_price', label: 'Min Price', type: 'amount' },
+  { key: 'max_price', label: 'Max Price', type: 'amount' },
 ]
 
 const FUTURES_FILTER_FIELDS: FilterFieldDef[] = [
   { key: 'search', label: 'Search', type: 'text' },
   { key: 'exchange_acronym', label: 'Exchange', type: 'text' },
-  { key: 'min_price', label: 'Min Price', type: 'number' },
-  { key: 'max_price', label: 'Max Price', type: 'number' },
+  { key: 'min_price', label: 'Min Price', type: 'amount' },
+  { key: 'max_price', label: 'Max Price', type: 'amount' },
   { key: 'settlement_date_from', label: 'Settle From', type: 'date' },
   { key: 'settlement_date_to', label: 'Settle To', type: 'date' },
 ]
@@ -63,8 +64,8 @@ export function SecuritiesView() {
     page_size: PAGE_SIZE,
     search: (stockFilters.search as string) || undefined,
     exchange_acronym: (stockFilters.exchange_acronym as string) || undefined,
-    min_price: (stockFilters.min_price as string) || undefined,
-    max_price: (stockFilters.max_price as string) || undefined,
+    min_price: amountFilter(stockFilters.min_price),
+    max_price: amountFilter(stockFilters.max_price),
   }
   const { data: stockData, isLoading: stockLoading } = useStocks(stockApiFilters)
 
@@ -75,8 +76,8 @@ export function SecuritiesView() {
     page_size: PAGE_SIZE,
     search: (futuresFilters.search as string) || undefined,
     exchange_acronym: (futuresFilters.exchange_acronym as string) || undefined,
-    min_price: (futuresFilters.min_price as string) || undefined,
-    max_price: (futuresFilters.max_price as string) || undefined,
+    min_price: amountFilter(futuresFilters.min_price),
+    max_price: amountFilter(futuresFilters.max_price),
     settlement_date_from: (futuresFilters.settlement_date_from as string) || undefined,
     settlement_date_to: (futuresFilters.settlement_date_to as string) || undefined,
   }
@@ -91,7 +92,7 @@ export function SecuritiesView() {
     base_currency: (forexFilters.base_currency as string) || undefined,
     quote_currency: (forexFilters.quote_currency as string) || undefined,
   }
-  // Forex is an employee-only surface (the tab is hidden for clients), so don't
+  // Forex and options are only for employees (the tabs are hidden for clients), so don't
   // call the forex API when a client is logged in.
   const { data: forexData, isLoading: forexLoading } = useForexPairs(forexApiFilters, !isClient)
 
@@ -167,14 +168,18 @@ export function SecuritiesView() {
   return (
     <ViewShell
       title="Securities"
-      subtitle="Browse and trade stocks, futures, forex pairs, and options."
+      subtitle={
+        isClient
+          ? 'Browse and trade stocks and futures.'
+          : 'Browse and trade stocks, futures, forex pairs, and options.'
+      }
     >
       <Tabs defaultValue="stocks">
         <TabsList className="mb-4">
           <TabsTrigger value="stocks">Stocks</TabsTrigger>
           <TabsTrigger value="futures">Futures</TabsTrigger>
           {!isClient && <TabsTrigger value="forex">Forex</TabsTrigger>}
-          <TabsTrigger value="options">Options</TabsTrigger>
+          {!isClient && <TabsTrigger value="options">Options</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="stocks">
@@ -296,13 +301,15 @@ export function SecuritiesView() {
           </TabsContent>
         )}
 
-        <TabsContent value="options">
-          <Card>
-            <CardContent className="pt-6">
-              <OptionsTab watchlistIds={watchlistIds} onOpenWatchlist={handleOpenWatchlist} />
-            </CardContent>
-          </Card>
-        </TabsContent>
+        {!isClient && (
+          <TabsContent value="options">
+            <Card>
+              <CardContent className="pt-6">
+                <OptionsTab watchlistIds={watchlistIds} onOpenWatchlist={handleOpenWatchlist} />
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
       </Tabs>
 
       {alertListing && (

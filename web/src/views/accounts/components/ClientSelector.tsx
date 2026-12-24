@@ -25,7 +25,7 @@ export function ClientSelector({
           {selectedClient.first_name} {selectedClient.last_name} ({selectedClient.email})
         </span>
         <Button variant="ghost" size="sm" onClick={() => onClientSelected(null)}>
-          Promeni
+          Change
         </Button>
       </div>
     )

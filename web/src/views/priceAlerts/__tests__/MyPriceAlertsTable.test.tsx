@@ -39,22 +39,22 @@ describe('MyPriceAlertsTable', () => {
         createMockPriceAlert({ id: 2, condition: 'lte', threshold: '50.00', active: false }),
       ],
     })
-    expect(screen.getByText(/≥ 200\.00/)).toBeInTheDocument()
-    expect(screen.getByText(/≤ 50\.00/)).toBeInTheDocument()
+    expect(screen.getByText('Price rises to 200.00')).toBeInTheDocument()
+    expect(screen.getByText('Price falls to 50.00')).toBeInTheDocument()
     expect(screen.getByText(/active/i)).toBeInTheDocument()
     expect(screen.getByText(/paused/i)).toBeInTheDocument()
   })
 
-  it('formats recurring cooldown as hours (3600s → "Every 1h")', () => {
+  it('formats recurring cooldown as hours (3600 seconds)', () => {
     setup({
       alerts: [createMockPriceAlert({ is_recurring: true, cooldown_seconds: 3600 })],
     })
-    expect(screen.getByText(/every 1h/i)).toBeInTheDocument()
+    expect(screen.getByText('Every hour')).toBeInTheDocument()
   })
 
-  it('renders "Single-shot" for non-recurring alerts', () => {
+  it('says that an alert does not repeat', () => {
     setup({ alerts: [createMockPriceAlert({ is_recurring: false })] })
-    expect(screen.getByText(/single-shot/i)).toBeInTheDocument()
+    expect(screen.getByText('No')).toBeInTheDocument()
   })
 
   it('looks up ticker + name from the listing map for each alert row', async () => {
@@ -66,12 +66,10 @@ describe('MyPriceAlertsTable', () => {
           ticker: 'AAPL',
           name: 'Apple Inc.',
           outstanding_shares: 1,
-          dividend_yield: 0,
+          dividend_yield: '0',
           exchange_acronym: 'NYSE',
           currency: 'USD',
           price: '180',
-          ask: '180.10',
-          bid: '179.90',
           change: '1',
           volume: 1,
           last_refresh: '2026-01-01',
@@ -89,9 +87,9 @@ describe('MyPriceAlertsTable', () => {
     expect(screen.getByText('Apple Inc.')).toBeInTheDocument()
   })
 
-  it('falls back to "#<id>" when the listing is not yet in the map', () => {
+  it('falls back to the id when the listing is not yet in the map', () => {
     setup({ alerts: [createMockPriceAlert({ id: 1, listing_id: 999 })] })
-    expect(screen.getByText('#999')).toBeInTheDocument()
+    expect(screen.getByText('Listing 999')).toBeInTheDocument()
   })
 
   it('calls onEdit with the full alert when the Edit button is clicked', () => {

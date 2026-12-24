@@ -45,10 +45,7 @@ beforeEach(() => {
     history: createMockPriceHistory(),
     total_count: 5,
   })
-  jest.mocked(securitiesApi.getOptions).mockResolvedValue({
-    options: [createMockOption()],
-    total_count: 1,
-  })
+  jest.mocked(securitiesApi.getAllOptions).mockResolvedValue([createMockOption()])
 })
 
 describe('StockDetailView — options chain access by role', () => {
@@ -56,7 +53,7 @@ describe('StockDetailView — options chain access by role', () => {
     renderStockDetail(clientAuth)
 
     await screen.findByText(/AAPL — Apple Inc\./)
-    expect(securitiesApi.getOptions).not.toHaveBeenCalled()
+    expect(securitiesApi.getAllOptions).not.toHaveBeenCalled()
     expect(screen.queryByText('Options Chain')).not.toBeInTheDocument()
   })
 
@@ -64,12 +61,7 @@ describe('StockDetailView — options chain access by role', () => {
     renderStockDetail(employeeAuth)
 
     await screen.findByText(/AAPL — Apple Inc\./)
-    await waitFor(() =>
-      expect(securitiesApi.getOptions).toHaveBeenCalledWith({
-        stock_id: 1,
-        settlement_date: undefined,
-      })
-    )
+    await waitFor(() => expect(securitiesApi.getAllOptions).toHaveBeenCalledWith(1))
     expect(await screen.findByText('Options Chain')).toBeInTheDocument()
   })
 })

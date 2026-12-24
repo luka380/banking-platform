@@ -1,15 +1,9 @@
 import { useParams, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
-import {
-  useClientAccount,
-  useUpdateAccountName,
-  useUpdateAccountLimits,
-  useClientAccounts,
-} from '@/hooks/useAccounts'
+import { useClientAccount, useUpdateAccountName, useClientAccounts } from '@/hooks/useAccounts'
 import { AccountCard } from '@/views/accounts/components/AccountCard'
 import { RenameAccountDialog } from '@/views/accounts/components/RenameAccountDialog'
 import { ChangeLimitsDialog } from '@/views/accounts/components/ChangeLimitsDialog'
-import { BusinessAccountInfo } from '@/views/accounts/components/BusinessAccountInfo'
 import { LimitsUsageCard } from '@/views/accounts/components/LimitsUsageCard'
 import { AccountActivityPanel } from '@/views/accounts/components/AccountActivityPanel'
 import { Button } from '@/components/ui/button'
@@ -23,7 +17,6 @@ export function AccountDetailsView() {
   const accountId = Number(id)
   const { data: account, isLoading } = useClientAccount(accountId)
   const updateAccountName = useUpdateAccountName(accountId)
-  const updateAccountLimits = useUpdateAccountLimits(accountId)
   const { data: allAccountsData } = useClientAccounts()
   const existingNames = (allAccountsData?.accounts ?? [])
     .filter((a) => a.id !== accountId)
@@ -50,10 +43,6 @@ export function AccountDetailsView() {
     updateAccountName.mutate({ new_name: name }, { onSuccess: () => setRenameOpen(false) })
   }
 
-  const handleLimitsChange = (limits: { daily_limit: number; monthly_limit: number }) => {
-    updateAccountLimits.mutate(limits, { onSuccess: () => setLimitsOpen(false) })
-  }
-
   return (
     <ViewShell
       title={
@@ -75,7 +64,7 @@ export function AccountDetailsView() {
           {account.owner_name && <InfoRow label="Owner" value={account.owner_name} />}
           <InfoRow
             label="Account Type"
-            value={account.account_kind === 'foreign' ? 'Foreign Currency' : 'Checking'}
+            value={account.account_kind === 'foreign' ? 'Foreign currency' : 'Current'}
           />
           <InfoRow
             label="Owner Type"
@@ -100,8 +89,6 @@ export function AccountDetailsView() {
         monthlySpending={account.monthly_spending}
         currency={account.currency_code}
       />
-
-      <BusinessAccountInfo company={account.company} />
 
       <div className="flex flex-wrap gap-3">
         <Button variant="outline" onClick={() => navigate('/payments/new')}>
@@ -135,22 +122,14 @@ export function AccountDetailsView() {
         loading={updateAccountName.isPending}
       />
 
-      <ChangeLimitsDialog
-        open={limitsOpen}
-        onOpenChange={setLimitsOpen}
-        currentDailyLimit={account.daily_limit ?? 0}
-        currentMonthlyLimit={account.monthly_limit ?? 0}
-        currency={account.currency_code}
-        onSubmit={handleLimitsChange}
-        loading={updateAccountLimits.isPending}
-      />
+      {limitsOpen && <ChangeLimitsDialog account={account} onClose={() => setLimitsOpen(false)} />}
     </ViewShell>
   )
 }
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between border-b pb-2">
+    <div className="flex justify-between gap-4 border-b pb-2 [&>span:last-child]:text-right">
       <span className="text-muted-foreground">{label}</span>
       <span className="font-medium">{value}</span>
     </div>

@@ -27,7 +27,7 @@ describe('MyFundsList', () => {
   it('renders the fund name and current value', () => {
     renderList()
     expect(screen.getByText('Alpha Growth Fund')).toBeInTheDocument()
-    expect(screen.getByText('27000.00 RSD')).toBeInTheDocument()
+    expect(screen.getByText('27,000.00 RSD')).toBeInTheDocument()
   })
 
   it('fires onInvest with the position', () => {

@@ -4,6 +4,7 @@ import { renderWithProviders } from '@/__tests__/utils/test-utils'
 import { OtcOptionsView } from '@/views/otcOptions/OtcOptionsView'
 import { otcOptionsApi } from '@/views/otcOptions/api/otcOptionsApi'
 import * as accountsApi from '@/lib/api/accounts'
+import { createMockAccount } from '@/__tests__/fixtures/account-fixtures'
 import type { AuthUser } from '@/types/auth'
 
 jest.mock('@/views/otcOptions/api/otcOptionsApi', () => ({
@@ -56,22 +57,10 @@ beforeEach(() => {
   jest.mocked(otcOptionsApi.getOfferTimeline).mockResolvedValue({ offer: {}, timeline: [] })
   jest.mocked(accountsApi.getClientAccounts).mockResolvedValue({
     accounts: [
-      {
-        id: 11,
-        account_number: '265-1',
-        account_name: 'Main',
-        currency_code: 'USD',
-        account_kind: 'current',
-        account_type: 'standard',
-        account_category: 'personal',
-        balance: 1000,
-        available_balance: 1000,
-        reserved_balance: 0,
-        status: 'ACTIVE',
-        owner_id: 5,
-      },
+      createMockAccount({ id: 12, currency_code: 'RSD' }),
+      createMockAccount({ id: 11, currency_code: 'USD' }),
     ],
-    total: 1,
+    total: 2,
   })
   jest.mocked(accountsApi.getBankAccounts).mockResolvedValue({
     accounts: [
@@ -83,9 +72,9 @@ beforeEach(() => {
         account_kind: 'current',
         account_type: 'standard',
         account_category: 'business',
-        balance: 100000,
-        available_balance: 100000,
-        reserved_balance: 0,
+        balance: '100000',
+        available_balance: '100000',
+        reserved_balance: '0',
         status: 'ACTIVE',
         owner_id: 0,
       },
@@ -379,7 +368,13 @@ describe('OtcOptionsView', () => {
     await waitFor(() =>
       expect(otcOptionsApi.placeBid).toHaveBeenCalledWith(
         17,
-        expect.objectContaining({ quantity: '10', strike_price: '175.50', premium: '700.00' })
+        expect.objectContaining({
+          // The dollar account, because the offer is in dollars.
+          bidder_account_id: 11,
+          quantity: '10',
+          strike_price: '175.5',
+          premium: '700',
+        })
       )
     )
   })
@@ -415,7 +410,7 @@ describe('OtcOptionsView', () => {
     const cell = await screen.findByText('AAPL')
     await userEvent.click(cell.closest('tr')!)
 
-    await screen.findByRole('button', { name: /cancel listing/i })
+    await screen.findByRole('button', { name: /withdraw offer/i })
     // Both the per-listing detail routes are keyed on local_id (17), not offer_id (42).
     await waitFor(() => expect(otcOptionsApi.getOfferTimeline).toHaveBeenCalledWith(17))
     expect(otcOptionsApi.listNegotiations).toHaveBeenCalledWith(17)
@@ -557,7 +552,7 @@ describe('OtcOptionsView', () => {
     // these two assertions together guard against the regression of an
     // employee being routed away from accept/counter/reject for bank-owned
     // local offers.
-    expect(await screen.findByRole('button', { name: /cancel listing/i })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /withdraw offer/i })).toBeInTheDocument()
     expect(screen.getByText(/bidders/i)).toBeInTheDocument()
   })
 
@@ -617,7 +612,7 @@ describe('OtcOptionsView', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /activity/i }))
     await userEvent.click(await screen.findByRole('button', { name: /^edit$/i }))
-    const input = screen.getByLabelText(/^amount$/i)
+    const input = screen.getByLabelText(/^quantity$/i)
     await userEvent.clear(input)
     await userEvent.type(input, '25')
     await userEvent.click(screen.getByRole('button', { name: /^save$/i }))
@@ -657,7 +652,7 @@ describe('OtcOptionsView', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /activity/i }))
     await userEvent.click(await screen.findByRole('button', { name: /^edit$/i }))
-    const input = screen.getByLabelText(/^amount$/i)
+    const input = screen.getByLabelText(/^quantity$/i)
 
     await userEvent.clear(input)
     await userEvent.type(input, 'abc')

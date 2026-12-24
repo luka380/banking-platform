@@ -172,8 +172,7 @@ describe('Celina 0.2: Upravljanje zaposlenima', () => {
     cy.contains('[role="option"]', 'Inactive').realClick()
 
     // Wait for Select to reflect the new value before submitting
-    // Base UI SelectPrimitive.Value renders the raw value string (not the item label)
-    cy.get('#status').should('contain.text', 'inactive')
+    cy.get('#status').should('contain.text', 'Inactive')
 
     cy.contains('button', 'Save').click({ force: true })
     cy.wait('@deactivateEmployee')

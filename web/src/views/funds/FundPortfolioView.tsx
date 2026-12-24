@@ -10,18 +10,8 @@ import { selectUserType } from '@/store/selectors/authSelectors'
 import { FundPortfolioHoldingsTable } from '@/views/funds/components/FundPortfolioHoldingsTable'
 import { SellFundHoldingDialog } from '@/views/funds/components/SellFundHoldingDialog'
 import { ViewShell } from '@/views/shared'
+import { formatRsd } from '@/lib/utils/format'
 import type { FundHolding } from '@/types/fund'
-
-function formatRsd(value: string | null | undefined): string {
-  if (value === null || value === undefined || value === '') return '— RSD'
-  const num = Number(value)
-  if (!Number.isFinite(num)) return `${value} RSD`
-  return new Intl.NumberFormat('sr-RS', {
-    style: 'currency',
-    currency: 'RSD',
-    maximumFractionDigits: 2,
-  }).format(num)
-}
 
 export function FundPortfolioView() {
   const { id } = useParams<{ id: string }>()
@@ -60,7 +50,7 @@ export function FundPortfolioView() {
         </Button>
       }
     >
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         <div className="rounded-lg border p-4">
           <p className="text-sm text-muted-foreground">Fund value</p>
           <p className="text-xl font-bold">{formatRsd(total_value_rsd)}</p>

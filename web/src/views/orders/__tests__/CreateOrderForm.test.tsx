@@ -8,6 +8,7 @@ describe('CreateOrderForm', () => {
     defaultDirection: 'buy' as const,
     onSubmit: jest.fn(),
     submitting: false,
+    accounts: [{ id: 1, account_number: 'ACC-001', currency_code: 'USD' } as Account],
   }
 
   beforeEach(() => jest.clearAllMocks())
@@ -64,14 +65,57 @@ describe('CreateOrderForm', () => {
     renderWithProviders(<CreateOrderForm {...defaultProps} />)
     const typeSelect = screen.getByLabelText('Order Type')
     fireEvent.change(typeSelect, { target: { value: 'limit' } })
-    expect(screen.getByLabelText('Limit Value')).toBeInTheDocument()
+    expect(screen.getByLabelText('Limit Price')).toBeInTheDocument()
   })
 
   it('shows stop field when order type is stop', () => {
     renderWithProviders(<CreateOrderForm {...defaultProps} />)
     const typeSelect = screen.getByLabelText('Order Type')
     fireEvent.change(typeSelect, { target: { value: 'stop' } })
-    expect(screen.getByLabelText('Stop Value')).toBeInTheDocument()
+    expect(screen.getByLabelText('Stop Price')).toBeInTheDocument()
+  })
+
+  it.each(['', '0', '-3', '1.5', 'abc'])('does not send the quantity "%s"', (quantity) => {
+    renderWithProviders(<CreateOrderForm {...defaultProps} />)
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: quantity } })
+    fireEvent.click(screen.getByRole('button', { name: /place order/i }))
+    expect(screen.getByText('Enter a whole number greater than 0')).toBeInTheDocument()
+    expect(defaultProps.onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('does not send a limit order without a limit price', () => {
+    renderWithProviders(<CreateOrderForm {...defaultProps} />)
+    fireEvent.change(screen.getByLabelText('Order Type'), { target: { value: 'limit' } })
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '2' } })
+    fireEvent.click(screen.getByRole('button', { name: /place order/i }))
+    expect(screen.getByText(/Enter a price greater than 0/)).toBeInTheDocument()
+    expect(defaultProps.onSubmit).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText('Limit Price'), { target: { value: '41.55' } })
+    fireEvent.click(screen.getByRole('button', { name: /place order/i }))
+    expect(defaultProps.onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ quantity: 2, limit_value: '41.55', account_id: 1 })
+    )
+  })
+
+  it('asks for an account when there is none', () => {
+    renderWithProviders(<CreateOrderForm {...defaultProps} accounts={[]} />)
+    fireEvent.click(screen.getByRole('button', { name: /place order/i }))
+    expect(screen.getByText('Choose an account')).toBeInTheDocument()
+    expect(defaultProps.onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('shows the approximate total of the order', () => {
+    const security = {
+      ticker: 'BAC',
+      name: 'Bank of America Corp.',
+      price: '41.80',
+      currency: 'USD',
+      contractSize: 1,
+    }
+    renderWithProviders(<CreateOrderForm {...defaultProps} security={security} />)
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '3' } })
+    expect(screen.getByText('Approximate total: 125.40 USD')).toBeInTheDocument()
   })
 
   it('disables submit when submitting', () => {

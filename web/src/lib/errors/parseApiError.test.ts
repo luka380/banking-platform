@@ -50,14 +50,14 @@ describe('parseApiError', () => {
   it('handles a plain Error', () => {
     expect(parseApiError(new Error('boom'))).toEqual({
       title: 'Something went wrong',
-      message: 'boom',
+      message: 'Boom',
     })
   })
 
   it('handles a string', () => {
     expect(parseApiError('manual error')).toEqual({
       title: 'Something went wrong',
-      message: 'manual error',
+      message: 'Manual error',
     })
   })
 
@@ -123,5 +123,33 @@ describe('parseApiError', () => {
     expect(result.message).toBe('The server reported an error. Please try again in a moment.')
     // The raw backend message must NOT leak through:
     expect(result.message).not.toMatch(/numeric field overflow|SQLSTATE/)
+  })
+
+  it.each([
+    ['SetActuaryLimit(employee=2, amount=-5): invalid actuary limit', 'Invalid actuary limit'],
+    ['rpc error: code = NotFound desc = account not found', 'Account not found'],
+    ['insufficient funds', 'Insufficient funds'],
+  ])('turns the server text "%s" into a sentence', (text, message) => {
+    expect(parseApiError(makeAxiosError(400, { error: { message: text } })).message).toBe(message)
+  })
+
+  it.each([
+    "Key: 'loginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag",
+    'json: cannot unmarshal string into Go struct field .amount of type float64',
+    'limit_value is required for limit/stop_limit orders',
+    'ERROR: duplicate key value violates unique constraint "idx" (SQLSTATE 23505)',
+  ])('does not show the technical text "%s"', (text) => {
+    expect(parseApiError(makeAxiosError(400, { error: { message: text } })).message).toBe(
+      'The bank could not accept this request. Check what you entered and try again.'
+    )
+  })
+
+  it('never shows the text of a server error or of a bug in the app', () => {
+    expect(parseApiError(makeAxiosError(500, { error: 'dial tcp 10.0.0.1:5432' })).message).toBe(
+      'The server reported an error. Please try again in a moment.'
+    )
+    expect(parseApiError(new TypeError('x is undefined')).message).toBe(
+      'Unexpected error occurred.'
+    )
   })
 })

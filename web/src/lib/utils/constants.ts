@@ -5,7 +5,7 @@ export const EMPLOYEE_ROLES = [
   'EmployeeAdmin',
 ] as const
 
-export const GENDERS = ['Male', 'Female', 'Other', 'Misha'] as const
+export const GENDERS = ['Male', 'Female', 'Other'] as const
 
 export const COUNTRY_CODES = [
   { code: '+381', flag: '🇷🇸', iso: 'SRB' },

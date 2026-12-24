@@ -138,7 +138,7 @@ describe('ActuaryListView', () => {
     const editButtons = screen.getAllByRole('button', { name: /edit limit/i })
     fireEvent.click(editButtons[0])
 
-    const input = await screen.findByDisplayValue('100000.00')
+    const input = await screen.findByDisplayValue('100000')
     fireEvent.change(input, { target: { value: '200000.00' } })
     fireEvent.click(screen.getByRole('button', { name: /save/i }))
 

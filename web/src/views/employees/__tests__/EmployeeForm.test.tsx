@@ -1,4 +1,5 @@
 import { screen, waitFor } from '@testing-library/react'
+import { GENDERS } from '@/lib/utils/constants'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/__tests__/utils/test-utils'
 import { EmployeeForm } from '@/views/employees/components/EmployeeForm'
@@ -58,15 +59,29 @@ describe('EmployeeForm', () => {
     expect(screen.getByText('Female')).toBeInTheDocument()
   })
 
-  it('defaults gender to Misha when employee gender is not a valid option', async () => {
+  it('keeps a gender the list does not know instead of storing another one', async () => {
     const employee = createMockEmployee({ gender: 'M' })
     renderWithProviders(
       <EmployeeForm onSubmit={mockOnSubmit} isLoading={false} employee={employee} />
     )
     await userEvent.click(screen.getByRole('button', { name: /save/i }))
     await waitFor(() => {
-      expect(mockOnSubmit).toHaveBeenCalledWith(expect.objectContaining({ gender: 'Misha' }))
+      expect(mockOnSubmit).toHaveBeenCalledWith(expect.objectContaining({ gender: 'M' }))
     })
+  })
+
+  it('does not invent a gender for an employee without one', async () => {
+    const employee = createMockEmployee({ gender: '' })
+    renderWithProviders(
+      <EmployeeForm onSubmit={mockOnSubmit} isLoading={false} employee={employee} />
+    )
+    await userEvent.click(screen.getByRole('button', { name: /save/i }))
+    await waitFor(() => expect(mockOnSubmit).toHaveBeenCalled())
+    expect(mockOnSubmit.mock.calls[0][0].gender).toBeUndefined()
+  })
+
+  it('offers only Male, Female and Other as genders', () => {
+    expect(GENDERS).toEqual(['Male', 'Female', 'Other'])
   })
 
   it('displays role label with spaces between words in edit mode', async () => {

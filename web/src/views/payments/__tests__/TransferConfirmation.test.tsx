@@ -6,8 +6,8 @@ import { TransferConfirmation } from '@/views/payments/components/TransferConfir
 const defaultFormData = {
   from_account_number: '111000100000000011',
   to_account_number: '111000100000000022',
-  amount: 1300,
-  description: 'Test prenos',
+  amount: '1300',
+  payment_purpose: 'Test prenos',
 }
 
 describe('TransferConfirmation', () => {
@@ -27,8 +27,8 @@ describe('TransferConfirmation', () => {
         error={null}
       />
     )
-    expect(screen.getByText('111000100000000011')).toBeInTheDocument()
-    expect(screen.getByText('111000100000000022')).toBeInTheDocument()
+    expect(screen.getByText('111-0001000000000-11')).toBeInTheDocument()
+    expect(screen.getByText('111-0001000000000-22')).toBeInTheDocument()
   })
 
   it('renders Confirm and Back buttons', () => {

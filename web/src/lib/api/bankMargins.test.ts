@@ -39,7 +39,7 @@ describe('updateBankMargin', () => {
     const updated: BankMargin = {
       id: 1,
       loan_type: 'PERSONAL',
-      margin: 3.0,
+      margin: '3.0',
       active: true,
       created_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-03-21T00:00:00Z',

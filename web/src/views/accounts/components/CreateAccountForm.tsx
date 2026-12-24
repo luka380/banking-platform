@@ -1,8 +1,8 @@
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Input } from '@/components/ui/input'
+import { AmountInput } from '@/components/shared/AmountInput'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,11 +14,11 @@ import {
 } from '@/components/ui/select'
 import { ClientSelector } from '@/views/accounts/components/ClientSelector'
 import { CompanyForm } from '@/views/accounts/components/CompanyForm'
-import { useCreateAccount } from '@/hooks/useAccounts'
+import { useCreateAccount, type NewAccount } from '@/hooks/useAccounts'
 import { createAccountSchema } from '@/lib/utils/validation'
 import { FOREIGN_CURRENCIES } from '@/lib/constants/banking'
+import { parseApiError } from '@/lib/errors/parseApiError'
 import type { Client } from '@/types/client'
-import type { CreateAccountRequest } from '@/types/account'
 
 interface CreateAccountFormProps {
   onSuccess: () => void
@@ -53,8 +53,9 @@ export function CreateAccountForm({ onSuccess }: CreateAccountFormProps) {
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
+    unregister,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(createAccountSchema),
@@ -64,15 +65,16 @@ export function CreateAccountForm({ onSuccess }: CreateAccountFormProps) {
       account_type: 'standard',
       account_category: 'personal' as const,
       currency_code: 'RSD',
-      initial_balance: 0,
+      initial_balance: '',
       create_card: false,
       card_brand: undefined as 'visa' | 'mastercard' | 'dinacard' | undefined,
     },
   })
 
-  const accountType = watch('account_type')
-  const accountCategory = watch('account_category')
-  const createCard = watch('create_card')
+  const [accountType, accountCategory, createCard, currency, cardBrand] = useWatch({
+    control,
+    name: ['account_type', 'account_category', 'create_card', 'currency_code', 'card_brand'],
+  })
 
   const typeOptions = accountCategory === 'business' ? COMPANY_TYPE_OPTIONS : PERSONAL_TYPE_OPTIONS
 
@@ -97,15 +99,19 @@ export function CreateAccountForm({ onSuccess }: CreateAccountFormProps) {
     const cat = v ?? 'personal'
     setValue('account_category', cat)
     setValue('account_type', cat === 'business' ? 'doo' : 'standard')
+    if (cat === 'personal') unregister('company')
   }
 
-  const onSubmit = (data: CreateAccountRequest) => {
-    createAccount.mutate(data, { onSuccess })
+  const onSubmit = (data: NewAccount) => {
+    createAccount.mutate(
+      { ...data, initial_balance: data.initial_balance || undefined },
+      { onSuccess }
+    )
   }
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="account_type_ui">Account Type</Label>
           <Select value={isForeign ? 'foreign' : 'current'} onValueChange={handleAccountTypeChange}>
@@ -136,7 +142,7 @@ export function CreateAccountForm({ onSuccess }: CreateAccountFormProps) {
         </div>
       </div>
 
-      <div className={isForeign ? 'grid grid-cols-2 gap-4' : ''}>
+      <div className={isForeign ? 'grid gap-4 sm:grid-cols-2' : ''}>
         <div>
           <Label htmlFor="account_type">Account Kind</Label>
           <Select
@@ -159,10 +165,7 @@ export function CreateAccountForm({ onSuccess }: CreateAccountFormProps) {
         {isForeign && (
           <div>
             <Label htmlFor="currency_code">Currency</Label>
-            <Select
-              value={watch('currency_code')}
-              onValueChange={(v) => setValue('currency_code', v ?? '')}
-            >
+            <Select value={currency} onValueChange={(v) => setValue('currency_code', v ?? '')}>
               <SelectTrigger id="currency_code" aria-label="Currency">
                 <SelectValue />
               </SelectTrigger>
@@ -194,11 +197,10 @@ export function CreateAccountForm({ onSuccess }: CreateAccountFormProps) {
 
       <div>
         <Label htmlFor="initial_balance">Initial Balance</Label>
-        <Input
-          id="initial_balance"
-          type="number"
-          {...register('initial_balance', { valueAsNumber: true })}
-        />
+        <AmountInput id="initial_balance" {...register('initial_balance')} />
+        {errors.initial_balance && (
+          <p className="text-sm text-destructive mt-1">{errors.initial_balance.message}</p>
+        )}
       </div>
 
       <div className="flex items-center gap-2">
@@ -210,7 +212,7 @@ export function CreateAccountForm({ onSuccess }: CreateAccountFormProps) {
         <div>
           <Label>Card Brand</Label>
           <Select
-            value={watch('card_brand') ?? ''}
+            value={cardBrand ?? ''}
             onValueChange={(v) =>
               setValue('card_brand', v as 'visa' | 'mastercard' | 'dinacard' | undefined)
             }
@@ -232,7 +234,7 @@ export function CreateAccountForm({ onSuccess }: CreateAccountFormProps) {
       </Button>
 
       {createAccount.isError && (
-        <p className="text-sm text-destructive">Failed to create account. Please try again.</p>
+        <p className="text-sm text-destructive">{parseApiError(createAccount.error).message}</p>
       )}
     </form>
   )

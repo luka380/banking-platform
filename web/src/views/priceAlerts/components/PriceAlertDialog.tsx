@@ -17,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { compareDecimals, isDecimal, normalizeDecimal } from '@/lib/utils/decimal'
 import type { CreatePriceAlertPayload, PriceAlert, PriceAlertCondition } from '@/types/priceAlert'
 
 interface Listing {
@@ -35,17 +36,16 @@ interface Props {
   initialAlert?: PriceAlert
 }
 
-const POSITIVE_DECIMAL_RE = /^\d+(\.\d+)?$/
 const SECONDS_PER_HOUR = 60 * 60
 const DEFAULT_COOLDOWN_HOURS = 1
 const MIN_COOLDOWN_HOURS = 1
 const MAX_COOLDOWN_HOURS = 24
 
 const CONDITION_LABELS: Record<PriceAlertCondition, string> = {
-  gte: 'Price ≥ threshold',
-  lte: 'Price ≤ threshold',
-  daily_change_pct_gte: 'Daily change % ≥ threshold',
-  daily_change_pct_lte: 'Daily change % ≤ threshold',
+  gte: 'The price rises to',
+  lte: 'The price falls to',
+  daily_change_pct_gte: 'The change in a day is at least (%)',
+  daily_change_pct_lte: 'The change in a day is at most (%)',
 }
 
 function alertCooldownToHours(alert: PriceAlert | undefined): number {
@@ -65,15 +65,20 @@ export function PriceAlertDialog({
   const isEdit = initialAlert !== undefined
 
   const [condition, setCondition] = useState<PriceAlertCondition>(initialAlert?.condition ?? 'gte')
-  const [threshold, setThreshold] = useState(initialAlert?.threshold ?? '')
+  const [threshold, setThreshold] = useState(
+    initialAlert ? normalizeDecimal(initialAlert.threshold) : ''
+  )
   const [isRecurring, setIsRecurring] = useState(initialAlert?.is_recurring ?? false)
   const [cooldownHours, setCooldownHours] = useState<number>(alertCooldownToHours(initialAlert))
   const [emailToo, setEmailToo] = useState(initialAlert?.email_too ?? false)
 
-  const thresholdOk = POSITIVE_DECIMAL_RE.test(threshold) && Number(threshold) > 0
+  // A price is positive; a change in percent may be a fall, such as -5.
+  const isPercent = condition.startsWith('daily_change')
+  const value = threshold.trim()
+  const thresholdOk = isDecimal(value) && (isPercent || compareDecimals(value, '0') > 0)
   const cooldownOk =
     !isRecurring ||
-    (Number.isFinite(cooldownHours) &&
+    (Number.isInteger(cooldownHours) &&
       cooldownHours >= MIN_COOLDOWN_HOURS &&
       cooldownHours <= MAX_COOLDOWN_HOURS)
   const isValid = thresholdOk && cooldownOk
@@ -83,7 +88,7 @@ export function PriceAlertDialog({
     const payload: CreatePriceAlertPayload = {
       listing_id: listing.listing_id,
       condition,
-      threshold,
+      threshold: value,
       is_recurring: isRecurring,
       ...(isRecurring ? { cooldown_seconds: cooldownHours * SECONDS_PER_HOUR } : {}),
       ...(emailToo ? { email_too: true } : {}),
@@ -123,7 +128,7 @@ export function PriceAlertDialog({
           </div>
 
           <div>
-            <Label htmlFor="alert-threshold">Threshold</Label>
+            <Label htmlFor="alert-threshold">Value</Label>
             <Input
               id="alert-threshold"
               inputMode="decimal"
@@ -133,7 +138,11 @@ export function PriceAlertDialog({
               aria-invalid={threshold.length > 0 && !thresholdOk}
             />
             {threshold.length > 0 && !thresholdOk && (
-              <p className="text-xs text-destructive mt-1">Enter a positive decimal.</p>
+              <p className="text-xs text-destructive mt-1">
+                {isPercent
+                  ? 'Enter a percentage, such as 5 or -2.5'
+                  : 'Enter a price greater than 0, such as 200.50'}
+              </p>
             )}
           </div>
 
@@ -143,13 +152,13 @@ export function PriceAlertDialog({
               checked={isRecurring}
               onCheckedChange={(v) => setIsRecurring(Boolean(v))}
             />
-            <Label htmlFor="alert-recurring">Recurring alert</Label>
+            <Label htmlFor="alert-recurring">Repeat the alert</Label>
           </div>
 
           {isRecurring && (
             <div>
               <Label htmlFor="alert-cooldown">
-                Cooldown (hours, {MIN_COOLDOWN_HOURS}–{MAX_COOLDOWN_HOURS})
+                Hours between two alerts, {MIN_COOLDOWN_HOURS} to {MAX_COOLDOWN_HOURS}
               </Label>
               <Input
                 id="alert-cooldown"
@@ -162,7 +171,7 @@ export function PriceAlertDialog({
               />
               {!cooldownOk && (
                 <p className="text-xs text-destructive mt-1">
-                  Cooldown must be between {MIN_COOLDOWN_HOURS} and {MAX_COOLDOWN_HOURS} hours.
+                  Enter a whole number from {MIN_COOLDOWN_HOURS} to {MAX_COOLDOWN_HOURS}.
                 </p>
               )}
             </div>

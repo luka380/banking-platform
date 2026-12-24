@@ -22,8 +22,8 @@ describe('Admin Card Requests Page', () => {
     // Request data — client_id 42 = Marko Jovanović
     cy.contains('Marko').should('be.visible')
     cy.contains('Jovanović').should('be.visible')
-    cy.contains('265000000000000011').should('be.visible')
-    cy.contains('DEBIT').should('be.visible')
+    cy.contains('265-0000000000000-11').should('be.visible')
+    cy.contains('Debit').should('be.visible')
 
     // Action buttons
     cy.contains('button', 'Approve').should('be.visible')

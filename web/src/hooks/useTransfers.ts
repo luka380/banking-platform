@@ -13,11 +13,7 @@ export function useTransferPreview(payload: CreateTransferRequest | null) {
   return useQuery({
     queryKey: ['transfer-preview', payload],
     queryFn: () => getTransferPreview(payload!),
-    enabled:
-      !!payload &&
-      !!payload.from_account_number &&
-      !!payload.to_account_number &&
-      payload.amount > 0,
+    enabled: !!payload && !!payload.from_account_number && !!payload.to_account_number,
   })
 }
 

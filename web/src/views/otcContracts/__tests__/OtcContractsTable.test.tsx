@@ -14,10 +14,10 @@ describe('OtcContractsTable', () => {
 
   it('renders the empty state when there are no contracts', () => {
     renderTable(<OtcContractsTable contracts={[]} onExercise={onExercise} />)
-    expect(screen.getByText(/no contracts in this view/i)).toBeInTheDocument()
+    expect(screen.getByText(/no contracts/i)).toBeInTheDocument()
   })
 
-  it('renders the strike ticker, currency and premium', () => {
+  it('renders the ticker and the premium with its currency', () => {
     const c = createMockOptionContract({
       id: 1,
       ticker: 'ACME',
@@ -25,22 +25,14 @@ describe('OtcContractsTable', () => {
       premium: '700.00',
     })
     renderTable(<OtcContractsTable contracts={[c]} onExercise={onExercise} />)
-    expect(screen.getByRole('columnheader', { name: /currency/i })).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: 'ACME' })).toBeInTheDocument()
-    expect(screen.getByRole('cell', { name: 'USD' })).toBeInTheDocument()
-    expect(screen.getByRole('cell', { name: '700.00' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '700.00 USD' })).toBeInTheDocument()
   })
 
-  it('shows "-" for premium when it is missing from the body', () => {
+  it('shows a dash when the premium is missing', () => {
     const c = createMockOptionContract({ id: 1, premium: '', strike_currency: 'USD' })
     renderTable(<OtcContractsTable contracts={[c]} onExercise={onExercise} />)
-    expect(screen.getByRole('cell', { name: '-' })).toBeInTheDocument()
-  })
-
-  it('shows "-" for currency when strike_currency is missing', () => {
-    const c = createMockOptionContract({ id: 1, premium: '700.00', strike_currency: undefined })
-    renderTable(<OtcContractsTable contracts={[c]} onExercise={onExercise} />)
-    expect(screen.getByRole('cell', { name: '-' })).toBeInTheDocument()
+    expect(screen.getAllByRole('cell')[4]).toHaveTextContent('—')
   })
 
   it('renders an Exercise button for an ACTIVE contract the caller holds (me_owner)', () => {

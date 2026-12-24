@@ -2,12 +2,12 @@ export interface Transfer {
   id: number
   from_account_number: string
   to_account_number: string
-  initial_amount: number
-  final_amount: number
+  initial_amount: string
+  final_amount: string
   from_currency?: string
   to_currency?: string
-  exchange_rate: number
-  commission: number
+  exchange_rate: string
+  commission: string
   timestamp: string
 }
 
@@ -24,15 +24,7 @@ export interface TransferFilters {
 export interface CreateTransferRequest {
   from_account_number: string
   to_account_number: string
-  amount: number
-}
-
-export interface ExchangeRateResult {
-  from_currency: string
-  to_currency: string
-  rate: number
-  commission?: number
-  to_amount?: number
+  amount: string
 }
 
 export interface TransferPreviewFee {

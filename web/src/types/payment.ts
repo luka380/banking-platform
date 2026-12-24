@@ -4,9 +4,9 @@ export interface Payment {
   id: number
   from_account_number: string
   to_account_number: string
-  initial_amount: number
-  final_amount: number
-  commission: number
+  initial_amount: string
+  final_amount: string
+  commission: string
   currency_code?: string
   /** Differs from `currency_code` when the bank converted the payment. */
   recipient_currency?: string
@@ -31,8 +31,8 @@ export interface PaymentFilters {
   date_from?: string
   date_to?: string
   status_filter?: string
-  amount_min?: number
-  amount_max?: number
+  amount_min?: string
+  amount_max?: string
   page?: number
   page_size?: number
 }
@@ -41,7 +41,7 @@ export interface CreatePaymentRequest {
   from_account_number: string
   to_account_number: string
   recipient_name: string
-  amount: number
+  amount: string
   payment_code: string
   reference_number?: string
   payment_purpose?: string
@@ -59,8 +59,8 @@ export interface PaymentPreview {
 export interface CreateInternalTransferRequest {
   from_account_number: string
   to_account_number: string
-  amount: number
-  description?: string
+  amount: string
+  payment_purpose?: string
 }
 
 export interface PaymentRecipient {

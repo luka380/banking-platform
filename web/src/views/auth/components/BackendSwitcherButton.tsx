@@ -34,16 +34,16 @@ export function BackendSwitcherButton({ onHostChange }: BackendSwitcherButtonPro
         onClick={() => setOpen(true)}
       >
         <Server className="size-4 mr-2" aria-hidden />
-        <span className="truncate">Backend</span>
+        <span className="truncate">Server</span>
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Switch backend</DialogTitle>
+            <DialogTitle>Switch server</DialogTitle>
             <DialogDescription>
-              Currently connected to {currentHost}. Switching will sign you out so you can log in
-              against the new backend.
+              Currently connected to {currentHost}. Switching will sign you out so you can log in on
+              the new server.
             </DialogDescription>
           </DialogHeader>
           <BackendSelector onHostChange={handleHostChange} />

@@ -2,7 +2,10 @@ import { useState } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { PaginationControls } from '@/components/shared/PaginationControls'
+import { useClientAccounts } from '@/hooks/useAccounts'
 import { usePayments } from '@/hooks/usePayments'
+import { PAYMENT_STATUSES } from '@/lib/utils/payment'
+import { amountFilter } from '@/lib/utils/validation'
 import type { PaymentFilters as PaymentFiltersType } from '@/types/payment'
 import type { FilterFieldDef, FilterValues } from '@/types/filters'
 import { PaymentHistoryTable } from '@/views/payments/components/PaymentHistoryTable'
@@ -17,14 +20,10 @@ const PAYMENT_FILTER_FIELDS: FilterFieldDef[] = [
     key: 'status_filter',
     label: 'Status',
     type: 'multiselect',
-    options: [
-      { label: 'Completed', value: 'COMPLETED' },
-      { label: 'Rejected', value: 'FAILED' },
-      { label: 'Processing', value: 'PENDING' },
-    ],
+    options: [...PAYMENT_STATUSES],
   },
-  { key: 'amount_min', label: 'Min Amount', type: 'number' },
-  { key: 'amount_max', label: 'Max Amount', type: 'number' },
+  { key: 'amount_min', label: 'Min Amount', type: 'amount' },
+  { key: 'amount_max', label: 'Max Amount', type: 'amount' },
 ]
 
 export function PaymentHistoryView() {
@@ -39,19 +38,21 @@ export function PaymentHistoryView() {
   const apiFilters: PaymentFiltersType = {
     date_from: (filterValues.date_from as string) || undefined,
     date_to: (filterValues.date_to as string) || undefined,
-    status_filter: (filterValues.status_filter as string[])?.[0] || undefined,
-    amount_min: filterValues.amount_min ? Number(filterValues.amount_min) : undefined,
-    amount_max: filterValues.amount_max ? Number(filterValues.amount_max) : undefined,
+    status_filter: (filterValues.status_filter as string[])?.join(',') || undefined,
+    amount_min: amountFilter(filterValues.amount_min),
+    amount_max: amountFilter(filterValues.amount_max),
     page,
     page_size: PAGE_SIZE,
   }
 
   const { data, isLoading } = usePayments(apiFilters)
+  const { data: accountsData } = useClientAccounts()
+  const ownAccountNumbers = (accountsData?.accounts ?? []).map((a) => a.account_number)
   const payments = data?.payments ?? []
   const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE))
 
   return (
-    <ViewShell title="Payment History" subtitle="Every payment you've sent.">
+    <ViewShell title="Payment History" subtitle="Payments you sent and received.">
       <FilterBar
         fields={PAYMENT_FILTER_FIELDS}
         values={filterValues}
@@ -63,7 +64,7 @@ export function PaymentHistoryView() {
             <LoadingState />
           ) : (
             <>
-              <PaymentHistoryTable payments={payments} />
+              <PaymentHistoryTable payments={payments} ownAccountNumbers={ownAccountNumbers} />
               <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />
             </>
           )}

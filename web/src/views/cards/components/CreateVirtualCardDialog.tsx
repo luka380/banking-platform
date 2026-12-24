@@ -11,6 +11,8 @@ import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { useCreateVirtualCard } from '@/hooks/useCards'
 import { notifySuccess, notifyError } from '@/lib/errors'
+import { AmountInput } from '@/components/shared/AmountInput'
+import { positiveAmountSchema } from '@/lib/utils/validation'
 import type { Account } from '@/types/account'
 import { formatAccountOption } from '@/lib/utils/format'
 import type { CreateVirtualCardPayload, VirtualCardUsageType } from '@/types/card'
@@ -22,20 +24,20 @@ interface Props {
   ownerId: number
 }
 
-const DECIMAL_RE = /^\d+(\.\d{1,4})?$/
-
 export function CreateVirtualCardDialog({ open, onOpenChange, accounts, ownerId }: Props) {
   const [accountNumber, setAccountNumber] = useState(accounts[0]?.account_number ?? '')
   const [brand, setBrand] = useState<CreateVirtualCardPayload['card_brand']>('visa')
   const [usageType, setUsageType] = useState<VirtualCardUsageType>('single_use')
   const [maxUses, setMaxUses] = useState('5')
   const [expiryMonths, setExpiryMonths] = useState<1 | 2 | 3>(1)
-  const [cardLimit, setCardLimit] = useState('5000.0000')
+  const [cardLimit, setCardLimit] = useState('5000')
   const createMutation = useCreateVirtualCard()
 
-  const limitOk = DECIMAL_RE.test(cardLimit)
+  const limitOk = positiveAmountSchema.safeParse(cardLimit).success
   const usesOk = usageType === 'single_use' || (Number(maxUses) >= 2 && /^\d+$/.test(maxUses))
   const isValid = accountNumber.length > 0 && limitOk && usesOk
+
+  const currency = accounts.find((a) => a.account_number === accountNumber)?.currency_code
 
   const handleSubmit = () => {
     if (!isValid) return
@@ -79,7 +81,7 @@ export function CreateVirtualCardDialog({ open, onOpenChange, accounts, ownerId 
               ))}
             </select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
             <div>
               <Label htmlFor="vc-brand">Brand</Label>
               <select
@@ -108,7 +110,7 @@ export function CreateVirtualCardDialog({ open, onOpenChange, accounts, ownerId 
               </select>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
             <div>
               <Label htmlFor="vc-usage">Usage</Label>
               <select
@@ -135,10 +137,9 @@ export function CreateVirtualCardDialog({ open, onOpenChange, accounts, ownerId 
             )}
           </div>
           <div>
-            <Label htmlFor="vc-limit">Spending limit</Label>
-            <Input
+            <Label htmlFor="vc-limit">Spending limit{currency && ` (${currency})`}</Label>
+            <AmountInput
               id="vc-limit"
-              inputMode="decimal"
               value={cardLimit}
               onChange={(e) => setCardLimit(e.target.value)}
               aria-invalid={!limitOk}

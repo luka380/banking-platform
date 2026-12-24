@@ -71,10 +71,10 @@ export function SellFundHoldingDialog({ open, onOpenChange, holding, fundId, fun
             order will be placed on behalf of the fund.
           </p>
           <div>
-            <Label htmlFor="sell-listing">Listing (exchange venue)</Label>
+            <Label htmlFor="sell-listing">Exchange</Label>
             {listings.length === 0 ? (
               <p className="text-sm text-muted-foreground mt-1">
-                No sell venue found for {holding.ticker}.
+                {holding.ticker} is not traded on any exchange.
               </p>
             ) : (
               <select

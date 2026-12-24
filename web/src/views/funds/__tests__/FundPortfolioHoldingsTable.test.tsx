@@ -64,7 +64,7 @@ describe('FundPortfolioHoldingsTable', () => {
     expect(screen.queryByText('Actions')).not.toBeInTheDocument()
   })
 
-  it('formats the acquired_at date as a local date', () => {
+  it('shows when the holding was acquired', () => {
     renderWithProviders(
       <FundPortfolioHoldingsTable
         holdings={[
@@ -75,7 +75,6 @@ describe('FundPortfolioHoldingsTable', () => {
         ]}
       />
     )
-    const expected = new Date('2026-01-12T00:00:00Z').toLocaleDateString()
-    expect(screen.getByText(expected)).toBeInTheDocument()
+    expect(screen.getByText('12 Jan 2026')).toBeInTheDocument()
   })
 })

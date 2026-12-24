@@ -8,7 +8,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Button } from '@/components/ui/button'
-import { formatShare } from '@/lib/utils/format'
+import { formatRsd, formatShare } from '@/lib/utils/format'
 import type { BankFundPosition } from '@/types/profit'
 
 interface BankFundPositionsTableProps {
@@ -30,7 +30,7 @@ export function BankFundPositionsTable({
       <TableHeader>
         <TableRow>
           <TableHead>Fund</TableHead>
-          <TableHead>% Fund</TableHead>
+          <TableHead>Share of the fund</TableHead>
           <TableHead>Contributed</TableHead>
           <TableHead>Current value</TableHead>
           <TableHead>Profit</TableHead>
@@ -46,9 +46,9 @@ export function BankFundPositionsTable({
               </Link>
             </TableCell>
             <TableCell>{formatShare(p.percentage_fund)}</TableCell>
-            <TableCell>{p.contribution_rsd} RSD</TableCell>
-            <TableCell>{p.current_value_rsd} RSD</TableCell>
-            <TableCell>{p.profit_rsd} RSD</TableCell>
+            <TableCell>{formatRsd(p.contribution_rsd)}</TableCell>
+            <TableCell>{formatRsd(p.current_value_rsd)}</TableCell>
+            <TableCell>{formatRsd(p.profit_rsd)}</TableCell>
             <TableCell className="flex justify-end gap-2">
               <Button size="sm" variant="outline" onClick={() => onInvest(p)}>
                 Invest

@@ -7,6 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { formatDate, formatLabel, formatNumber, formatRsd } from '@/lib/utils/format'
 import type { FundHolding } from '@/types/fund'
 
 interface FundPortfolioHoldingsTableProps {
@@ -36,12 +37,12 @@ export function FundPortfolioHoldingsTable({ holdings, onSell }: FundPortfolioHo
         {holdings.map((h) => (
           <TableRow key={`${h.security_id}-${h.acquired_at}`}>
             <TableCell className="font-mono font-semibold">{h.ticker}</TableCell>
-            <TableCell className="capitalize">{h.security_type}</TableCell>
-            <TableCell className="text-right">{String(h.quantity)}</TableCell>
+            <TableCell>{formatLabel(h.security_type)}</TableCell>
+            <TableCell className="text-right">{formatNumber(h.quantity)}</TableCell>
             <TableCell className="text-right">{formatRsd(h.average_price_rsd)}</TableCell>
             <TableCell className="text-right">{formatRsd(h.current_price_rsd)}</TableCell>
             <TableCell className="text-right">{formatRsd(h.current_value_rsd)}</TableCell>
-            <TableCell>{new Date(h.acquired_at).toLocaleDateString()}</TableCell>
+            <TableCell>{formatDate(h.acquired_at)}</TableCell>
             {onSell && (
               <TableCell className="text-right">
                 <Button size="sm" variant="outline" onClick={() => onSell(h)}>
@@ -54,15 +55,4 @@ export function FundPortfolioHoldingsTable({ holdings, onSell }: FundPortfolioHo
       </TableBody>
     </Table>
   )
-}
-
-function formatRsd(value: string | null | undefined): string {
-  if (value === null || value === undefined || value === '') return '—'
-  const num = Number(value)
-  if (!Number.isFinite(num)) return value
-  return new Intl.NumberFormat('sr-RS', {
-    style: 'currency',
-    currency: 'RSD',
-    maximumFractionDigits: 2,
-  }).format(num)
 }

@@ -6,7 +6,6 @@ export type OrderState = 'pending' | 'approved' | 'filling' | 'filled' | 'cancel
 export interface Order {
   id: number
   listing_id: number
-  holding_id: number | null
   direction: OrderDirection
   order_type: OrderType
   status: OrderStatus
@@ -14,6 +13,10 @@ export interface Order {
   filled_quantity?: number
   is_done?: boolean
   quantity: number
+  security_type?: string
+  contract_size: number
+  price_per_unit: string
+  approximate_price: string
   limit_value: string | null
   stop_value: string | null
   all_or_none: boolean
@@ -21,6 +24,10 @@ export interface Order {
   /** Only in the answer to placing an order. */
   exchange_status?: 'open' | 'after_hours' | 'closed'
   account_id: number
+  /** The client who owns the order; missing when the bank or a fund owns it. */
+  user_id?: number
+  /** The employee who placed the order for the bank, a client or a fund. */
+  acting_employee_id?: number
   ticker: string
   security_name: string
   created_at: string

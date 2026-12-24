@@ -12,7 +12,7 @@ export interface Card {
   expires_at: string
   account_number: string
   cvv: string
-  limit: number
+  limit: string
   status: CardStatus
   owner_name: string
   /** Optional virtual-card metadata. Populated only for virtual cards. */

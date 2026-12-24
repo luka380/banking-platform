@@ -5,6 +5,9 @@ import {
   useLimitTemplates,
   useApplyLimitTemplate,
 } from '@/hooks/useLimits'
+import { AmountField } from '@/components/shared/AmountField'
+import { normalizeDecimal } from '@/lib/utils/decimal'
+import { amountError, amountSchema } from '@/lib/utils/validation'
 import type { EmployeeLimits } from '@/types/limits'
 import {
   Dialog,
@@ -13,8 +16,6 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -34,11 +35,11 @@ interface EditEmployeeLimitsDialogProps {
 }
 
 const LIMIT_FIELDS = [
-  { key: 'max_loan_approval_amount', label: 'Max Loan Approval Amount' },
-  { key: 'max_single_transaction', label: 'Max Single Transaction' },
-  { key: 'max_daily_transaction', label: 'Max Daily Transaction' },
-  { key: 'max_client_daily_limit', label: 'Max Client Daily Limit' },
-  { key: 'max_client_monthly_limit', label: 'Max Client Monthly Limit' },
+  { key: 'max_loan_approval_amount', label: 'Highest Loan to Approve (RSD)' },
+  { key: 'max_single_transaction', label: 'Highest Single Transaction (RSD)' },
+  { key: 'max_daily_transaction', label: 'Highest Daily Total (RSD)' },
+  { key: 'max_client_daily_limit', label: 'Highest Daily Limit of a Client (RSD)' },
+  { key: 'max_client_monthly_limit', label: 'Highest Monthly Limit of a Client (RSD)' },
 ] as const
 
 type LimitKey = (typeof LIMIT_FIELDS)[number]['key']
@@ -46,11 +47,11 @@ type LimitFormValues = Record<LimitKey, string>
 
 function limitsToForm(limits: EmployeeLimits): LimitFormValues {
   return {
-    max_loan_approval_amount: limits.max_loan_approval_amount,
-    max_single_transaction: limits.max_single_transaction,
-    max_daily_transaction: limits.max_daily_transaction,
-    max_client_daily_limit: limits.max_client_daily_limit,
-    max_client_monthly_limit: limits.max_client_monthly_limit,
+    max_loan_approval_amount: normalizeDecimal(limits.max_loan_approval_amount),
+    max_single_transaction: normalizeDecimal(limits.max_single_transaction),
+    max_daily_transaction: normalizeDecimal(limits.max_daily_transaction),
+    max_client_daily_limit: normalizeDecimal(limits.max_client_daily_limit),
+    max_client_monthly_limit: normalizeDecimal(limits.max_client_monthly_limit),
   }
 }
 
@@ -73,6 +74,8 @@ function EditEmployeeLimitsForm({
 
   const [form, setForm] = useState<LimitFormValues>(initialValues)
   const templates = templatesData?.templates ?? []
+
+  const isValid = Object.values(form).every((value) => amountError(value, amountSchema) === null)
 
   function handleFieldChange(key: LimitKey, value: string) {
     setForm((prev) => ({ ...prev, [key]: value }))
@@ -106,19 +109,17 @@ function EditEmployeeLimitsForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Edit Limits - {employeeName}</DialogTitle>
+        <DialogTitle>Edit Limits — {employeeName}</DialogTitle>
       </DialogHeader>
       <div className="flex flex-col gap-4 py-2">
         {LIMIT_FIELDS.map(({ key, label }) => (
-          <div key={key} className="flex flex-col gap-2">
-            <Label htmlFor={`limit-${key}`}>{label}</Label>
-            <Input
-              id={`limit-${key}`}
-              type="number"
-              value={form[key]}
-              onChange={(e) => handleFieldChange(key, e.target.value)}
-            />
-          </div>
+          <AmountField
+            key={key}
+            id={`limit-${key}`}
+            label={label}
+            value={form[key]}
+            onChange={(value) => handleFieldChange(key, value)}
+          />
         ))}
       </div>
       <DialogFooter>
@@ -139,7 +140,7 @@ function EditEmployeeLimitsForm({
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button onClick={handleSave} disabled={updateMutation.isPending}>
+        <Button onClick={handleSave} disabled={!isValid || updateMutation.isPending}>
           {updateMutation.isPending ? 'Saving...' : 'Save'}
         </Button>
       </DialogFooter>
@@ -159,7 +160,7 @@ function EditEmployeeLimitsInner({
     return (
       <>
         <DialogHeader>
-          <DialogTitle>Edit Limits - {employeeName}</DialogTitle>
+          <DialogTitle>Edit Limits — {employeeName}</DialogTitle>
         </DialogHeader>
         <LoadingSpinner />
       </>

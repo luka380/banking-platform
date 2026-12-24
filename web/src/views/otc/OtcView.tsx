@@ -34,17 +34,17 @@ export function OtcView() {
   const currentTab = useMemo(() => extractTab(location.pathname), [location.pathname])
 
   return (
-    <section data-testid="otc-view" className={cn('px-6 pt-6 pb-0 space-y-4', viewEnter)}>
-      <div>
+    <section data-testid="otc-view" className={cn('pt-6 pb-0 space-y-4', viewEnter)}>
+      <div className="px-4 sm:px-6">
         <h1 className="text-2xl font-semibold tracking-tight">OTC Trading</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Over-the-counter marketplace — place option bids and exercise active contracts. Both
-          surfaces share the same liquidity pool.
+          Trade options directly with clients of this bank and of other banks: publish offers, bid
+          on them and exercise your contracts.
         </p>
       </div>
 
       <Tabs value={currentTab} onValueChange={(v) => navigate(`/otc/${v}`)}>
-        <TabsList>
+        <TabsList className="mx-4 max-w-[calc(100%-2rem)] sm:mx-6">
           {TABS.map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value}>
               {tab.label}
@@ -53,7 +53,7 @@ export function OtcView() {
         </TabsList>
       </Tabs>
 
-      <div className={cn('-mx-6', viewEnter)} key={currentTab}>
+      <div className={viewEnter} key={currentTab}>
         <Outlet />
       </div>
     </section>
