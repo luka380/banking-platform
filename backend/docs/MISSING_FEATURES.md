@@ -170,15 +170,13 @@ The following events create an in-app item but send **no email** (the requiremen
 
 ## 5. Celina 4 — OTC & Investment Funds
 
-### 5.1 Fund partial liquidation on insufficient liquidity — **PARTIAL** · P2
-- **Wants:** When a redemption exceeds the fund's liquid cash, the system **automatically sells fund securities** to cover the shortfall and notifies the client that payout will follow shortly. (Celina 4 funds; E2E "Delimična likvidacija sredstava".)
-- **Current:** The fund sells securities and waits for them to be filled; if that does not raise enough cash, the redemption returns `409`. There is no deferred payout and no notice.
-- **TC:** TC-C4-FUND-010. **Build:** deferred payout + notification.
+### 5.1 Fund partial liquidation on insufficient liquidity — **DONE**
+- A redemption above the fund's cash sells securities. When that takes longer than 30 seconds, the client gets a notice, the redemption stays `pending`, and it is paid out once the money is there.
+- **TC:** TC-C4-FUND-010.
 
-### 5.2 Block deposit while a withdrawal is pending — **MISSING** · P2
-- **Wants:** If a client has a pending withdrawal from a fund, **block new deposits** into that same fund until it resolves. (Celina 4 funds; E2E "Blokirati uplatu ako je isplata na čekanju".)
-- **Current:** No such guard (tied to the liquidation follow-up above).
-- **TC:** TC-C4-FUND-011. **Build:** reject deposit when a redemption is pending for that client+fund.
+### 5.2 Block deposit while a withdrawal is pending — **DONE**
+- `409` for a new investment in the same fund until the pending withdrawal has ended.
+- **TC:** TC-C4-FUND-011.
 
 ### 5.3 Local SAGA refund-retry → admin alert — **PARTIAL** · P2
 - **Wants:** If a fund/option refund (compensation) fails, retry up to 3 times and **alert administrators** if all attempts fail. (Celina 4 SAGA; E2E "Ponovni pokušaj povraćaja … obavesti administratore".)
@@ -289,7 +287,7 @@ Size is the estimated work: **S** up to a day, **M** a few days, **L** more than
 | Priority | S | M | L |
 |---|---|---|---|
 | **P1** (defense / money / security) | | | 6.1 |
-| **P2** | 1.2, 1.3, 2.2, 3.2, 4.8, 5.2, 5.3 | 1.4, 1.5, 1.6, 4.5, 4.7, 4.9, 5.1, 6.2, 7.5 | 3.3, 7.4 |
+| **P2** | 1.2, 1.3, 2.2, 3.2, 4.8, 5.3 | 1.4, 1.5, 1.6, 4.5, 4.7, 4.9, 6.2, 7.5 | 3.3, 7.4 |
 | **P3** | 2.3, 2.4, 2.5, 4.6, 5.4, 6.3, 6.4 | 7.6, 8.1, 8.2 | |
 
 For the exhaustive non-`covered` list (including pure test-coverage gaps not repeated here), see [`docs/test-plan/coverage-matrix.md` → Gap list](./test-plan/coverage-matrix.md).

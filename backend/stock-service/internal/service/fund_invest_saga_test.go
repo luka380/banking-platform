@@ -270,7 +270,7 @@ func TestInvestSaga_CrossCurrency_PopulatesFxRate(t *testing.T) {
 
 func TestInvestSaga_DebitSourceFails_NoStateChange(t *testing.T) {
 	fx := newInvestSagaFixture(t)
-	fx.accounts.failDebitOnce = errors.New("boom")
+	fx.accounts.failDebitOnce = errRefused
 	_, err := fx.svc.Invest(context.Background(), InvestInput{
 		FundID: fx.fund.ID, ActorUserID: 99, ActorSystemType: "client",
 		SourceAccountID: 5001, Amount: decimal.NewFromInt(500), Currency: "RSD",
@@ -292,7 +292,7 @@ func TestInvestSaga_DebitSourceFails_NoStateChange(t *testing.T) {
 
 func TestInvestSaga_CreditFundFails_RefundsSource(t *testing.T) {
 	fx := newInvestSagaFixture(t)
-	fx.accounts.specificCreditFailures["FUND"] = errors.New("fund credit boom")
+	fx.accounts.specificCreditFailures["FUND"] = errRefused
 	_, err := fx.svc.Invest(context.Background(), InvestInput{
 		FundID: fx.fund.ID, ActorUserID: 99, ActorSystemType: "client",
 		SourceAccountID: 5001, Amount: decimal.NewFromInt(500), Currency: "RSD",

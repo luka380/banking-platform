@@ -2,12 +2,13 @@ package service
 
 import (
 	"context"
-	"errors"
 	"sync"
 	"testing"
 
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -25,6 +26,10 @@ type moneyBox struct {
 	owner   map[uint64]uint64
 	used    map[string]bool
 	refuse  string // credits to this account fail
+
+	// lose makes the next booking on an account end without an answer: true after it was
+	// booked, false before.
+	lose map[string]bool
 }
 
 func (b *moneyBox) GetAccount(_ context.Context, in *accountpb.GetAccountRequest) (*accountpb.AccountResponse, error) {
@@ -39,14 +44,24 @@ func (b *moneyBox) move(number string, amount decimal.Decimal, key string) (*acc
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.refuse == number && amount.IsPositive() {
-		return nil, errors.New("refused")
+		return nil, errRefused
+	}
+	booked, lost := b.lose[number]
+	if lost {
+		delete(b.lose, number)
+		if !booked {
+			return nil, errNoReply
+		}
 	}
 	if !b.used[key] {
 		if b.balance[number].Add(amount).IsNegative() {
-			return nil, errors.New("insufficient funds")
+			return nil, status.Error(codes.FailedPrecondition, "insufficient funds")
 		}
 		b.used[key] = true
 		b.balance[number] = b.balance[number].Add(amount)
+	}
+	if lost {
+		return nil, errNoReply
 	}
 	return &accountpb.AccountResponse{AccountNumber: number}, nil
 }
@@ -67,6 +82,8 @@ type sharesFixture struct {
 	money     *moneyBox
 	positions *repository.ClientFundPositionRepository
 	fund      *model.InvestmentFund
+	db        *gorm.DB
+	notices   *fakeRecurringNotifier
 }
 
 // newSharesFixture has a fund without securities and clients 1 and 2 with 10000 RSD each.
@@ -77,22 +94,24 @@ func newSharesFixture(t *testing.T) *sharesFixture {
 	sqlDB, err := db.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
-	require.NoError(t, db.AutoMigrate(&model.InvestmentFund{}, &model.ClientFundPosition{}, &model.FundPositionSettlement{}, &model.FundContribution{}, &model.FundHolding{}))
+	require.NoError(t, db.AutoMigrate(&model.InvestmentFund{}, &model.ClientFundPosition{}, &model.FundPositionSettlement{}, &model.FundContribution{}, &model.FundHolding{}, &model.SagaLog{}, &model.Order{}, &model.Listing{}, &model.StockExchange{}))
 	money := &moneyBox{
 		id:      map[uint64]string{100: "FUND", 1: "ONE", 2: "TWO"},
 		owner:   map[uint64]uint64{1: 1, 2: 2},
 		balance: map[string]decimal.Decimal{"ONE": dinars("10000"), "TWO": dinars("10000")},
 		used:    map[string]bool{},
+		lose:    map[string]bool{},
 	}
 	positions := repository.NewClientFundPositionRepository(db)
 	funds := repository.NewFundRepository(db)
-	svc := NewFundService(funds, &fakeBankAccountClient{}, nil).WithSaga(newFakeSagaRepo(), money, nil,
+	svc := NewFundService(funds, &fakeBankAccountClient{}, nil).WithSaga(repository.NewSagaLogRepository(db), money, nil,
 		repository.NewFundContributionRepository(db), positions, repository.NewFundHoldingRepository(db),
 		&fakeFundSettings{values: map[string]decimal.Decimal{"fund_redemption_fee_pct": dinars("0.005")}},
 		func(context.Context) (string, uint64, error) { return "BANK", 9, nil })
 	fund := &model.InvestmentFund{Name: "Alpha", ManagerEmployeeID: 1, RSDAccountID: 100, Active: true}
 	require.NoError(t, funds.Create(fund))
-	return &sharesFixture{t: t, svc: svc, money: money, positions: positions, fund: fund}
+	notices := &fakeRecurringNotifier{}
+	return &sharesFixture{t: t, svc: svc.WithNotifier(notices), money: money, positions: positions, fund: fund, db: db, notices: notices}
 }
 
 func (f *sharesFixture) invest(client uint64, amount string) {

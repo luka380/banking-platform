@@ -2,12 +2,14 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
 	"time"
 
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	accountpb "github.com/exbanka/contract/accountpb"
 	"github.com/exbanka/contract/cronreg"
@@ -17,6 +19,7 @@ import (
 	"github.com/exbanka/contract/shared/svcerr"
 	kafkaprod "github.com/exbanka/stock-service/internal/kafka"
 	"github.com/exbanka/stock-service/internal/model"
+	"github.com/exbanka/stock-service/internal/repository"
 )
 
 // recoveryKeyFor returns the deterministic idempotency key for a saga step
@@ -303,6 +306,9 @@ func (r *SagaRecovery) Reconcile(ctx context.Context) error {
 		if err := r.reconcileStep(ctx, step); err != nil {
 			log.Printf("WARN: saga recovery step %d (order=%d, step=%s): %v",
 				step.ID, step.OrderID, step.StepName, err)
+			if willEnd(err) {
+				continue
+			}
 			if incErr := r.sagaRepo.IncrementRetryCount(step.ID); incErr != nil {
 				log.Printf("WARN: bump retry count on saga step %d: %v", step.ID, incErr)
 			}
@@ -499,6 +505,39 @@ func (r *SagaRecovery) reconcileStep(ctx context.Context, step model.SagaLog) er
 	}
 }
 
+// markResolved ends the row of a saga that has been brought to its end. A step that was never
+// confirmed in a saga that was undone did not happen: marked as completed, it would be undone
+// a second time by a later compensation.
+func (r *SagaRecovery) markResolved(step model.SagaLog, reason string) error {
+	end := model.SagaStatusCompleted
+	if step.IsCompensation {
+		end = model.SagaStatusCompensated
+	} else if chk, ok := r.sagaRepo.(sagaCompensationChecker); ok {
+		undone, err := chk.HasCompensations(step.SagaID)
+		if err != nil {
+			return err
+		}
+		if undone {
+			end = model.SagaStatusFailed
+		}
+	}
+	err := r.sagaRepo.UpdateStatus(step.ID, step.Version, end, reason)
+	if errors.Is(err, repository.ErrOptimisticLock) {
+		return nil // the saga itself has moved the row on
+	}
+	return err
+}
+
+// willEnd reports whether the step only waits for a service or for an answer. Such a step is
+// tried until it ends; the limit of retries is for those that keep being refused.
+func willEnd(err error) bool {
+	switch status.Code(err) {
+	case codes.Unavailable, codes.DeadlineExceeded, codes.Canceled:
+		return true
+	}
+	return errors.Is(err, saga.ErrInterrupted)
+}
+
 // reconcileExercise auto-resolves a stuck OTC exercise saga step by delegating
 // to the exercise recoverer, which re-drives the WHOLE saga (identified by
 // step.SagaID, contract = step.OrderID) to a terminal state — forward-resume to
@@ -525,13 +564,7 @@ func (r *SagaRecovery) reconcileExercise(ctx context.Context, step model.SagaLog
 	if err := r.exerciseRecoverer.RecoverExerciseSaga(ctx, step.SagaID, step.OrderID); err != nil {
 		return fmt.Errorf("recover exercise saga %s (contract=%d): %w", step.SagaID, step.OrderID, err)
 	}
-	// The delegate drove the saga terminal. Transition this row out of the
-	// stuck set: compensation rows go to compensated, forward rows to completed.
-	finalStatus := model.SagaStatusCompleted
-	if step.IsCompensation {
-		finalStatus = model.SagaStatusCompensated
-	}
-	return r.sagaRepo.UpdateStatus(step.ID, step.Version, finalStatus, "auto-resolved by recovery (saga re-driven to terminal)")
+	return r.markResolved(step, "auto-resolved by recovery (saga re-driven to terminal)")
 }
 
 // reconcileAcceptNegotiation auto-resolves a stuck OTC contract-formation
@@ -563,13 +596,7 @@ func (r *SagaRecovery) reconcileAcceptNegotiation(ctx context.Context, step mode
 	if err := r.acceptRecoverer.RecoverAcceptNegotiationSaga(ctx, step.SagaID); err != nil {
 		return fmt.Errorf("recover accept saga %s: %w", step.SagaID, err)
 	}
-	// The delegate drove the saga terminal. Transition this row out of the
-	// stuck set: compensation rows go to compensated, forward rows to completed.
-	finalStatus := model.SagaStatusCompleted
-	if step.IsCompensation {
-		finalStatus = model.SagaStatusCompensated
-	}
-	return r.sagaRepo.UpdateStatus(step.ID, step.Version, finalStatus, "auto-resolved by recovery (saga re-driven to terminal)")
+	return r.markResolved(step, "auto-resolved by recovery (saga re-driven to terminal)")
 }
 
 // reconcileFund auto-resolves a stuck fund invest/redeem saga step by
@@ -590,11 +617,7 @@ func (r *SagaRecovery) reconcileFund(ctx context.Context, step model.SagaLog) er
 	if err := r.fundRecoverer.RecoverFundSaga(ctx, step.SagaID, step.OrderID); err != nil {
 		return fmt.Errorf("recover fund saga %s (contrib=%d): %w", step.SagaID, step.OrderID, err)
 	}
-	finalStatus := model.SagaStatusCompleted
-	if step.IsCompensation {
-		finalStatus = model.SagaStatusCompensated
-	}
-	return r.sagaRepo.UpdateStatus(step.ID, step.Version, finalStatus, "auto-resolved by recovery (saga re-driven to terminal)")
+	return r.markResolved(step, "auto-resolved by recovery (saga re-driven to terminal)")
 }
 
 // reconcilePlacement auto-resolves a stuck order-placement saga step by
@@ -615,11 +638,7 @@ func (r *SagaRecovery) reconcilePlacement(ctx context.Context, step model.SagaLo
 	if err := r.placementRecoverer.RecoverPlacementSaga(ctx, step.SagaID, step.OrderID); err != nil {
 		return fmt.Errorf("recover placement saga %s (order=%d): %w", step.SagaID, step.OrderID, err)
 	}
-	finalStatus := model.SagaStatusCompleted
-	if step.IsCompensation {
-		finalStatus = model.SagaStatusCompensated
-	}
-	return r.sagaRepo.UpdateStatus(step.ID, step.Version, finalStatus, "auto-resolved by recovery (saga re-driven to terminal)")
+	return r.markResolved(step, "auto-resolved by recovery (saga re-driven to terminal)")
 }
 
 // reconcileFill auto-resolves a stuck fill saga by loading the (order, txn)
@@ -660,11 +679,7 @@ func (r *SagaRecovery) reconcileFill(ctx context.Context, step model.SagaLog) er
 	if err := r.fillRecoverer.RecoverFillSaga(ctx, step.SagaID, order, txn, rollingBack); err != nil {
 		return fmt.Errorf("recover fill saga %s (order=%d txn=%d): %w", step.SagaID, step.OrderID, *step.OrderTransactionID, err)
 	}
-	finalStatus := model.SagaStatusCompleted
-	if step.IsCompensation {
-		finalStatus = model.SagaStatusCompensated
-	}
-	return r.sagaRepo.UpdateStatus(step.ID, step.Version, finalStatus, "auto-resolved by recovery (fill saga re-driven to terminal)")
+	return r.markResolved(step, "auto-resolved by recovery (fill saga re-driven to terminal)")
 }
 
 // reconcileSettle resolves a stuck settle_reservation / settle_reservation_quote

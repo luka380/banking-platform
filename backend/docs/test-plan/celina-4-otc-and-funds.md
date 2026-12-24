@@ -471,19 +471,18 @@ resolution (exercise OR expiry); bank/aktuar exempt → goes to Profit Banke.
 - **Expected:** client → `positions[]` with udeo (pct + money), profit = (money udeo − uložen iznos); fresh client → `[]`. Supervisor view surfaces managed funds with value + liquidity (manager-scoped).
 - **Negative siblings:** unauthenticated → 401.
 
-#### TC-C4-FUND-010 · Redeem when fund cash short — partial liquidation + deferred-payout notice (NO-ENDPOINT/PARTIAL)
+#### TC-C4-FUND-010 · Redeem when fund cash short — partial liquidation + deferred-payout notice (POSITIVE)
 - **Feature:** Delimična likvidacija zbog nedovoljne likvidnosti · **Spec:** Celina 4 Napomena (automatska likvidacija + obaveštenje); §24 Napomena 3; E2E "Delimična likvidacija sredstava" · **Existing test:** test-app/workflows/fund_shares_test.go::TestFundShares_EverybodyGetsTheirValue
 - **Actor:** client requesting more than fund liquid cash
 - **Request:** `POST /api/v3/investment-funds/:id/redeem` Body `{"amount_rsd":"50000",...}` while fund liquid = 20000
-- **Expected:** the fund sells securities (oldest holding first), then `201`. **409 `insufficient_fund_cash`**
-  when not enough is sold within 30 seconds. The notice of a deferred payout is not implemented.
+- **Expected:** the fund sells securities (oldest holding first), then `201`. When not
+  enough is sold within 30 seconds: `201` with `status: "pending"` and the notice `FUND_PAYOUT_DELAYED`, later
+  `FUND_PAYOUT_COMPLETED`. **409 `insufficient_fund_cash`** when the fund has nothing to sell.
 
-#### TC-C4-FUND-011 · Block deposit while a withdrawal is pending (NO-ENDPOINT/PARTIAL)
+#### TC-C4-FUND-011 · Block deposit while a withdrawal is pending (NEGATIVE)
 - **Feature:** Blokirati uplatu ako je isplata na čekanju · **Spec:** E2E "Blokirati uplatu ako je isplata na čekanju" · **Existing test:** —
 - **Actor:** client with a pending redemption
-- **Expected:** **NO-ENDPOINT (follow-up).** A "pending withdrawal" state only exists once the liquidation
-  sub-saga (TC-C4-FUND-010) lands; redeem currently completes synchronously or 409s. The block-deposit
-  guard has no endpoint yet — mark as a gap tied to the liquidation follow-up.
+- **Expected:** `409` for a new investment or withdrawal of the same client in the same fund. Unit test: `TestFund_APayoutWaitsForTheSales`.
 
 #### TC-C4-FUND-012 · Position/NAV/Profit recompute after asset value change (POSITIVE)
 - **Feature:** Preračunavanje pozicije nakon promene vrednosti imovine · **Spec:** Celina 4 (ProcenatFonda/TrenutnaVrednostPozicije izvedeni); E2E "Preračunavanje pozicije u fondu" · **Existing test:** test-app/workflows/wf_fund_stats_test.go::TestWF_FundStatistics_SurfaceAndSort

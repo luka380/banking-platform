@@ -196,6 +196,14 @@ func TestRecurringFund_RunDue_Executes(t *testing.T) {
 	if len(notif.msgs) != 1 || notif.msgs[0].Type != "FUND_RECURRING_EXECUTED" {
 		t.Fatalf("want executed notification, got %+v", notif.msgs)
 	}
+	if d := notif.msgs[0].Data; d["amount"] != "500.00" || d["currency"] != "RSD" {
+		t.Errorf("the notice says %v", d)
+	}
+	// The process ended before the next date was stored: the second run asks for the same one.
+	svc.runOne(context.Background(), row, now)
+	if inv.calls[0].SagaID == "" || inv.calls[1].SagaID != inv.calls[0].SagaID {
+		t.Errorf("two investments for one month: %q and %q", inv.calls[0].SagaID, inv.calls[1].SagaID)
+	}
 	var reloaded model.RecurringFundInvestment
 	if err := db.First(&reloaded, row.ID).Error; err != nil {
 		t.Fatalf("reload: %v", err)

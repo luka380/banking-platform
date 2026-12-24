@@ -75,12 +75,36 @@ func (s *FundService) LiquidateAndAwait(ctx context.Context, fund *model.Investm
 	if len(holdings) == 0 {
 		return ErrInsufficientFundCash
 	}
+	if _, err := s.sellHoldings(ctx, fund, holdings, deficitRSD, sagaID); err != nil {
+		return err
+	}
 
+	// Poll the fund's RSD account until cash >= target or timeout.
+	cfg := defaultLiquidationConfig
+	deadline := time.Now().Add(cfg.timeout)
+	for {
+		bal, err := s.fundCashRSD(ctx, fund)
+		if err == nil && bal.GreaterThanOrEqual(target) {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return ErrInsufficientFundCash
+		}
+		select {
+		case <-time.After(cfg.pollEvery):
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+}
+
+// sellHoldings places the market orders for LiquidateAndAwait and returns how many.
+func (s *FundService) sellHoldings(ctx context.Context, fund *model.InvestmentFund, holdings []model.FundHolding, deficitRSD decimal.Decimal, sagaID string) (sales int, err error) {
 	// Each sale costs at most 7 dollars, and the price can fall until it is filled. What is
 	// sold in excess stays in the fund as cash.
 	commission, err := s.saleCommissionRSD(ctx)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	remaining := deficitRSD.Mul(decimal.RequireFromString("1.1"))
 	for _, h := range holdings {
@@ -118,26 +142,10 @@ func (s *FundService) LiquidateAndAwait(ctx context.Context, fund *model.Investm
 			log.Printf("liquidation saga=%s: place sell order for holding %d failed: %v", sagaID, h.ID, err)
 			continue
 		}
+		sales++
 		remaining = remaining.Sub(price.Mul(decimal.NewFromInt(qty)).Sub(commission))
 	}
-
-	// Poll the fund's RSD account until cash >= target or timeout.
-	cfg := defaultLiquidationConfig
-	deadline := time.Now().Add(cfg.timeout)
-	for {
-		bal, err := s.fundCashRSD(ctx, fund)
-		if err == nil && bal.GreaterThanOrEqual(target) {
-			return nil
-		}
-		if time.Now().After(deadline) {
-			return ErrInsufficientFundCash
-		}
-		select {
-		case <-time.After(cfg.pollEvery):
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-	}
+	return sales, nil
 }
 
 // saleCommissionRSD returns the highest commission of a market order.

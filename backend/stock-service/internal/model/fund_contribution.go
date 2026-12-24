@@ -36,8 +36,14 @@ type FundContribution struct {
 	SourceOrTargetAccountID uint64           `gorm:"not null" json:"source_or_target_account_id"`
 	SagaID                  string           `gorm:"size:36;not null;index:ix_contrib_saga" json:"saga_id"`
 	Status                  string           `gorm:"size:12;not null" json:"status"`
-	CreatedAt               time.Time        `json:"created_at"`
-	UpdatedAt               time.Time        `json:"updated_at"`
+	// A withdrawal that waits until the fund has sold enough. AmountRSD is what was asked
+	// for, and the other amounts are not set yet. With WholeShare the investor asked for
+	// everything.
+	Waiting    bool `gorm:"not null;default:false" json:"waiting"`
+	WholeShare bool `gorm:"not null;default:false" json:"whole_share"`
+
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 func (c *FundContribution) BeforeSave(tx *gorm.DB) error {

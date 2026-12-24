@@ -6183,13 +6183,15 @@ Invest money into a fund. Runs the invest saga: `debit_source` → `credit_fund_
 
 **Error Responses:**
 - `400` — missing `source_account_id` / `amount` / `currency`
-- `409` — amount below `minimum_contribution_rsd`, insufficient balance, or fund inactive
+- `409` — amount below `minimum_contribution_rsd`, insufficient balance, fund inactive, a withdrawal of the caller from this fund that is still pending, or the fund is finishing another transaction
+
+`status` is `pending` when the answer of an internal service was lost. The investment then ends within minutes, and a notification tells how.
 
 ---
 
 ### POST /api/v3/investment-funds/:id/redeem
 
-Take money out of a fund: up to what the caller's share is worth now (contribution plus profit, or less after a loss). The fee, `fund_redemption_fee_pct` (0.5% by default; the bank pays none), is taken from the amount: the target account gets `amount_rsd` − `fee_rsd`. When the cash of the fund is short, the fund sells securities first, so the answer can take up to 30 seconds.
+Take money out of a fund: up to what the caller's share is worth now (contribution plus profit, or less after a loss). The fee, `fund_redemption_fee_pct` (0.5% by default; the bank pays none), is taken from the amount: the target account gets `amount_rsd` − `fee_rsd`. When the cash of the fund is short, the fund sells securities first, so the answer can take up to 30 seconds. If the sales take longer, `status` is `pending`: the investor gets a `FUND_PAYOUT_DELAYED` notification now and `FUND_PAYOUT_COMPLETED` or `FUND_PAYOUT_FAILED` when it has ended. The amount and fee are then final only at the payout.
 
 **Authentication:** Any JWT (`OwnerIsBankIfEmployee`)
 
@@ -6225,7 +6227,7 @@ Take money out of a fund: up to what the caller's share is worth now (contributi
 
 **Error Responses:**
 - `400` — missing `amount_rsd` / `target_account_id`, more than the share is worth, or fund inactive
-- `409` — `insufficient_fund_cash`: not enough securities were sold in time
+- `409` — `insufficient_fund_cash`: the fund has nothing it can sell; or an earlier withdrawal of the caller is still pending; or the fund is finishing another transaction
 - `503` — the value of the fund is not known at the moment (no price or rate)
 
 ---

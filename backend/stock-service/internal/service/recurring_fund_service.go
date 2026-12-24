@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"time"
 
@@ -160,6 +161,8 @@ func (s *RecurringFundService) runOne(ctx context.Context, row *model.RecurringF
 			SourceAccountID: row.SourceAccountID,
 			Amount:          row.AmountRSD,
 			Currency:        "RSD",
+			// A repeated run of the same month finds the investment of the first.
+			SagaID: fmt.Sprintf("recurring-fund-%d-%d", row.ID, row.NextRun.Unix()),
 		})
 		if ierr != nil {
 			notifyType = "FUND_RECURRING_SKIPPED"
@@ -167,8 +170,9 @@ func (s *RecurringFundService) runOne(ctx context.Context, row *model.RecurringF
 		}
 	}
 	data := map[string]string{
-		"fund_id":    kafkaUint(row.FundID),
-		"amount_rsd": row.AmountRSD.StringFixed(4),
+		"fund_id":  kafkaUint(row.FundID),
+		"amount":   row.AmountRSD.StringFixed(2),
+		"currency": "RSD",
 	}
 	if reason != "" {
 		data["reason"] = reason

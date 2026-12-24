@@ -234,6 +234,56 @@ var pushDefs = []Definition{
 		DefaultBody:    "Your recurring {{side}} order for {{quantity}} units of listing {{listing_id}} was skipped: {{reason}}.",
 	},
 	{
+		Type: "FUND_PAYOUT_DELAYED", Channel: "push",
+		Description: "A withdrawal waits until the fund has sold enough securities.",
+		Variables: []Variable{
+			{"fund_name", "Name of the fund", "Alpha Growth"},
+			{"amount_rsd", "Amount in RSD", "5000.00"},
+		},
+		DefaultSubject: "Your payout will follow shortly",
+		DefaultBody:    "The fund {{fund_name}} is selling securities to pay out {{amount_rsd}} RSD. We will tell you when the money is on your account.",
+	},
+	{
+		Type: "FUND_PAYOUT_COMPLETED", Channel: "push",
+		Description: "A withdrawal that had to wait is paid out.",
+		Variables: []Variable{
+			{"fund_name", "Name of the fund", "Alpha Growth"},
+			{"amount_rsd", "Amount in RSD", "5000.00"},
+		},
+		DefaultSubject: "Fund payout completed",
+		DefaultBody:    "{{amount_rsd}} RSD (before the fee) from the fund {{fund_name}} have been paid out.",
+	},
+	{
+		Type: "FUND_PAYOUT_FAILED", Channel: "push",
+		Description: "A withdrawal that had to wait could not be paid out.",
+		Variables: []Variable{
+			{"fund_name", "Name of the fund", "Alpha Growth"},
+			{"amount_rsd", "Amount in RSD", "5000.00"},
+		},
+		DefaultSubject: "Fund payout not possible",
+		DefaultBody:    "The withdrawal of {{amount_rsd}} RSD from the fund {{fund_name}} was not possible. Your share is unchanged.",
+	},
+	{
+		Type: "FUND_INVESTMENT_COMPLETED", Channel: "push",
+		Description: "An investment that had to wait is finished.",
+		Variables: []Variable{
+			{"fund_name", "Name of the fund", "Alpha Growth"},
+			{"amount_rsd", "Amount in RSD", "5000.00"},
+		},
+		DefaultSubject: "Fund investment completed",
+		DefaultBody:    "Your investment of {{amount_rsd}} RSD in the fund {{fund_name}} is finished.",
+	},
+	{
+		Type: "FUND_INVESTMENT_FAILED", Channel: "push",
+		Description: "An investment that had to wait was refused.",
+		Variables: []Variable{
+			{"fund_name", "Name of the fund", "Alpha Growth"},
+			{"amount_rsd", "Amount in RSD", "5000.00"},
+		},
+		DefaultSubject: "Fund investment not possible",
+		DefaultBody:    "Your investment of {{amount_rsd}} RSD in the fund {{fund_name}} was refused. The money is back on your account.",
+	},
+	{
 		Type: "FUND_RECURRING_EXECUTED", Channel: "push",
 		Description: "Fired when a recurring fund investment tick successfully contributed to the fund.",
 		Variables: []Variable{

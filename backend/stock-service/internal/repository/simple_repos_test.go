@@ -558,8 +558,11 @@ func TestFundContributionRepository_CRUD(t *testing.T) {
 	if c.ID == 0 {
 		t.Errorf("expected id")
 	}
-	if err := r.UpdateStatus(c.ID, "completed"); err != nil {
-		t.Fatalf("update status: %v", err)
+	if ended, err := r.Finish(c.ID, "completed"); err != nil || !ended {
+		t.Fatalf("finish: %v, %v", ended, err)
+	}
+	if ended, err := r.Finish(c.ID, "failed"); err != nil || ended {
+		t.Fatalf("it ended twice: %v, %v", ended, err)
 	}
 	rows, total, err := r.ListByFund(1, 1, 10)
 	if err != nil {

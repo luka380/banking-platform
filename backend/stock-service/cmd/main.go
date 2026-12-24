@@ -817,7 +817,7 @@ func main() {
 			return resp.AccountNumber, resp.Id, nil
 		},
 	).WithPositionReads(listingRepo).WithLiquidation(orderSvc).WithOutbox(ob, db).
-		WithDividendRepo(fundDividendPaymentRepo).WithBankAccounts(bankAccounts)
+		WithDividendRepo(fundDividendPaymentRepo).WithBankAccounts(bankAccounts).WithNotifier(producer)
 
 	// SP3: fund value-snapshot history + statistics metrics.
 	fundSnapshotRepo := repository.NewFundValueSnapshotRepository(db)
@@ -920,6 +920,7 @@ func main() {
 	sagaRecovery.WithExerciseRecoverer(otcOfferSvc)
 	sagaRecovery.WithAcceptRecoverer(otcOfferSvc)
 	sagaRecovery.WithFundRecoverer(fundService)
+	sagaRecovery.AlsoRun(fundService.FinishContributions)
 	sagaRecovery.WithPlacementRecoverer(orderSvc)
 	sagaRecovery.WithFillRecoverer(portfolioSvc, orderTxRepo)
 	sagaRecovery.AlsoRun(portfolioSvc.FinishExercises)

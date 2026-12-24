@@ -567,18 +567,18 @@ func TestHoldingRepository_Upsert_StampsSagaContext(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// FundContributionRepository.UpdateStatus — not-found (RowsAffected==0) path
+// FundContributionRepository.Finish — nothing pending
 // ---------------------------------------------------------------------------
 
-func TestFundContributionRepository_UpdateStatus_NotFound(t *testing.T) {
+func TestFundContributionRepository_Finish_NothingPending(t *testing.T) {
 	db := newTestDB(t)
 	if err := db.AutoMigrate(&model.FundContribution{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	r := NewFundContributionRepository(db)
 
-	if err := r.UpdateStatus(99999, "completed"); err == nil {
-		t.Error("expected error when updating non-existent fund contribution")
+	if ended, err := r.Finish(99999, "completed"); err != nil || ended {
+		t.Errorf("a contribution that does not exist has ended: %v, %v", ended, err)
 	}
 }
 

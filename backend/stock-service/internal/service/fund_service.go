@@ -103,6 +103,9 @@ type FundService struct {
 	// Redeem's insufficient-cash path returns ErrInsufficientFundCash directly.
 	orderPlacer FundOrderPlacer
 
+	// notifier tells an investor what happened after the answer to his request.
+	notifier Notifier
+
 	// Outbox: when wired (via WithOutbox), post-saga Kafka publishes
 	// (stock.fund-invested, stock.fund-redeemed, plus fund-created /
 	// fund-updated lifecycle events) go through the transactional outbox
@@ -127,6 +130,13 @@ func (s *FundService) WithOutbox(ob *outbox.Outbox, db *gorm.DB) *FundService {
 	cp := *s
 	cp.outbox = ob
 	cp.outboxDB = db
+	return &cp
+}
+
+// WithNotifier sets how an investor hears about a transaction that ended later.
+func (s *FundService) WithNotifier(n Notifier) *FundService {
+	cp := *s
+	cp.notifier = n
 	return &cp
 }
 

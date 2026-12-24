@@ -225,6 +225,14 @@ var (
 	// ErrFundWorthless — nothing can be bought at a price of zero.
 	ErrFundWorthless = svcerr.New(codes.FailedPrecondition, "the fund has no value")
 
+	// ErrFundPayoutPending — the investor has a withdrawal that waits until the fund has
+	// sold enough.
+	ErrFundPayoutPending = svcerr.New(codes.FailedPrecondition, "a withdrawal from this fund is still being paid out; please wait until it is finished")
+
+	// ErrFundBusy — a transaction of the fund waits for an answer, so nobody knows how much
+	// money the fund has.
+	ErrFundBusy = svcerr.New(codes.FailedPrecondition, "the fund is finishing another transaction; please try again in a few minutes")
+
 	// ErrOnlyEmployeesActForBank — a client named the bank as the one who invests.
 	ErrOnlyEmployeesActForBank = svcerr.New(codes.PermissionDenied, "only employees act for the bank")
 

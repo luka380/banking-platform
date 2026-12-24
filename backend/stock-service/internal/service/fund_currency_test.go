@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/shopspring/decimal"
@@ -19,7 +18,7 @@ type failOn struct {
 func (f *failOn) CreditAccount(ctx context.Context, number string, amount decimal.Decimal, memo, key string) (*accountpb.AccountResponse, error) {
 	if number == f.account {
 		f.account = ""
-		return nil, errors.New("refused")
+		return nil, errRefused
 	}
 	return f.fakeFundAccountClient.CreditAccount(ctx, number, amount, memo, key)
 }
@@ -27,7 +26,7 @@ func (f *failOn) CreditAccount(ctx context.Context, number string, amount decima
 func (f *failOn) DebitAccount(ctx context.Context, number string, amount decimal.Decimal, memo, key string) (*accountpb.AccountResponse, error) {
 	if number == f.account {
 		f.account = ""
-		return nil, errors.New("refused")
+		return nil, errRefused
 	}
 	return f.fakeFundAccountClient.DebitAccount(ctx, number, amount, memo, key)
 }

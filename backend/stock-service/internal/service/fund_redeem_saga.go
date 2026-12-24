@@ -2,11 +2,8 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
@@ -14,7 +11,6 @@ import (
 
 	accountpb "github.com/exbanka/contract/accountpb"
 	exchangepb "github.com/exbanka/contract/exchangepb"
-	kafkamsg "github.com/exbanka/contract/kafka"
 	"github.com/exbanka/contract/shared/saga"
 	"github.com/exbanka/contract/shared/svcerr"
 	"github.com/exbanka/stock-service/internal/model"
@@ -38,7 +34,8 @@ type RedeemInput struct {
 //     and pays the amount without the fee to the target account, in its currency, which the bank changes over its own accounts. The fee
 //     (fund_redemption_fee_pct; the bank pays none) goes to the bank.
 //
-// Every step can be undone and repeated.
+// Every step can be undone and repeated. When the sales take longer, or an answer of
+// account-service is lost, the contribution stays "pending" and FinishContributions goes on.
 func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundContribution, error) {
 	if s.sagaRepo == nil || s.accounts == nil || s.contribs == nil || s.positions == nil {
 		return nil, errSagaDepsNotWired
@@ -72,7 +69,7 @@ func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundCo
 	if err != nil {
 		return nil, fmt.Errorf("no position: %w", err)
 	}
-	amount, _, err := s.redeemable(ctx, fund, pos, in)
+	amount, _, err := s.redeemable(ctx, fund, pos, in.AmountRSD, in.All)
 	if err != nil {
 		return nil, err
 	}
@@ -86,33 +83,80 @@ func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundCo
 		return nil, err
 	}
 
-	fundAcct, err := s.accounts.GetAccount(ctx, &accountpb.GetAccountRequest{Id: fund.RSDAccountID})
+	cash, err := s.fundCashRSD(ctx, fund)
 	if err != nil {
 		return nil, fmt.Errorf("get fund account: %w", err)
 	}
-	cash, _ := decimal.NewFromString(fundAcct.AvailableBalance)
 	if cash.LessThan(amount) {
 		// With All the shares may bring less than they are worth now (commission, price).
 		// The share is valued again below.
-		if err := s.LiquidateAndAwait(ctx, fund, amount.Sub(cash), "liq-redeem"); err != nil && !(in.All && errors.Is(err, ErrInsufficientFundCash)) {
+		if err := s.LiquidateAndAwait(ctx, fund, amount.Sub(cash), "liq-redeem"); err != nil && !errors.Is(err, ErrInsufficientFundCash) {
 			return nil, err
 		}
 	}
 
-	// The price may have changed since, or another withdrawal may have come first.
 	defer lockFund(fund.ID)()
-	if pos, err = s.positions.GetByFundAndOwner(in.FundID, posOwnerType, posOwnerID); err != nil {
-		return nil, fmt.Errorf("no position: %w", err)
+	if err := s.checkNothingPending(fund.ID, posOwnerType, posOwnerID); err != nil {
+		return nil, err
 	}
-	amount, units, err := s.redeemable(ctx, fund, pos, in)
+	contrib := &model.FundContribution{
+		FundID:                  in.FundID,
+		OwnerType:               posOwnerType,
+		OwnerID:                 posOwnerID,
+		ActingEmployeeID:        actingEmployee(in.ActorUserID, in.ActorSystemType),
+		Direction:               model.FundDirectionRedeem,
+		NativeCurrency:          payoutCurrency,
+		AmountRSD:               in.AmountRSD,
+		WholeShare:              in.All,
+		SourceOrTargetAccountID: in.TargetAccountID,
+		SagaID:                  uuid.NewString(),
+		Status:                  model.FundContributionStatusPending,
+	}
+	switch err := s.quoteRedemption(ctx, fund, contrib); {
+	case errors.Is(err, ErrInsufficientFundCash):
+		selling, sellErr := s.contribs.FundIsSelling(fund.ID)
+		if sellErr != nil || !selling {
+			return nil, err
+		}
+		contrib.Waiting = true
+		if err := s.contribs.Create(contrib); err != nil {
+			return nil, err
+		}
+		s.notifyInvestor(ctx, contrib, fund, "FUND_PAYOUT_DELAYED")
+		return contrib, nil
+	case err != nil:
+		return nil, err
+	}
+	accts, err := s.sagaAccounts(ctx, fund, contrib)
 	if err != nil {
 		return nil, err
 	}
-	if cash, err = s.fundCashRSD(ctx, fund); err != nil {
-		return nil, fmt.Errorf("get fund account: %w", err)
+	if err := s.contribs.Create(contrib); err != nil {
+		return nil, err
+	}
+	return contrib, s.perform(ctx, contrib, accts, false)
+}
+
+// quoteRedemption sets what a withdrawal takes from the share and pays at this moment. The
+// price may have changed since the investor asked, or another withdrawal may have come first.
+func (s *FundService) quoteRedemption(ctx context.Context, fund *model.InvestmentFund, c *model.FundContribution) error {
+	pos, err := s.positions.GetByFundAndOwner(fund.ID, c.OwnerType, c.OwnerID)
+	if err != nil {
+		return fmt.Errorf("no position: %w", err)
+	}
+	amount, units, err := s.redeemable(ctx, fund, pos, c.AmountRSD, c.WholeShare)
+	if err != nil {
+		return err
+	}
+	if c.WholeShare {
+		c.AmountRSD = amount // for a withdrawal that has to wait
+	}
+	cash, err := s.fundCashRSD(ctx, fund)
+	if err != nil {
+		return fmt.Errorf("get fund account: %w", err)
 	}
 	if cash.LessThan(amount) {
-		return nil, ErrInsufficientFundCash
+		return ErrInsufficientFundCash
 	}
 	cost := pos.TotalContributedRSD
 	if units.LessThan(pos.Units) {
@@ -121,7 +165,7 @@ func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundCo
 
 	feeRSD := decimal.Zero
 	// Only client owners pay redemption fees; the bank as owner exits free.
-	if posOwnerType == model.OwnerClient && s.settings != nil {
+	if c.OwnerType == model.OwnerClient && s.settings != nil {
 		feePct, err := s.settings.GetDecimal("fund_redemption_fee_pct")
 		if err == nil && !feePct.IsZero() {
 			feeRSD = amount.Mul(feePct).Round(4)
@@ -130,115 +174,46 @@ func (s *FundService) Redeem(ctx context.Context, in RedeemInput) (*model.FundCo
 
 	payout := amount.Sub(feeRSD)
 	var fxRate *decimal.Decimal
-	if payoutCurrency != "RSD" {
+	if c.NativeCurrency != "RSD" {
 		if s.exchange == nil {
-			return nil, svcerr.New(codes.Internal, "cross-currency redeem requires exchange client")
+			return svcerr.New(codes.Internal, "cross-currency redeem requires exchange client")
 		}
 		conv, err := s.exchange.Convert(ctx, &exchangepb.ConvertRequest{
-			FromCurrency: "RSD", ToCurrency: payoutCurrency, Amount: payout.String(),
+			FromCurrency: "RSD", ToCurrency: c.NativeCurrency, Amount: payout.String(),
 		})
 		if err != nil {
-			return nil, fmt.Errorf("FX convert: %w", err)
+			return fmt.Errorf("FX convert: %w", err)
 		}
 		if payout, err = decimal.NewFromString(conv.ConvertedAmount); err != nil || !payout.IsPositive() {
-			return nil, svcerr.New(codes.Internal, "exchange returned an invalid payout")
+			return svcerr.New(codes.Internal, "exchange returned an invalid payout")
 		}
 		if rate, err := decimal.NewFromString(conv.EffectiveRate); err == nil {
 			fxRate = &rate
 		}
 	}
-
-	var bankRSDAcctNo string
-	if !feeRSD.IsZero() {
-		if s.bankRSDAccountFn == nil {
-			return nil, svcerr.New(codes.Internal, "bank RSD account resolver not wired (required for fee credit)")
-		}
-		acctNo, _, err := s.bankRSDAccountFn(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("resolve bank RSD account: %w", err)
-		}
-		bankRSDAcctNo = acctNo
-	}
-
-	sagaID := uuid.NewString()
-
-	contrib := &model.FundContribution{
-		FundID:                  in.FundID,
-		OwnerType:               posOwnerType,
-		OwnerID:                 posOwnerID,
-		Direction:               model.FundDirectionRedeem,
-		AmountNative:            payout,
-		NativeCurrency:          payoutCurrency,
-		AmountRSD:               amount,
-		FxRate:                  fxRate,
-		FeeRSD:                  feeRSD,
-		Units:                   units,
-		CostRSD:                 cost,
-		SourceOrTargetAccountID: in.TargetAccountID,
-		SagaID:                  sagaID,
-		Status:                  model.FundContributionStatusPending,
-	}
-	if err := s.contribs.Create(contrib); err != nil {
-		return nil, err
-	}
-
-	sg, state := s.buildRedeemSaga(sagaID, redeemSagaParams{
-		fundID: in.FundID, contribID: contrib.ID,
-		posOwnerType: posOwnerType, posOwnerID: posOwnerID,
-		fundAcctNumber: fundAcct.AccountNumber, targetAcctNumber: targetAcct.AccountNumber,
-		bankRSDAcctNumber: bankRSDAcctNo,
-		amountRSD:         amount, feeRSD: feeRSD, units: units, costRSD: cost,
-		payout: payout, payoutCurrency: payoutCurrency,
-	})
-	if err := sg.Execute(ctx, state); err != nil {
-		_ = s.contribs.UpdateStatus(contrib.ID, model.FundContributionStatusFailed)
-		return nil, err
-	}
-
-	if err := s.contribs.UpdateStatus(contrib.ID, model.FundContributionStatusCompleted); err != nil {
-		log.Printf("WARN: redeem complete but mark-completed failed: %v", err)
-	}
-	contrib.Status = model.FundContributionStatusCompleted
-
-	if s.producer != nil {
-		payload := kafkamsg.StockFundRedeemedMessage{
-			MessageID:       uuid.NewString(),
-			OccurredAt:      time.Now().UTC().Format(time.RFC3339),
-			FundID:          in.FundID,
-			OwnerType:       string(posOwnerType),
-			OwnerID:         posOwnerID,
-			AmountRSD:       amount.String(),
-			FeeRSD:          feeRSD.String(),
-			TargetAccountID: in.TargetAccountID,
-			SagaID:          sagaID,
-			ContributionID:  contrib.ID,
-		}
-		if data, err := json.Marshal(payload); err == nil {
-			publishSagaEvent(ctx, s.outbox, s.outboxDB, s.producer, kafkamsg.TopicStockFundRedeemed, data, sagaID)
-		}
-	}
-
-	return contrib, nil
+	c.AmountRSD, c.Units, c.CostRSD, c.FeeRSD = amount, units, cost, feeRSD
+	c.AmountNative, c.FxRate = payout, fxRate
+	return nil
 }
 
 // redeemable returns the amount to pay out and the units it takes from the position.
-func (s *FundService) redeemable(ctx context.Context, fund *model.InvestmentFund, pos *model.ClientFundPosition, in RedeemInput) (amount, units decimal.Decimal, err error) {
+func (s *FundService) redeemable(ctx context.Context, fund *model.InvestmentFund, pos *model.ClientFundPosition, asked decimal.Decimal, all bool) (amount, units decimal.Decimal, err error) {
 	worth, _, err := s.shareValue(ctx, fund, pos.Units)
 	if err != nil {
 		return decimal.Zero, decimal.Zero, err
 	}
 	worth = worth.RoundDown(2)
-	if in.All && worth.IsPositive() {
+	if all && worth.IsPositive() {
 		return worth, pos.Units, nil
 	}
-	if !worth.IsPositive() || in.AmountRSD.GreaterThan(worth) {
+	if !worth.IsPositive() || asked.GreaterThan(worth) {
 		return decimal.Zero, decimal.Zero, fmt.Errorf("the share is worth %s RSD now: %w", worth.StringFixed(2), ErrFundExceedsPosition)
 	}
-	if in.AmountRSD.Equal(worth) {
-		return in.AmountRSD, pos.Units, nil
+	if asked.Equal(worth) {
+		return asked, pos.Units, nil
 	}
-	units = pos.Units.Mul(in.AmountRSD).Div(worth).RoundUp(unitPlaces)
-	return in.AmountRSD, decimal.Min(units, pos.Units), nil
+	units = pos.Units.Mul(asked).Div(worth).RoundUp(unitPlaces)
+	return asked, decimal.Min(units, pos.Units), nil
 }
 
 // redeemSagaParams bundles what buildRedeemSaga needs, so Redeem (from the
@@ -289,6 +264,7 @@ func (s *FundService) buildRedeemSaga(sagaID string, p redeemSagaParams) (*saga.
 	}
 
 	sg := saga.NewSagaWithID(sagaID, stocksaga.NewRecorder(s.sagaRepo)).
+		WithInterrupt(saga.Uncertain).
 		Add(saga.Step{
 			// First, so that two withdrawals cannot both take the same units.
 			Name: saga.StepUpsertPosition,

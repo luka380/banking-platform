@@ -2,19 +2,17 @@ package service
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
-	"log"
 	"sync"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 	"google.golang.org/grpc/codes"
+	"gorm.io/gorm"
 
 	accountpb "github.com/exbanka/contract/accountpb"
 	exchangepb "github.com/exbanka/contract/exchangepb"
-	kafkamsg "github.com/exbanka/contract/kafka"
 	"github.com/exbanka/contract/shared/saga"
 	"github.com/exbanka/contract/shared/svcerr"
 	"github.com/exbanka/stock-service/internal/model"
@@ -33,9 +31,11 @@ type InvestInput struct {
 	Amount          decimal.Decimal
 	Currency        string
 	OnBehalfOfType  string // "self" | "bank"
+	SagaID          string // optional; the same one invests only once
 }
 
-// Invest is the saga that:
+// Invest puts money into a fund. When the answer of account-service is lost, the contribution
+// stays "pending" and FinishContributions goes on with it. It is the saga that:
 //  1. Optionally converts the source amount to RSD via exchange-service.
 //  2. Validates the minimum-contribution threshold.
 //  3. Debits the source account. When it is not in RSD, the bank takes that currency into
@@ -51,6 +51,11 @@ type InvestInput struct {
 func (s *FundService) Invest(ctx context.Context, in InvestInput) (*model.FundContribution, error) {
 	if s.sagaRepo == nil || s.accounts == nil || s.contribs == nil || s.positions == nil {
 		return nil, errSagaDepsNotWired
+	}
+	if in.SagaID != "" {
+		if earlier, err := s.contribs.GetBySagaID(in.SagaID); !errors.Is(err, gorm.ErrRecordNotFound) {
+			return earlier, err
+		}
 	}
 	fund, err := s.repo.GetByID(in.FundID)
 	if err != nil {
@@ -118,19 +123,25 @@ func (s *FundService) Invest(ctx context.Context, in InvestInput) (*model.FundCo
 	}
 
 	defer lockFund(fund.ID)()
+	if err := s.checkNothingPending(fund.ID, posOwnerType, posOwnerID); err != nil {
+		return nil, err
+	}
 	units, err := s.unitsFor(ctx, fund, amountRSD)
 	if err != nil {
 		return nil, err
 	}
 
-	sagaID := uuid.NewString()
+	sagaID := in.SagaID
+	if sagaID == "" {
+		sagaID = uuid.NewString()
+	}
 
-	// Pending contribution row up-front so we can flip its status as the
-	// saga progresses.
+	// The row is what a recovery builds the saga from.
 	contrib := &model.FundContribution{
 		FundID:                  in.FundID,
 		OwnerType:               posOwnerType,
 		OwnerID:                 posOwnerID,
+		ActingEmployeeID:        actingEmployee(in.ActorUserID, in.ActorSystemType),
 		Direction:               model.FundDirectionInvest,
 		AmountNative:            in.Amount,
 		NativeCurrency:          in.Currency,
@@ -147,45 +158,15 @@ func (s *FundService) Invest(ctx context.Context, in InvestInput) (*model.FundCo
 		return nil, err
 	}
 
-	sg, state := s.buildInvestSaga(sagaID, investSagaParams{
-		fundID: in.FundID, contribID: contrib.ID,
-		posOwnerType: posOwnerType, posOwnerID: posOwnerID,
-		srcAcctNumber: srcAcct.AccountNumber, fundAcctNumber: fundAcct.AccountNumber,
-		amountNative: in.Amount, nativeCurrency: in.Currency, amountRSD: amountRSD, units: units,
-	})
-	if err := sg.Execute(ctx, state); err != nil {
-		_ = s.contribs.UpdateStatus(contrib.ID, model.FundContributionStatusFailed)
-		return nil, err
-	}
-	if err := s.contribs.UpdateStatus(contrib.ID, model.FundContributionStatusCompleted); err != nil {
-		log.Printf("WARN: invest saga complete but contribution mark-completed failed: %v", err)
-	}
-	contrib.Status = model.FundContributionStatusCompleted
+	return contrib, s.perform(ctx, contrib, fundSagaAccounts{fund: fundAcct.AccountNumber, investor: srcAcct.AccountNumber}, false)
+}
 
-	if s.producer != nil {
-		fxStr := ""
-		if fxRate != nil {
-			fxStr = fxRate.String()
-		}
-		payload := kafkamsg.StockFundInvestedMessage{
-			MessageID:      uuid.NewString(),
-			OccurredAt:     time.Now().UTC().Format(time.RFC3339),
-			FundID:         in.FundID,
-			OwnerType:      string(posOwnerType),
-			OwnerID:        posOwnerID,
-			AmountNative:   in.Amount.String(),
-			NativeCurrency: in.Currency,
-			AmountRSD:      amountRSD.String(),
-			FxRate:         fxStr,
-			SagaID:         sagaID,
-			ContributionID: contrib.ID,
-		}
-		if data, err := json.Marshal(payload); err == nil {
-			publishSagaEvent(ctx, s.outbox, s.outboxDB, s.producer, kafkamsg.TopicStockFundInvested, data, sagaID)
-		}
+// actingEmployee returns the employee who acts, or nil for a client.
+func actingEmployee(userID uint64, systemType string) *uint64 {
+	if systemType == string(model.OwnerClient) {
+		return nil
 	}
-
-	return contrib, nil
+	return &userID
 }
 
 // fundLocks has a *sync.Mutex per fund. Money comes into a fund and leaves it one operation at
@@ -257,6 +238,7 @@ func (s *FundService) buildInvestSaga(sagaID string, p investSagaParams) (*saga.
 	state.Set("step:upsert_position:currency", "RSD")
 
 	sg := saga.NewSagaWithID(sagaID, stocksaga.NewRecorder(s.sagaRepo)).
+		WithInterrupt(saga.Uncertain).
 		Add(saga.Step{
 			Name: saga.StepDebitSource,
 			Forward: func(ctx context.Context, _ *saga.State) error {
