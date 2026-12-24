@@ -282,9 +282,6 @@ jobs:
         env:
           TEST_GATEWAY_URL: http://localhost:8080
           TEST_KAFKA_BROKERS: localhost:9094
-        # Use the same Makefile target as local (`make test-integration`)
-        # so CI gating matches: main pass must pass, stock-service
-        # informational pass is shown but does not affect the exit code.
         run: make test-integration
         timeout-minutes: 130
 

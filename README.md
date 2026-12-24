@@ -129,6 +129,8 @@ It does not build the iOS app.
 - Behind a proxy, set `TRUSTED_PROXIES` to its address or network. The login limit counts per client, and the
   gateway takes `X-Forwarded-For` from no one else.
 - The iOS app has no tests.
+- A payment to another bank stays in one currency, and only the bank of the sender charges a fee: the
+  protocol between the banks has no field for a rate or a fee of the receiving bank.
 - [Known gaps](backend/docs/MISSING_FEATURES.md) lists what the specification asks for and the project
   does not have yet.
 

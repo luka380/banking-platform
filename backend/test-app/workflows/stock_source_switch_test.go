@@ -3,6 +3,8 @@
 package workflows
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -158,4 +160,38 @@ func TestStockSource_SwitchToGenerated(t *testing.T) {
 		t.Fatalf("expected at least one option for stock id=%d, got 0", firstStockID)
 	}
 	t.Logf("stock id=%d has %d option(s) — TestStockSource_SwitchToGenerated PASS", firstStockID, len(opts))
+}
+
+// A switch ends what hangs on the old securities: open orders give their money back, and
+// the investors of a fund can still take out and pay in.
+func TestStockSource_SwitchReleasesOrdersAndFunds(t *testing.T) {
+	needsContainers(t)
+	b := ownBank(t)
+	activeSource(t, b.admin)
+	tr := b.clientIn(t, "USD")
+	investor := b.client(t)
+	path, cash := b.newFund(t)
+	investor.call(t, "POST", path+"/invest", map[string]interface{}{"source_account_id": investor.accountID, "amount": "200000", "currency": "RSD"}, 201)
+	_, listing, _ := dollarStock(t)
+	before := moneyNow(t, tr)
+	for range 2 {
+		tr.call(t, "POST", "/api/v3/me/orders", map[string]interface{}{
+			"listing_id": listing, "direction": "buy", "order_type": "limit", "limit_value": "0.5", "quantity": 10, "account_id": tr.accountID}, 201)
+	}
+	fund := strings.TrimPrefix(path, "/api/v3/investment-funds/")
+	order := (&trader{APIClient: b.admin}).call(t, "POST", "/api/v3/me/orders", map[string]interface{}{
+		"listing_id": listing, "direction": "buy", "order_type": "market", "quantity": 1, "account_id": cash.accountID, "on_behalf_of_fund_id": json.Number(fund)}, 201)
+	waitForOrderFill(t, b.admin, jsonInt(order["id"]), 3*time.Minute)
+
+	switchToGenerated(t, b.admin)
+	activeSource(t, b.admin)
+	waitForMoney(t, before, []float64{0}, tr)
+	worth := func() float64 {
+		return parseAmountAny(objects(investor.call(t, "GET", "/api/v3/me/investment-funds", nil, 200)["positions"])[0]["current_value_rsd"])
+	}
+	if worth() <= 0 {
+		t.Errorf("the share is worth %.2f RSD", worth())
+	}
+	investor.call(t, "POST", path+"/redeem", map[string]interface{}{"target_account_id": investor.accountID, "amount_rsd": "1000"}, 201)
+	investor.call(t, "POST", path+"/invest", map[string]interface{}{"source_account_id": investor.accountID, "amount": "1000", "currency": "RSD"}, 201)
 }

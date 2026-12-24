@@ -256,7 +256,32 @@ func TestReconciliation_NoMoneyAppearsOrDisappears(t *testing.T) {
 		installment float64
 	}
 
+	_, supervisor, _ := setupSupervisorEmployee(t, b.admin)
+	boss := &trader{APIClient: supervisor, bank: b}
+	bankUSD := getAccountIDByNumber(t, b.admin, bankAccount(t, "USD"))
+	var options sync.Mutex
 	actions := []func(p, other *saver, r *rand.Rand){
+		func(_, _ *saver, _ *rand.Rand) { // the bank buys an option of the market and exercises it
+			options.Lock()
+			defer options.Unlock()
+			var listing, option uint64
+			var strike float64
+			row := dbQuery(t, "stock-db", "stockdb", fmt.Sprintf(`SELECT l.id, o.id, o.strike_price FROM options o JOIN listings l ON l.id = o.listing_id
+				JOIN listings p ON p.security_id = o.stock_id AND p.security_type = 'stock' JOIN stock_exchanges e ON e.id = p.exchange_id
+				WHERE e.currency = 'USD' AND o.option_type = 'call' AND l.price > 0 AND o.settlement_date > now() AND p.price > o.strike_price * 1.05 AND o.strike_price < 100
+				AND o.stock_id <> %d AND NOT EXISTS (SELECT 1 FROM holdings h WHERE h.security_type = 'option' AND h.security_id = o.id) ORDER BY o.strike_price LIMIT 1`, stock))
+			if _, err := fmt.Sscan(strings.ReplaceAll(row, "|", " "), &listing, &option, &strike); err != nil {
+				t.Logf("no option is left: %q", row)
+				return
+			}
+			order := jsonInt(boss.call(t, "POST", "/api/v3/me/orders", map[string]interface{}{
+				"listing_id": listing, "direction": "buy", "order_type": "market", "quantity": 1, "account_id": bankUSD}, 201)["id"])
+			waitForOrderFill(t, supervisor, order, 5*time.Minute)
+			price := parseAmountAny(dbQuery(t, "stock-db", "stockdb", fmt.Sprintf("SELECT sum(price_per_unit * quantity) FROM order_transactions WHERE order_id = %d", order)))
+			holding := dbQuery(t, "stock-db", "stockdb", fmt.Sprintf("SELECT id FROM holdings WHERE owner_type = 'bank' AND security_type = 'option' AND security_id = %d", option))
+			onlyOnce(t, "exercise of the bank", boss.atOnce(3, "/api/v3/me/portfolio/"+holding+"/exercise", nil))
+			write(func(b *book) { b.move("bank USD", "market", 100*(price+strike)) })
+		},
 		func(p, other *saver, r *rand.Rand) {
 			from, to := currencies[r.Intn(3)], currencies[r.Intn(3)]
 			send("payment", p, other, from, to, []float64{37.5, 999.99, 1000, 4999, 5200.25}[r.Intn(5)])
@@ -343,8 +368,8 @@ func TestReconciliation_NoMoneyAppearsOrDisappears(t *testing.T) {
 			bid := terms(fmt.Sprint(strike), fmt.Sprint(premium))
 			bid["bidder_account_id"] = buyer.ids[currency]
 			chain := jsonInt(buyer.call(t, "POST", fmt.Sprintf("/api/v3/otc/options/%d/bid", offer), bid, 201)["negotiation"].(map[string]interface{})["id"])
-			contract := p.call(t, "POST", fmt.Sprintf("/api/v3/me/otc/options/%d/negotiations/%d/accept", offer, chain),
-				map[string]interface{}{"acceptor_account_id": p.ids["USD"]}, 200)["contract"].(map[string]interface{})
+			onlyOnce(t, "accept", p.atOnce(3, fmt.Sprintf("/api/v3/me/otc/options/%d/negotiations/%d/accept", offer, chain),
+				map[string]interface{}{"acceptor_account_id": p.ids["USD"]}))
 			pay := func(amount float64) {
 				cost := convert(t, amount, "USD", currency, true)
 				write(func(b *book) {
@@ -359,8 +384,8 @@ func TestReconciliation_NoMoneyAppearsOrDisappears(t *testing.T) {
 			if r.Intn(3) == 0 {
 				return // not used yet, so the shares stay reserved
 			}
-			id := jsonInt(contract["id"])
-			buyer.call(t, "POST", fmt.Sprintf("/api/v3/otc/contracts/%d/exercise", id), map[string]interface{}{}, 201)
+			id := dbQuery(t, "stock-db", "stockdb", fmt.Sprintf("SELECT max(id) FROM option_contracts WHERE buyer_owner_type = 'client' AND buyer_owner_id = %d", buyer.id))
+			onlyOnce(t, "exercise", buyer.atOnce(3, "/api/v3/otc/contracts/"+id+"/exercise", map[string]interface{}{}))
 			pay(2 * strike)
 			// The buyer got the shares at the price of the market, and owes tax for the difference.
 			market := parseAmountAny(dbQuery(t, "stock-db", "stockdb", fmt.Sprintf(`SELECT sell_price_per_unit FROM capital_gains
