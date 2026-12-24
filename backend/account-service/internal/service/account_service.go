@@ -566,7 +566,7 @@ func (s *AccountService) DebitBankAccount(ctx context.Context, currency, amountS
 	if err != nil {
 		return nil, fmt.Errorf("invalid amount %q: %w", amountStr, err)
 	}
-	return s.bankRepo.DebitBank(ctx, currency, amount, reference, reason)
+	return s.afterBankOp(s.bankRepo.DebitBank(ctx, currency, amount, reference, reason))
 }
 
 // CreditBankAccount atomically credits the bank sentinel account. Used by
@@ -577,5 +577,15 @@ func (s *AccountService) CreditBankAccount(ctx context.Context, currency, amount
 	if err != nil {
 		return nil, fmt.Errorf("invalid amount %q: %w", amountStr, err)
 	}
-	return s.bankRepo.CreditBank(ctx, currency, amount, reference, reason)
+	return s.afterBankOp(s.bankRepo.CreditBank(ctx, currency, amount, reference, reason))
+}
+
+// afterBankOp drops the cached account of the bank, whose balance has just changed.
+func (s *AccountService) afterBankOp(res *repository.BankOpResult, err error) (*repository.BankOpResult, error) {
+	if err == nil && s.cache != nil {
+		if account, lookupErr := s.repo.GetByNumber(res.AccountNumber); lookupErr == nil {
+			s.invalidateAccountCache(account.ID, account.AccountNumber)
+		}
+	}
+	return res, err
 }

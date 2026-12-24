@@ -38,7 +38,7 @@ finishes, logins for the seeded users will return 401.
 test" references; never authored anew here):
 
 ```bash
-make test-integration   # cd test-app && go test -v -tags integration -timeout 60m ./workflows/...
+make test-integration   # cd test-app && go test -v -tags integration -count=1 -timeout 120m ./workflows/...
 make test               # unit tests, all services
 make ci                 # full local CI: fmt-check + build + unit tests + lint + tidy-check
 ```
