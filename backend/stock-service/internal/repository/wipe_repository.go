@@ -60,7 +60,7 @@ var unfinishedWork = []unfinished{
 }
 
 var openOrders = []unfinished{
-	{"orders", "(status IN ('pending', 'approved') AND NOT is_done) OR placing OR release_pending", "orders"},
+	{"orders", "(status IN ('pending', 'approved') AND NOT is_done) OR \"placing\" OR release_pending", "orders"},
 	{"order_transactions", "pending", "orders"},
 }
 

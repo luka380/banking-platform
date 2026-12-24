@@ -132,7 +132,7 @@ func (r *OrderRepository) ListUnfinished() ([]uint64, error) {
 // ListOpen returns the placed orders that can still be filled or approved, of all types of
 // securities when none is given.
 func (r *OrderRepository) ListOpen(securityTypes ...string) ([]model.Order, error) {
-	q := r.db.Preload("Listing").Where("status IN ('pending', 'approved') AND NOT is_done AND NOT placing")
+	q := r.db.Preload("Listing").Where("status IN ('pending', 'approved') AND NOT is_done AND NOT \"placing\"")
 	if len(securityTypes) > 0 {
 		q = q.Where("security_type IN ?", securityTypes)
 	}
@@ -144,7 +144,7 @@ func (r *OrderRepository) ListOpen(securityTypes ...string) ([]model.Order, erro
 // ListPlacing returns the orders whose placement has not changed for the given time.
 func (r *OrderRepository) ListPlacing(unchanged time.Duration) ([]model.Order, error) {
 	var out []model.Order
-	err := r.db.Where("placing AND saga_id <> '' AND last_modification < ?", time.Now().Add(-unchanged)).Order("id").Find(&out).Error
+	err := r.db.Where("\"placing\" AND saga_id <> '' AND last_modification < ?", time.Now().Add(-unchanged)).Order("id").Find(&out).Error
 	return out, err
 }
 
