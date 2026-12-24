@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { formatCurrency, formatDateTime, formatAccountNumber } from '@/lib/utils/format'
 import { formatPaymentAmount, isReceived, paymentStatusLabel } from '@/lib/utils/payment'
+import { toPlainMessage } from '@/lib/errors'
 import { generateReceiptPdf } from '@/lib/utils/receipt-pdf'
 import type { Payment } from '@/types/payment'
 
@@ -72,7 +73,9 @@ export function TransactionDetailsDialog({
             {payment.failure_reason && (
               <>
                 <span className="text-muted-foreground">Reason</span>
-                <span>{payment.failure_reason}</span>
+                <span>
+                  {toPlainMessage(payment.failure_reason) ?? 'The bank could not carry it out.'}
+                </span>
               </>
             )}
             <span className="text-muted-foreground">Date</span>

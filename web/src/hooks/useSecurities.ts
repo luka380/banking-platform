@@ -147,7 +147,7 @@ export function useListingsForSell(
   return useMemo(() => {
     if (securityType === 'stock') {
       return (stocksData?.stocks ?? [])
-        .filter((s) => s.listing_id !== undefined)
+        .filter((s) => s.listing_id !== undefined && s.ticker === ticker)
         .map((s) => ({
           listing_id: s.listing_id!,
           label: `${s.exchange_acronym} — ${s.ticker}`,
@@ -155,7 +155,7 @@ export function useListingsForSell(
     }
     if (securityType === 'futures') {
       return (futuresData?.futures ?? [])
-        .filter((f) => f.listing_id !== undefined)
+        .filter((f) => f.listing_id !== undefined && f.ticker === ticker)
         .map((f) => ({
           listing_id: f.listing_id!,
           label: `${f.exchange_acronym} — ${f.ticker}`,

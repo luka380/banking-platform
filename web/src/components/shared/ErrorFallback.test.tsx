@@ -5,7 +5,7 @@ describe('ErrorFallback', () => {
   it('renders the default message when none is provided', () => {
     render(<ErrorFallback />)
     expect(screen.getByRole('alert')).toBeInTheDocument()
-    expect(screen.getByText(/unexpected error/i)).toBeInTheDocument()
+    expect(screen.getByText(/could not be shown/i)).toBeInTheDocument()
   })
 
   it('renders a custom message', () => {
