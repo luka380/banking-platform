@@ -849,11 +849,8 @@ func (s *OrderService) DeclineOrder(orderID uint64, supervisorID uint64, supervi
 		return nil, fmt.Errorf("order is not pending: %w", ErrOrderNotPending)
 	}
 
-	order.Status = "declined"
 	order.ApprovedBy = supervisorName
-	order.LastModification = time.Now()
-
-	if err := s.orderRepo.Update(order); err != nil {
+	if err := s.closeOrder(order, "declined"); err != nil {
 		return nil, err
 	}
 	StockOrderTotal.WithLabelValues(order.OrderType, "declined").Inc()
@@ -866,6 +863,30 @@ func (s *OrderService) DeclineOrder(orderID uint64, supervisorID uint64, supervi
 	})
 
 	return order, nil
+}
+
+// closeOrder ends an order without a (further) fill and releases what it holds. When the
+// release fails, the execution engine repeats it.
+func (s *OrderService) closeOrder(order *model.Order, status string) error {
+	order.Close(status)
+	if err := s.orderRepo.Update(order); err != nil {
+		return err
+	}
+	ctx := context.Background()
+	var err error
+	if order.Direction == "buy" && s.accountClient != nil {
+		_, err = s.accountClient.ReleaseReservation(ctx, order.ID, fmt.Sprintf("cancel-order-%d", order.ID), orderkind.StockOrder)
+	}
+	if order.Direction == "sell" && s.holdingReservationSvc != nil {
+		_, err = s.holdingReservationSvc.Release(ctx, order.ID)
+	}
+	if err == nil {
+		err = s.orderRepo.MarkReleased(order.ID)
+	}
+	if err != nil {
+		log.Printf("WARN: order %d is %s, its reservation is released later: %v", order.ID, status, err)
+	}
+	return nil
 }
 
 // CancelOrder cancels an unfilled (or partially filled) order for the given
@@ -893,30 +914,8 @@ func (s *OrderService) CancelOrder(orderID uint64, ownerType model.OwnerType, ow
 	// partial refund.
 	wasApproved := order.Status == "approved"
 
-	order.Status = "cancelled"
-	order.IsDone = true
-	order.LastModification = time.Now()
-
-	if err := s.orderRepo.Update(order); err != nil {
+	if err := s.closeOrder(order, "cancelled"); err != nil {
 		return nil, err
-	}
-
-	// Release any outstanding funds reservation (buy orders) and holding
-	// reservation (sell orders). Both calls are safe no-ops if the
-	// reservation was already released or fully settled.
-	cancelCtx := context.Background()
-	if order.Direction == "buy" && s.accountClient != nil {
-		// CancelOrder is outside the placement saga, so we synthesize a
-		// stable key from the order id — retries of CancelOrder remain safe.
-		cancelKey := fmt.Sprintf("cancel-order-%d", order.ID)
-		if _, relErr := s.accountClient.ReleaseReservation(cancelCtx, order.ID, cancelKey, orderkind.StockOrder); relErr != nil {
-			log.Printf("WARN: cancel order %d: ReleaseReservation failed: %v", order.ID, relErr)
-		}
-	}
-	if order.Direction == "sell" && s.holdingReservationSvc != nil {
-		if _, relErr := s.holdingReservationSvc.Release(cancelCtx, order.ID); relErr != nil {
-			log.Printf("WARN: cancel order %d: holding Release failed: %v", order.ID, relErr)
-		}
 	}
 
 	// Refund the unfilled portion of the actuary's used_limit when an
@@ -931,7 +930,7 @@ func (s *OrderService) CancelOrder(orderID uint64, ownerType model.OwnerType, ow
 		unfilledRatio := decimal.NewFromInt(order.RemainingPortions).Div(decimal.NewFromInt(order.Quantity))
 		refund := order.LimitAmountRSD.Mul(unfilledRatio)
 		if refund.Sign() > 0 {
-			if err := s.actuaryClient.DecrementUsedLimit(cancelCtx, *order.LimitActuaryID, refund); err != nil {
+			if err := s.actuaryClient.DecrementUsedLimit(context.Background(), *order.LimitActuaryID, refund); err != nil {
 				log.Printf("WARN: DecrementUsedLimit on cancel(order=%d) failed: %v", order.ID, err)
 			}
 		}

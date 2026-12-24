@@ -25,4 +25,8 @@ type OrderTransaction struct {
 	AccountCurrency string           `gorm:"size:3" json:"account_currency,omitempty"`
 	FxRate          *decimal.Decimal `gorm:"type:numeric(18,8)" json:"fx_rate,omitempty"`
 	ExecutedAt      time.Time        `gorm:"not null" json:"executed_at"`
+	// Pending is set while the shares and the money are being moved. After a crash the
+	// execution engine goes on with the saga SagaID.
+	Pending bool   `gorm:"not null;default:false;index" json:"-"`
+	SagaID  string `gorm:"size:36" json:"-"`
 }

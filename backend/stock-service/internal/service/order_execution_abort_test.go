@@ -62,6 +62,7 @@ func (r *abortTxRepo) Delete(_ uint64) error {
 	r.mu.Unlock()
 	return nil
 }
+func (r *abortTxRepo) PendingFill(uint64) (*model.OrderTransaction, error) { return nil, nil }
 func (r *abortTxRepo) ListByOrderID(_ uint64) ([]model.OrderTransaction, error) {
 	return nil, nil
 }

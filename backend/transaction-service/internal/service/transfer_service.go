@@ -560,7 +560,7 @@ func (s *TransferService) runRecoveryTick(ctx context.Context) {
 			})
 			return e
 		})
-		if retryErr != nil && sagaUncertain(retryErr) {
+		if retryErr != nil && sharedsaga.Uncertain(retryErr) {
 			// account-service is away; that is no reason to give up on the money.
 			log.Printf("saga recovery: compensation %d for account %s: %v", comp.ID, comp.AccountNumber, retryErr)
 		} else if retryErr != nil {

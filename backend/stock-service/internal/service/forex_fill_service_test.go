@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/shopspring/decimal"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/exbanka/stock-service/internal/model"
 )
@@ -204,7 +206,7 @@ func TestProcessForexBuy_BaseCreditFails_CompensatesQuote(t *testing.T) {
 	}
 
 	// Force credit_base (CreditAccount on non-state account) to fail.
-	mocks.fillClient.creditErr = errors.New("base credit blew up")
+	mocks.fillClient.creditErr = status.Error(codes.FailedPrecondition, "base credit blew up")
 
 	err := svc.ProcessForexBuy(context.Background(), order, txn)
 	if err == nil {
@@ -262,7 +264,7 @@ func TestProcessForexBuy_BaseCreditFails_CompensationLinksForwardStep(t *testing
 	txn := forexTxn(902, 3, 100, 1.05, 1000)
 	_ = mocks.txRepo.Create(txn)
 
-	mocks.fillClient.creditErr = errors.New("base credit down")
+	mocks.fillClient.creditErr = status.Error(codes.FailedPrecondition, "base credit down")
 
 	err := svc.ProcessForexBuy(context.Background(), order, txn)
 	if err == nil {

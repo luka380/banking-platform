@@ -28,6 +28,7 @@ import (
 
 // mockOrderRepo is an in-memory order repository mock.
 type mockOrderRepo struct {
+	finished   func(txnID uint64) // called by FinishFill
 	orders     map[uint64]*model.Order
 	nextID     uint64
 	deletedIDs []uint64
@@ -141,14 +142,43 @@ func (m *mockOrderRepo) ListAll(filter repository.OrderFilter) ([]model.Order, i
 	return result, int64(len(result)), nil
 }
 
-func (m *mockOrderRepo) ListActiveApproved() ([]model.Order, error) {
-	var result []model.Order
+func (m *mockOrderRepo) ListUnfinished() ([]uint64, error) {
+	var ids []uint64
 	for _, o := range m.orders {
-		if o.Status == "approved" && !o.IsDone {
-			result = append(result, *o)
+		if (o.Status == "approved" && !o.IsDone) || o.ReleasePending {
+			ids = append(ids, o.ID)
 		}
 	}
-	return result, nil
+	return ids, nil
+}
+
+func (m *mockOrderRepo) FinishFill(txn *model.OrderTransaction) (*model.Order, error) {
+	o, ok := m.orders[txn.OrderID]
+	if !ok {
+		return nil, gorm.ErrRecordNotFound
+	}
+	finishFill(o, txn)
+	if m.finished != nil {
+		m.finished(txn.ID)
+	}
+	copy := *o
+	return &copy, nil
+}
+
+func (m *mockOrderRepo) MarkReleased(id uint64) error {
+	if o, ok := m.orders[id]; ok {
+		o.ReleasePending = false
+	}
+	return nil
+}
+
+// finishFill does what OrderRepository.FinishFill does.
+func finishFill(o *model.Order, txn *model.OrderTransaction) {
+	txn.Pending = false
+	o.RemainingPortions -= txn.Quantity
+	if o.RemainingPortions <= 0 && !o.IsDone {
+		o.Close(o.Status)
+	}
 }
 
 // mockOrderTxRepo is an in-memory order transaction repo.
@@ -198,6 +228,15 @@ func (m *mockOrderTxRepo) Delete(id uint64) error {
 		}
 	}
 	return nil
+}
+
+func (m *mockOrderTxRepo) PendingFill(orderID uint64) (*model.OrderTransaction, error) {
+	for _, t := range m.txns {
+		if t.OrderID == orderID && t.Pending {
+			return &t, nil
+		}
+	}
+	return nil, nil
 }
 
 func (m *mockOrderTxRepo) ListByOrderID(orderID uint64) ([]model.OrderTransaction, error) {

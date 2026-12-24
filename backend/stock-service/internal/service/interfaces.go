@@ -112,7 +112,9 @@ type OrderRepo interface {
 	Delete(id uint64) error
 	ListByOwner(ownerType model.OwnerType, ownerID *uint64, filter repository.OrderFilter) ([]model.Order, int64, error)
 	ListAll(filter repository.OrderFilter) ([]model.Order, int64, error)
-	ListActiveApproved() ([]model.Order, error)
+	ListUnfinished() ([]uint64, error)
+	FinishFill(txn *model.OrderTransaction) (*model.Order, error)
+	MarkReleased(id uint64) error
 }
 
 type OrderTransactionRepo interface {
@@ -120,6 +122,7 @@ type OrderTransactionRepo interface {
 	GetByID(id uint64) (*model.OrderTransaction, error)
 	Update(tx *model.OrderTransaction) error
 	Delete(id uint64) error
+	PendingFill(orderID uint64) (*model.OrderTransaction, error)
 	ListByOrderID(orderID uint64) ([]model.OrderTransaction, error)
 }
 
@@ -197,6 +200,10 @@ type TaxCollectionRepo interface {
 
 // --- Fill Handler (for order execution integration) ---
 
+// FillHandler moves the shares and the money of one transaction. It can be called again
+// for the same transaction and goes on where it stopped. saga.ErrInterrupted means that
+// the result is not known and that it must be called again; any other error means that
+// nothing of the transaction is left.
 type FillHandler interface {
 	ProcessBuyFill(order *model.Order, txn *model.OrderTransaction) error
 	ProcessSellFill(order *model.Order, txn *model.OrderTransaction) error

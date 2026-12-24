@@ -1,7 +1,10 @@
 package repository
 
 import (
+	"time"
+
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/exbanka/stock-service/internal/model"
 )
@@ -114,12 +117,47 @@ func (r *OrderRepository) ListAll(filter OrderFilter) ([]model.Order, int64, err
 	return orders, total, nil
 }
 
-func (r *OrderRepository) ListActiveApproved() ([]model.Order, error) {
-	var orders []model.Order
-	err := r.db.Where("status = ? AND is_done = ?", "approved", false).
-		Preload("Listing").Preload("Listing.Exchange").
-		Find(&orders).Error
-	return orders, err
+// ListUnfinished returns the ids of the orders the execution engine has work with:
+// approved ones, ones with an unfinished transaction, and closed ones that still
+// hold money or shares.
+func (r *OrderRepository) ListUnfinished() ([]uint64, error) {
+	var ids []uint64
+	err := r.db.Model(&model.Order{}).
+		Where("(status = 'approved' AND NOT is_done) OR release_pending").
+		Or("id IN (?)", r.db.Model(&model.OrderTransaction{}).Select("order_id").Where("pending")).
+		Order("id").Pluck("id", &ids).Error
+	return ids, err
+}
+
+// FinishFill closes a pending transaction and takes its quantity off the order. It
+// returns the order as it is then; the order may have been cancelled in the meantime.
+func (r *OrderRepository) FinishFill(txn *model.OrderTransaction) (*model.Order, error) {
+	var order model.Order
+	err := r.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&order, txn.OrderID).Error; err != nil {
+			return err
+		}
+		closed := tx.Model(&model.OrderTransaction{}).Where("id = ? AND pending", txn.ID).UpdateColumn("pending", false)
+		if closed.Error != nil || closed.RowsAffected == 0 {
+			return closed.Error
+		}
+		order.RemainingPortions -= txn.Quantity
+		order.LastModification = time.Now()
+		if order.RemainingPortions <= 0 && !order.IsDone {
+			order.Close(order.Status)
+		}
+		return tx.Omit("Listing").Save(&order).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+	txn.Pending = false
+	return &order, nil
+}
+
+// MarkReleased records that nothing is held for a closed order any more.
+func (r *OrderRepository) MarkReleased(id uint64) error {
+	return r.db.Model(&model.Order{}).Where("id = ?", id).UpdateColumn("release_pending", false).Error
 }
 
 func applyOrderFilters(q *gorm.DB, filter OrderFilter) *gorm.DB {

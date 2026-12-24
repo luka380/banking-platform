@@ -389,7 +389,13 @@ func (s *HoldingReservationService) PartialSettle(
 			}
 			return err
 		}
-		if res.Status != model.HoldingReservationStatusActive {
+		var earlier int64
+		if err := tx.Model(&model.HoldingReservationSettlement{}).
+			Where("order_transaction_id = ?", orderTransactionID).Count(&earlier).Error; err != nil {
+			return err
+		}
+		replay := earlier > 0
+		if !replay && res.Status != model.HoldingReservationStatusActive {
 			return status.Errorf(codes.FailedPrecondition, "reservation status=%s", res.Status)
 		}
 
@@ -397,7 +403,7 @@ func (s *HoldingReservationService) PartialSettle(
 		if err != nil {
 			return err
 		}
-		if settled+qty > res.Quantity {
+		if !replay && settled+qty > res.Quantity {
 			return status.Errorf(codes.FailedPrecondition,
 				"settlement %d would exceed reservation %d", settled+qty, res.Quantity)
 		}
@@ -416,7 +422,7 @@ func (s *HoldingReservationService) PartialSettle(
 		if createResult.Error != nil {
 			return createResult.Error
 		}
-		replay := createResult.RowsAffected == 0
+		replay = createResult.RowsAffected == 0
 
 		// The shares physically leave the locked position on a first-time
 		// settle. A fund sell draws down fund_holdings; a bank/user sell draws

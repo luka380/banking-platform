@@ -32,6 +32,15 @@ func (r *OrderTransactionRepository) GetByID(id uint64) (*model.OrderTransaction
 	return &tx, nil
 }
 
+// PendingFill returns the unfinished transaction of an order, or nil.
+func (r *OrderTransactionRepository) PendingFill(orderID uint64) (*model.OrderTransaction, error) {
+	var txns []model.OrderTransaction
+	if err := r.db.Where("order_id = ? AND pending", orderID).Order("id").Limit(1).Find(&txns).Error; err != nil || len(txns) == 0 {
+		return nil, err
+	}
+	return &txns[0], nil
+}
+
 // Update persists changes to an existing OrderTransaction. Used by the fill
 // saga's convert_amount step to record native/converted amounts and FX rate
 // on the transaction row before settlement proceeds.

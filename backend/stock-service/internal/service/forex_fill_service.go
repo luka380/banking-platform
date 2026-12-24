@@ -3,9 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
-	"log"
 
-	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 
 	accountpb "github.com/exbanka/contract/accountpb"
@@ -78,50 +76,15 @@ func (s *ForexFillService) ProcessForexBuy(ctx context.Context, order *model.Ord
 		return fmt.Errorf("forex fill: unexpected security_type %q", order.SecurityType)
 	}
 
-	// Fresh sagaID per fill — see the comment in
-	// portfolio_service.processBuyFillSaga. Reusing order.SagaID caused
-	// later portions of multi-portion forex orders to skip the saga's
-	// effects (settle_reservation_quote / credit_base / commission)
-	// because those step names were already marked completed.
-	sagaID := uuid.New().String()
-
-	sg, state, quoteAmount, err := s.buildForexBuySaga(ctx, sagaID, order, txn)
-	if err != nil {
-		return err
-	}
-	if err := sg.Execute(ctx, state); err != nil {
+	sg, state, quoteAmount, err := s.buildForexBuySaga(ctx, fillSagaID(txn), order, txn)
+	if err := runFillSaga(ctx, s.sagaRepo, sg, state, txn, err); err != nil {
 		return err
 	}
 
-	// Best-effort commission credit. Failure here logs but does not unwind
-	// the trade — it's recovered by the background saga recovery loop.
-	commissionAmount := s.computeCommission(quoteAmount)
-	if commissionAmount.Sign() > 0 && s.bankRecipient != nil {
-		commissionMemo := fmt.Sprintf("Commission for forex order #%d fill #%d", order.ID, txn.ID)
-		commSaga := sg.NewSubSaga("commission").
-			Add(saga.Step{
-				Name: saga.StepCreditCommission,
-				Forward: func(ctx context.Context, _ *saga.State) error {
-					bankAcctNo, aerr := s.bankRecipient.BankCommissionAccountNumber(ctx)
-					if aerr != nil {
-						return aerr
-					}
-					_, ferr := s.accountClient.CreditAccount(ctx, bankAcctNo, commissionAmount, commissionMemo, recoveryKeyFor("credit_commission", txn.ID))
-					return ferr
-				},
-			})
-		commState := saga.NewState()
-		commState.Set("order_id", order.ID)
-		commState.Set("order_transaction_id", txn.ID)
-		commState.Set("step:credit_commission:amount", commissionAmount)
-		commState.Set("step:credit_commission:currency", order.ReservationCurrency)
-		if cerr := commSaga.Execute(ctx, commState); cerr != nil {
-			log.Printf("WARN: forex commission credit failed for order %d fill %d: %v (recovery will retry)",
-				order.ID, txn.ID, cerr)
-		}
+	if s.bankRecipient == nil {
+		return nil
 	}
-
-	return nil
+	return creditCommission(ctx, sg, order, txn, s.computeCommission(quoteAmount), order.ReservationCurrency, s.accountClient, s.bankRecipient.BankCommissionAccountNumber)
 }
 
 // buildForexBuySaga assembles the forex buy-fill saga under sagaID and persists

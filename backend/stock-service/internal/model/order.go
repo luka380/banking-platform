@@ -68,11 +68,22 @@ type Order struct {
 	LimitAmountRSD *decimal.Decimal `gorm:"type:numeric(18,4)" json:"limit_amount_rsd,omitempty"`
 	// LimitActuaryID is the actuary_limits.id to UpdateUsedLimit against on
 	// approve/cancel. Nil when LimitAmountRSD is nil.
-	LimitActuaryID   *uint64   `json:"limit_actuary_id,omitempty"`
+	LimitActuaryID *uint64 `json:"limit_actuary_id,omitempty"`
+	// ReleasePending is set on a closed order until the rest of the money or the shares
+	// it holds is released.
+	ReleasePending   bool      `gorm:"not null;default:false;index" json:"-"`
 	Version          int64     `gorm:"not null;default:1" json:"-"`
 	LastModification time.Time `json:"last_modification"`
 	CreatedAt        time.Time `json:"created_at"`
 	UpdatedAt        time.Time `json:"updated_at"`
+}
+
+// Close ends the order. What it still holds is released afterwards.
+func (o *Order) Close(status string) {
+	o.Status = status
+	o.IsDone = true
+	o.ReleasePending = true
+	o.LastModification = time.Now()
 }
 
 func (o *Order) BeforeSave(tx *gorm.DB) error {

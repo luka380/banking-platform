@@ -69,6 +69,17 @@ func (r *SagaLogRepository) FindLatestCompensationRow(sagaID, stepName string) (
 	return &row, nil
 }
 
+// FindPendingForwardRow returns the unfinished forward row of a step, or nil.
+func (r *SagaLogRepository) FindPendingForwardRow(sagaID, stepName string) (*model.SagaLog, error) {
+	var rows []model.SagaLog
+	err := r.db.Where("saga_id = ? AND step_name = ? AND NOT is_compensation AND status = ?",
+		sagaID, stepName, model.SagaStatusPending).Order("id DESC").Limit(1).Find(&rows).Error
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	return &rows[0], nil
+}
+
 // ListPendingForOrder returns saga steps for an order that are in pending or
 // compensating state (i.e., unfinished).
 func (r *SagaLogRepository) ListPendingForOrder(orderID uint64) ([]model.SagaLog, error) {

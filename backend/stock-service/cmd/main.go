@@ -766,8 +766,13 @@ func main() {
 		listingCron.SeedInitialSnapshot()
 	}()
 
-	// Start execution engine for active orders
-	execEngine.Start(ctx)
+	// Go on with the open orders, now and regularly
+	shared.RunScheduled(ctx, shared.ScheduledJob{
+		Name:       "order-execution",
+		Interval:   15 * time.Second,
+		OnTick:     func(context.Context) error { execEngine.ResumeUnfinished(); return nil },
+		RunOnStart: true,
+	})
 
 	// Start the saga recovery reconciler. Runs once at boot (to pick up rows
 	// stuck from a prior crash) and then every 60 seconds until ctx is
@@ -898,6 +903,7 @@ func main() {
 	// start it. RecoverExerciseSaga re-drives a crash-stranded exercise saga to
 	// a terminal state with no human intervention. Done here (not at
 	// construction) because otcOfferSvc only exists now.
+	sagaRecovery.WithBankCommissionRecipient(bankCommissionRecipient)
 	sagaRecovery.WithExerciseRecoverer(otcOfferSvc)
 	sagaRecovery.WithAcceptRecoverer(otcOfferSvc)
 	sagaRecovery.WithFundRecoverer(fundService)

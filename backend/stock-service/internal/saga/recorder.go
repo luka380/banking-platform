@@ -90,8 +90,23 @@ func stepAmountKey(name string) string   { return keyStepPrefix + name + keyAmou
 func stepCurrencyKey(name string) string { return keyStepPrefix + name + keyCurrency }
 func stepPayloadKey(name string) string  { return keyStepPrefix + name + keyPayload }
 
-// RecordForward writes a pending forward step row.
+// pendingFinder is an optional capability like compensationFinder.
+type pendingFinder interface {
+	FindPendingForwardRow(sagaID, stepName string) (*model.SagaLog, error)
+}
+
+// RecordForward writes a pending forward step row. A saga that is run again after an
+// interruption goes on with the row it left.
 func (r *Recorder) RecordForward(ctx context.Context, sagaID string, step sharedsaga.StepKind, stepNumber int, st *sharedsaga.State) (sharedsaga.StepHandle, error) {
+	if finder, ok := r.repo.(pendingFinder); ok {
+		existing, err := finder.FindPendingForwardRow(sagaID, string(step))
+		if err != nil {
+			return sharedsaga.StepHandle{}, err
+		}
+		if existing != nil {
+			return sharedsaga.StepHandle{ID: existing.ID, Version: existing.Version}, nil
+		}
+	}
 	row := r.buildRow(sagaID, string(step), stepNumber, st)
 	row.Status = string(sharedsaga.SagaStatusPending)
 	row.IsCompensation = false

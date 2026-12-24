@@ -9,6 +9,8 @@ import (
 
 	"github.com/shopspring/decimal"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -2138,6 +2140,10 @@ func newMockHoldingReservationSvc(holdingRepo *mockHoldingRepo) *mockHoldingRese
 	return &mockHoldingReservationSvc{holdingRepo: holdingRepo}
 }
 
+func (m *mockHoldingReservationSvc) Release(context.Context, uint64) (*ReleaseHoldingResult, error) {
+	return &ReleaseHoldingResult{}, nil
+}
+
 func (m *mockHoldingReservationSvc) PartialSettle(_ context.Context, orderID, txnID uint64, qty int64) (*PartialSettleHoldingResult, error) {
 	if m.partialSettleErr != nil {
 		return nil, m.partialSettleErr
@@ -2452,7 +2458,7 @@ func TestProcessBuyFill_HoldingFails_RollsBackSettlement(t *testing.T) {
 	}
 
 	// Force the holding upsert to fail.
-	mocks.holdingRepo.failNextUpsert = errors.New("disk full")
+	mocks.holdingRepo.failNextUpsert = status.Error(codes.FailedPrecondition, "refused")
 
 	err := svc.ProcessBuyFill(order, txn)
 	if err == nil {
@@ -2766,7 +2772,7 @@ func TestProcessSellFill_HoldingDecrementFails_RollsBackCredit(t *testing.T) {
 	}
 
 	// Force PartialSettle to fail — the credit must be reversed.
-	mocks.holdingReservationSvc.partialSettleErr = errors.New("holding locked")
+	mocks.holdingReservationSvc.partialSettleErr = status.Error(codes.FailedPrecondition, "holding locked")
 
 	err := svc.ProcessSellFill(order, txn)
 	if err == nil {
