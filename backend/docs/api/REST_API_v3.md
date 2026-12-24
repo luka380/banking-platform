@@ -1035,9 +1035,9 @@ Update the display name of an account.
 
 ### PUT /api/v3/accounts/:id/limits
 
-Update the daily/monthly spending limits of an account. Requires a verification code for authorization.
+Update the daily/monthly spending limits of an account. The owner of the account uses `PUT /api/v3/me/accounts/:id/limits`.
 
-**Authentication:** Employee JWT + `accounts.update` permission
+**Authentication:** Employee JWT + `accounts.update.limits` permission
 
 **Path Parameters:**
 
@@ -1049,18 +1049,16 @@ Update the daily/monthly spending limits of an account. Requires a verification 
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `daily_limit` | float64 | No | New daily spending limit (must be >= 0) |
-| `monthly_limit` | float64 | No | New monthly spending limit (must be >= 0) |
-| `verification_code` | string | Yes | Verification code for authorization |
+| `daily_limit` | float64 | No | New daily spending limit (greater than 0) |
+| `monthly_limit` | float64 | No | New monthly spending limit (greater than 0) |
 
-> **Note:** At least one of `daily_limit` or `monthly_limit` should be provided. The `verification_code` is validated against the transaction service before the limits are applied.
+> **Note:** At least one of `daily_limit` or `monthly_limit` should be provided.
 
 **Example Request:**
 ```json
 {
   "daily_limit": 500000.00,
-  "monthly_limit": 5000000.00,
-  "verification_code": "847291"
+  "monthly_limit": 5000000.00
 }
 ```
 
@@ -1069,7 +1067,7 @@ Update the daily/monthly spending limits of an account. Requires a verification 
 | Status | Description |
 |---|---|
 | 200 | Limits updated |
-| 400 | Invalid input or invalid verification code |
+| 400 | Invalid input |
 | 401 | Unauthorized |
 | 500 | Internal server error |
 
@@ -1200,7 +1198,7 @@ Issue a new payment card linked to an account.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `account_number` | string | Yes | Account to link the card to |
-| `owner_id` | uint64 | Yes | ID of the card owner (client or authorized person) |
+| `owner_id` | uint64 | Yes | ID of the card owner: the owner of the account, or a person authorized for it (otherwise `409`) |
 | `owner_type` | string | Yes | `"CLIENT"` or `"AUTHORIZED_PERSON"` |
 | `card_brand` | string | No | `"VISA"`, `"MASTERCARD"`, `"DINA"` (auto-assigned if omitted) |
 
@@ -3965,6 +3963,45 @@ Get a single account by ID, scoped to the authenticated principal.
 
 ---
 
+### PUT /api/v3/me/accounts/:id/name
+
+Rename an account of the client.
+
+**Authentication:** Client JWT
+
+**Request Body:** `{"new_name": "Savings"}` (1 to 100 characters; a client's accounts have different names)
+
+**Response 200:** the account. `404` when it is not the client's account, `409` when another account has this name.
+
+---
+
+### PUT /api/v3/me/accounts/:id/limits
+
+Change the spending limits of an account of the client. The client approves the change like a payment: create a
+challenge with `POST /api/v3/verifications` (`"source_service": "account"`, `"source_id"`: the id of the account),
+confirm it with the code or in the app, and send its id here. A challenge is good for one change.
+
+**Authentication:** Client JWT
+
+**Request Body:**
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `daily_limit` | float64 | one of both | New daily limit, greater than 0 |
+| `monthly_limit` | float64 | one of both | New monthly limit, greater than 0 |
+| `challenge_id` | uint64 | Yes | The approved challenge |
+| `verification_code` | string | No | Ignored; the code goes to `POST /api/v3/verifications/:id/code` |
+
+**Response 200:** the account.
+
+| Status | Description |
+|---|---|
+| 400 | Invalid limits, or no `challenge_id` |
+| 404 | Not an account of the client |
+| 409 | The challenge is not approved, belongs to something else or was used; the limit is above the one that the bank has set for the client; the account is deactivated or expired |
+
+---
+
 ### GET /api/v3/me/accounts/:id/activity
 
 Returns every balance-affecting ledger entry on the account in reverse-chronological order. Includes securities buys/sells (`reference_type=order`), tax collection (`reference_type=tax`), commission debits, transfers, payments, and interest. Ownership is enforced against the JWT.
@@ -4677,7 +4714,7 @@ The verification service provides two-factor authentication for payments and tra
 |---|---|---|
 | `id` | uint64 | Challenge ID |
 | `user_id` | uint64 | Owner of the challenge |
-| `source_service` | string | `transaction`, `payment`, or `transfer` |
+| `source_service` | string | `transaction`, `payment`, `transfer`, or `account` (a change of its limits) |
 | `source_id` | uint64 | The payment/transfer ID |
 | `method` | string | `code_pull` (active); `qr_scan`, `number_match` (planned) |
 | `status` | string | `pending`, `verified`, `expired`, `failed` |
@@ -4697,7 +4734,7 @@ Create a new verification challenge for a pending transaction.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `source_service` | string | Yes | `transaction`, `payment`, or `transfer` |
+| `source_service` | string | Yes | `transaction`, `payment`, `transfer`, or `account` (a change of its limits) |
 | `source_id` | uint64 | Yes | The payment/transfer ID |
 | `method` | string | No | `code_pull` only (default). `email`, `qr_scan`, `number_match` return 400. |
 
@@ -4821,7 +4858,7 @@ Poll for pending verification challenges delivered to this device.
 `display_data` depends on method:
 - **code_pull:** `{ "code": "482916" }` -- display the code so the user can type it into the browser
 
-`source_service` (`payment`, `transfer` or `transaction`) and `source_id` say what is being approved, so the phone can
+`source_service` (`payment`, `transfer`, `transaction` or `account`) and `source_id` say what is being approved, so the phone can
 show it (`GET /api/v3/me/payments/:id`, `GET /api/v3/me/transfers/:id`): the amount, the commission and the rate.
 
 Only items of the caller are returned. Client and employee ids overlap, so an item belongs to an id and its kind of user.

@@ -20,8 +20,13 @@ using the **nginx Ingress controller**. No Cloudflare tunnel or custom nginx edg
 helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx
 helm repo update
 helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx \
-  --namespace ingress-nginx --create-namespace
+  --namespace ingress-nginx --create-namespace \
+  --set controller.service.externalTrafficPolicy=Local
 ```
+
+> `externalTrafficPolicy=Local` keeps the address of the client. The login limits of the api-gateway count
+> per address, and it accepts `X-Forwarded-For` only from the networks in `TRUSTED_PROXIES`
+> (`apiGateway.env` in the values). Set your pod network there if it is not a private one.
 
 > The community ingress-nginx controller is no longer maintained since March 2026. The charts still use
 > its path rewrite annotations, so moving to another controller means changing the Ingress templates.

@@ -854,10 +854,12 @@ func (x *UpdateAccountNameRequest) GetNewName() string {
 }
 
 type UpdateAccountLimitsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	DailyLimit    *string                `protobuf:"bytes,2,opt,name=daily_limit,json=dailyLimit,proto3,oneof" json:"daily_limit,omitempty"`
-	MonthlyLimit  *string                `protobuf:"bytes,3,opt,name=monthly_limit,json=monthlyLimit,proto3,oneof" json:"monthly_limit,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Id           uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	DailyLimit   *string                `protobuf:"bytes,2,opt,name=daily_limit,json=dailyLimit,proto3,oneof" json:"daily_limit,omitempty"`
+	MonthlyLimit *string                `protobuf:"bytes,3,opt,name=monthly_limit,json=monthlyLimit,proto3,oneof" json:"monthly_limit,omitempty"`
+	// A client needs a verified challenge for this account (source_service "account").
+	ChallengeId   uint64 `protobuf:"varint,4,opt,name=challenge_id,json=challengeId,proto3" json:"challenge_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -911,6 +913,13 @@ func (x *UpdateAccountLimitsRequest) GetMonthlyLimit() string {
 		return *x.MonthlyLimit
 	}
 	return ""
+}
+
+func (x *UpdateAccountLimitsRequest) GetChallengeId() uint64 {
+	if x != nil {
+		return x.ChallengeId
+	}
+	return 0
 }
 
 type UpdateAccountStatusRequest struct {
@@ -3788,12 +3797,13 @@ const file_account_account_proto_rawDesc = "" +
 	"\x18UpdateAccountNameRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1b\n" +
 	"\tclient_id\x18\x02 \x01(\x04R\bclientId\x12\x19\n" +
-	"\bnew_name\x18\x03 \x01(\tR\anewName\"\x9e\x01\n" +
+	"\bnew_name\x18\x03 \x01(\tR\anewName\"\xc1\x01\n" +
 	"\x1aUpdateAccountLimitsRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12$\n" +
 	"\vdaily_limit\x18\x02 \x01(\tH\x00R\n" +
 	"dailyLimit\x88\x01\x01\x12(\n" +
-	"\rmonthly_limit\x18\x03 \x01(\tH\x01R\fmonthlyLimit\x88\x01\x01B\x0e\n" +
+	"\rmonthly_limit\x18\x03 \x01(\tH\x01R\fmonthlyLimit\x88\x01\x01\x12!\n" +
+	"\fchallenge_id\x18\x04 \x01(\x04R\vchallengeIdB\x0e\n" +
 	"\f_daily_limitB\x10\n" +
 	"\x0e_monthly_limit\"D\n" +
 	"\x1aUpdateAccountStatusRequest\x12\x0e\n" +

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The payment or transfer that waits for the approval: who gets how much, the commission,
-/// and the rate when the money is converted.
+/// What waits for the approval: a payment or a transfer with the commission and the rate, or
+/// new limits of an account.
 struct ApprovalDetailsView: View {
     let service: String
     let id: Int
@@ -52,6 +52,12 @@ struct ApprovalDetailsView: View {
                 rows = Self.rows(for: try await fetch(.myPaymentDetail(id: id)) as Payment)
             case "transfer":
                 rows = Self.rows(for: try await fetch(.myTransferDetail(id: id)) as Transfer)
+            case "account":
+                let account = try await fetch(.myAccountDetail(id: id)) as BankAccount
+                rows = [
+                    Row(label: "Change", value: "New limits of an account"),
+                    Row(label: "Account", value: account.accountNumber),
+                ]
             default:
                 break
             }

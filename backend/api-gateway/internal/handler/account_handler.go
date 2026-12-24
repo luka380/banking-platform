@@ -5,6 +5,8 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 
@@ -347,15 +349,97 @@ type updateAccountLimitsRequest struct {
 // @Failure      500   {object}  map[string]string
 // @Router       /api/v3/accounts/{id}/limits [put]
 func (h *AccountHandler) UpdateAccountLimits(c *gin.Context) {
+	var req updateAccountLimitsRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		apiError(c, 400, ErrValidation, err.Error())
+		return
+	}
+	h.updateLimits(c, req, 0)
+}
+
+type updateMyAccountNameRequest struct {
+	NewName string `json:"new_name" binding:"required"`
+}
+
+// @Summary      Rename my account
+// @Description  Changes the name of an account of the client.
+// @Tags         me
+// @Accept       json
+// @Produce      json
+// @Param        id    path  int                         true  "Account ID"
+// @Param        body  body  updateMyAccountNameRequest  true  "New name"
+// @Security     BearerAuth
+// @Success      200   {object}  map[string]interface{}
+// @Failure      400   {object}  map[string]string
+// @Failure      401   {object}  map[string]string
+// @Failure      403   {object}  map[string]string
+// @Failure      404   {object}  map[string]string
+// @Failure      409   {object}  map[string]string
+// @Router       /api/v3/me/accounts/{id}/name [put]
+func (h *AccountHandler) UpdateMyAccountName(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
 		apiError(c, 400, ErrValidation, "invalid id")
 		return
 	}
-
-	var req updateAccountLimitsRequest
+	var req updateMyAccountNameRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		apiError(c, 400, ErrValidation, err.Error())
+		return
+	}
+	name := strings.TrimSpace(req.NewName)
+	if name == "" || utf8.RuneCountInString(name) > 100 {
+		apiError(c, 400, ErrValidation, "new_name must have 1 to 100 characters")
+		return
+	}
+	resp, err := h.accountClient.UpdateAccountName(middleware.GRPCContextWithChangedBy(c), &accountpb.UpdateAccountNameRequest{
+		Id: id, ClientId: uint64(c.GetInt64("principal_id")), NewName: name,
+	})
+	if err != nil {
+		handleGRPCError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, accountToJSON(resp))
+}
+
+type updateMyAccountLimitsRequest struct {
+	updateAccountLimitsRequest
+	VerificationCode string `json:"verification_code"`
+	ChallengeID      uint64 `json:"challenge_id" binding:"required"`
+}
+
+// @Summary      Change the limits of my account
+// @Description  Changes the daily and the monthly limit of an account of the client. It needs a verified challenge created with source_service "account" and the id of the account as source_id; each challenge is good for one change. The limits cannot exceed those that the bank has set for the client.
+// @Tags         me
+// @Accept       json
+// @Produce      json
+// @Param        id    path  int                           true  "Account ID"
+// @Param        body  body  updateMyAccountLimitsRequest  true  "Limits and challenge"
+// @Security     BearerAuth
+// @Success      200   {object}  map[string]interface{}
+// @Failure      400   {object}  map[string]string
+// @Failure      401   {object}  map[string]string
+// @Failure      403   {object}  map[string]string
+// @Failure      404   {object}  map[string]string
+// @Failure      409   {object}  map[string]string
+// @Router       /api/v3/me/accounts/{id}/limits [put]
+func (h *AccountHandler) UpdateMyAccountLimits(c *gin.Context) {
+	var req updateMyAccountLimitsRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		apiError(c, 400, ErrValidation, err.Error())
+		return
+	}
+	if req.DailyLimit == nil && req.MonthlyLimit == nil {
+		apiError(c, 400, ErrValidation, "daily_limit or monthly_limit is required")
+		return
+	}
+	h.updateLimits(c, req.updateAccountLimitsRequest, req.ChallengeID)
+}
+
+func (h *AccountHandler) updateLimits(c *gin.Context, req updateAccountLimitsRequest, challengeID uint64) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		apiError(c, 400, ErrValidation, "invalid id")
 		return
 	}
 
@@ -372,7 +456,7 @@ func (h *AccountHandler) UpdateAccountLimits(c *gin.Context) {
 		}
 	}
 
-	pbLimitsReq := &accountpb.UpdateAccountLimitsRequest{Id: id}
+	pbLimitsReq := &accountpb.UpdateAccountLimitsRequest{Id: id, ChallengeId: challengeID}
 	if req.DailyLimit != nil {
 		s := fmt.Sprintf("%.4f", *req.DailyLimit)
 		pbLimitsReq.DailyLimit = &s

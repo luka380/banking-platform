@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"strconv"
+	"strings"
 )
 
 type Config struct {
@@ -48,6 +49,11 @@ type Config struct {
 	RateLimitGlobalPerMin int
 	RateLimitLoginPer5Min int
 	RateLimitResetPer5Min int
+
+	// TrustedProxies are the addresses or networks of the reverse proxies in front of the
+	// gateway (TRUSTED_PROXIES, separated by commas). Only they may say in X-Forwarded-For
+	// who the client is. Empty: the client is whoever opens the connection.
+	TrustedProxies []string
 }
 
 func Load() *Config {
@@ -77,6 +83,8 @@ func Load() *Config {
 		RateLimitGlobalPerMin: getEnvInt("RATE_LIMIT_GLOBAL_PER_MIN", 3000),
 		RateLimitLoginPer5Min: getEnvInt("RATE_LIMIT_LOGIN_PER_5MIN", 20),
 		RateLimitResetPer5Min: getEnvInt("RATE_LIMIT_RESET_PER_5MIN", 5),
+
+		TrustedProxies: strings.FieldsFunc(os.Getenv("TRUSTED_PROXIES"), func(r rune) bool { return r == ',' || r == ' ' }),
 	}
 }
 

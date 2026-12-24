@@ -40,6 +40,8 @@ var ownedRoutes = map[string]thing{
 	"GET /me/accounts/{id}":          {path: "account", own: true},
 	"GET /me/accounts/{id}/activity": {path: "account", own: true},
 
+	"PUT /me/accounts/{id}/name":         {path: "account", body: map[string]any{"new_name": "renamed {account}"}},
+	"PUT /me/accounts/{id}/limits":       {path: "account", body: map[string]any{"daily_limit": 5000, "challenge_id": "{challenge}"}},
 	"POST /me/payments":                  {body: map[string]any{"from_account_number": "{number}", "to_account_number": "{other number}", "amount": 10, "payment_code": "289", "recipient_name": "x"}},
 	"POST /me/payments/preview":          {body: map[string]any{"from_account_number": "{number}", "to_account_number": "{other number}", "amount": 10}},
 	"GET /me/payments/{id}":              {path: "payment", own: true},

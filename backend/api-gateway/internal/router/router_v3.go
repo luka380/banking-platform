@@ -24,6 +24,9 @@ func NewRouter() *gin.Engine {
 	// gin.New() (not gin.Default()) so we use our own structured RequestLogger
 	// instead of gin's text Logger, while keeping panic Recovery.
 	r := gin.New()
+	// Gin trusts every sender of X-Forwarded-For by default, so a client could choose the
+	// address that the rate limits count. cmd/main.go names the proxies that are ours.
+	_ = r.SetTrustedProxies(nil)
 	r.Use(gin.Recovery())
 	r.Use(middleware.RequestLogger())
 	r.Use(apimetrics.GinMiddleware())
@@ -116,6 +119,8 @@ func SetupV3(r *gin.Engine, h *Handlers) {
 
 		me.GET("/accounts", bankMoney, h.Account.ListMyAccounts)
 		me.GET("/accounts/:id", bankMoney, h.Account.GetMyAccount)
+		me.PUT("/accounts/:id/name", clientOnly, h.Account.UpdateMyAccountName)
+		me.PUT("/accounts/:id/limits", clientOnly, h.Account.UpdateMyAccountLimits)
 		me.GET("/accounts/:id/activity", bankMoney, h.Account.GetMyAccountActivity)
 
 		// Cards

@@ -27,6 +27,7 @@ import (
 	"github.com/exbanka/contract/metrics"
 	shared "github.com/exbanka/contract/shared"
 	"github.com/exbanka/contract/shared/grpcmw"
+	"github.com/exbanka/contract/verificationpb"
 	"google.golang.org/grpc/credentials/insecure"
 )
 
@@ -110,6 +111,16 @@ func main() {
 		defer clientConn.Close()
 		clientClient = clientpb.NewClientServiceClient(clientConn)
 	}
+
+	// A client approves a change of the limits, like a payment.
+	verificationConn, err := grpc.NewClient(cfg.VerificationGRPCAddr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithChainUnaryInterceptor(grpcmw.UnaryClientSagaContextInterceptor()),
+	)
+	if err != nil {
+		log.Fatalf("failed to connect to verification service: %v", err)
+	}
+	defer verificationConn.Close()
 
 	accountRepo := repository.NewAccountRepository(db)
 	companyRepo := repository.NewCompanyRepository(db)
@@ -226,7 +237,8 @@ func main() {
 	reconcileSvc.CheckAllBalances(ctx)
 
 	reservationHandler := handler.NewReservationHandler(reservationService)
-	grpcHandler := handler.NewAccountGRPCHandler(accountService, companyService, currencyService, ledgerService, reservationHandler, incomingReservationService, outgoingReservationService, db, idempRepo, changelogSvc)
+	grpcHandler := handler.NewAccountGRPCHandler(accountService, companyService, currencyService, ledgerService, reservationHandler, incomingReservationService, outgoingReservationService, db, idempRepo, changelogSvc).
+		WithClientLimits(verificationpb.NewVerificationGRPCServiceClient(verificationConn), repository.NewClientLimitPolicyRepository(db))
 	bankAccountHandler := handler.NewBankAccountGRPCHandler(accountService)
 
 	markReady, addReadinessCheck, metricsShutdown := metrics.StartMetricsServer(cfg.MetricsPort)

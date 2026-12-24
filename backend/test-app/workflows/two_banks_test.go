@@ -146,6 +146,8 @@ func (tr *trader) call(t *testing.T, method, path string, body map[string]interf
 		resp, err = tr.GET(path)
 	case "DELETE":
 		resp, err = tr.DELETE(path)
+	case "PUT":
+		resp, err = tr.PUT(path, body)
 	default:
 		resp, err = tr.POST(path, body)
 	}

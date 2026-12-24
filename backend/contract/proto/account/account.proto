@@ -149,6 +149,8 @@ message UpdateAccountLimitsRequest {
   uint64 id = 1;
   optional string daily_limit = 2;
   optional string monthly_limit = 3;
+  // A client needs a verified challenge for this account (source_service "account").
+  uint64 challenge_id = 4;
 }
 
 message UpdateAccountStatusRequest {

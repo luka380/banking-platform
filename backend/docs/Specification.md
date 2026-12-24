@@ -2486,6 +2486,12 @@ Keep these synchronized across API Gateway validation, protobuf definitions, and
 
 ### Key Business Rules
 
+**Accounts, cards and addresses:**
+- **Deactivated and expired accounts:** `account-service` checks the status and the expiry date in one place (`model.Account.CheckUsable`) for every debit, credit and hold; `AccountResponse.status` is `active`, `inactive` or `expired`. New payments, orders, cards and loans on such an account are refused with `409`. Money under way still arrives: holds are settled or released, refunds and the proceeds of sold shares are credited. A caller marks such a call with `saga.WithMoneyUnderWay`; the undoing of a saga step always has the mark.
+- **Limits of an account:** The owner changes them through `PUT /api/v3/me/accounts/:id/limits` with an approved challenge (`source_service` `account`) that is good for one change, up to the limits that the bank has set for the client.
+- **Card owner:** A card is issued to the owner of its account, or to a person authorized for this account.
+- **Client address:** The rate limits count per address of the client. The api-gateway accepts `X-Forwarded-For` only from the networks in `TRUSTED_PROXIES`.
+
 **Cross-bank protocol canonical prefix (2026-05-29):**
 - Cross-bank wire-protocol routes are served EXCLUSIVELY at the canonical prefix `/api/v3/cross-bank-protocol/<route>`. Legacy paths (`/api/v3/interbank`, `/api/v3/public-stock`, `/api/v3/negotiations/*`, `/api/v3/user/*`) were removed on 2026-05-29 and return 404.
 - Cohort banks MUST register this bank's `base_url` ending in `/api/v3/cross-bank-protocol` in their `peer_banks` table to interoperate. Any bank still registered with the old prefix will receive 404 and must update immediately.
