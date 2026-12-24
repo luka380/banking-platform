@@ -176,4 +176,6 @@ export interface ExerciseOptionResponse {
   exercised_quantity: number
   shares_affected: number
   profit: string
+  /** "pending" while the money is not confirmed. */
+  status?: string
 }

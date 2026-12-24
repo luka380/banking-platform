@@ -11,11 +11,15 @@
 export type OtcOfferStatus =
   'open' | 'consumed' | 'cancelled' | 'expired' | 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED'
 
-export type OptionContractStatus = 'ACTIVE' | 'EXERCISED' | 'EXPIRED'
+// PENDING: the premium is still being paid. EXERCISING: the strike is still being paid.
+export type OptionContractStatus =
+  'PENDING' | 'ACTIVE' | 'EXERCISING' | 'EXERCISED' | 'EXPIRED' | 'FAILED'
 
 export interface OtcParty {
   owner_type: 'client' | 'bank' | 'employee'
   owner_id: number | null
+  /** A party of another bank, for example "client-7 (bank 222)". */
+  name?: string
 }
 
 export interface OptionContract {

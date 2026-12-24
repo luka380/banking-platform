@@ -9,6 +9,7 @@ import {
   formatPrice,
   formatShare,
 } from '@/lib/utils/format'
+import { isPending } from '@/lib/utils/pending'
 import { OPTION_CURRENCY } from '@/lib/utils/trading'
 import { SecurityInfoPanel } from '@/views/securities/components/SecurityInfoPanel'
 import { EmptyState, LoadingState, ViewShell } from '@/views/shared'
@@ -61,7 +62,9 @@ export function OptionDetailView() {
     exerciseMutation.mutate(optionId, {
       onSuccess: (result) => {
         setExerciseResult(
-          `Exercised ${result.exercised_quantity} contracts. Profit: ${formatCurrency(result.profit, OPTION_CURRENCY)}`
+          isPending(result)
+            ? 'The exercise is being processed and finishes shortly.'
+            : `Exercised ${result.exercised_quantity} contracts. Profit: ${formatCurrency(result.profit, OPTION_CURRENCY)}`
         )
       },
     })

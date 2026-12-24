@@ -5,6 +5,7 @@ import { PortfolioView } from '@/views/portfolio/PortfolioView'
 import * as portfolioApi from '@/lib/api/portfolio'
 import * as useFundsHook from '@/hooks/useFunds'
 import * as useAccountsHook from '@/hooks/useAccounts'
+import { notifySuccess } from '@/lib/errors'
 import * as recurringOrdersApi from '@/lib/api/recurringOrders'
 import {
   createMockPortfolioResponse,
@@ -18,6 +19,10 @@ jest.mock('@/lib/api/portfolio')
 jest.mock('@/hooks/useFunds')
 jest.mock('@/hooks/useAccounts')
 jest.mock('@/lib/api/recurringOrders')
+jest.mock('@/lib/errors', () => ({
+  ...jest.requireActual('@/lib/errors'),
+  notifySuccess: jest.fn(),
+}))
 
 const mockNavigate = jest.fn()
 jest.mock('react-router-dom', () => ({
@@ -40,7 +45,14 @@ beforeEach(() => {
     })
   )
   jest.mocked(portfolioApi.getPortfolioSummary).mockResolvedValue(createMockPortfolioSummary())
-  jest.mocked(portfolioApi.exerciseOption).mockResolvedValue(createMockSecurityPosition())
+  jest.mocked(portfolioApi.exerciseOption).mockResolvedValue({
+    id: 32,
+    option_ticker: 'AAPL260116C00200000',
+    exercised_quantity: 1,
+    shares_affected: 100,
+    profit: '10.00',
+    status: 'completed',
+  })
   jest.mocked(useFundsHook.useMyFundPositions).mockReturnValue({
     data: { positions: [] },
     isLoading: false,
@@ -160,6 +172,26 @@ describe('PortfolioView', () => {
     expect(
       await screen.findByRole('heading', { name: /redeem from alpha growth fund/i })
     ).toBeInTheDocument()
+  })
+
+  it.each([
+    ['pending', /is being processed and follows shortly/],
+    ['completed', /^Redeemed from/],
+  ])('says what happened to a payout that is %s', async (status, text) => {
+    jest.mocked(useFundsHook.useMyFundPositions).mockReturnValue({
+      data: { positions: [createMockClientFundPosition()] },
+      isLoading: false,
+    } as any)
+    mockRedeemMutate.mockImplementation((_payload, { onSuccess }) =>
+      onSuccess({ contribution: { status } })
+    )
+    renderWithProviders(<PortfolioView />, { route: '/portfolio?tab=funds' })
+    await userEvent.click(await screen.findByRole('button', { name: /redeem/i }))
+    await userEvent.type(await screen.findByLabelText(/amount/i), '100')
+    await userEvent.click(screen.getByRole('combobox', { name: /Target account/i }))
+    await userEvent.click((await screen.findAllByRole('option'))[0])
+    await userEvent.click(screen.getByRole('button', { name: /^redeem$/i }))
+    expect(notifySuccess).toHaveBeenCalledWith(expect.stringMatching(text))
   })
 
   it('uses bank accounts (not client accounts) in the Redeem dialog when the user is an employee', async () => {

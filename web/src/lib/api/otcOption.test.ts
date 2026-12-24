@@ -43,6 +43,30 @@ describe('getOtcOptionContract', () => {
     expect(contract?.seller).toEqual({ owner_type: 'client', owner_id: 42 })
   })
 
+  it('reads the parties as the bank sends them', async () => {
+    mockGet.mockResolvedValue({
+      data: {
+        id: 5001,
+        status: 'EXERCISED',
+        buyer: { user_id: 7, system_type: 'client' },
+        seller: { system_type: 'bank' },
+      },
+    })
+    const local = (await getOtcOptionContract(5001)).contract
+    expect(local?.buyer).toEqual({ owner_type: 'client', owner_id: 7 })
+    expect(local?.seller).toEqual({ owner_type: 'bank', owner_id: null })
+
+    mockGet.mockResolvedValue({
+      data: { id: 5002, seller: { display_name: 'client-3', bank_code: '222' } },
+    })
+    const remote = (await getOtcOptionContract(5002)).contract
+    expect(remote?.seller).toEqual({
+      owner_type: 'client',
+      owner_id: null,
+      name: 'client-3 (bank 222)',
+    })
+  })
+
   it('passes through already-nested buyer/seller', async () => {
     const nested = createMockOptionContract({
       buyer: { owner_type: 'bank', owner_id: null },

@@ -15,9 +15,19 @@ import type {
 // `buyer` / `seller` OtcParty objects and a `premium` field, so we normalise
 // on the way out. Mirrors `normalizeNegotiation` in
 // src/views/otcOptions/api/otcOptionsApi.ts.
+// A party as the bank sends it: a client or the bank itself by `user_id` and
+// `system_type`, a party of another bank by `display_name` and `bank_code`. The gateway
+// leaves empty fields out.
+type RawParty = Partial<OtcParty> & {
+  user_id?: number
+  system_type?: string
+  display_name?: string
+  bank_code?: string
+}
+
 type RawOptionContract = Omit<Partial<OptionContract>, 'buyer' | 'seller'> & {
-  buyer?: OtcParty
-  seller?: OtcParty
+  buyer?: RawParty
+  seller?: RawParty
   buyer_owner_type?: string | null
   buyer_owner_id?: number | string | null
   seller_owner_type?: string | null
@@ -28,6 +38,21 @@ type RawOptionContract = Omit<Partial<OptionContract>, 'buyer' | 'seller'> & {
   stock_ticker?: string
   premium_paid?: string
   me_owner?: boolean
+}
+
+function partyOf(
+  raw: RawParty | undefined,
+  ownerType: string | null | undefined,
+  ownerId: number | string | null | undefined
+): OtcParty {
+  if (!raw) return buildParty(ownerType, ownerId)
+  if (raw.display_name) {
+    return {
+      ...buildParty(raw.display_name.split('-')[0], null),
+      name: `${raw.display_name} (bank ${raw.bank_code ?? '?'})`,
+    }
+  }
+  return buildParty(raw.owner_type ?? raw.system_type, raw.owner_id ?? raw.user_id)
 }
 
 function buildParty(
@@ -47,8 +72,8 @@ function buildParty(
 }
 
 function normalizeContract(raw: RawOptionContract): OptionContract {
-  const buyer: OtcParty = raw.buyer ?? buildParty(raw.buyer_owner_type, raw.buyer_owner_id)
-  const seller: OtcParty = raw.seller ?? buildParty(raw.seller_owner_type, raw.seller_owner_id)
+  const buyer: OtcParty = partyOf(raw.buyer, raw.buyer_owner_type, raw.buyer_owner_id)
+  const seller: OtcParty = partyOf(raw.seller, raw.seller_owner_type, raw.seller_owner_id)
   return {
     id: raw.id ?? 0,
     // Local contracts ship uppercase statuses (ACTIVE/EXERCISED/EXPIRED), but
@@ -108,6 +133,10 @@ export async function getMyOtcOptionContracts(
 export async function exerciseOtcOptionContract(
   id: number,
   payload: ExerciseContractPayload
-): Promise<void> {
-  await apiClient.post(`/otc/contracts/${id}/exercise`, payload)
+): Promise<{ status?: string }> {
+  const { data } = await apiClient.post<{ status?: string }>(
+    `/otc/contracts/${id}/exercise`,
+    payload
+  )
+  return data
 }

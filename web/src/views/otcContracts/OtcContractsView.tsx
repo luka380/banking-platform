@@ -6,6 +6,7 @@ import { useBankAccounts, useClientAccounts } from '@/hooks/useAccounts'
 import { useAppSelector } from '@/hooks/useAppSelector'
 import { useExerciseOtcOptionContract, useMyOtcOptionContracts } from '@/hooks/useOtcOptions'
 import { notifySuccess } from '@/lib/errors'
+import { isPending } from '@/lib/utils/pending'
 import { selectUserType } from '@/store/selectors/authSelectors'
 import type { MyContractsFilters, OptionContract } from '@/types/otcOption'
 import { ExerciseContractDialog } from '@/views/otcContracts/components/ExerciseContractDialog'
@@ -84,8 +85,12 @@ export function OtcContractsView() {
           loading={exerciseMutation.isPending}
           onSubmit={(payload) =>
             exerciseMutation.mutate(payload, {
-              onSuccess: () => {
-                notifySuccess(`Contract ${exerciseTarget.id} exercised.`)
+              onSuccess: (result) => {
+                notifySuccess(
+                  isPending(result)
+                    ? `Contract ${exerciseTarget.id} is being exercised. The shares follow shortly.`
+                    : `Contract ${exerciseTarget.id} exercised.`
+                )
                 setExerciseTarget(null)
               },
             })

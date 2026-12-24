@@ -1,5 +1,6 @@
 export type LoanType = 'CASH' | 'HOUSING' | 'AUTO' | 'REFINANCING' | 'STUDENT'
-export type LoanStatus = 'ACTIVE' | 'PAID_OFF' | 'DELINQUENT'
+// APPROVED: the money is still on its way to the client.
+export type LoanStatus = 'APPROVED' | 'DISBURSEMENT_FAILED' | 'ACTIVE' | 'PAID_OFF' | 'DELINQUENT'
 export type LoanRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 export type InstallmentStatus = 'PAID' | 'PENDING' | 'OVERDUE'
 export type InterestType = 'FIXED' | 'VARIABLE'

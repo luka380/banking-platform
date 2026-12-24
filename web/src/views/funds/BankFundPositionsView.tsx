@@ -6,6 +6,7 @@ import { useBankAccounts } from '@/hooks/useAccounts'
 import { useFund, useInvestFund, useRedeemFund } from '@/hooks/useFunds'
 import { useBankFundPositions } from '@/hooks/useProfit'
 import { notifySuccess } from '@/lib/errors'
+import { isPending } from '@/lib/utils/pending'
 import type { BankFundPosition } from '@/types/profit'
 import type { ClientFundPosition } from '@/types/fund'
 import { InvestInFundDialog } from '@/views/funds/components/InvestInFundDialog'
@@ -71,8 +72,12 @@ export function BankFundPositionsView() {
           asBank
           onSubmit={(payload) =>
             investMutation.mutate(payload, {
-              onSuccess: () => {
-                notifySuccess(`Bank invested in ${investTarget.fund_name}.`)
+              onSuccess: ({ contribution }) => {
+                notifySuccess(
+                  isPending(contribution)
+                    ? `The investment in ${investTarget.fund_name} is being processed and follows shortly.`
+                    : `Bank invested in ${investTarget.fund_name}.`
+                )
                 setInvestTarget(null)
               },
             })
@@ -90,8 +95,12 @@ export function BankFundPositionsView() {
           asBank
           onSubmit={(payload) =>
             redeemMutation.mutate(payload, {
-              onSuccess: () => {
-                notifySuccess(`Bank redeemed from ${redeemTarget.fund_name}.`)
+              onSuccess: ({ contribution }) => {
+                notifySuccess(
+                  isPending(contribution)
+                    ? `The payout from ${redeemTarget.fund_name} is being processed and follows shortly.`
+                    : `Bank redeemed from ${redeemTarget.fund_name}.`
+                )
                 setRedeemTarget(null)
               },
             })

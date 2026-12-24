@@ -14,6 +14,8 @@ const COLOR: Record<string, string> = {
   expired: 'bg-muted text-muted-foreground',
   // contract statuses
   ACTIVE: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+  EXERCISING: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  FAILED: 'bg-destructive/15 text-destructive',
   EXERCISED: 'bg-accent-2/15 text-accent-2-foreground',
 }
 

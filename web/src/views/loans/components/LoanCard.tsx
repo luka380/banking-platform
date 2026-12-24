@@ -6,6 +6,8 @@ import { LOAN_TYPES } from '@/lib/constants/banking'
 import type { Loan } from '@/types/loan'
 
 const STATUS_LABELS: Record<string, string> = {
+  APPROVED: 'Payout on its way',
+  DISBURSEMENT_FAILED: 'Payout failed',
   ACTIVE: 'Active',
   PAID_OFF: 'Paid Off',
   DELINQUENT: 'Overdue',

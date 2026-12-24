@@ -9,6 +9,7 @@ import { useAppSelector } from '@/hooks/useAppSelector'
 import { selectUserType } from '@/store/selectors/authSelectors'
 import { useFund, useInvestFund } from '@/hooks/useFunds'
 import { notifySuccess } from '@/lib/errors'
+import { isPending } from '@/lib/utils/pending'
 import { FundDetailsPanel } from '@/views/funds/components/FundDetailsPanel'
 import { FundSummaryCards } from '@/views/funds/components/FundSummaryCards'
 import { FundNavChart } from '@/views/funds/components/FundNavChart'
@@ -108,11 +109,13 @@ export function FundDetailsView() {
           asBank={isEmployee}
           onSubmit={(payload) =>
             investMutation.mutate(payload, {
-              onSuccess: () => {
+              onSuccess: ({ contribution }) => {
                 notifySuccess(
-                  isEmployee
-                    ? `Bank invested in ${fund.name}.`
-                    : `Investment placed in ${fund.name}.`
+                  isPending(contribution)
+                    ? `The investment in ${fund.name} is being processed and follows shortly.`
+                    : isEmployee
+                      ? `Bank invested in ${fund.name}.`
+                      : `Investment placed in ${fund.name}.`
                 )
                 setInvestOpen(false)
               },

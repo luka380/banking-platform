@@ -91,11 +91,18 @@ describe('getPortfolioSummary', () => {
 
 describe('exerciseOption', () => {
   it('posts exercise against the holding_id', async () => {
-    const position = createMockSecurityPosition({ asset_type: 'option', holding_id: 32 })
-    mockPost.mockResolvedValue({ data: position })
+    const answer = {
+      id: 32,
+      option_ticker: 'AAPL260116C00200000',
+      exercised_quantity: 1,
+      shares_affected: 100,
+      profit: '10.00',
+      status: 'completed',
+    }
+    mockPost.mockResolvedValue({ data: answer })
     const result = await exerciseOption(32)
     expect(mockPost).toHaveBeenCalledWith('/me/portfolio/32/exercise')
-    expect(result).toEqual(position)
+    expect(result).toEqual(answer)
   })
 })
 

@@ -48,6 +48,21 @@ describe('OtcContractDetailView — Exercise gating', () => {
     expect(screen.queryByRole('button', { name: /exercise contract/i })).not.toBeInTheDocument()
   })
 
+  it('names the buyer and the seller', () => {
+    const contract = createMockOptionContract({
+      id: 26,
+      status: 'EXERCISED',
+      buyer: { owner_type: 'client', owner_id: 7 },
+      seller: { owner_type: 'client', owner_id: null, name: 'client-3 (bank 222)' },
+    })
+    jest
+      .mocked(useOtcOptionsHook.useOtcOptionContract)
+      .mockReturnValue({ data: { contract }, isLoading: false, isError: false } as never)
+    renderDetail()
+    expect(screen.getByText('Client 7')).toBeInTheDocument()
+    expect(screen.getByText('client-3 (bank 222)')).toBeInTheDocument()
+  })
+
   it('hides the Exercise action for a non-ACTIVE contract even when held', () => {
     const contract = createMockOptionContract({ id: 26, status: 'EXERCISED', me_owner: true })
     jest

@@ -19,6 +19,7 @@ import { useBankAccounts, useClientAccounts } from '@/hooks/useAccounts'
 import { useAppSelector } from '@/hooks/useAppSelector'
 import { selectHasPermission, selectUserType } from '@/store/selectors/authSelectors'
 import { notifySuccess } from '@/lib/errors'
+import { isPending } from '@/lib/utils/pending'
 import type { Fund, FundSort } from '@/types/fund'
 import { FundsTable } from '@/views/funds/components/FundsTable'
 import { InvestInFundDialog } from '@/views/funds/components/InvestInFundDialog'
@@ -133,11 +134,13 @@ export function FundsView() {
           asBank={isEmployee}
           onSubmit={(payload) =>
             investMutation.mutate(payload, {
-              onSuccess: () => {
+              onSuccess: ({ contribution }) => {
                 notifySuccess(
-                  isEmployee
-                    ? `Bank invested in ${selectedFund.name}.`
-                    : `Investment placed in ${selectedFund.name}.`
+                  isPending(contribution)
+                    ? `The investment in ${selectedFund.name} is being processed and follows shortly.`
+                    : isEmployee
+                      ? `Bank invested in ${selectedFund.name}.`
+                      : `Investment placed in ${selectedFund.name}.`
                 )
                 setSelectedFund(null)
               },

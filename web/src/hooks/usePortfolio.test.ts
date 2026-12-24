@@ -9,7 +9,6 @@ import {
 import * as portfolioApi from '@/lib/api/portfolio'
 import {
   createMockPortfolioResponse,
-  createMockSecurityPosition,
   createMockPortfolioSummary,
   createMockHoldingTransaction,
 } from '@/__tests__/fixtures/portfolio-fixtures'
@@ -49,8 +48,13 @@ describe('usePortfolioSummary', () => {
 
 describe('useExerciseOption', () => {
   it('calls exerciseOption with the holding_id', async () => {
-    const position = createMockSecurityPosition({ asset_type: 'option', holding_id: 32 })
-    jest.mocked(portfolioApi.exerciseOption).mockResolvedValue(position)
+    jest.mocked(portfolioApi.exerciseOption).mockResolvedValue({
+      id: 32,
+      option_ticker: 'X',
+      exercised_quantity: 1,
+      shares_affected: 100,
+      profit: '0',
+    })
 
     const { result } = renderHook(() => useExerciseOption(), {
       wrapper: createQueryWrapper(),

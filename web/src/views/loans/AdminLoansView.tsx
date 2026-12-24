@@ -21,6 +21,8 @@ import { LoadingState, ViewShell, hoverLift, rowEnter } from '@/views/shared'
 const PAGE_SIZE = 10
 
 const STATUS_LABELS: Record<string, string> = {
+  APPROVED: 'Payout on its way',
+  DISBURSEMENT_FAILED: 'Payout failed',
   ACTIVE: 'Active',
   PAID_OFF: 'Paid Off',
   DELINQUENT: 'Overdue',

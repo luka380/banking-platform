@@ -9,8 +9,10 @@ import { notifySuccess } from '@/lib/errors'
 import { ExerciseContractDialog } from '@/views/otcContracts/components/ExerciseContractDialog'
 import { OtcOptionStatusBadge } from '@/views/otcContracts/components/OtcOptionStatusBadge'
 import { ViewShell } from '@/views/shared'
+import { isPending } from '@/lib/utils/pending'
 import { formatDate, formatNumber, formatPrice } from '@/lib/utils/format'
 import { formatActor } from '@/views/otcOptions/lib/actor'
+import type { OtcParty } from '@/types/otcOption'
 
 export function OtcContractDetailView() {
   const { id } = useParams<{ id: string }>()
@@ -75,14 +77,8 @@ export function OtcContractDetailView() {
           />
           <Metric label="Premium" value={formatPrice(contract.premium, contract.strike_currency)} />
           <Metric label="Settlement" value={formatDate(contract.settlement_date)} />
-          <Metric
-            label="Buyer"
-            value={formatActor(contract.buyer.owner_type, contract.buyer.owner_id)}
-          />
-          <Metric
-            label="Seller"
-            value={formatActor(contract.seller.owner_type, contract.seller.owner_id)}
-          />
+          <Metric label="Buyer" value={partyName(contract.buyer)} />
+          <Metric label="Seller" value={partyName(contract.seller)} />
         </CardContent>
       </Card>
 
@@ -94,8 +90,12 @@ export function OtcContractDetailView() {
           loading={exerciseMutation.isPending}
           onSubmit={(payload) =>
             exerciseMutation.mutate(payload, {
-              onSuccess: () => {
-                notifySuccess(`Contract ${contract.id} exercised.`)
+              onSuccess: (result) => {
+                notifySuccess(
+                  isPending(result)
+                    ? `Contract ${contract.id} is being exercised. The shares follow shortly.`
+                    : `Contract ${contract.id} exercised.`
+                )
                 setExerciseOpen(false)
                 navigate('/portfolio')
               },
@@ -105,6 +105,10 @@ export function OtcContractDetailView() {
       )}
     </ViewShell>
   )
+}
+
+function partyName(party: OtcParty): string {
+  return party.name ?? formatActor(party.owner_type, party.owner_id)
 }
 
 function Metric({ label, value }: { label: string; value: string }) {

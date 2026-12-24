@@ -6,6 +6,7 @@ import type {
   HoldingTransactionsResponse,
   HoldingTransactionsFilters,
 } from '@/types/portfolio'
+import type { ExerciseOptionResponse } from '@/types/security'
 
 const EMPTY_GROUP = { total_value_rsd: '0', total_profit_rsd: '0', total_profit_pct: '0' }
 
@@ -43,9 +44,11 @@ export async function getPortfolioSummary(): Promise<PortfolioSummary> {
   return data
 }
 
-export async function exerciseOption(holdingId: number): Promise<SecurityPosition> {
-  const { data } = await apiClient.post<SecurityPosition>(`/me/portfolio/${holdingId}/exercise`)
-  return normalizeSecurityPosition(data)
+export async function exerciseOption(holdingId: number): Promise<ExerciseOptionResponse> {
+  const { data } = await apiClient.post<ExerciseOptionResponse>(
+    `/me/portfolio/${holdingId}/exercise`
+  )
+  return data
 }
 
 export async function getHoldingTransactions(

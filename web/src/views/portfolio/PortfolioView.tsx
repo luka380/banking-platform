@@ -27,6 +27,7 @@ import {
   useCancelRecurringOrder,
 } from '@/hooks/useRecurringOrders'
 import { notifySuccess } from '@/lib/errors'
+import { isPending } from '@/lib/utils/pending'
 import { formatCount } from '@/lib/utils/format'
 import type { ClientFundPosition, RedeemPayload } from '@/types/fund'
 import type { Account } from '@/types/account'
@@ -153,7 +154,14 @@ export function PortfolioView() {
 
   const handleExercise = useCallback(
     (holdingId: number) => {
-      exerciseMutation.mutate(holdingId)
+      exerciseMutation.mutate(holdingId, {
+        onSuccess: (result) =>
+          notifySuccess(
+            isPending(result)
+              ? 'The exercise is being processed and finishes shortly.'
+              : 'Option exercised.'
+          ),
+      })
     },
     [exerciseMutation]
   )
@@ -305,8 +313,12 @@ function PortfolioRedeemConnector({
       loading={mutation.isPending}
       onSubmit={(payload: RedeemPayload) =>
         mutation.mutate(payload, {
-          onSuccess: () => {
-            notifySuccess(`Redeemed from ${position.fund_name}.`)
+          onSuccess: ({ contribution }) => {
+            notifySuccess(
+              isPending(contribution)
+                ? `The payout from ${position.fund_name} is being processed and follows shortly.`
+                : `Redeemed from ${position.fund_name}.`
+            )
             onClose()
           },
         })
