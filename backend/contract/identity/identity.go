@@ -19,7 +19,11 @@ const (
 	mdPrincipalType    = "x-principal-type"
 	mdPrincipalID      = "x-principal-id"
 	mdOnBehalfClientID = "x-on-behalf-client-id"
+	mdOwnOnly          = "x-own-only"
 )
+
+// BankOwnerID is the number under which the bank itself owns accounts.
+const BankOwnerID int64 = 1_000_000_000
 
 // Principal type values.
 const (
@@ -39,6 +43,25 @@ type Caller struct {
 	PrincipalID int64
 	// OnBehalfClientID is the client an employee is acting for (0 if none).
 	OnBehalfClientID int64
+	// OwnOnly marks a call through a route for the caller's own things (/me/...). There
+	// an employee stands for the bank and has no access to the things of clients.
+	OwnOnly bool
+}
+
+// OwnerID is the number under which the caller owns accounts, cards, payments and loans:
+// a client's own number, and the bank's for an employee. An employee's number must never
+// be used for that, because it is also the number of some client.
+func (c Caller) OwnerID() int64 {
+	if c.IsEmployee() {
+		return BankOwnerID
+	}
+	return c.PrincipalID
+}
+
+// Is reports whether the caller is this user. Clients and employees have separate
+// numbers, so a number alone does not name a user.
+func (c Caller) Is(principalType string, id int64) bool {
+	return c.PrincipalType == principalType && c.PrincipalID == id
 }
 
 // IsClient reports whether the caller is an end-client (the only principal type
@@ -59,6 +82,7 @@ func (c Caller) IsService() bool {
 // decide whether this caller may access a resource owned by ownerID:
 //   - client            → only their own resources (PrincipalID == ownerID)
 //   - employee on-behalf → only the bound client's resources (OnBehalfClientID == ownerID)
+//   - employee, OwnOnly  → only the bank's own resources
 //   - employee (admin)   → allowed (route-level RBAC is enforced by the gateway)
 //   - service            → allowed (trusted internal call)
 //
@@ -70,6 +94,8 @@ func (c Caller) OwnsResource(ownerID int64) bool {
 		return c.PrincipalID == ownerID
 	case c.IsEmployee() && c.OnBehalfClientID != 0:
 		return c.OnBehalfClientID == ownerID
+	case c.IsEmployee() && c.OwnOnly:
+		return ownerID == BankOwnerID
 	default:
 		return true
 	}
@@ -89,6 +115,9 @@ func Inject(ctx context.Context, c Caller) context.Context {
 	if c.OnBehalfClientID != 0 {
 		kv = append(kv, mdOnBehalfClientID, strconv.FormatInt(c.OnBehalfClientID, 10))
 	}
+	if c.OwnOnly {
+		kv = append(kv, mdOwnOnly, "true")
+	}
 	return metadata.AppendToOutgoingContext(ctx, kv...)
 }
 
@@ -103,6 +132,7 @@ func FromIncoming(ctx context.Context) Caller {
 		PrincipalType:    first(md, mdPrincipalType),
 		PrincipalID:      firstInt(md, mdPrincipalID),
 		OnBehalfClientID: firstInt(md, mdOnBehalfClientID),
+		OwnOnly:          first(md, mdOwnOnly) == "true",
 	}
 }
 

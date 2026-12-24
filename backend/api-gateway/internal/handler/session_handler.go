@@ -25,18 +25,9 @@ func NewSessionHandler(authClient authpb.AuthServiceClient) *SessionHandler {
 // @Security     BearerAuth
 // @Success      200  {object}  map[string]interface{}  "sessions array"
 // @Failure      401  {object}  map[string]string  "unauthorized"
-// @Router       /api/v2/me/sessions [get]
+// @Router       /api/v3/me/sessions [get]
 func (h *SessionHandler) ListMySessions(c *gin.Context) {
-	userID, _ := c.Get("principal_id")
-	uid, ok := userID.(int64)
-	if !ok {
-		apiError(c, http.StatusUnauthorized, ErrUnauthorized, "invalid user context")
-		return
-	}
-
-	resp, err := h.authClient.ListSessions(c.Request.Context(), &authpb.ListSessionsRequest{
-		UserId: uid,
-	})
+	resp, err := h.authClient.ListSessions(c.Request.Context(), &authpb.ListSessionsRequest{})
 	if err != nil {
 		handleGRPCError(c, err)
 		return
@@ -53,7 +44,7 @@ func (h *SessionHandler) ListMySessions(c *gin.Context) {
 			"system_type":    s.SystemType,
 			"last_active_at": s.LastActiveAt,
 			"created_at":     s.CreatedAt,
-			"is_current":     s.IsCurrent,
+			"is_current":     strconv.FormatInt(s.Id, 10) == c.GetString("session_id"),
 		})
 	}
 	c.JSON(http.StatusOK, gin.H{"sessions": sessions})
@@ -72,13 +63,6 @@ func (h *SessionHandler) ListMySessions(c *gin.Context) {
 // @Failure      404  {object}  map[string]string  "session not found"
 // @Router       /api/v3/me/sessions/{id} [delete]
 func (h *SessionHandler) RevokeSession(c *gin.Context) {
-	userID, _ := c.Get("principal_id")
-	uid, ok := userID.(int64)
-	if !ok {
-		apiError(c, http.StatusUnauthorized, ErrUnauthorized, "invalid user context")
-		return
-	}
-
 	sessionID, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil || sessionID <= 0 {
 		apiError(c, http.StatusBadRequest, ErrValidation, "invalid session id")
@@ -86,8 +70,7 @@ func (h *SessionHandler) RevokeSession(c *gin.Context) {
 	}
 
 	_, err = h.authClient.RevokeSession(c.Request.Context(), &authpb.RevokeSessionRequest{
-		SessionId:    sessionID,
-		CallerUserId: uid,
+		SessionId: sessionID,
 	})
 	if err != nil {
 		handleGRPCError(c, err)
@@ -111,15 +94,8 @@ type revokeAllSessionsRequest struct {
 // @Success      200  {object}  map[string]string  "success message"
 // @Failure      400  {object}  map[string]string  "validation error"
 // @Failure      401  {object}  map[string]string  "unauthorized"
-// @Router       /api/v2/me/sessions/revoke-others [post]
+// @Router       /api/v3/me/sessions/revoke-others [post]
 func (h *SessionHandler) RevokeAllSessions(c *gin.Context) {
-	userID, _ := c.Get("principal_id")
-	uid, ok := userID.(int64)
-	if !ok {
-		apiError(c, http.StatusUnauthorized, ErrUnauthorized, "invalid user context")
-		return
-	}
-
 	var req revokeAllSessionsRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		apiError(c, http.StatusBadRequest, ErrValidation, err.Error())
@@ -127,7 +103,6 @@ func (h *SessionHandler) RevokeAllSessions(c *gin.Context) {
 	}
 
 	_, err := h.authClient.RevokeAllSessions(c.Request.Context(), &authpb.RevokeAllSessionsRequest{
-		UserId:              uid,
 		CurrentRefreshToken: req.CurrentRefreshToken,
 	})
 	if err != nil {
@@ -146,7 +121,7 @@ func (h *SessionHandler) RevokeAllSessions(c *gin.Context) {
 // @Param        limit  query  int  false  "Max entries (default 50, max 100)"
 // @Success      200  {object}  map[string]interface{}  "entries array"
 // @Failure      401  {object}  map[string]string  "unauthorized"
-// @Router       /api/v2/me/login-history [get]
+// @Router       /api/v3/me/login-history [get]
 func (h *SessionHandler) GetMyLoginHistory(c *gin.Context) {
 	email, _ := c.Get("email")
 	emailStr, ok := email.(string)

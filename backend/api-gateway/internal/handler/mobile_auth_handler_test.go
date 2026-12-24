@@ -154,7 +154,6 @@ func TestMobileAuth_RefreshToken_BadBody(t *testing.T) {
 func TestMobileAuth_GetDeviceInfo_Success(t *testing.T) {
 	st := &stubAuthClient{
 		getDeviceInfoFn: func(req *authpb.GetDeviceInfoRequest) (*authpb.GetDeviceInfoResponse, error) {
-			require.Equal(t, int64(42), req.UserId)
 			return &authpb.GetDeviceInfoResponse{DeviceName: "iPhone-12", Status: "active"}, nil
 		},
 	}
@@ -184,7 +183,6 @@ func TestMobileAuth_GetDeviceInfo_GRPCError(t *testing.T) {
 func TestMobileAuth_DeactivateDevice_Success(t *testing.T) {
 	st := &stubAuthClient{
 		deactivateDeviceFn: func(req *authpb.DeactivateDeviceRequest) (*authpb.DeactivateDeviceResponse, error) {
-			require.Equal(t, int64(42), req.UserId)
 			require.Equal(t, "dev-1", req.DeviceId)
 			return &authpb.DeactivateDeviceResponse{Success: true}, nil
 		},
@@ -201,7 +199,6 @@ func TestMobileAuth_DeactivateDevice_Success(t *testing.T) {
 func TestMobileAuth_TransferDevice_Success(t *testing.T) {
 	st := &stubAuthClient{
 		transferDeviceFn: func(req *authpb.TransferDeviceRequest) (*authpb.TransferDeviceResponse, error) {
-			require.Equal(t, int64(42), req.UserId)
 			require.Equal(t, "x@y.com", req.Email)
 			return &authpb.TransferDeviceResponse{Success: true, Message: "ok"}, nil
 		},
@@ -230,7 +227,6 @@ func TestMobileAuth_TransferDevice_BadBody(t *testing.T) {
 func TestMobileAuth_SetBiometrics_Success(t *testing.T) {
 	st := &stubAuthClient{
 		setBiometricsFn: func(req *authpb.SetBiometricsRequest) (*authpb.SetBiometricsResponse, error) {
-			require.Equal(t, int64(42), req.UserId)
 			require.Equal(t, "dev-1", req.DeviceId)
 			require.True(t, req.Enabled)
 			return &authpb.SetBiometricsResponse{Success: true}, nil
@@ -260,7 +256,6 @@ func TestMobileAuth_SetBiometrics_BadBody(t *testing.T) {
 func TestMobileAuth_GetBiometrics_Success(t *testing.T) {
 	st := &stubAuthClient{
 		getBiometricsFn: func(req *authpb.GetBiometricsRequest) (*authpb.GetBiometricsResponse, error) {
-			require.Equal(t, int64(42), req.UserId)
 			require.Equal(t, "dev-1", req.DeviceId)
 			return &authpb.GetBiometricsResponse{Enabled: true}, nil
 		},

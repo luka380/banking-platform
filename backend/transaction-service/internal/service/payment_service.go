@@ -551,7 +551,7 @@ func (s *PaymentService) awaitExecution(ctx context.Context, id uint64) error {
 // CancelUnverified cancels a payment that still waits for its code. It does nothing
 // when the payment belongs to somebody else than the owner of the code, or does not
 // wait any more.
-func (s *PaymentService) CancelUnverified(ctx context.Context, id, userID uint64, reason string) error {
+func (s *PaymentService) CancelUnverified(ctx context.Context, id, ownerID uint64, reason string) error {
 	payment, err := s.paymentRepo.GetByID(id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil
@@ -559,7 +559,7 @@ func (s *PaymentService) CancelUnverified(ctx context.Context, id, userID uint64
 	if err != nil {
 		return fmt.Errorf("cancel payment %d: %w", id, err)
 	}
-	if payment.ClientID != userID {
+	if payment.ClientID != ownerID {
 		return nil
 	}
 	cancelled, err := s.paymentRepo.Transition(id, "pending_verification", "cancelled", reason)

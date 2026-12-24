@@ -13,14 +13,12 @@ import (
 // order in the database.
 type fill struct {
 	*trader
-	ticker       string
-	listing      uint64
-	order        int
-	sell         bool
-	money        float64 // before the order
-	shares       int
-	bankAccount  string
-	firstBooking string // the last booking of the bank before the order
+	ticker  string
+	listing uint64
+	order   int
+	sell    bool
+	money   float64 // before the order
+	shares  int
 }
 
 func ownBank(t *testing.T) *bank {
@@ -36,8 +34,6 @@ func (tr *trader) follow(t *testing.T, direction string) *fill {
 	_, ticker, listingID := firstStock(t, tr.APIClient)
 	f := &fill{trader: tr, ticker: ticker, listing: listingID, sell: direction == "sell", shares: tr.holding(t, ticker)}
 	f.money, _ = tr.money(t)
-	f.bankAccount, _ = getBankRSDAccount(t, tr.bank.admin)
-	f.firstBooking = dbQuery(t, "account-db", "accountdb", "SELECT coalesce(max(id), 0) FROM ledger_entries")
 	return f
 }
 
@@ -64,9 +60,12 @@ func (f *fill) waitUntilSettled(t *testing.T) (filled int) {
 		if _, err := fmt.Sscanf(strings.ReplaceAll(row, "|", " "), "%d %f", &filled, &value); err != nil {
 			t.Fatalf("%q: %v", row, err)
 		}
-		booked := dbQuery(t, "account-db", "accountdb", fmt.Sprintf(
-			"SELECT coalesce(sum(amount), 0) FROM ledger_entries WHERE account_number = '%s' AND entry_type = 'credit' AND id > %s AND description LIKE 'Commission for order #%d fill%%'",
-			f.bankAccount, f.firstBooking, f.order))
+		// A commission has the number of its transaction as its key, also when it was
+		// repeated later.
+		keys := dbQuery(t, "stock-db", "stockdb", fmt.Sprintf(
+			"SELECT coalesce(string_agg(quote_literal('commission-' || id), ','), 'NULL') FROM order_transactions WHERE order_id = %d", f.order))
+		booked := dbQuery(t, "account-db", "accountdb",
+			"SELECT coalesce(sum(amount), 0) FROM ledger_entries WHERE entry_type = 'credit' AND idempotency_key IN ("+keys+")")
 		if _, err := fmt.Sscan(booked, &commission); err != nil {
 			t.Fatal(err)
 		}

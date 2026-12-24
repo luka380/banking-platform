@@ -184,6 +184,7 @@ type ValidateTokenResponse struct {
 	LastName          string                 `protobuf:"bytes,11,opt,name=last_name,json=lastName,proto3" json:"last_name,omitempty"`
 	AccountActive     bool                   `protobuf:"varint,12,opt,name=account_active,json=accountActive,proto3" json:"account_active,omitempty"`
 	BiometricsEnabled bool                   `protobuf:"varint,13,opt,name=biometrics_enabled,json=biometricsEnabled,proto3" json:"biometrics_enabled,omitempty"` // only set when device_type == "mobile"
+	SessionId         string                 `protobuf:"bytes,14,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`                          // id of the active session, empty for old tokens
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -307,6 +308,13 @@ func (x *ValidateTokenResponse) GetBiometricsEnabled() bool {
 		return x.BiometricsEnabled
 	}
 	return false
+}
+
+func (x *ValidateTokenResponse) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
 }
 
 type GetSigningKeysRequest struct {
@@ -1725,9 +1733,9 @@ func (x *RefreshMobileTokenResponse) GetRefreshToken() string {
 	return ""
 }
 
+// The user is the caller of the RPC (contract/identity).
 type DeactivateDeviceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	DeviceId      string                 `protobuf:"bytes,2,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1761,13 +1769,6 @@ func (x *DeactivateDeviceRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use DeactivateDeviceRequest.ProtoReflect.Descriptor instead.
 func (*DeactivateDeviceRequest) Descriptor() ([]byte, []int) {
 	return file_auth_auth_proto_rawDescGZIP(), []int{32}
-}
-
-func (x *DeactivateDeviceRequest) GetUserId() int64 {
-	if x != nil {
-		return x.UserId
-	}
-	return 0
 }
 
 func (x *DeactivateDeviceRequest) GetDeviceId() string {
@@ -1821,9 +1822,9 @@ func (x *DeactivateDeviceResponse) GetSuccess() bool {
 	return false
 }
 
+// The user is the caller of the RPC (contract/identity).
 type TransferDeviceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	Email         string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1857,13 +1858,6 @@ func (x *TransferDeviceRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use TransferDeviceRequest.ProtoReflect.Descriptor instead.
 func (*TransferDeviceRequest) Descriptor() ([]byte, []int) {
 	return file_auth_auth_proto_rawDescGZIP(), []int{34}
-}
-
-func (x *TransferDeviceRequest) GetUserId() int64 {
-	if x != nil {
-		return x.UserId
-	}
-	return 0
 }
 
 func (x *TransferDeviceRequest) GetEmail() string {
@@ -2053,9 +2047,9 @@ func (x *ValidateDeviceSignatureResponse) GetValid() bool {
 	return false
 }
 
+// The user is the caller of the RPC (contract/identity).
 type GetDeviceInfoRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2088,13 +2082,6 @@ func (x *GetDeviceInfoRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use GetDeviceInfoRequest.ProtoReflect.Descriptor instead.
 func (*GetDeviceInfoRequest) Descriptor() ([]byte, []int) {
 	return file_auth_auth_proto_rawDescGZIP(), []int{38}
-}
-
-func (x *GetDeviceInfoRequest) GetUserId() int64 {
-	if x != nil {
-		return x.UserId
-	}
-	return 0
 }
 
 type GetDeviceInfoResponse struct {
@@ -2173,9 +2160,9 @@ func (x *GetDeviceInfoResponse) GetLastSeenAt() string {
 	return ""
 }
 
+// The user is the caller of the RPC (contract/identity).
 type ListSessionsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2210,13 +2197,6 @@ func (*ListSessionsRequest) Descriptor() ([]byte, []int) {
 	return file_auth_auth_proto_rawDescGZIP(), []int{40}
 }
 
-func (x *ListSessionsRequest) GetUserId() int64 {
-	if x != nil {
-		return x.UserId
-	}
-	return 0
-}
-
 type SessionInfo struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -2228,7 +2208,6 @@ type SessionInfo struct {
 	SystemType    string                 `protobuf:"bytes,7,opt,name=system_type,json=systemType,proto3" json:"system_type,omitempty"`
 	LastActiveAt  string                 `protobuf:"bytes,8,opt,name=last_active_at,json=lastActiveAt,proto3" json:"last_active_at,omitempty"` // RFC3339
 	CreatedAt     string                 `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`            // RFC3339
-	IsCurrent     bool                   `protobuf:"varint,10,opt,name=is_current,json=isCurrent,proto3" json:"is_current,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2326,13 +2305,6 @@ func (x *SessionInfo) GetCreatedAt() string {
 	return ""
 }
 
-func (x *SessionInfo) GetIsCurrent() bool {
-	if x != nil {
-		return x.IsCurrent
-	}
-	return false
-}
-
 type ListSessionsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Sessions      []*SessionInfo         `protobuf:"bytes,1,rep,name=sessions,proto3" json:"sessions,omitempty"`
@@ -2377,10 +2349,10 @@ func (x *ListSessionsResponse) GetSessions() []*SessionInfo {
 	return nil
 }
 
+// The user is the caller of the RPC (contract/identity).
 type RevokeSessionRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SessionId     int64                  `protobuf:"varint,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	CallerUserId  int64                  `protobuf:"varint,2,opt,name=caller_user_id,json=callerUserId,proto3" json:"caller_user_id,omitempty"` // The user requesting revocation (for ownership check)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2418,13 +2390,6 @@ func (*RevokeSessionRequest) Descriptor() ([]byte, []int) {
 func (x *RevokeSessionRequest) GetSessionId() int64 {
 	if x != nil {
 		return x.SessionId
-	}
-	return 0
-}
-
-func (x *RevokeSessionRequest) GetCallerUserId() int64 {
-	if x != nil {
-		return x.CallerUserId
 	}
 	return 0
 }
@@ -2473,9 +2438,9 @@ func (x *RevokeSessionResponse) GetSuccess() bool {
 	return false
 }
 
+// The user is the caller of the RPC (contract/identity).
 type RevokeAllSessionsRequest struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
-	UserId              int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	CurrentRefreshToken string                 `protobuf:"bytes,2,opt,name=current_refresh_token,json=currentRefreshToken,proto3" json:"current_refresh_token,omitempty"` // Keep this session alive
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
@@ -2509,13 +2474,6 @@ func (x *RevokeAllSessionsRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use RevokeAllSessionsRequest.ProtoReflect.Descriptor instead.
 func (*RevokeAllSessionsRequest) Descriptor() ([]byte, []int) {
 	return file_auth_auth_proto_rawDescGZIP(), []int{45}
-}
-
-func (x *RevokeAllSessionsRequest) GetUserId() int64 {
-	if x != nil {
-		return x.UserId
-	}
-	return 0
 }
 
 func (x *RevokeAllSessionsRequest) GetCurrentRefreshToken() string {
@@ -2765,9 +2723,9 @@ func (x *LoginHistoryResponse) GetEntries() []*LoginHistoryEntry {
 	return nil
 }
 
+// The user is the caller of the RPC (contract/identity).
 type SetBiometricsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	DeviceId      string                 `protobuf:"bytes,2,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
 	Enabled       bool                   `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -2802,13 +2760,6 @@ func (x *SetBiometricsRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use SetBiometricsRequest.ProtoReflect.Descriptor instead.
 func (*SetBiometricsRequest) Descriptor() ([]byte, []int) {
 	return file_auth_auth_proto_rawDescGZIP(), []int{50}
-}
-
-func (x *SetBiometricsRequest) GetUserId() int64 {
-	if x != nil {
-		return x.UserId
-	}
-	return 0
 }
 
 func (x *SetBiometricsRequest) GetDeviceId() string {
@@ -2869,9 +2820,9 @@ func (x *SetBiometricsResponse) GetSuccess() bool {
 	return false
 }
 
+// The user is the caller of the RPC (contract/identity).
 type GetBiometricsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	DeviceId      string                 `protobuf:"bytes,2,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2905,13 +2856,6 @@ func (x *GetBiometricsRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use GetBiometricsRequest.ProtoReflect.Descriptor instead.
 func (*GetBiometricsRequest) Descriptor() ([]byte, []int) {
 	return file_auth_auth_proto_rawDescGZIP(), []int{52}
-}
-
-func (x *GetBiometricsRequest) GetUserId() int64 {
-	if x != nil {
-		return x.UserId
-	}
-	return 0
 }
 
 func (x *GetBiometricsRequest) GetDeviceId() string {
@@ -3065,7 +3009,7 @@ const file_auth_auth_proto_rawDesc = "" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12#\n" +
 	"\rrefresh_token\x18\x02 \x01(\tR\frefreshToken\",\n" +
 	"\x14ValidateTokenRequest\x12\x14\n" +
-	"\x05token\x18\x01 \x01(\tR\x05token\"\xa9\x03\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"\xc8\x03\n" +
 	"\x15ValidateTokenResponse\x12\x14\n" +
 	"\x05valid\x18\x01 \x01(\bR\x05valid\x12!\n" +
 	"\fprincipal_id\x18\x02 \x01(\x03R\vprincipalId\x12\x14\n" +
@@ -3082,7 +3026,9 @@ const file_auth_auth_proto_rawDesc = "" +
 	" \x01(\tR\tfirstName\x12\x1b\n" +
 	"\tlast_name\x18\v \x01(\tR\blastName\x12%\n" +
 	"\x0eaccount_active\x18\f \x01(\bR\raccountActive\x12-\n" +
-	"\x12biometrics_enabled\x18\r \x01(\bR\x11biometricsEnabled\"\x17\n" +
+	"\x12biometrics_enabled\x18\r \x01(\bR\x11biometricsEnabled\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x0e \x01(\tR\tsessionId\"\x17\n" +
 	"\x15GetSigningKeysRequest\"i\n" +
 	"\x03JWK\x12\x10\n" +
 	"\x03kid\x18\x01 \x01(\tR\x03kid\x12\x10\n" +
@@ -3162,15 +3108,13 @@ const file_auth_auth_proto_rawDesc = "" +
 	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\"d\n" +
 	"\x1aRefreshMobileTokenResponse\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12#\n" +
-	"\rrefresh_token\x18\x02 \x01(\tR\frefreshToken\"O\n" +
-	"\x17DeactivateDeviceRequest\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\x03R\x06userId\x12\x1b\n" +
-	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\"4\n" +
+	"\rrefresh_token\x18\x02 \x01(\tR\frefreshToken\"<\n" +
+	"\x17DeactivateDeviceRequest\x12\x1b\n" +
+	"\tdevice_id\x18\x02 \x01(\tR\bdeviceIdJ\x04\b\x01\x10\x02\"4\n" +
 	"\x18DeactivateDeviceResponse\x12\x18\n" +
-	"\asuccess\x18\x01 \x01(\bR\asuccess\"F\n" +
-	"\x15TransferDeviceRequest\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\x03R\x06userId\x12\x14\n" +
-	"\x05email\x18\x02 \x01(\tR\x05email\"L\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess\"3\n" +
+	"\x15TransferDeviceRequest\x12\x14\n" +
+	"\x05email\x18\x02 \x01(\tR\x05emailJ\x04\b\x01\x10\x02\"L\n" +
 	"\x16TransferDeviceResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"\xc6\x01\n" +
@@ -3183,9 +3127,8 @@ const file_auth_auth_proto_rawDesc = "" +
 	"bodySha256\x12\x1c\n" +
 	"\tsignature\x18\x06 \x01(\tR\tsignature\"7\n" +
 	"\x1fValidateDeviceSignatureResponse\x12\x14\n" +
-	"\x05valid\x18\x01 \x01(\bR\x05valid\"/\n" +
-	"\x14GetDeviceInfoRequest\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\x03R\x06userId\"\xb2\x01\n" +
+	"\x05valid\x18\x01 \x01(\bR\x05valid\"\x1c\n" +
+	"\x14GetDeviceInfoRequestJ\x04\b\x01\x10\x02\"\xb2\x01\n" +
 	"\x15GetDeviceInfoResponse\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x1f\n" +
 	"\vdevice_name\x18\x02 \x01(\tR\n" +
@@ -3193,9 +3136,8 @@ const file_auth_auth_proto_rawDesc = "" +
 	"\x06status\x18\x03 \x01(\tR\x06status\x12!\n" +
 	"\factivated_at\x18\x04 \x01(\tR\vactivatedAt\x12 \n" +
 	"\flast_seen_at\x18\x05 \x01(\tR\n" +
-	"lastSeenAt\".\n" +
-	"\x13ListSessionsRequest\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\x03R\x06userId\"\xb3\x02\n" +
+	"lastSeenAt\"\x1b\n" +
+	"\x13ListSessionsRequestJ\x04\b\x01\x10\x02\"\x9a\x02\n" +
 	"\vSessionInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\x03R\x06userId\x12\x1b\n" +
@@ -3209,21 +3151,17 @@ const file_auth_auth_proto_rawDesc = "" +
 	"systemType\x12$\n" +
 	"\x0elast_active_at\x18\b \x01(\tR\flastActiveAt\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\t \x01(\tR\tcreatedAt\x12\x1d\n" +
-	"\n" +
-	"is_current\x18\n" +
-	" \x01(\bR\tisCurrent\"E\n" +
+	"created_at\x18\t \x01(\tR\tcreatedAtJ\x04\b\n" +
+	"\x10\v\"E\n" +
 	"\x14ListSessionsResponse\x12-\n" +
-	"\bsessions\x18\x01 \x03(\v2\x11.auth.SessionInfoR\bsessions\"[\n" +
+	"\bsessions\x18\x01 \x03(\v2\x11.auth.SessionInfoR\bsessions\";\n" +
 	"\x14RevokeSessionRequest\x12\x1d\n" +
 	"\n" +
-	"session_id\x18\x01 \x01(\x03R\tsessionId\x12$\n" +
-	"\x0ecaller_user_id\x18\x02 \x01(\x03R\fcallerUserId\"1\n" +
+	"session_id\x18\x01 \x01(\x03R\tsessionIdJ\x04\b\x02\x10\x03\"1\n" +
 	"\x15RevokeSessionResponse\x12\x18\n" +
-	"\asuccess\x18\x01 \x01(\bR\asuccess\"g\n" +
-	"\x18RevokeAllSessionsRequest\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\x03R\x06userId\x122\n" +
-	"\x15current_refresh_token\x18\x02 \x01(\tR\x13currentRefreshToken\"Z\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess\"T\n" +
+	"\x18RevokeAllSessionsRequest\x122\n" +
+	"\x15current_refresh_token\x18\x02 \x01(\tR\x13currentRefreshTokenJ\x04\b\x01\x10\x02\"Z\n" +
 	"\x19RevokeAllSessionsResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12#\n" +
 	"\rrevoked_count\x18\x02 \x01(\x05R\frevokedCount\"A\n" +
@@ -3243,16 +3181,14 @@ const file_auth_auth_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\a \x01(\tR\tcreatedAt\"I\n" +
 	"\x14LoginHistoryResponse\x121\n" +
-	"\aentries\x18\x01 \x03(\v2\x17.auth.LoginHistoryEntryR\aentries\"f\n" +
-	"\x14SetBiometricsRequest\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\x03R\x06userId\x12\x1b\n" +
+	"\aentries\x18\x01 \x03(\v2\x17.auth.LoginHistoryEntryR\aentries\"S\n" +
+	"\x14SetBiometricsRequest\x12\x1b\n" +
 	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\x12\x18\n" +
-	"\aenabled\x18\x03 \x01(\bR\aenabled\"1\n" +
+	"\aenabled\x18\x03 \x01(\bR\aenabledJ\x04\b\x01\x10\x02\"1\n" +
 	"\x15SetBiometricsResponse\x12\x18\n" +
-	"\asuccess\x18\x01 \x01(\bR\asuccess\"L\n" +
-	"\x14GetBiometricsRequest\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\x03R\x06userId\x12\x1b\n" +
-	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\"1\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess\"9\n" +
+	"\x14GetBiometricsRequest\x12\x1b\n" +
+	"\tdevice_id\x18\x02 \x01(\tR\bdeviceIdJ\x04\b\x01\x10\x02\"1\n" +
 	"\x15GetBiometricsResponse\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\"5\n" +
 	"\x16CheckBiometricsRequest\x12\x1b\n" +

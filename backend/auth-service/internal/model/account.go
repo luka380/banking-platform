@@ -1,6 +1,10 @@
 package model
 
-import "time"
+import (
+	"time"
+
+	"github.com/exbanka/contract/identity"
+)
 
 const (
 	AccountStatusPending  = "pending"
@@ -22,4 +26,9 @@ type Account struct {
 	PrincipalID   int64  `gorm:"not null"`
 	MFAEnabled    bool   `gorm:"default:false"`
 	CreatedAt     time.Time
+}
+
+// User names the person this login belongs to.
+func (a *Account) User() identity.Caller {
+	return identity.Caller{PrincipalType: a.PrincipalType, PrincipalID: a.PrincipalID}
 }

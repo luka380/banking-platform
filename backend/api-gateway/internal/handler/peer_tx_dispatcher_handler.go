@@ -110,6 +110,13 @@ func (h *PeerTxDispatcherHandler) isForeign(receiver string) bool {
 
 // PreviewPayment is TransactionHandler.PreviewPayment, but knows which receivers
 // are at another bank.
+//
+// @Summary      Preview payment
+// @Tags         payments
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/me/payments/preview [post]
 func (h *PeerTxDispatcherHandler) PreviewPayment(c *gin.Context) {
 	h.tx.previewPayment(c, h.isForeign)
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/exbanka/auth-service/internal/cache"
 	"github.com/exbanka/auth-service/internal/model"
 	"github.com/exbanka/auth-service/internal/repository"
+	"github.com/exbanka/contract/identity"
 	kafkamsg "github.com/exbanka/contract/kafka"
 	userpb "github.com/exbanka/contract/userpb"
 	"golang.org/x/crypto/bcrypt"
@@ -24,7 +25,7 @@ import (
 // interface so AccountService is decoupled from the concrete SessionService
 // (injected by the composition root).
 type SessionRevoker interface {
-	RevokeAllSessions(ctx context.Context, principalType string, accountID, userID int64, reason string) error
+	RevokeAllSessions(ctx context.Context, user identity.Caller, accountID int64, reason string) error
 }
 
 // accountUnlocker clears an active brute-force lock (and the failed-attempt
@@ -254,15 +255,16 @@ func (s *AccountService) ResetPassword(ctx context.Context, tokenStr, newPasswor
 				log.Printf("warn: failed to unlock account after password reset: %v", err)
 			}
 		}
-		if err := s.sessions.RevokeAllSessions(ctx, acct.PrincipalType, prt.AccountID, acct.PrincipalID, "password_reset"); err != nil {
+		if err := s.sessions.RevokeAllSessions(ctx, acct.User(), prt.AccountID, "password_reset"); err != nil {
 			log.Printf("warn: failed to revoke all sessions after password reset: %v", err)
 		}
 		// General notification (no email)
 		_ = s.producer.Publish(ctx, kafkamsg.TopicGeneralNotification, kafkamsg.GeneralNotificationMessage{
-			UserID:  uint64(acct.PrincipalID),
-			Type:    "password_changed",
-			Title:   "Password Changed",
-			Message: "Your password was successfully changed. If you did not make this change, contact support immediately.",
+			UserID:     uint64(acct.PrincipalID),
+			SystemType: acct.PrincipalType,
+			Type:       "password_changed",
+			Title:      "Password Changed",
+			Message:    "Your password was successfully changed. If you did not make this change, contact support immediately.",
 		})
 	} else {
 		// Fallback: at least revoke tokens

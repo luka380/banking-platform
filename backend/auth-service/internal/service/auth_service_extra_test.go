@@ -241,7 +241,7 @@ func TestRevokeAllSessionsExceptCurrent_NoSessionLink(t *testing.T) {
 	}
 	require.NoError(t, f.db.Create(rt).Error)
 
-	require.NoError(t, f.svc.RevokeAllSessionsExceptCurrent(context.Background(), 60, "no-link-rt"))
+	require.NoError(t, f.svc.RevokeAllSessionsExceptCurrent(context.Background(), anEmployee(60), "no-link-rt"))
 
 	var live int64
 	require.NoError(t, f.db.Model(&model.ActiveSession{}).

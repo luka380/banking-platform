@@ -193,7 +193,7 @@ func TestSetBiometricsEnabled_Success(t *testing.T) {
 	seedActiveDevice(t, db, acct.PrincipalID, deviceID, generateDeviceSecret())
 	svc, _ := newMobileSvcWithStubs(t, db)
 
-	require.NoError(t, svc.SetBiometricsEnabled(acct.PrincipalID, deviceID, true))
+	require.NoError(t, svc.SetBiometricsEnabled(acct.User(), deviceID, true))
 
 	var d model.MobileDevice
 	require.NoError(t, db.Where("device_id = ?", deviceID).First(&d).Error)
@@ -203,7 +203,7 @@ func TestSetBiometricsEnabled_Success(t *testing.T) {
 func TestSetBiometricsEnabled_DeviceNotFound(t *testing.T) {
 	db := setupMobileTestDB(t)
 	svc, _ := newMobileSvcWithStubs(t, db)
-	err := svc.SetBiometricsEnabled(1, "missing-device", true)
+	err := svc.SetBiometricsEnabled(aClient(1), "missing-device", true)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "device not found")
 }
@@ -213,7 +213,7 @@ func TestSetBiometricsEnabled_WrongUser(t *testing.T) {
 	deviceID := generateDeviceID()
 	seedActiveDevice(t, db, 100, deviceID, generateDeviceSecret())
 	svc, _ := newMobileSvcWithStubs(t, db)
-	err := svc.SetBiometricsEnabled(999, deviceID, true)
+	err := svc.SetBiometricsEnabled(aClient(999), deviceID, true)
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrDeviceMismatch)
 }
@@ -228,7 +228,7 @@ func TestSetBiometricsEnabled_InactiveDevice(t *testing.T) {
 	}
 	require.NoError(t, db.Create(d).Error)
 	svc, _ := newMobileSvcWithStubs(t, db)
-	err := svc.SetBiometricsEnabled(100, "inact-1", true)
+	err := svc.SetBiometricsEnabled(aClient(100), "inact-1", true)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "device is not active")
 }
@@ -244,7 +244,7 @@ func TestGetBiometricsEnabled_Success(t *testing.T) {
 	require.NoError(t, db.Create(d).Error)
 	svc, _ := newMobileSvcWithStubs(t, db)
 
-	enabled, err := svc.GetBiometricsEnabled(100, deviceID)
+	enabled, err := svc.GetBiometricsEnabled(aClient(100), deviceID)
 	require.NoError(t, err)
 	assert.True(t, enabled)
 }
@@ -252,7 +252,7 @@ func TestGetBiometricsEnabled_Success(t *testing.T) {
 func TestGetBiometricsEnabled_DeviceNotFound(t *testing.T) {
 	db := setupMobileTestDB(t)
 	svc, _ := newMobileSvcWithStubs(t, db)
-	_, err := svc.GetBiometricsEnabled(1, "missing")
+	_, err := svc.GetBiometricsEnabled(aClient(1), "missing")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "device not found")
 }
@@ -262,7 +262,7 @@ func TestGetBiometricsEnabled_WrongUser(t *testing.T) {
 	deviceID := generateDeviceID()
 	seedActiveDevice(t, db, 100, deviceID, generateDeviceSecret())
 	svc, _ := newMobileSvcWithStubs(t, db)
-	_, err := svc.GetBiometricsEnabled(999, deviceID)
+	_, err := svc.GetBiometricsEnabled(aClient(999), deviceID)
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrDeviceMismatch)
 }
@@ -318,7 +318,7 @@ func TestTransferDevice_Success(t *testing.T) {
 
 	svc, _ := newMobileSvcWithStubs(t, db)
 
-	require.NoError(t, svc.TransferDevice(context.Background(), acct.PrincipalID, "u@test.com"))
+	require.NoError(t, svc.TransferDevice(context.Background(), acct.User(), "u@test.com"))
 
 	// Old device deactivated
 	var d model.MobileDevice

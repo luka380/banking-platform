@@ -503,7 +503,7 @@ func (s *TransferService) awaitExecution(ctx context.Context, id uint64) error {
 // CancelUnverified cancels a transfer that still waits for its code. It does nothing
 // when the transfer belongs to somebody else than the owner of the code, or does not
 // wait any more.
-func (s *TransferService) CancelUnverified(ctx context.Context, id, userID uint64, reason string) error {
+func (s *TransferService) CancelUnverified(ctx context.Context, id, ownerID uint64, reason string) error {
 	transfer, err := s.transferRepo.GetByID(id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil
@@ -511,7 +511,7 @@ func (s *TransferService) CancelUnverified(ctx context.Context, id, userID uint6
 	if err != nil {
 		return fmt.Errorf("cancel transfer %d: %w", id, err)
 	}
-	if transfer.ClientID != userID {
+	if transfer.ClientID != ownerID {
 		return nil
 	}
 	cancelled, err := s.transferRepo.Transition(id, "pending_verification", "cancelled", reason)

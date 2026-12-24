@@ -141,7 +141,7 @@ func TestDeactivateDevice_Success(t *testing.T) {
 		jwtSvc, nil, 24*time.Hour, 10*time.Minute, "http://localhost:3000",
 	)
 
-	err := svc.DeactivateDevice(acct.PrincipalID, deviceID)
+	err := svc.DeactivateDevice(acct.User(), deviceID)
 	assert.NoError(t, err)
 
 	// Verify device is now deactivated
@@ -170,7 +170,7 @@ func TestDeactivateDevice_WrongUser(t *testing.T) {
 	)
 
 	// Try to deactivate as a different user
-	err := svc.DeactivateDevice(999, deviceID)
+	err := svc.DeactivateDevice(aClient(999), deviceID)
 	assert.Error(t, err)
 	assert.ErrorIs(t, err, ErrDeviceMismatch)
 }
@@ -204,7 +204,7 @@ func TestDeactivateDevice_AlreadyDeactivated(t *testing.T) {
 		jwtSvc, nil, 24*time.Hour, 10*time.Minute, "http://localhost:3000",
 	)
 
-	err := svc.DeactivateDevice(100, deviceID)
+	err := svc.DeactivateDevice(aClient(100), deviceID)
 	assert.Error(t, err)
 	// "already deactivated" now collapses to ErrDeviceInactive (status != "active").
 	assert.ErrorIs(t, err, ErrDeviceInactive)
@@ -224,7 +224,7 @@ func TestDeactivateDevice_NotFound(t *testing.T) {
 		jwtSvc, nil, 24*time.Hour, 10*time.Minute, "http://localhost:3000",
 	)
 
-	err := svc.DeactivateDevice(100, "nonexistent-device-id")
+	err := svc.DeactivateDevice(aClient(100), "nonexistent-device-id")
 	assert.Error(t, err)
 	assert.ErrorIs(t, err, ErrDeviceNotFound)
 }
@@ -249,7 +249,7 @@ func TestGetDeviceInfo_ActiveDevice(t *testing.T) {
 		jwtSvc, nil, 24*time.Hour, 10*time.Minute, "http://localhost:3000",
 	)
 
-	device, err := svc.GetDeviceInfo(42)
+	device, err := svc.GetDeviceInfo(aClient(42))
 	assert.NoError(t, err)
 	assert.Equal(t, deviceID, device.DeviceID)
 	assert.Equal(t, "active", device.Status)
@@ -269,7 +269,7 @@ func TestGetDeviceInfo_NoActiveDevice(t *testing.T) {
 		jwtSvc, nil, 24*time.Hour, 10*time.Minute, "http://localhost:3000",
 	)
 
-	_, err := svc.GetDeviceInfo(999)
+	_, err := svc.GetDeviceInfo(aClient(999))
 	assert.Error(t, err)
 	assert.ErrorIs(t, err, ErrDeviceNotFound)
 }

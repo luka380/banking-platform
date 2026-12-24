@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/exbanka/auth-service/internal/model"
+	"github.com/exbanka/contract/identity"
 	"gorm.io/gorm"
 )
 
@@ -35,9 +36,9 @@ func (r *MobileDeviceRepository) GetByDeviceID(deviceID string) (*model.MobileDe
 	return &device, nil
 }
 
-func (r *MobileDeviceRepository) GetActiveByUserID(userID int64) (*model.MobileDevice, error) {
+func (r *MobileDeviceRepository) GetActiveByUserID(user identity.Caller) (*model.MobileDevice, error) {
 	var device model.MobileDevice
-	if err := r.db.Where("user_id = ? AND status = ?", userID, "active").First(&device).Error; err != nil {
+	if err := r.db.Where("system_type = ? AND user_id = ? AND status = ?", user.PrincipalType, user.PrincipalID, "active").First(&device).Error; err != nil {
 		return nil, err
 	}
 	return &device, nil
@@ -54,11 +55,11 @@ func (r *MobileDeviceRepository) Update(device *model.MobileDevice) error {
 	return nil
 }
 
-func (r *MobileDeviceRepository) DeactivateAllForUser(userID int64) error {
+func (r *MobileDeviceRepository) DeactivateAllForUser(user identity.Caller) error {
 	now := time.Now()
 	return r.db.Session(&gorm.Session{SkipHooks: true}).
 		Model(&model.MobileDevice{}).
-		Where("user_id = ? AND status = ?", userID, "active").
+		Where("system_type = ? AND user_id = ? AND status = ?", user.PrincipalType, user.PrincipalID, "active").
 		Updates(map[string]interface{}{
 			"status":         "deactivated",
 			"deactivated_at": now,
@@ -73,11 +74,11 @@ func (r *MobileDeviceRepository) UpdateLastSeen(deviceID string) error {
 }
 
 // DeactivateAllForUserInTx deactivates all active devices within an existing transaction.
-func (r *MobileDeviceRepository) DeactivateAllForUserInTx(tx *gorm.DB, userID int64) error {
+func (r *MobileDeviceRepository) DeactivateAllForUserInTx(tx *gorm.DB, user identity.Caller) error {
 	now := time.Now()
 	return tx.Session(&gorm.Session{SkipHooks: true}).
 		Model(&model.MobileDevice{}).
-		Where("user_id = ? AND status = ?", userID, "active").
+		Where("system_type = ? AND user_id = ? AND status = ?", user.PrincipalType, user.PrincipalID, "active").
 		Updates(map[string]interface{}{
 			"status":         "deactivated",
 			"deactivated_at": now,

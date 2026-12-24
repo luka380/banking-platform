@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/exbanka/api-gateway/internal/handler"
+	"github.com/exbanka/api-gateway/internal/middleware"
 	accountpb "github.com/exbanka/contract/accountpb"
 	exchangepb "github.com/exbanka/contract/exchangepb"
 	transactionpb "github.com/exbanka/contract/transactionpb"
@@ -525,10 +526,7 @@ func TestTx_ListMyPayments_BadUserContext(t *testing.T) {
 	h := newTxHandler(&stubTransactionClient{}, &stubFeeClient{}, &accountFullStub{}, &stubExchangeClient{})
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	r.GET("/api/v2/me/payments", func(c *gin.Context) {
-		c.Set("principal_id", "not-int")
-		h.ListMyPayments(c)
-	})
+	r.GET("/api/v2/me/payments", func(c *gin.Context) { c.Set("principal_id", "not-an-int") }, middleware.OwnResourcesOnly(), h.ListMyPayments)
 	req := httptest.NewRequest("GET", "/api/v2/me/payments", nil)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -584,10 +582,7 @@ func TestTx_ListMyTransfers_BadUserContext(t *testing.T) {
 	h := newTxHandler(&stubTransactionClient{}, &stubFeeClient{}, &accountFullStub{}, &stubExchangeClient{})
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	r.GET("/api/v2/me/transfers", func(c *gin.Context) {
-		c.Set("principal_id", "x")
-		h.ListMyTransfers(c)
-	})
+	r.GET("/api/v2/me/transfers", func(c *gin.Context) { c.Set("principal_id", "not-an-int") }, middleware.OwnResourcesOnly(), h.ListMyTransfers)
 	req := httptest.NewRequest("GET", "/api/v2/me/transfers", nil)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)

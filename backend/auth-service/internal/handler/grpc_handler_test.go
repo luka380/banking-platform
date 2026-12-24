@@ -10,11 +10,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
 	"github.com/exbanka/auth-service/internal/model"
 	"github.com/exbanka/auth-service/internal/service"
 	pb "github.com/exbanka/contract/authpb"
+	"github.com/exbanka/contract/identity"
 )
 
 // ----------------------------------------------------------------------------
@@ -37,9 +39,9 @@ type stubAuthService struct {
 	signingKeysFn                    func() ([]service.PublicKeyInfo, error)
 	getAccountStatusBatchFn          func(ctx context.Context, pt string, pids []int64) (map[int64]model.Account, error)
 	refreshTokenForMobileFn          func(ctx context.Context, rt, dev string, m service.MobileDeviceLookup) (string, string, error)
-	listSessionsFn                   func(ctx context.Context, userID int64) ([]model.ActiveSession, error)
-	revokeSessionFn                  func(ctx context.Context, sessionID, callerID int64) error
-	revokeAllSessionsExceptCurrentFn func(ctx context.Context, userID int64, currentRT string) error
+	listSessionsFn                   func(ctx context.Context, user identity.Caller) ([]model.ActiveSession, error)
+	revokeSessionFn                  func(ctx context.Context, sessionID int64, callerID identity.Caller) error
+	revokeAllSessionsExceptCurrentFn func(ctx context.Context, user identity.Caller, currentRT string) error
 	getLoginHistoryFn                func(ctx context.Context, email string, limit int) ([]service.LoginHistoryEntry, error)
 }
 
@@ -85,13 +87,13 @@ func (s *stubAuthService) GetAccountStatusBatch(ctx context.Context, pt string, 
 func (s *stubAuthService) RefreshTokenForMobile(ctx context.Context, rt, dev string, m service.MobileDeviceLookup) (string, string, error) {
 	return s.refreshTokenForMobileFn(ctx, rt, dev, m)
 }
-func (s *stubAuthService) ListSessions(ctx context.Context, userID int64) ([]model.ActiveSession, error) {
+func (s *stubAuthService) ListSessions(ctx context.Context, userID identity.Caller) ([]model.ActiveSession, error) {
 	return s.listSessionsFn(ctx, userID)
 }
-func (s *stubAuthService) RevokeSession(ctx context.Context, sessionID, callerID int64) error {
+func (s *stubAuthService) RevokeSession(ctx context.Context, sessionID int64, callerID identity.Caller) error {
 	return s.revokeSessionFn(ctx, sessionID, callerID)
 }
-func (s *stubAuthService) RevokeAllSessionsExceptCurrent(ctx context.Context, userID int64, currentRT string) error {
+func (s *stubAuthService) RevokeAllSessionsExceptCurrent(ctx context.Context, userID identity.Caller, currentRT string) error {
 	return s.revokeAllSessionsExceptCurrentFn(ctx, userID, currentRT)
 }
 func (s *stubAuthService) GetLoginHistory(ctx context.Context, email string, limit int) ([]service.LoginHistoryEntry, error) {
@@ -101,12 +103,12 @@ func (s *stubAuthService) GetLoginHistory(ctx context.Context, email string, lim
 type stubMobileService struct {
 	requestActivationFn       func(ctx context.Context, email string) error
 	activateDeviceFn          func(ctx context.Context, email, code, name string) (string, string, string, string, error)
-	deactivateDeviceFn        func(userID int64, deviceID string) error
-	transferDeviceFn          func(ctx context.Context, userID int64, email string) error
+	deactivateDeviceFn        func(userID identity.Caller, deviceID string) error
+	transferDeviceFn          func(ctx context.Context, userID identity.Caller, email string) error
 	validateDeviceSignatureFn func(deviceID, ts, method, path, sha, sig string) (bool, error)
-	getDeviceInfoFn           func(userID int64) (*model.MobileDevice, error)
-	setBiometricsEnabledFn    func(userID int64, deviceID string, enabled bool) error
-	getBiometricsEnabledFn    func(userID int64, deviceID string) (bool, error)
+	getDeviceInfoFn           func(userID identity.Caller) (*model.MobileDevice, error)
+	setBiometricsEnabledFn    func(userID identity.Caller, deviceID string, enabled bool) error
+	getBiometricsEnabledFn    func(userID identity.Caller, deviceID string) (bool, error)
 	checkBiometricsEnabledFn  func(deviceID string) (bool, error)
 }
 
@@ -116,22 +118,22 @@ func (s *stubMobileService) RequestActivation(ctx context.Context, email string)
 func (s *stubMobileService) ActivateDevice(ctx context.Context, email, code, name string) (string, string, string, string, error) {
 	return s.activateDeviceFn(ctx, email, code, name)
 }
-func (s *stubMobileService) DeactivateDevice(userID int64, deviceID string) error {
+func (s *stubMobileService) DeactivateDevice(userID identity.Caller, deviceID string) error {
 	return s.deactivateDeviceFn(userID, deviceID)
 }
-func (s *stubMobileService) TransferDevice(ctx context.Context, userID int64, email string) error {
+func (s *stubMobileService) TransferDevice(ctx context.Context, userID identity.Caller, email string) error {
 	return s.transferDeviceFn(ctx, userID, email)
 }
 func (s *stubMobileService) ValidateDeviceSignature(deviceID, ts, method, path, sha, sig string) (bool, error) {
 	return s.validateDeviceSignatureFn(deviceID, ts, method, path, sha, sig)
 }
-func (s *stubMobileService) GetDeviceInfo(userID int64) (*model.MobileDevice, error) {
+func (s *stubMobileService) GetDeviceInfo(userID identity.Caller) (*model.MobileDevice, error) {
 	return s.getDeviceInfoFn(userID)
 }
-func (s *stubMobileService) SetBiometricsEnabled(userID int64, deviceID string, enabled bool) error {
+func (s *stubMobileService) SetBiometricsEnabled(userID identity.Caller, deviceID string, enabled bool) error {
 	return s.setBiometricsEnabledFn(userID, deviceID, enabled)
 }
-func (s *stubMobileService) GetBiometricsEnabled(userID int64, deviceID string) (bool, error) {
+func (s *stubMobileService) GetBiometricsEnabled(userID identity.Caller, deviceID string) (bool, error) {
 	return s.getBiometricsEnabledFn(userID, deviceID)
 }
 func (s *stubMobileService) CheckBiometricsEnabled(deviceID string) (bool, error) {
@@ -654,12 +656,12 @@ func TestHandler_RefreshMobileToken_DeviceMismatch(t *testing.T) {
 
 func TestHandler_DeactivateDevice_DeviceNotFound(t *testing.T) {
 	mob := &stubMobileService{
-		deactivateDeviceFn: func(int64, string) error { return fmt.Errorf("op: %w", service.ErrDeviceNotFound) },
+		deactivateDeviceFn: func(identity.Caller, string) error { return fmt.Errorf("op: %w", service.ErrDeviceNotFound) },
 	}
 	h := newHandlerForTest(&stubAuthService{}, mob)
 
-	_, err := h.DeactivateDevice(context.Background(), &pb.DeactivateDeviceRequest{
-		UserId: 1, DeviceId: "missing",
+	_, err := h.DeactivateDevice(asClient(1), &pb.DeactivateDeviceRequest{
+		DeviceId: "missing",
 	})
 	require.Error(t, err)
 	assert.Equal(t, codes.NotFound, status.Code(err))
@@ -667,15 +669,15 @@ func TestHandler_DeactivateDevice_DeviceNotFound(t *testing.T) {
 
 func TestHandler_DeactivateDevice_Success(t *testing.T) {
 	mob := &stubMobileService{
-		deactivateDeviceFn: func(uid int64, did string) error {
-			assert.Equal(t, int64(7), uid)
+		deactivateDeviceFn: func(uid identity.Caller, did string) error {
+			assert.True(t, uid.Is("client", 7), "user %+v", uid)
 			assert.Equal(t, "dev", did)
 			return nil
 		},
 	}
 	h := newHandlerForTest(&stubAuthService{}, mob)
 
-	resp, err := h.DeactivateDevice(context.Background(), &pb.DeactivateDeviceRequest{UserId: 7, DeviceId: "dev"})
+	resp, err := h.DeactivateDevice(asClient(7), &pb.DeactivateDeviceRequest{DeviceId: "dev"})
 	require.NoError(t, err)
 	assert.True(t, resp.Success)
 }
@@ -686,12 +688,14 @@ func TestHandler_DeactivateDevice_Success(t *testing.T) {
 
 func TestHandler_TransferDevice_AccountNotFound(t *testing.T) {
 	mob := &stubMobileService{
-		transferDeviceFn: func(context.Context, int64, string) error { return fmt.Errorf("op: %w", service.ErrAccountNotFound) },
+		transferDeviceFn: func(context.Context, identity.Caller, string) error {
+			return fmt.Errorf("op: %w", service.ErrAccountNotFound)
+		},
 	}
 	h := newHandlerForTest(&stubAuthService{}, mob)
 
-	_, err := h.TransferDevice(context.Background(), &pb.TransferDeviceRequest{
-		UserId: 9999, Email: "ghost@test.com",
+	_, err := h.TransferDevice(asClient(9999), &pb.TransferDeviceRequest{
+		Email: "ghost@test.com",
 	})
 	require.Error(t, err)
 	assert.Equal(t, codes.NotFound, status.Code(err))
@@ -699,11 +703,11 @@ func TestHandler_TransferDevice_AccountNotFound(t *testing.T) {
 
 func TestHandler_TransferDevice_Success(t *testing.T) {
 	mob := &stubMobileService{
-		transferDeviceFn: func(context.Context, int64, string) error { return nil },
+		transferDeviceFn: func(context.Context, identity.Caller, string) error { return nil },
 	}
 	h := newHandlerForTest(&stubAuthService{}, mob)
 
-	resp, err := h.TransferDevice(context.Background(), &pb.TransferDeviceRequest{UserId: 1, Email: "u@test.com"})
+	resp, err := h.TransferDevice(asClient(1), &pb.TransferDeviceRequest{Email: "u@test.com"})
 	require.NoError(t, err)
 	assert.True(t, resp.Success)
 }
@@ -746,13 +750,13 @@ func TestHandler_ValidateDeviceSignature_Valid(t *testing.T) {
 
 func TestHandler_GetDeviceInfo_NotFound(t *testing.T) {
 	mob := &stubMobileService{
-		getDeviceInfoFn: func(int64) (*model.MobileDevice, error) {
+		getDeviceInfoFn: func(identity.Caller) (*model.MobileDevice, error) {
 			return nil, fmt.Errorf("op: %w", service.ErrDeviceNotFound)
 		},
 	}
 	h := newHandlerForTest(&stubAuthService{}, mob)
 
-	_, err := h.GetDeviceInfo(context.Background(), &pb.GetDeviceInfoRequest{UserId: 9999})
+	_, err := h.GetDeviceInfo(asClient(9999), &pb.GetDeviceInfoRequest{})
 	require.Error(t, err)
 	assert.Equal(t, codes.NotFound, status.Code(err))
 }
@@ -760,8 +764,8 @@ func TestHandler_GetDeviceInfo_NotFound(t *testing.T) {
 func TestHandler_GetDeviceInfo_Found(t *testing.T) {
 	now := time.Now()
 	mob := &stubMobileService{
-		getDeviceInfoFn: func(uid int64) (*model.MobileDevice, error) {
-			assert.Equal(t, int64(99), uid)
+		getDeviceInfoFn: func(uid identity.Caller) (*model.MobileDevice, error) {
+			assert.True(t, uid.Is("client", 99), "user %+v", uid)
 			return &model.MobileDevice{
 				UserID: 99, SystemType: "client", DeviceID: "dev-99",
 				DeviceSecret: "deadbeef", DeviceName: "iPhone",
@@ -771,7 +775,7 @@ func TestHandler_GetDeviceInfo_Found(t *testing.T) {
 	}
 	h := newHandlerForTest(&stubAuthService{}, mob)
 
-	resp, err := h.GetDeviceInfo(context.Background(), &pb.GetDeviceInfoRequest{UserId: 99})
+	resp, err := h.GetDeviceInfo(asClient(99), &pb.GetDeviceInfoRequest{})
 	require.NoError(t, err)
 	assert.Equal(t, "dev-99", resp.DeviceId)
 	assert.Equal(t, "iPhone", resp.DeviceName)
@@ -785,12 +789,12 @@ func TestHandler_GetDeviceInfo_Found(t *testing.T) {
 
 func TestHandler_SetBiometricsEnabled_DeviceNotFound(t *testing.T) {
 	mob := &stubMobileService{
-		setBiometricsEnabledFn: func(int64, string, bool) error { return fmt.Errorf("op: %w", service.ErrDeviceNotFound) },
+		setBiometricsEnabledFn: func(identity.Caller, string, bool) error { return fmt.Errorf("op: %w", service.ErrDeviceNotFound) },
 	}
 	h := newHandlerForTest(&stubAuthService{}, mob)
 
-	_, err := h.SetBiometricsEnabled(context.Background(), &pb.SetBiometricsRequest{
-		UserId: 1, DeviceId: "missing", Enabled: true,
+	_, err := h.SetBiometricsEnabled(asClient(1), &pb.SetBiometricsRequest{
+		DeviceId: "missing", Enabled: true,
 	})
 	require.Error(t, err)
 	assert.Equal(t, codes.NotFound, status.Code(err))
@@ -798,8 +802,8 @@ func TestHandler_SetBiometricsEnabled_DeviceNotFound(t *testing.T) {
 
 func TestHandler_SetBiometricsEnabled_Success(t *testing.T) {
 	mob := &stubMobileService{
-		setBiometricsEnabledFn: func(uid int64, did string, en bool) error {
-			assert.Equal(t, int64(1), uid)
+		setBiometricsEnabledFn: func(uid identity.Caller, did string, en bool) error {
+			assert.True(t, uid.Is("client", 1), "user %+v", uid)
 			assert.Equal(t, "dev", did)
 			assert.True(t, en)
 			return nil
@@ -807,8 +811,8 @@ func TestHandler_SetBiometricsEnabled_Success(t *testing.T) {
 	}
 	h := newHandlerForTest(&stubAuthService{}, mob)
 
-	resp, err := h.SetBiometricsEnabled(context.Background(), &pb.SetBiometricsRequest{
-		UserId: 1, DeviceId: "dev", Enabled: true,
+	resp, err := h.SetBiometricsEnabled(asClient(1), &pb.SetBiometricsRequest{
+		DeviceId: "dev", Enabled: true,
 	})
 	require.NoError(t, err)
 	assert.True(t, resp.Success)
@@ -816,24 +820,24 @@ func TestHandler_SetBiometricsEnabled_Success(t *testing.T) {
 
 func TestHandler_GetBiometricsEnabled_DeviceNotFound(t *testing.T) {
 	mob := &stubMobileService{
-		getBiometricsEnabledFn: func(int64, string) (bool, error) {
+		getBiometricsEnabledFn: func(identity.Caller, string) (bool, error) {
 			return false, fmt.Errorf("op: %w", service.ErrDeviceNotFound)
 		},
 	}
 	h := newHandlerForTest(&stubAuthService{}, mob)
 
-	_, err := h.GetBiometricsEnabled(context.Background(), &pb.GetBiometricsRequest{UserId: 1, DeviceId: "missing"})
+	_, err := h.GetBiometricsEnabled(asClient(1), &pb.GetBiometricsRequest{DeviceId: "missing"})
 	require.Error(t, err)
 	assert.Equal(t, codes.NotFound, status.Code(err))
 }
 
 func TestHandler_GetBiometricsEnabled_True(t *testing.T) {
 	mob := &stubMobileService{
-		getBiometricsEnabledFn: func(int64, string) (bool, error) { return true, nil },
+		getBiometricsEnabledFn: func(identity.Caller, string) (bool, error) { return true, nil },
 	}
 	h := newHandlerForTest(&stubAuthService{}, mob)
 
-	resp, err := h.GetBiometricsEnabled(context.Background(), &pb.GetBiometricsRequest{UserId: 1, DeviceId: "d"})
+	resp, err := h.GetBiometricsEnabled(asClient(1), &pb.GetBiometricsRequest{DeviceId: "d"})
 	require.NoError(t, err)
 	assert.True(t, resp.Enabled)
 }
@@ -855,13 +859,13 @@ func TestHandler_CheckBiometricsEnabled_DeviceNotFound(t *testing.T) {
 
 func TestHandler_ListSessions_Empty(t *testing.T) {
 	auth := &stubAuthService{
-		listSessionsFn: func(context.Context, int64) ([]model.ActiveSession, error) {
+		listSessionsFn: func(context.Context, identity.Caller) ([]model.ActiveSession, error) {
 			return nil, nil
 		},
 	}
 	h := newHandlerForTest(auth, &stubMobileService{})
 
-	resp, err := h.ListSessions(context.Background(), &pb.ListSessionsRequest{UserId: 9999})
+	resp, err := h.ListSessions(asClient(9999), &pb.ListSessionsRequest{})
 	require.NoError(t, err)
 	assert.Empty(t, resp.Sessions)
 }
@@ -869,8 +873,8 @@ func TestHandler_ListSessions_Empty(t *testing.T) {
 func TestHandler_ListSessions_HasOne(t *testing.T) {
 	now := time.Now()
 	auth := &stubAuthService{
-		listSessionsFn: func(_ context.Context, uid int64) ([]model.ActiveSession, error) {
-			assert.Equal(t, int64(1), uid)
+		listSessionsFn: func(_ context.Context, uid identity.Caller) ([]model.ActiveSession, error) {
+			assert.True(t, uid.Is("client", 1), "user %+v", uid)
 			return []model.ActiveSession{
 				{UserID: 1, UserRole: "client", IPAddress: "1.2.3.4", SystemType: "client", LastActiveAt: now, CreatedAt: now},
 			}, nil
@@ -878,7 +882,7 @@ func TestHandler_ListSessions_HasOne(t *testing.T) {
 	}
 	h := newHandlerForTest(auth, &stubMobileService{})
 
-	resp, err := h.ListSessions(context.Background(), &pb.ListSessionsRequest{UserId: 1})
+	resp, err := h.ListSessions(asClient(1), &pb.ListSessionsRequest{})
 	require.NoError(t, err)
 	require.Len(t, resp.Sessions, 1)
 	assert.Equal(t, "1.2.3.4", resp.Sessions[0].IpAddress)
@@ -886,25 +890,27 @@ func TestHandler_ListSessions_HasOne(t *testing.T) {
 
 func TestHandler_ListSessions_Error(t *testing.T) {
 	auth := &stubAuthService{
-		listSessionsFn: func(context.Context, int64) ([]model.ActiveSession, error) {
+		listSessionsFn: func(context.Context, identity.Caller) ([]model.ActiveSession, error) {
 			return nil, errors.New("db unreachable")
 		},
 	}
 	h := newHandlerForTest(auth, &stubMobileService{})
 
-	_, err := h.ListSessions(context.Background(), &pb.ListSessionsRequest{UserId: 1})
+	_, err := h.ListSessions(asClient(1), &pb.ListSessionsRequest{})
 	require.Error(t, err)
 	assert.Equal(t, codes.Internal, status.Code(err))
 }
 
 func TestHandler_RevokeSession_NotFound(t *testing.T) {
 	auth := &stubAuthService{
-		revokeSessionFn: func(context.Context, int64, int64) error { return fmt.Errorf("op: %w", service.ErrSessionNotFound) },
+		revokeSessionFn: func(context.Context, int64, identity.Caller) error {
+			return fmt.Errorf("op: %w", service.ErrSessionNotFound)
+		},
 	}
 	h := newHandlerForTest(auth, &stubMobileService{})
 
-	_, err := h.RevokeSession(context.Background(), &pb.RevokeSessionRequest{
-		SessionId: 9999, CallerUserId: 1,
+	_, err := h.RevokeSession(asClient(1), &pb.RevokeSessionRequest{
+		SessionId: 9999,
 	})
 	require.Error(t, err)
 	assert.Equal(t, codes.NotFound, status.Code(err))
@@ -912,25 +918,25 @@ func TestHandler_RevokeSession_NotFound(t *testing.T) {
 
 func TestHandler_RevokeSession_Success(t *testing.T) {
 	auth := &stubAuthService{
-		revokeSessionFn: func(context.Context, int64, int64) error { return nil },
+		revokeSessionFn: func(context.Context, int64, identity.Caller) error { return nil },
 	}
 	h := newHandlerForTest(auth, &stubMobileService{})
 
-	resp, err := h.RevokeSession(context.Background(), &pb.RevokeSessionRequest{SessionId: 1, CallerUserId: 1})
+	resp, err := h.RevokeSession(asClient(1), &pb.RevokeSessionRequest{SessionId: 1})
 	require.NoError(t, err)
 	assert.True(t, resp.Success)
 }
 
 func TestHandler_RevokeAllSessions_TokenNotFound(t *testing.T) {
 	auth := &stubAuthService{
-		revokeAllSessionsExceptCurrentFn: func(context.Context, int64, string) error {
+		revokeAllSessionsExceptCurrentFn: func(context.Context, identity.Caller, string) error {
 			return fmt.Errorf("RevokeAllSessionsExceptCurrent: %w", service.ErrSessionNotFound)
 		},
 	}
 	h := newHandlerForTest(auth, &stubMobileService{})
 
-	_, err := h.RevokeAllSessions(context.Background(), &pb.RevokeAllSessionsRequest{
-		UserId: 1, CurrentRefreshToken: "missing",
+	_, err := h.RevokeAllSessions(asClient(1), &pb.RevokeAllSessionsRequest{
+		CurrentRefreshToken: "missing",
 	})
 	require.Error(t, err)
 	assert.Equal(t, codes.NotFound, status.Code(err))
@@ -938,12 +944,12 @@ func TestHandler_RevokeAllSessions_TokenNotFound(t *testing.T) {
 
 func TestHandler_RevokeAllSessions_Success(t *testing.T) {
 	auth := &stubAuthService{
-		revokeAllSessionsExceptCurrentFn: func(context.Context, int64, string) error { return nil },
+		revokeAllSessionsExceptCurrentFn: func(context.Context, identity.Caller, string) error { return nil },
 	}
 	h := newHandlerForTest(auth, &stubMobileService{})
 
-	resp, err := h.RevokeAllSessions(context.Background(), &pb.RevokeAllSessionsRequest{
-		UserId: 1, CurrentRefreshToken: "tok",
+	resp, err := h.RevokeAllSessions(asClient(1), &pb.RevokeAllSessionsRequest{
+		CurrentRefreshToken: "tok",
 	})
 	require.NoError(t, err)
 	assert.True(t, resp.Success)
@@ -1030,4 +1036,10 @@ func TestHandler_GetSigningKeys_Error(t *testing.T) {
 	_, err := h.GetSigningKeys(context.Background(), &pb.GetSigningKeysRequest{})
 	require.Error(t, err)
 	assert.Equal(t, codes.Internal, status.Code(err))
+}
+
+// asClient is the context of a call that the gateway forwards for a client.
+func asClient(id int64) context.Context {
+	md, _ := metadata.FromOutgoingContext(identity.Inject(context.Background(), identity.Caller{PrincipalType: "client", PrincipalID: id}))
+	return metadata.NewIncomingContext(context.Background(), md)
 }

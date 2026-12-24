@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/exbanka/contract/identity"
 	kafkamsg "github.com/exbanka/contract/kafka"
 )
 
@@ -64,4 +65,15 @@ func TestHandleUntilDone_StopsWithTheService(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
 	require.ErrorIs(t, c.handleUntilDone(ctx, event(t, "payment", "expired")), context.DeadlineExceeded)
+}
+
+// Employees pay with the bank's money, so their payments are the bank's.
+func TestHandle_EmployeeOwnsNoPaymentsOfClients(t *testing.T) {
+	payments := &stubCanceller{}
+	c := &VerificationFailedConsumer{byService: map[string]canceller{"payment": payments}}
+	b, err := json.Marshal(kafkamsg.VerificationChallengeFailedMessage{UserID: 7, UserType: "employee", SourceService: "payment", SourceID: 41, Reason: "expired"})
+	require.NoError(t, err)
+	require.NoError(t, c.handle(context.Background(), b))
+	require.Len(t, payments.calls, 1)
+	assert.EqualValues(t, identity.BankOwnerID, payments.calls[0].user)
 }

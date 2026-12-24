@@ -66,11 +66,11 @@ func TestMobileDeviceRepository_GetActiveByUserID(t *testing.T) {
 	require.NoError(t, repo.Create(makeDevice(1, "old", "deactivated")))
 	require.NoError(t, repo.Create(makeDevice(1, "current", "active")))
 
-	got, err := repo.GetActiveByUserID(1)
+	got, err := repo.GetActiveByUserID(aClient(1))
 	require.NoError(t, err)
 	assert.Equal(t, "current", got.DeviceID)
 
-	_, err = repo.GetActiveByUserID(999)
+	_, err = repo.GetActiveByUserID(aClient(999))
 	assert.Error(t, err)
 }
 
@@ -109,12 +109,12 @@ func TestMobileDeviceRepository_DeactivateAllForUser(t *testing.T) {
 	require.NoError(t, repo.Create(makeDevice(1, "b", "active")))
 	require.NoError(t, repo.Create(makeDevice(2, "c", "active")))
 
-	require.NoError(t, repo.DeactivateAllForUser(1))
+	require.NoError(t, repo.DeactivateAllForUser(aClient(1)))
 
-	_, err := repo.GetActiveByUserID(1)
+	_, err := repo.GetActiveByUserID(aClient(1))
 	assert.Error(t, err, "user 1 should have no active devices")
 
-	got, err := repo.GetActiveByUserID(2)
+	got, err := repo.GetActiveByUserID(aClient(2))
 	require.NoError(t, err)
 	assert.Equal(t, "c", got.DeviceID)
 }
@@ -138,14 +138,14 @@ func TestMobileDeviceRepository_DeactivateAllForUserInTx_AndCreateInTx(t *testin
 	require.NoError(t, repo.Create(makeDevice(1, "old", "active")))
 
 	err := repo.DB().Transaction(func(tx *gorm.DB) error {
-		if err := repo.DeactivateAllForUserInTx(tx, 1); err != nil {
+		if err := repo.DeactivateAllForUserInTx(tx, aClient(1)); err != nil {
 			return err
 		}
 		return repo.CreateInTx(tx, makeDevice(1, "new", "active"))
 	})
 	require.NoError(t, err)
 
-	got, err := repo.GetActiveByUserID(1)
+	got, err := repo.GetActiveByUserID(aClient(1))
 	require.NoError(t, err)
 	assert.Equal(t, "new", got.DeviceID)
 }

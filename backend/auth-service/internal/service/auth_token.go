@@ -14,6 +14,7 @@ import (
 	"github.com/exbanka/auth-service/internal/model"
 	"github.com/exbanka/auth-service/internal/repository"
 	"github.com/exbanka/contract/authredis"
+	"github.com/exbanka/contract/identity"
 	userpb "github.com/exbanka/contract/userpb"
 )
 
@@ -278,7 +279,7 @@ func (s *TokenService) ValidateRefreshToken(token string) (*model.RefreshToken, 
 // RefreshTokenForMobile. Defined as an interface so handlers and tests can
 // inject a stub without depending on the concrete type.
 type MobileDeviceLookup interface {
-	GetDeviceInfo(userID int64) (*model.MobileDevice, error)
+	GetDeviceInfo(user identity.Caller) (*model.MobileDevice, error)
 }
 
 // RefreshTokenForMobile validates the refresh token, verifies the device is active and matches,
@@ -305,7 +306,7 @@ func (s *TokenService) RefreshTokenForMobile(ctx context.Context, oldRefreshToke
 	}
 
 	// Verify device is active and matches the provided deviceID
-	device, err := mobileSvc.GetDeviceInfo(acct.PrincipalID)
+	device, err := mobileSvc.GetDeviceInfo(acct.User())
 	if err != nil {
 		return "", "", fmt.Errorf("RefreshTokenForMobile: device lookup for principal %d: %v: %w", acct.PrincipalID, err, ErrDeviceNotFound)
 	}

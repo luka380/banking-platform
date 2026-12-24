@@ -10,6 +10,7 @@ import (
 
 	"github.com/segmentio/kafka-go"
 
+	"github.com/exbanka/contract/identity"
 	kafkamsg "github.com/exbanka/contract/kafka"
 )
 
@@ -20,7 +21,7 @@ const (
 
 // canceller cancels a payment or transfer that still waits for its code.
 type canceller interface {
-	CancelUnverified(ctx context.Context, id, userID uint64, reason string) error
+	CancelUnverified(ctx context.Context, id, ownerID uint64, reason string) error
 }
 
 // VerificationFailedConsumer cancels payments and transfers whose code was wrong
@@ -58,7 +59,8 @@ func (c *VerificationFailedConsumer) handle(ctx context.Context, value []byte) e
 	if evt.Reason == "expired" {
 		reason = "the verification code expired"
 	}
-	return target.CancelUnverified(ctx, evt.SourceID, evt.UserID, reason)
+	owner := identity.Caller{PrincipalType: evt.UserType, PrincipalID: int64(evt.UserID)}.OwnerID()
+	return target.CancelUnverified(ctx, evt.SourceID, uint64(owner), reason)
 }
 
 // handleUntilDone repeats a message that failed, for example while the database is

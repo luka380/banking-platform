@@ -20,6 +20,12 @@ func NewPeerBankAdminHandler(c transactionpb.PeerBankAdminServiceClient) *PeerBa
 	return &PeerBankAdminHandler{client: c}
 }
 
+// @Summary      List peer banks
+// @Tags         peer-banks
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/peer-banks [get]
 func (h *PeerBankAdminHandler) List(c *gin.Context) {
 	activeOnly := c.Query("active_only") == "true"
 	resp, err := h.client.ListPeerBanks(c.Request.Context(), &transactionpb.ListPeerBanksRequest{ActiveOnly: activeOnly})
@@ -34,6 +40,13 @@ func (h *PeerBankAdminHandler) List(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"peer_banks": out})
 }
 
+// @Summary      Get peer bank
+// @Tags         peer-banks
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/peer-banks/{id} [get]
 func (h *PeerBankAdminHandler) Get(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -67,6 +80,12 @@ type createPeerBankRequest struct {
 	Active          bool   `json:"active"`
 }
 
+// @Summary      Create peer bank
+// @Tags         peer-banks
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/peer-banks [post]
 func (h *PeerBankAdminHandler) Create(c *gin.Context) {
 	var req createPeerBankRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -97,6 +116,13 @@ type updatePeerBankRequest struct {
 	Active          *bool   `json:"active,omitempty"`
 }
 
+// @Summary      Update peer bank
+// @Tags         peer-banks
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/peer-banks/{id} [put]
 func (h *PeerBankAdminHandler) Update(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -137,6 +163,13 @@ func (h *PeerBankAdminHandler) Update(c *gin.Context) {
 	c.JSON(http.StatusOK, peerBankToJSON(resp))
 }
 
+// @Summary      Delete peer bank
+// @Tags         peer-banks
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id  path  int  true  "ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v3/peer-banks/{id} [delete]
 func (h *PeerBankAdminHandler) Delete(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {

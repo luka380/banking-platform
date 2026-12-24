@@ -228,26 +228,28 @@ func TestEnforceOwnership_Mismatch_Writes404(t *testing.T) {
 	require.Contains(t, w.Body.String(), "not_found")
 }
 
-func TestEnforceOwnership_EmployeeBypass_ReturnsNil(t *testing.T) {
-	w := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(w)
-	c.Request = httptest.NewRequest("GET", "/", nil)
-	c.Set("principal_type", "employee")
-	c.Set("principal_id", int64(1))
+// An employee stands for the bank. Its own number is the number of some client, whose
+// things it must not get.
+func TestEnforceOwnership_EmployeeOwnsOnlyWhatIsTheBanks(t *testing.T) {
+	for owner, want := range map[uint64]int{bankSentinelOwnerID: 200, 1: 403, 9999: 403} {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest("GET", "/", nil)
+		c.Set("principal_type", "employee")
+		c.Set("principal_id", int64(1))
 
-	err := enforceOwnership(c, 9999)
-	require.NoError(t, err, "employees must bypass ownership check")
-	require.Equal(t, 200, w.Code)
+		err := enforceOwnership(c, owner)
+		require.Equal(t, want == 200, err == nil, "owner %d: %v", owner, err)
+		require.Equal(t, want, w.Code, "owner %d", owner)
+	}
 }
 
-func TestEnforceOwnership_MissingSystemType_ReturnsNil(t *testing.T) {
+func TestEnforceOwnership_UnknownKindOfUserIsRefused(t *testing.T) {
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
 	c.Request = httptest.NewRequest("GET", "/", nil)
-	// No system_type set — treat as employee (bypass).
-	err := enforceOwnership(c, 9999)
-	require.NoError(t, err)
-	require.Equal(t, 200, w.Code)
+	require.Error(t, enforceOwnership(c, 9999))
+	require.Equal(t, 404, w.Code)
 }
 
 // ---------------------------------------------------------------------------

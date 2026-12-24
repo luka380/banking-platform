@@ -21,6 +21,7 @@ import (
 
 	"github.com/exbanka/auth-service/internal/model"
 	"github.com/exbanka/auth-service/internal/repository"
+	"github.com/exbanka/contract/identity"
 )
 
 // ----------------------------------------------------------------------------
@@ -211,7 +212,7 @@ func TestGetBiometricsEnabled_InactiveDevice(t *testing.T) {
 	}).Error)
 	svc, _ := newMobileSvcWithStubs(t, db)
 
-	_, err := svc.GetBiometricsEnabled(100, "inact-bio")
+	_, err := svc.GetBiometricsEnabled(aClient(100), "inact-bio")
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrDeviceInactive)
 }
@@ -281,7 +282,7 @@ func TestRevokeAllSessions_TokenRevokeError(t *testing.T) {
 	f := newAuthFlowFixture(t)
 	require.NoError(t, f.db.Migrator().DropTable(&model.RefreshToken{}))
 
-	err := f.svc.RevokeAllSessions(context.Background(), model.PrincipalTypeEmployee, 1, 7, "test")
+	err := f.svc.RevokeAllSessions(context.Background(), identity.Caller{PrincipalType: model.PrincipalTypeEmployee, PrincipalID: 7}, 1, "test")
 	require.Error(t, err)
 }
 
@@ -291,7 +292,7 @@ func TestRevokeAllSessions_SessionRevokeError(t *testing.T) {
 	// RevokeAllForUser fails.
 	require.NoError(t, f.db.Migrator().DropTable(&model.ActiveSession{}))
 
-	err := f.svc.RevokeAllSessions(context.Background(), model.PrincipalTypeEmployee, 1, 7, "test")
+	err := f.svc.RevokeAllSessions(context.Background(), identity.Caller{PrincipalType: model.PrincipalTypeEmployee, PrincipalID: 7}, 1, "test")
 	require.Error(t, err)
 }
 
@@ -317,7 +318,7 @@ func TestRevokeAllSessionsExceptCurrent_TokenWithoutSession(t *testing.T) {
 		ExpiresAt: time.Now().Add(time.Hour), SystemType: model.PrincipalTypeEmployee,
 	}).Error)
 
-	require.NoError(t, f.svc.RevokeAllSessionsExceptCurrent(context.Background(), 60, "sessionless-rt"))
+	require.NoError(t, f.svc.RevokeAllSessionsExceptCurrent(context.Background(), anEmployee(60), "sessionless-rt"))
 
 	var live int64
 	require.NoError(t, f.db.Model(&model.ActiveSession{}).
@@ -332,7 +333,7 @@ func TestRevokeAllSessionsExceptCurrent_TokenWithoutSession(t *testing.T) {
 
 type failingSessionRevoker struct{}
 
-func (failingSessionRevoker) RevokeAllSessions(_ context.Context, _ string, _, _ int64, _ string) error {
+func (failingSessionRevoker) RevokeAllSessions(context.Context, identity.Caller, int64, string) error {
 	return errors.New("revoke-all boom")
 }
 

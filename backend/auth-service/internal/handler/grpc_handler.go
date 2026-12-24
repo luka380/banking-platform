@@ -11,6 +11,7 @@ import (
 	"github.com/exbanka/auth-service/internal/model"
 	"github.com/exbanka/auth-service/internal/service"
 	pb "github.com/exbanka/contract/authpb"
+	"github.com/exbanka/contract/identity"
 )
 
 // authServiceFacade is the minimal subset of *service.AuthService that this
@@ -31,9 +32,9 @@ type authServiceFacade interface {
 	ResendActivationEmail(ctx context.Context, email string) error
 	GetAccountStatusBatch(ctx context.Context, principalType string, principalIDs []int64) (map[int64]model.Account, error)
 	RefreshTokenForMobile(ctx context.Context, oldRefreshToken, deviceID string, mobileSvc service.MobileDeviceLookup) (string, string, error)
-	ListSessions(ctx context.Context, userID int64) ([]model.ActiveSession, error)
-	RevokeSession(ctx context.Context, sessionID int64, callerUserID int64) error
-	RevokeAllSessionsExceptCurrent(ctx context.Context, userID int64, currentRefreshToken string) error
+	ListSessions(ctx context.Context, user identity.Caller) ([]model.ActiveSession, error)
+	RevokeSession(ctx context.Context, sessionID int64, caller identity.Caller) error
+	RevokeAllSessionsExceptCurrent(ctx context.Context, user identity.Caller, currentRefreshToken string) error
 	GetLoginHistory(ctx context.Context, email string, limit int) ([]service.LoginHistoryEntry, error)
 }
 
@@ -42,12 +43,12 @@ type authServiceFacade interface {
 type mobileDeviceFacade interface {
 	RequestActivation(ctx context.Context, email string) error
 	ActivateDevice(ctx context.Context, email, code, deviceName string) (string, string, string, string, error)
-	DeactivateDevice(userID int64, deviceID string) error
-	TransferDevice(ctx context.Context, userID int64, email string) error
+	DeactivateDevice(user identity.Caller, deviceID string) error
+	TransferDevice(ctx context.Context, user identity.Caller, email string) error
 	ValidateDeviceSignature(deviceID, timestamp, method, path, bodySHA256, signature string) (bool, error)
-	GetDeviceInfo(userID int64) (*model.MobileDevice, error)
-	SetBiometricsEnabled(userID int64, deviceID string, enabled bool) error
-	GetBiometricsEnabled(userID int64, deviceID string) (bool, error)
+	GetDeviceInfo(user identity.Caller) (*model.MobileDevice, error)
+	SetBiometricsEnabled(user identity.Caller, deviceID string, enabled bool) error
+	GetBiometricsEnabled(user identity.Caller, deviceID string) (bool, error)
 	CheckBiometricsEnabled(deviceID string) (bool, error)
 }
 
@@ -100,6 +101,7 @@ func (h *AuthGRPCHandler) ValidateToken(ctx context.Context, req *pb.ValidateTok
 		LastName:          claims.LastName,
 		AccountActive:     claims.AccountActive,
 		BiometricsEnabled: claims.BiometricsEnabled,
+		SessionId:         claims.Sid,
 	}, nil
 }
 
@@ -244,14 +246,14 @@ func (h *AuthGRPCHandler) RefreshMobileToken(ctx context.Context, req *pb.Refres
 }
 
 func (h *AuthGRPCHandler) DeactivateDevice(ctx context.Context, req *pb.DeactivateDeviceRequest) (*pb.DeactivateDeviceResponse, error) {
-	if err := h.mobileSvc.DeactivateDevice(req.UserId, req.DeviceId); err != nil {
+	if err := h.mobileSvc.DeactivateDevice(identity.FromIncoming(ctx), req.DeviceId); err != nil {
 		return nil, err
 	}
 	return &pb.DeactivateDeviceResponse{Success: true}, nil
 }
 
 func (h *AuthGRPCHandler) TransferDevice(ctx context.Context, req *pb.TransferDeviceRequest) (*pb.TransferDeviceResponse, error) {
-	if err := h.mobileSvc.TransferDevice(ctx, req.UserId, req.Email); err != nil {
+	if err := h.mobileSvc.TransferDevice(ctx, identity.FromIncoming(ctx), req.Email); err != nil {
 		return nil, err
 	}
 	return &pb.TransferDeviceResponse{
@@ -269,7 +271,7 @@ func (h *AuthGRPCHandler) ValidateDeviceSignature(ctx context.Context, req *pb.V
 }
 
 func (h *AuthGRPCHandler) GetDeviceInfo(ctx context.Context, req *pb.GetDeviceInfoRequest) (*pb.GetDeviceInfoResponse, error) {
-	device, err := h.mobileSvc.GetDeviceInfo(req.UserId)
+	device, err := h.mobileSvc.GetDeviceInfo(identity.FromIncoming(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -288,14 +290,14 @@ func (h *AuthGRPCHandler) GetDeviceInfo(ctx context.Context, req *pb.GetDeviceIn
 // --- Biometrics RPC methods ---
 
 func (h *AuthGRPCHandler) SetBiometricsEnabled(ctx context.Context, req *pb.SetBiometricsRequest) (*pb.SetBiometricsResponse, error) {
-	if err := h.mobileSvc.SetBiometricsEnabled(req.UserId, req.DeviceId, req.Enabled); err != nil {
+	if err := h.mobileSvc.SetBiometricsEnabled(identity.FromIncoming(ctx), req.DeviceId, req.Enabled); err != nil {
 		return nil, err
 	}
 	return &pb.SetBiometricsResponse{Success: true}, nil
 }
 
 func (h *AuthGRPCHandler) GetBiometricsEnabled(ctx context.Context, req *pb.GetBiometricsRequest) (*pb.GetBiometricsResponse, error) {
-	enabled, err := h.mobileSvc.GetBiometricsEnabled(req.UserId, req.DeviceId)
+	enabled, err := h.mobileSvc.GetBiometricsEnabled(identity.FromIncoming(ctx), req.DeviceId)
 	if err != nil {
 		return nil, err
 	}
@@ -313,7 +315,7 @@ func (h *AuthGRPCHandler) CheckBiometricsEnabled(ctx context.Context, req *pb.Ch
 // --- Session management RPC methods ---
 
 func (h *AuthGRPCHandler) ListSessions(ctx context.Context, req *pb.ListSessionsRequest) (*pb.ListSessionsResponse, error) {
-	sessions, err := h.authService.ListSessions(ctx, req.UserId)
+	sessions, err := h.authService.ListSessions(ctx, identity.FromIncoming(ctx))
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to list sessions: %v", err)
 	}
@@ -336,14 +338,14 @@ func (h *AuthGRPCHandler) ListSessions(ctx context.Context, req *pb.ListSessions
 }
 
 func (h *AuthGRPCHandler) RevokeSession(ctx context.Context, req *pb.RevokeSessionRequest) (*pb.RevokeSessionResponse, error) {
-	if err := h.authService.RevokeSession(ctx, req.SessionId, req.CallerUserId); err != nil {
+	if err := h.authService.RevokeSession(ctx, req.SessionId, identity.FromIncoming(ctx)); err != nil {
 		return nil, err
 	}
 	return &pb.RevokeSessionResponse{Success: true}, nil
 }
 
 func (h *AuthGRPCHandler) RevokeAllSessions(ctx context.Context, req *pb.RevokeAllSessionsRequest) (*pb.RevokeAllSessionsResponse, error) {
-	if err := h.authService.RevokeAllSessionsExceptCurrent(ctx, req.UserId, req.CurrentRefreshToken); err != nil {
+	if err := h.authService.RevokeAllSessionsExceptCurrent(ctx, identity.FromIncoming(ctx), req.CurrentRefreshToken); err != nil {
 		return nil, err
 	}
 	return &pb.RevokeAllSessionsResponse{Success: true}, nil

@@ -41,7 +41,7 @@ func NewMeHandler(
 // @Failure      401  {object}  map[string]interface{}
 // @Failure      403  {object}  map[string]interface{}
 // @Failure      500  {object}  map[string]interface{}
-// @Router       /api/v2/me [get]
+// @Router       /api/v3/me [get]
 func (h *MeHandler) GetMe(c *gin.Context) {
 	pType, _ := c.Get("principal_type")
 	principalID, _ := c.Get("principal_id")

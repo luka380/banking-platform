@@ -7,8 +7,11 @@ import (
 
 	"github.com/glebarez/sqlite"
 	"github.com/shopspring/decimal"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"github.com/exbanka/contract/identity"
 	"github.com/exbanka/transaction-service/internal/model"
 	"github.com/exbanka/transaction-service/internal/repository"
 )
@@ -358,5 +361,27 @@ func TestPaymentTransferBeforeUpdateHooks(t *testing.T) {
 	}
 	if tr.Version != 6 {
 		t.Fatalf("transfer version not bumped: %d", tr.Version)
+	}
+}
+
+func TestAssignToBank_OnlyPaymentsFromAccountsOfTheBank(t *testing.T) {
+	db := newCommonDB(t)
+	for i, from := range []string{"bank", "client"} {
+		require.NoError(t, db.Create(&model.Payment{IdempotencyKey: from, ClientID: 2, FromAccountNumber: from, ToAccountNumber: "x"}).Error, i)
+		require.NoError(t, db.Create(&model.Transfer{IdempotencyKey: from, ClientID: 2, FromAccountNumber: from, ToAccountNumber: "x"}).Error, i)
+	}
+	for range 2 {
+		require.NoError(t, repository.AssignToBank(db, []string{"bank"}))
+	}
+	want := map[string]uint64{"bank": uint64(identity.BankOwnerID), "client": 2}
+	var payments []model.Payment
+	var transfers []model.Transfer
+	require.NoError(t, db.Find(&payments).Error)
+	require.NoError(t, db.Find(&transfers).Error)
+	require.Len(t, payments, 2)
+	require.Len(t, transfers, 2)
+	for i := range payments {
+		assert.Equal(t, want[payments[i].FromAccountNumber], payments[i].ClientID)
+		assert.Equal(t, want[transfers[i].FromAccountNumber], transfers[i].ClientID)
 	}
 }

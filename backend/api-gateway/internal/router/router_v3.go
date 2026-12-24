@@ -104,59 +104,65 @@ func SetupV3(r *gin.Engine, h *Handlers) {
 	// ── /me/* (AnyAuthMiddleware) ────────────────────────────────
 	me := v3.Group("/me")
 	me.Use(middleware.AnyAuthMiddleware(h.TokenVerifier))
+	me.Use(middleware.OwnResourcesOnly())
 	{
 		me.GET("", middleware.RequireClientToken(), h.Me.GetMe)
 
 		// Accounts
-		me.GET("/accounts", h.Account.ListMyAccounts)
-		me.GET("/accounts/:id", h.Account.GetMyAccount)
-		me.GET("/accounts/:id/activity", h.Account.GetMyAccountActivity)
+		// An employee has no cards, loans or savings here. The accounts, payments and
+		// recipients under /me are the bank's, for employees who manage them.
+		clientOnly := middleware.RequireClientToken()
+		bankMoney := middleware.RequirePermissionOrClient(middleware.PermAny, perms.BankAccounts.Manage.Any)
+
+		me.GET("/accounts", bankMoney, h.Account.ListMyAccounts)
+		me.GET("/accounts/:id", bankMoney, h.Account.GetMyAccount)
+		me.GET("/accounts/:id/activity", bankMoney, h.Account.GetMyAccountActivity)
 
 		// Cards
-		me.GET("/cards", h.Card.ListMyCards)
-		me.GET("/cards/:id", h.Card.GetMyCard)
-		me.POST("/cards/:id/pin", middleware.RequireClientToken(), h.Card.SetCardPin)
-		me.POST("/cards/:id/verify-pin", middleware.RequireClientToken(), h.Card.VerifyCardPin)
-		me.POST("/cards/:id/temporary-block", middleware.RequireClientToken(), h.Card.TemporaryBlockCard)
-		me.POST("/cards/virtual", h.Card.CreateVirtualCard)
-		me.POST("/cards/requests", middleware.RequireClientToken(), h.Card.CreateCardRequest)
-		me.GET("/cards/requests", middleware.RequireClientToken(), h.Card.ListMyCardRequests)
-		me.GET("/cards/requests/:id", middleware.RequireClientToken(), h.Card.GetMyCardRequest)
+		me.GET("/cards", clientOnly, h.Card.ListMyCards)
+		me.GET("/cards/:id", clientOnly, h.Card.GetMyCard)
+		me.POST("/cards/:id/pin", clientOnly, h.Card.SetCardPin)
+		me.POST("/cards/:id/verify-pin", clientOnly, h.Card.VerifyCardPin)
+		me.POST("/cards/:id/temporary-block", clientOnly, h.Card.TemporaryBlockCard)
+		me.POST("/cards/virtual", clientOnly, h.Card.CreateVirtualCard)
+		me.POST("/cards/requests", clientOnly, h.Card.CreateCardRequest)
+		me.GET("/cards/requests", clientOnly, h.Card.ListMyCardRequests)
+		me.GET("/cards/requests/:id", clientOnly, h.Card.GetMyCardRequest)
 
 		// Payments. Cross-bank money sends (to another person at another bank)
 		// are payments: PeerTxDispatcherHandler detects a foreign 3-digit
 		// prefix and dispatches to PeerTxService.InitiateOutboundTx, which
 		// rejects an unregistered peer bank (404) before any debit. Intra-bank
 		// payments run the standard flow.
-		me.POST("/payments", h.PeerTxDispatcher.CreatePayment)
-		me.POST("/payments/preview", h.PeerTxDispatcher.PreviewPayment)
-		me.GET("/payments", h.Tx.ListMyPayments)
-		me.GET("/payments/:id", h.PeerTxDispatcher.GetPaymentByID)
-		me.GET("/payments/:id/status", h.PeerTxDispatcher.GetPaymentStatusByID)
-		me.POST("/payments/:id/execute", h.Tx.ExecutePayment)
+		me.POST("/payments", bankMoney, h.PeerTxDispatcher.CreatePayment)
+		me.POST("/payments/preview", bankMoney, h.PeerTxDispatcher.PreviewPayment)
+		me.GET("/payments", bankMoney, h.Tx.ListMyPayments)
+		me.GET("/payments/:id", bankMoney, h.PeerTxDispatcher.GetPaymentByID)
+		me.GET("/payments/:id/status", bankMoney, h.PeerTxDispatcher.GetPaymentStatusByID)
+		me.POST("/payments/:id/execute", bankMoney, h.Tx.ExecutePayment)
 
 		// Transfers are intra-bank, same-client only (e.g. between your own
 		// RSD and EUR accounts, with FX). Cross-bank sends use /payments above.
-		me.POST("/transfers", h.Tx.CreateTransfer)
-		me.POST("/transfers/preview", h.Tx.PreviewTransfer)
-		me.GET("/transfers", h.Tx.ListMyTransfers)
-		me.GET("/transfers/:id", h.Tx.GetMyTransfer)
-		me.GET("/transfers/:id/status", h.Tx.GetMyTransferStatus)
-		me.POST("/transfers/:id/execute", h.Tx.ExecuteTransfer)
+		me.POST("/transfers", bankMoney, h.Tx.CreateTransfer)
+		me.POST("/transfers/preview", bankMoney, h.Tx.PreviewTransfer)
+		me.GET("/transfers", bankMoney, h.Tx.ListMyTransfers)
+		me.GET("/transfers/:id", bankMoney, h.Tx.GetMyTransfer)
+		me.GET("/transfers/:id/status", bankMoney, h.Tx.GetMyTransferStatus)
+		me.POST("/transfers/:id/execute", bankMoney, h.Tx.ExecuteTransfer)
 
 		// Payment recipients
-		me.POST("/payment-recipients", h.Tx.CreateMyPaymentRecipient)
-		me.GET("/payment-recipients", h.Tx.ListMyPaymentRecipients)
-		me.PUT("/payment-recipients/:id", h.Tx.UpdatePaymentRecipient)
-		me.DELETE("/payment-recipients/:id", h.Tx.DeletePaymentRecipient)
+		me.POST("/payment-recipients", bankMoney, h.Tx.CreateMyPaymentRecipient)
+		me.GET("/payment-recipients", bankMoney, h.Tx.ListMyPaymentRecipients)
+		me.PUT("/payment-recipients/:id", bankMoney, h.Tx.UpdatePaymentRecipient)
+		me.DELETE("/payment-recipients/:id", bankMoney, h.Tx.DeletePaymentRecipient)
 
 		// Loans
-		me.POST("/loan-requests", h.Credit.CreateLoanRequest)
-		me.GET("/loan-requests", h.Credit.ListMyLoanRequests)
-		me.GET("/loan-requests/:id", h.Credit.GetMyLoanRequest)
-		me.GET("/loans", h.Credit.ListMyLoans)
-		me.GET("/loans/:id", h.Credit.GetMyLoan)
-		me.GET("/loans/:id/installments", h.Credit.GetMyInstallments)
+		me.POST("/loan-requests", clientOnly, h.Credit.CreateLoanRequest)
+		me.GET("/loan-requests", clientOnly, h.Credit.ListMyLoanRequests)
+		me.GET("/loan-requests/:id", clientOnly, h.Credit.GetMyLoanRequest)
+		me.GET("/loans", clientOnly, h.Credit.ListMyLoans)
+		me.GET("/loans/:id", clientOnly, h.Credit.GetMyLoan)
+		me.GET("/loans/:id/installments", clientOnly, h.Credit.GetMyInstallments)
 
 		// Stock orders
 		// ResolveIdentity(OwnerIsBankIfEmployee): client principals own
@@ -216,12 +222,12 @@ func SetupV3(r *gin.Engine, h *Handlers) {
 		me.POST("/recurring-orders/:id/cancel", bankIfEmp, h.RecurringOrder.Cancel)
 
 		// Recurring fund investments (monthly DCA into a single fund)
-		me.GET("/recurring-funds", h.RecurringFund.ListMy)
-		me.POST("/recurring-funds", h.RecurringFund.Create)
-		me.GET("/recurring-funds/:id", h.RecurringFund.Get)
-		me.POST("/recurring-funds/:id/pause", h.RecurringFund.Pause)
-		me.POST("/recurring-funds/:id/resume", h.RecurringFund.Resume)
-		me.DELETE("/recurring-funds/:id", h.RecurringFund.Cancel)
+		me.GET("/recurring-funds", clientOnly, h.RecurringFund.ListMy)
+		me.POST("/recurring-funds", clientOnly, h.RecurringFund.Create)
+		me.GET("/recurring-funds/:id", clientOnly, h.RecurringFund.Get)
+		me.POST("/recurring-funds/:id/pause", clientOnly, h.RecurringFund.Pause)
+		me.POST("/recurring-funds/:id/resume", clientOnly, h.RecurringFund.Resume)
+		me.DELETE("/recurring-funds/:id", clientOnly, h.RecurringFund.Cancel)
 
 		// Sessions
 		me.GET("/sessions", h.Session.ListMySessions)

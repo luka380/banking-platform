@@ -39,7 +39,7 @@ type createFundRequest struct {
 // @Success      201 {object} map[string]interface{}
 // @Failure      400 {object} map[string]interface{}
 // @Failure      403 {object} map[string]interface{}
-// @Router       /api/v1/investment-funds [post]
+// @Router       /api/v3/investment-funds [post]
 func (h *InvestmentFundHandler) CreateFund(c *gin.Context) {
 	var req createFundRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -85,7 +85,7 @@ func (h *InvestmentFundHandler) CreateFund(c *gin.Context) {
 // @Param        sort_by query string false "name|value|profit|annualized_return|volatility|reward_to_variability|max_drawdown"
 // @Param        sort_order query string false "asc|desc"
 // @Success      200 {object} map[string]interface{}
-// @Router       /api/v1/investment-funds [get]
+// @Router       /api/v3/investment-funds [get]
 func (h *InvestmentFundHandler) ListFunds(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
@@ -223,7 +223,7 @@ type updateFundRequest struct {
 // @Param        body body updateFundRequest true "fields to change (omitted = unchanged)"
 // @Success      200 {object} map[string]interface{}
 // @Failure      403 {object} map[string]interface{}
-// @Router       /api/v1/investment-funds/{id} [put]
+// @Router       /api/v3/investment-funds/{id} [put]
 func (h *InvestmentFundHandler) UpdateFund(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -284,7 +284,7 @@ type investRequest struct {
 // @Success      201 {object} map[string]interface{}
 // @Failure      400 {object} map[string]interface{}
 // @Failure      409 {object} map[string]interface{}
-// @Router       /api/v1/investment-funds/{id}/invest [post]
+// @Router       /api/v3/investment-funds/{id}/invest [post]
 func (h *InvestmentFundHandler) Invest(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -337,7 +337,7 @@ type redeemRequest struct {
 // @Success      201 {object} map[string]interface{}
 // @Failure      400 {object} map[string]interface{}
 // @Failure      409 {object} map[string]interface{}
-// @Router       /api/v1/investment-funds/{id}/redeem [post]
+// @Router       /api/v3/investment-funds/{id}/redeem [post]
 func (h *InvestmentFundHandler) Redeem(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -378,7 +378,7 @@ func (h *InvestmentFundHandler) Redeem(c *gin.Context) {
 // @Security     BearerAuth
 // @Produce      json
 // @Success      200 {object} map[string]interface{}
-// @Router       /api/v1/me/investment-funds [get]
+// @Router       /api/v3/me/investment-funds [get]
 func (h *InvestmentFundHandler) ListMyPositions(c *gin.Context) {
 	identity := c.MustGet("identity").(*middleware.ResolvedIdentity)
 	resp, err := h.client.ListMyPositions(c.Request.Context(), &stockpb.ListMyPositionsRequest{
@@ -398,7 +398,7 @@ func (h *InvestmentFundHandler) ListMyPositions(c *gin.Context) {
 // @Security     BearerAuth
 // @Produce      json
 // @Success      200 {object} map[string]interface{}
-// @Router       /api/v1/investment-funds/positions [get]
+// @Router       /api/v3/investment-funds/positions [get]
 func (h *InvestmentFundHandler) ListBankPositions(c *gin.Context) {
 	resp, err := h.client.ListBankPositions(c.Request.Context(), &stockpb.ListBankPositionsRequest{})
 	if err != nil {
@@ -414,7 +414,7 @@ func (h *InvestmentFundHandler) ListBankPositions(c *gin.Context) {
 // @Security     BearerAuth
 // @Produce      json
 // @Success      200 {object} map[string]interface{}
-// @Router       /api/v1/actuaries/performance [get]
+// @Router       /api/v3/actuaries/performance [get]
 func (h *InvestmentFundHandler) ActuaryPerformance(c *gin.Context) {
 	resp, err := h.client.GetActuaryPerformance(c.Request.Context(), &stockpb.GetActuaryPerformanceRequest{})
 	if err != nil {

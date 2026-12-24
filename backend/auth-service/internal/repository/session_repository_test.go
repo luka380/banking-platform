@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/exbanka/auth-service/internal/model"
+	"github.com/exbanka/contract/identity"
 	"github.com/exbanka/contract/testutil"
 )
 
@@ -46,7 +47,7 @@ func TestSessionRepository_ListByUser(t *testing.T) {
 	// Different user
 	require.NoError(t, repo.Create(&model.ActiveSession{UserID: 2, UserRole: "client", SystemType: "client", LastActiveAt: now, CreatedAt: now}))
 
-	sessions, err := repo.ListByUser(1)
+	sessions, err := repo.ListByUser(aClient(1))
 	require.NoError(t, err)
 	assert.Len(t, sessions, 2) // Only non-revoked
 }
@@ -78,9 +79,9 @@ func TestSessionRepository_RevokeAllExcept(t *testing.T) {
 	require.NoError(t, repo.Create(s2))
 	require.NoError(t, repo.Create(s3))
 
-	require.NoError(t, repo.RevokeAllExcept(1, s2.ID))
+	require.NoError(t, repo.RevokeAllExcept(aClient(1), s2.ID))
 
-	sessions, err := repo.ListByUser(1)
+	sessions, err := repo.ListByUser(aClient(1))
 	require.NoError(t, err)
 	assert.Len(t, sessions, 1)
 	assert.Equal(t, s2.ID, sessions[0].ID)
@@ -113,7 +114,7 @@ func TestSessionRepository_RevokeByDeviceID(t *testing.T) {
 
 	require.NoError(t, repo.RevokeByDeviceID("device-abc"))
 
-	sessions, err := repo.ListByUser(1)
+	sessions, err := repo.ListByUser(aClient(1))
 	require.NoError(t, err)
 	assert.Len(t, sessions, 1)
 	assert.Equal(t, "device-xyz", sessions[0].DeviceID)
@@ -127,7 +128,7 @@ func TestSessionRepository_CountActiveByUser(t *testing.T) {
 	require.NoError(t, repo.Create(&model.ActiveSession{UserID: 1, UserRole: "client", SystemType: "client", LastActiveAt: now, CreatedAt: now}))
 	require.NoError(t, repo.Create(&model.ActiveSession{UserID: 1, UserRole: "client", SystemType: "client", LastActiveAt: now, CreatedAt: now}))
 
-	count, err := repo.CountActiveByUser(1)
+	count, err := repo.CountActiveByUser(aClient(1))
 	require.NoError(t, err)
 	assert.Equal(t, int64(2), count)
 }
@@ -141,7 +142,7 @@ func TestSessionRepository_ListAllByUser_IncludesRevoked(t *testing.T) {
 	require.NoError(t, repo.Create(&model.ActiveSession{UserID: 1, UserRole: "client", SystemType: "client", LastActiveAt: now, CreatedAt: now}))
 	require.NoError(t, db.Create(&model.ActiveSession{UserID: 1, UserRole: "client", SystemType: "client", LastActiveAt: now, CreatedAt: now, RevokedAt: &revoked}).Error)
 
-	all, err := repo.ListAllByUser(1)
+	all, err := repo.ListAllByUser(aClient(1))
 	require.NoError(t, err)
 	assert.Len(t, all, 2, "ListAllByUser must include revoked sessions too")
 }
@@ -155,14 +156,43 @@ func TestSessionRepository_RevokeAllForUser(t *testing.T) {
 	require.NoError(t, repo.Create(&model.ActiveSession{UserID: 1, UserRole: "client", SystemType: "client", LastActiveAt: now, CreatedAt: now}))
 	require.NoError(t, repo.Create(&model.ActiveSession{UserID: 2, UserRole: "client", SystemType: "client", LastActiveAt: now, CreatedAt: now}))
 
-	require.NoError(t, repo.RevokeAllForUser(1))
+	require.NoError(t, repo.RevokeAllForUser(aClient(1)))
 
-	sessions, err := repo.ListByUser(1)
+	sessions, err := repo.ListByUser(aClient(1))
 	require.NoError(t, err)
 	assert.Len(t, sessions, 0)
 
 	// User 2 should be unaffected
-	sessions2, err := repo.ListByUser(2)
+	sessions2, err := repo.ListByUser(aClient(2))
 	require.NoError(t, err)
 	assert.Len(t, sessions2, 1)
+}
+
+func aClient(id int64) identity.Caller {
+	return identity.Caller{PrincipalType: model.PrincipalTypeClient, PrincipalID: id}
+}
+
+// Employee 1 and client 1 are different people.
+func TestSessionRepository_SameNumberOtherKindOfUser(t *testing.T) {
+	db := testutil.SetupTestDB(t, &model.ActiveSession{}, &model.MobileDevice{})
+	sessions, devices := NewSessionRepository(db), NewMobileDeviceRepository(db)
+	employee := identity.Caller{PrincipalType: model.PrincipalTypeEmployee, PrincipalID: 1}
+	for _, u := range []identity.Caller{aClient(1), employee} {
+		require.NoError(t, sessions.Create(&model.ActiveSession{UserID: 1, UserRole: u.PrincipalType, SystemType: u.PrincipalType, LastActiveAt: time.Now(), CreatedAt: time.Now()}))
+		require.NoError(t, devices.Create(&model.MobileDevice{UserID: 1, SystemType: u.PrincipalType, DeviceID: u.PrincipalType, DeviceSecret: "s", DeviceName: "n", Status: "active", LastSeenAt: time.Now()}))
+	}
+	list, err := sessions.ListByUser(aClient(1))
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	assert.Equal(t, "client", list[0].SystemType)
+
+	require.NoError(t, sessions.RevokeAllForUser(aClient(1)))
+	require.NoError(t, sessions.RevokeAllExcept(aClient(1), 99))
+	require.NoError(t, devices.DeactivateAllForUser(aClient(1)))
+	left, err := sessions.CountActiveByUser(employee)
+	require.NoError(t, err)
+	assert.EqualValues(t, 1, left, "the employee was logged out")
+	device, err := devices.GetActiveByUserID(employee)
+	require.NoError(t, err, "the employee lost the phone")
+	assert.Equal(t, "employee", device.DeviceID)
 }

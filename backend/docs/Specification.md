@@ -580,7 +580,7 @@ The mapping from principal to owner is a per-route policy enforced by `api-gatew
 
 | Rule | Used by | Mapping |
 |---|---|---|
-| `OwnerIsPrincipal` | `/api/me/profile`, `/api/me/cards`, etc. | Owner == Principal verbatim. |
+| `OwnerIsPrincipal` | `/api/me/profile`, `/api/me/cards`, etc. | Owner == Principal verbatim (kind and number). |
 | `OwnerIsBankIfEmployee` | `/api/me/orders`, `/api/me/holdings`, `/api/me/funds`, `/api/me/otc/*` | Employee → bank ownership (`OwnerType=bank`, `OwnerID=nil`). Client → self ownership. |
 | `OwnerFromURLParam("client_id")` | Admin-acts-on-client routes | Owner is the URL-named client. Requires the principal to be an employee with the relevant `*.on_behalf.*` permission. |
 
@@ -1278,7 +1278,7 @@ api-gateway:
 
 ### User's Own Resources (/api/me/* — AnyAuthMiddleware)
 
-> **Ownership lockdown (as of 2026-04-13):** The following `/api/me/*` routes enforce that the requested resource belongs to the JWT caller. Mismatches return `404 not_found` to avoid leaking existence: `GET /api/me/loans/:id`, `GET /api/me/payments/:id`, `GET /api/me/transfers/:id`, `POST /api/me/cards/:id/pin`, `POST /api/me/cards/:id/verify-pin`, `POST /api/me/cards/:id/temporary-block`, `PUT /api/me/payment-recipients/:id`, `DELETE /api/me/payment-recipients/:id`, `POST /api/me/loan-requests` (body `client_id` is ignored; JWT `user_id` is used), `POST /api/me/cards/virtual` (owner derived from JWT), `POST /api/me/orders`, `POST /api/me/otc/offers/:id/buy` (account ownership verified against JWT caller).
+> **Ownership:** Under `/api/v3/me/*` the caller only reaches what is its own. The number alone says nothing, because client 2 and employee 2 are different people, so every check compares the kind of user too (`contract/identity`). `middleware.OwnResourcesOnly` marks each request of the group; for such a request the services let an employee only at what belongs to the bank (`identity.BankOwnerID`). The gateway checks the accounts named in a body or path with `enforceOwnership`. Others get `404`, or `403` for an employee. Cards, loans and recurring investments are closed to employees, and the bank's accounts and payments need `bank_accounts.manage.any`. `test-app/workflows/ownership_matrix_test.go` calls every route as another client and as an employee with the same number, and fails for a new route that is in none of its lists.
 
 > **Securities reservation flow (Phase 2, 2026-04-22):**
 > - `POST /api/v3/me/orders` accepts an optional `security_type` (`stock`|`futures`|`forex`|`option`) and — required when `security_type=forex` — a `base_account_id` (must differ from `account_id` and be owned by the JWT caller). Forex orders must be `direction=buy`. New 400 cases: `forex orders must be direction=buy`, `forex orders require base_account_id`, `base_account_id must differ from account_id`. New 409 case: insufficient available balance on the reservation account.

@@ -52,6 +52,7 @@ type Principal struct {
 	LastName          string
 	AccountActive     bool
 	BiometricsEnabled bool
+	SessionID         string
 }
 
 // accessClaims mirrors the JWT signed by auth-service (service.Claims).
@@ -163,6 +164,7 @@ func (v *TokenVerifier) verifyLocal(ctx context.Context, token string) (*Princip
 		LastName:          claims.LastName,
 		AccountActive:     claims.AccountActive,
 		BiometricsEnabled: claims.BiometricsEnabled,
+		SessionID:         claims.Sid,
 	}, VerifyOK, true
 }
 
@@ -186,6 +188,7 @@ func (v *TokenVerifier) verifyRemote(ctx context.Context, token string) (*Princi
 		LastName:          resp.LastName,
 		AccountActive:     resp.AccountActive,
 		BiometricsEnabled: resp.BiometricsEnabled,
+		SessionID:         resp.SessionId,
 	}, VerifyOK
 }
 
@@ -206,6 +209,7 @@ func setPrincipalContext(c *gin.Context, p *Principal) {
 	c.Set("principal_type", p.PrincipalType)
 	c.Set("permissions", p.Permissions)
 	c.Set("device_id", p.DeviceID)
+	c.Set("session_id", p.SessionID)
 	c.Set("first_name", p.FirstName)
 	c.Set("last_name", p.LastName)
 	c.Set("account_active", p.AccountActive)

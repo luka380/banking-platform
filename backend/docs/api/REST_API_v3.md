@@ -1621,7 +1621,7 @@ Initiate a new payment from a client account. The destination may be at this ban
 | `reference_number` | string | No | Reference/model number |
 | `payment_purpose` | string | No | Description or purpose of payment |
 
-> **Different currencies:** `amount` is in the currency of the sender's account. When the recipient's account at this bank is in another currency, the bank converts through RSD at the selling rate and charges the commission of a transfer. The rate is fixed when the payment is created: `received_amount` (in `recipient_currency`) is what the recipient gets, `final_amount` is what the sender pays with the commission. The money goes through the bank's own accounts in both currencies.
+> **Different currencies:** `amount` is in the currency of the sender's account. When the recipient's account at this bank is in another currency, the bank converts through RSD at its rates (see section "Exchange") and charges the commission of a transfer. The rate is fixed when the payment is created: `received_amount` (in `recipient_currency`) is what the recipient gets, `final_amount` is what the sender pays with the commission. The money goes through the bank's own accounts in both currencies.
 
 > **Payment to another bank:** When `to_account_number`'s 3-digit prefix differs from this bank's `OWN_BANK_CODE`, the payment is stored exactly like any other one (`201`, `pending_verification`, commission `0`), and nothing is sent to the other bank yet. The SI-TX protocol starts from `execute`, after the client has approved the payment with a code. **If the destination bank code is not a registered, active peer bank, the request is rejected with `404 not_found` ("peer bank XXX not registered").** `amount` may also be a string here. `peer_transaction_id` in the response is the id of the SI-TX transaction.
 
@@ -2239,6 +2239,8 @@ List all current exchange rates.
 ### GET /api/v3/exchange/rates/:from/:to
 
 Get the exchange rate between two specific currencies.
+
+The client gives a currency away at `buy_rate` and pays `sell_rate` for one that it needs, in every step of a conversion. So a transfer from EUR to RSD uses `buy_rate` of EUR/RSD, and shares with a price in USD that are bought from an RSD account cost `sell_rate` of USD/RSD. A conversion between two foreign currencies goes through RSD and has two steps.
 
 **Authentication:** None (public)
 
@@ -3890,6 +3892,17 @@ Employee rejects a pending card request with a reason.
 ## 20. Me (Self-Service)
 
 The `/api/v3/me/*` route group provides self-service access for both employees and bank clients. All routes in this group are protected by `AnyAuthMiddleware`, which accepts any valid JWT (employee or client). Results are automatically scoped to the authenticated principal -- no `client_id` path segment is needed.
+
+**Employees.** Clients and employees have separate numbers, so client 2 and employee 2 are different people. An employee has no banking products of its own; under `/me` it acts for the bank:
+
+| Routes | For an employee |
+|---|---|
+| `/me/accounts`, `/me/payments`, `/me/transfers`, `/me/payment-recipients` | The bank's own accounts and what was paid from them. Needs `bank_accounts.manage.any`, otherwise `403`. |
+| `/me/cards`, `/me/loans`, `/me/loan-requests`, `/me/recurring-funds` | `403` |
+| Orders, portfolio, OTC, watchlists, price alerts, tax | The bank's |
+| Profile, sessions, login history, notifications | The employee's own |
+
+The account in `account_id`, `from_account_number` and similar fields must be the bank's too (`403`). What belongs to clients is only reached through the employee routes, with the permission they name.
 
 ---
 
