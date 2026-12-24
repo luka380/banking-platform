@@ -25,6 +25,13 @@ func (r *CardBlockRepository) FindExpiredActive(now time.Time) ([]model.CardBloc
 	return blocks, err
 }
 
+// EndTemporary ends the temporary blocks of a card and tells whether there were any.
+func (r *CardBlockRepository) EndTemporary(tx *gorm.DB, cardID uint64) (bool, error) {
+	result := tx.Model(&model.CardBlock{}).
+		Where("card_id = ? AND active = ? AND expires_at IS NOT NULL", cardID, true).Update("active", false)
+	return result.RowsAffected > 0, result.Error
+}
+
 func (r *CardBlockRepository) Deactivate(id uint64) error {
 	return r.db.Model(&model.CardBlock{}).Where("id = ?", id).Update("active", false).Error
 }

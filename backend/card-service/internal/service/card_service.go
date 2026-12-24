@@ -175,7 +175,12 @@ func (s *CardService) BlockCard(id uint64, changedBy int64) (*model.Card, error)
 			return e
 		}
 		oldStatus = card.Status
-		if card.Status == "blocked" {
+		// A block without an end replaces one that would end by itself.
+		temporary, e := s.blockRepo.EndTemporary(tx, id)
+		if e != nil {
+			return e
+		}
+		if card.Status == "blocked" && !temporary {
 			return fmt.Errorf("BlockCard(id=%d): %w", id, ErrCardBlocked)
 		}
 		if card.Status == "deactivated" {
@@ -209,6 +214,9 @@ func (s *CardService) UnblockCard(id uint64, changedBy int64) (*model.Card, erro
 		if card.Status != "blocked" {
 			return fmt.Errorf("UnblockCard(id=%d): %w", id, ErrCardNotBlocked)
 		}
+		if _, e = s.blockRepo.EndTemporary(tx, id); e != nil {
+			return e
+		}
 		card.Status = "active"
 		return shared.CheckRowsAffected(tx.Save(card))
 	})
@@ -237,6 +245,9 @@ func (s *CardService) DeactivateCard(id uint64, changedBy int64) (*model.Card, e
 		}
 		if card.Status == "deactivated" {
 			return fmt.Errorf("DeactivateCard(id=%d): %w", id, ErrCardDeactivated)
+		}
+		if _, e = s.blockRepo.EndTemporary(tx, id); e != nil {
+			return e
 		}
 		oldStatus = card.Status
 		card.Status = "deactivated"
@@ -353,6 +364,9 @@ func (s *CardService) VerifyPin(cardID uint64, pin string) (bool, error) {
 		if e = bcrypt.CompareHashAndPassword([]byte(card.PinHash), []byte(pin)); e != nil {
 			card.PinAttempts++
 			if card.PinAttempts >= 3 {
+				if _, e := s.blockRepo.EndTemporary(tx, cardID); e != nil {
+					return e
+				}
 				card.Status = "blocked"
 				CardPinAttemptsTotal.WithLabelValues("locked").Inc()
 			} else {
@@ -380,6 +394,17 @@ func (s *CardService) TemporaryBlockCard(ctx context.Context, cardID uint64, dur
 		card, e = s.cardRepo.GetByIDForUpdate(tx, cardID)
 		if e != nil {
 			return e
+		}
+		if card.Status == "deactivated" {
+			return fmt.Errorf("TemporaryBlockCard(card=%d): %w", cardID, ErrCardDeactivated)
+		}
+		// The end of a temporary block opens the card, so it must not replace another block.
+		temporary, e := s.blockRepo.EndTemporary(tx, cardID)
+		if e != nil {
+			return e
+		}
+		if card.Status == "blocked" && !temporary {
+			return fmt.Errorf("TemporaryBlockCard(card=%d): %w", cardID, ErrCardBlocked)
 		}
 		card.Status = "blocked"
 		if e = shared.CheckRowsAffected(tx.Save(card)); e != nil {

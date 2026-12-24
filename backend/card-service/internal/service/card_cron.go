@@ -60,6 +60,9 @@ func runCardCronTick(ctx context.Context, cardRepo *repository.CardRepository, b
 			if e != nil {
 				return e
 			}
+			if card.Status != "blocked" {
+				return nil
+			}
 			card.Status = "active"
 			return shared.CheckRowsAffected(tx.Save(card))
 		}); txErr != nil {

@@ -1591,6 +1591,7 @@ Temporarily block a card for a specified duration in hours. The card is automati
 | 400 | Invalid input or card not found |
 | 401 | Unauthorized |
 | 404 | Card not found |
+| 409 | The card is blocked without an end (by an employee or after three wrong PINs) or deactivated |
 
 ---
 
