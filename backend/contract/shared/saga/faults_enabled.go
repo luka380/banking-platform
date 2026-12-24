@@ -7,6 +7,9 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // FaultsEnabled is true only in test builds compiled with `-tags sagafaults`.
@@ -42,10 +45,12 @@ func faultDelay(ctx context.Context, step StepKind) {
 	}
 }
 
+// A forced failure is a clear refusal, as another service sends it. An error without a code
+// would be an unknown result, which the saga does not undo.
 func faultBeforeForward(ctx context.Context, step StepKind) error {
 	f := faultSpecFrom(ctx)
 	if f.ForceFailStep == step && f.ForceFailKind != "after" {
-		return fmt.Errorf("saga fault: forced failure of step %s (before side effects)", step)
+		return status.Errorf(codes.FailedPrecondition, "saga fault: forced failure of step %s (before side effects)", step)
 	}
 	return nil
 }
@@ -53,7 +58,7 @@ func faultBeforeForward(ctx context.Context, step StepKind) error {
 func faultAfterForward(ctx context.Context, step StepKind) error {
 	f := faultSpecFrom(ctx)
 	if f.ForceFailStep == step && f.ForceFailKind == "after" {
-		return fmt.Errorf("saga fault: forced failure of step %s (after side effects)", step)
+		return status.Errorf(codes.FailedPrecondition, "saga fault: forced failure of step %s (after side effects)", step)
 	}
 	return nil
 }
