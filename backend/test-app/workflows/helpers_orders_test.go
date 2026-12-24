@@ -53,25 +53,6 @@ func getAccountBalancesByNumber(t *testing.T, c *client.APIClient, accountNumber
 	}
 }
 
-// getAccountBalancesByID fetches an account by numeric id. Useful when the
-// caller only has an account_id (e.g., from a bank-accounts list) and not a
-// number. Falls back to parsing the same JSON shape as the by-number variant.
-func getAccountBalancesByID(t *testing.T, c *client.APIClient, accountID uint64) accountBalances {
-	t.Helper()
-	resp, err := c.GET("/api/v3/accounts/" + helpers.FormatID(int(accountID)))
-	if err != nil {
-		t.Fatalf("getAccountBalancesByID: GET /api/v3/accounts/%d: %v", accountID, err)
-	}
-	helpers.RequireStatus(t, resp, 200)
-	bal := parseJSONBalance(t, resp.Body, "balance")
-	avail := parseJSONBalance(t, resp.Body, "available_balance")
-	return accountBalances{
-		Balance:   bal,
-		Available: avail,
-		Reserved:  bal - avail,
-	}
-}
-
 // getAccountIDByNumber resolves an account_number to its numeric id via the
 // ?account_number query param. Used by tests that have only the account_number
 // (from setupActivatedClient) but need the id to pass as account_id on
@@ -138,37 +119,6 @@ func getFirstClientAccountID(t *testing.T, c *client.APIClient, clientID int) ui
 		t.Fatalf("getFirstClientAccountID: accounts[0].id missing or not a number: %v", m["id"])
 	}
 	return uint64(idVal)
-}
-
-// getClientAccountIDByCurrency returns the id of the client's account with the
-// given currency code (e.g., "RSD", "USD", "EUR"). Skips the test if no such
-// account exists — the caller is responsible for having created it during
-// setup.
-func getClientAccountIDByCurrency(t *testing.T, c *client.APIClient, clientID int, currency string) uint64 {
-	t.Helper()
-	resp, err := c.GET("/api/v3/clients/" + helpers.FormatID(clientID) + "/accounts")
-	if err != nil {
-		t.Fatalf("getClientAccountIDByCurrency: GET /api/v3/clients/%d/accounts: %v", clientID, err)
-	}
-	helpers.RequireStatus(t, resp, 200)
-	accts, ok := resp.Body["accounts"].([]interface{})
-	if !ok {
-		t.Fatalf("getClientAccountIDByCurrency: response missing accounts array")
-	}
-	for _, a := range accts {
-		m, ok := a.(map[string]interface{})
-		if !ok {
-			continue
-		}
-		if code, _ := m["currency_code"].(string); code != currency {
-			continue
-		}
-		if idVal, ok := m["id"].(float64); ok {
-			return uint64(idVal)
-		}
-	}
-	t.Fatalf("getClientAccountIDByCurrency: no %s account for client %d", currency, clientID)
-	return 0
 }
 
 // getBankRSDAccountID returns the id of the first bank-owned RSD account.

@@ -52,13 +52,8 @@ type capturedMsg struct {
 // no replay-cron wait is needed.
 //
 // REQUIRES A LIVE STACK. This test is gated behind the `integration` build tag
-// and skips unless the gateway is reachable on localhost:8080 (i.e. run
-// `make docker-up` first). It is executed by cohort CI, not by `go test` here.
+// and needs the gateway at TEST_GATEWAY_URL.
 func TestSITXConformance_OutboundNewTxIsSpecShaped(t *testing.T) {
-	if _, err := net.DialTimeout("tcp", "localhost:8080", 1*time.Second); err != nil {
-		t.Fatalf("gateway not running on localhost:8080 (run `make docker-up` first): %v", err)
-	}
-
 	// 1. Boot a mock peer bank whose /interbank endpoint CAPTURES every envelope
 	//    the gateway POSTs, then replies per SI-TX:
 	//      NEW_TX    → 200 {"vote":"YES"}  (so the gateway proceeds to COMMIT_TX)

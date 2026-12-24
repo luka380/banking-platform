@@ -17,7 +17,6 @@ package workflows
 // The tests that need a second bank are in two_banks_otc_test.go.
 
 import (
-	"net"
 	"testing"
 	"time"
 
@@ -37,10 +36,6 @@ import (
 // gateway maps to 400 validation_error).
 func TestSP2a_PeerBank_RejectsOwnBankCode(t *testing.T) {
 	t.Parallel()
-
-	if _, err := net.DialTimeout("tcp", "localhost:8080", 1*time.Second); err != nil {
-		t.Fatalf("gateway not reachable on localhost:8080 (run `make docker-up` first): %v", err)
-	}
 
 	adminC := loginAsAdmin(t)
 
@@ -75,10 +70,6 @@ func TestSP2a_PeerBank_RejectsOwnBankCode(t *testing.T) {
 func TestSP2a_PeerBank_RejectsOwnRoutingNumber(t *testing.T) {
 	t.Parallel()
 
-	if _, err := net.DialTimeout("tcp", "localhost:8080", 1*time.Second); err != nil {
-		t.Fatalf("gateway not reachable on localhost:8080 (run `make docker-up` first): %v", err)
-	}
-
 	adminC := loginAsAdmin(t)
 
 	// bank_code differs but routing_number equals own (111).
@@ -102,10 +93,6 @@ func TestSP2a_PeerBank_RejectsOwnRoutingNumber(t *testing.T) {
 // immediately after to leave the DB tidy.
 func TestSP2a_PeerBank_AcceptsDistinctPeer(t *testing.T) {
 	t.Parallel()
-
-	if _, err := net.DialTimeout("tcp", "localhost:8080", 1*time.Second); err != nil {
-		t.Fatalf("gateway not reachable on localhost:8080 (run `make docker-up` first): %v", err)
-	}
 
 	adminC := loginAsAdmin(t)
 
@@ -152,10 +139,6 @@ func TestSP2a_PeerBank_AcceptsDistinctPeer(t *testing.T) {
 func TestSP2a_OTCOptions_DiscoveryStillServes(t *testing.T) {
 	t.Parallel()
 
-	if _, err := net.DialTimeout("tcp", "localhost:8080", 1*time.Second); err != nil {
-		t.Fatalf("gateway not reachable on localhost:8080 (run `make docker-up` first): %v", err)
-	}
-
 	adminC := loginAsAdmin(t)
 	_, agentC, _ := setupAgentEmployee(t, adminC)
 
@@ -183,10 +166,6 @@ func TestSP2a_OTCOptions_DiscoveryStillServes(t *testing.T) {
 // It skips cleanly when those conditions aren't met (same pattern as SP-1 test).
 func TestSP2a_OTCOptions_HasProvenanceFields(t *testing.T) {
 	t.Parallel()
-
-	if _, err := net.DialTimeout("tcp", "localhost:8080", 1*time.Second); err != nil {
-		t.Fatalf("gateway not reachable on localhost:8080 (run `make docker-up` first): %v", err)
-	}
 
 	adminC := loginAsAdmin(t)
 	enableTestingMode(t, adminC)

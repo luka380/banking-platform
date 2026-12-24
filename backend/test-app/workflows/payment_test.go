@@ -72,7 +72,6 @@ func TestPayment_EndToEnd(t *testing.T) {
 	adminClient := loginAsAdmin(t)
 
 	// Create source client (A) and dest client (B)
-	clientAID := createTestClient(t, adminClient)
 	clientBID := createTestClient(t, adminClient)
 
 	// Get activation email for client A
@@ -94,7 +93,7 @@ func TestPayment_EndToEnd(t *testing.T) {
 		t.Fatalf("create client A error: %v", err)
 	}
 	helpers.RequireStatus(t, createRespA, 201)
-	clientAID = int(helpers.GetNumberField(t, createRespA, "id"))
+	clientAID := int(helpers.GetNumberField(t, createRespA, "id"))
 
 	// Create source account for client A with 50000 RSD
 	srcAcctResp, err := adminClient.POST("/api/v3/accounts", map[string]interface{}{

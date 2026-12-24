@@ -5,7 +5,6 @@ package workflows
 import (
 	"encoding/json"
 	"io"
-	"net"
 	"net/http"
 	"os"
 	"strconv"
@@ -36,13 +35,9 @@ import (
 //
 //  3. A > 64-byte id is still rejected (the real §2.3 invariant).
 //
-// REQUIRES A LIVE STACK on localhost:8080. Gated behind the `integration`
-// build tag; skips cleanly when the gateway / stocks / order-sim aren't ready.
+// REQUIRES A LIVE STACK at TEST_GATEWAY_URL. Gated behind the `integration`
+// build tag.
 func TestSITX_PublicStockSellerIdAndOpaqueBuyerId(t *testing.T) {
-	if _, err := net.DialTimeout("tcp", "localhost:8080", 1*time.Second); err != nil {
-		t.Fatalf("gateway not reachable on localhost:8080 (run `make docker-up` first): %v", err)
-	}
-
 	adminC := loginAsAdmin(t)
 	enableTestingMode(t, adminC)
 

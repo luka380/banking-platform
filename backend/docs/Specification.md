@@ -2870,11 +2870,11 @@ Shared message: `OnBehalfOf { type: "self"|"bank"|"fund"; fund_id: uint64 }` —
 
 ### Saga shapes
 
-**Invest:** `debit_source` → `credit_fund` → `upsert_position`. Cross-currency invest converts via exchange-service.Convert before the debit. Failure of step 2 reverses step 1; failure of step 3 reverses both.
+**Invest:** `debit_source` → `credit_fund` → `upsert_position`. From another currency, `bank_takes_currency` and `bank_gives_currency` stand between the first two steps: the bank takes what the investor paid into its account of that currency and pays the fund from its RSD account, so no money appears. A step that fails reverses the ones before it.
 
 **Shares:** An investor has `units` of the fund. They are bought and sold at the value of the fund at that moment (cash + securities at the current price, in RSD), so an investment or a withdrawal does not change what the others have. The first investor gets one unit per dinar. `percentage_fund` is the part of all units, and the current value the same part of the value of the fund. `total_contributed_rsd` is what was paid for the units that remain; a withdrawal lowers it in proportion.
 
-**Redeem:** `upsert_position` (takes the units) → `debit_fund` (amount) → `credit_target` (amount − fee) → optional `credit_bank_fee`. The amount may be up to the current value of the share, or `all`. The investor pays the fee out of the amount. When the cash of the fund is short, the fund first sells securities (market orders, oldest holding first) and waits up to 30 seconds; if that is not enough, the answer is `ErrInsufficientFundCash` (HTTP 409). Every step can be undone.
+**Redeem:** `upsert_position` (takes the units) → `debit_fund` (amount) → `credit_target` (amount − fee) → optional `credit_bank_fee`. The amount may be up to the current value of the share, or `all`. The investor pays the fee out of the amount. To an account in another currency, the bank takes the RSD and pays that currency, in the same two steps. When the cash of the fund is short, the fund first sells securities (market orders, oldest holding first) and waits up to 30 seconds; if that is not enough, the answer is `ErrInsufficientFundCash` (HTTP 409). Every step can be undone.
 
 ### Outbox + cross-service event flow
 

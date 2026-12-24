@@ -3,7 +3,6 @@
 package workflows
 
 import (
-	"encoding/json"
 	"fmt"
 	"math"
 	"strconv"
@@ -51,8 +50,7 @@ func TestWF_LoanFullLifecycle(t *testing.T) {
 
 	var installments []interface{}
 	if arr, ok := installmentsResp.Body["installments"]; ok {
-		raw, _ := json.Marshal(arr)
-		json.Unmarshal(raw, &installments)
+		installments, _ = arr.([]interface{})
 	}
 
 	// Step 7: Assert 60 installments created

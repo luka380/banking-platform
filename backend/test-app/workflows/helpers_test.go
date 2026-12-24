@@ -550,26 +550,6 @@ func createAndExecuteTransfer(t *testing.T, clientC *client.APIClient, fromAccou
 	return transferID
 }
 
-// buyStock places a market buy order and waits for it to fill.
-func buyStock(t *testing.T, c *client.APIClient, listingID uint64, quantity int) int {
-	t.Helper()
-
-	orderResp, err := c.POST("/api/v3/me/orders", map[string]interface{}{
-		"listing_id": listingID,
-		"order_type": "market",
-		"direction":  "buy",
-		"quantity":   quantity,
-	})
-	if err != nil {
-		t.Fatalf("buyStock: create order: %v", err)
-	}
-	helpers.RequireStatus(t, orderResp, 201)
-	orderID := int(helpers.GetNumberField(t, orderResp, "id"))
-
-	waitForOrderFill(t, c, orderID, 30*time.Second)
-	return orderID
-}
-
 // waitForOrderFill polls until an order's is_done field is true or timeout.
 func waitForOrderFill(t *testing.T, c *client.APIClient, orderID int, timeout time.Duration) {
 	t.Helper()
@@ -657,19 +637,6 @@ func createLoanAndApprove(t *testing.T, adminC *client.APIClient, clientC *clien
 	helpers.RequireStatus(t, approveResp, 200)
 	loanID := int(helpers.GetNumberField(t, approveResp, "id"))
 	return loanID
-}
-
-// assertBalanceChanged fetches current balance and asserts it changed by expectedDelta.
-func assertBalanceChanged(t *testing.T, c *client.APIClient, accountNum string, before float64, expectedDelta float64) {
-	t.Helper()
-	after := getAccountBalance(t, c, accountNum)
-	actual := after - before
-	tolerance := 0.01
-	diff := actual - expectedDelta
-	if diff < -tolerance || diff > tolerance {
-		t.Errorf("assertBalanceChanged(%s): expected delta %.2f, got %.2f (before=%.2f, after=%.2f)",
-			accountNum, expectedDelta, actual, before, after)
-	}
 }
 
 // createClientForeignAccount creates a foreign-currency account for a client

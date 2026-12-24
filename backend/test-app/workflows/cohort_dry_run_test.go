@@ -6,12 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"os"
 	"strconv"
 	"testing"
-	"time"
 
 	"github.com/exbanka/test-app/internal/helpers"
 )
@@ -23,8 +21,7 @@ import (
 // reaches the mock peer → the payment is completed.
 //
 // Skipped by default; runs only when COHORT_DRY_RUN_PEER env var is
-// set (any non-empty value). Also skips if the gateway isn't running
-// on localhost:8080 (i.e. `make docker-up` hasn't been run).
+// set (any non-empty value).
 //
 // Real cohort dry-run (against a partner team's bank) is the same test
 // but with COHORT_DRY_RUN_PEER pointed at the partner's base URL — the
@@ -33,10 +30,6 @@ import (
 func TestCohortDryRun(t *testing.T) {
 	if os.Getenv("COHORT_DRY_RUN_PEER") == "" {
 		t.Skip("set COHORT_DRY_RUN_PEER=mock to enable cohort dry-run integration test")
-	}
-
-	if _, err := net.DialTimeout("tcp", "localhost:8080", 1*time.Second); err != nil {
-		t.Fatalf("gateway not running on localhost:8080 (run `make docker-up` first): %v", err)
 	}
 
 	// 1. Boot mock peer bank.

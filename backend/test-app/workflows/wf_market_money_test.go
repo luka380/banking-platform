@@ -218,7 +218,7 @@ func TestWF_Dividend_IsConverted(t *testing.T) {
 
 	const share = 1000.0
 	declared, err := b.admin.POST("/api/v3/admin/dividends", map[string]interface{}{
-		"security_id": stock, "ticker": ticker, "amount_per_share_rsd": "1000", "payment_date": time.Now().Add(time.Duration(time.Now().UnixNano()%3000) * 24 * time.Hour).Format("2006-01-02"),
+		"security_id": stock, "ticker": ticker, "amount_per_share_rsd": "1000", "payment_date": time.Now().Add(time.Duration(time.Now().UnixMilli()%3000) * 24 * time.Hour).Format("2006-01-02"),
 	})
 	if err != nil {
 		t.Fatal(err)
