@@ -81,10 +81,7 @@ type PortfolioService struct {
 	optionRepo      OptionRepo
 	accountClient   accountpb.AccountServiceClient
 	nameResolver    UserNameResolver
-	// stateAccountNo is retained ONLY for the legacy ExerciseOption path
-	// (line 1024) which still credits the bank's RSD account. The commissions of
-	// fills go to bankAccounts.
-	stateAccountNo string
+	stateAccountNo  string
 	// bankAccounts receive the commissions. Without them (in tests) stateAccountNo does.
 	bankAccounts BankAccounts
 	// Phase-2 fill-saga dependencies (Task 13 / Task 14). All optional: when
@@ -109,6 +106,8 @@ type PortfolioService struct {
 	// Nil = upsertHoldingForBuy errors when an order has FundID set, which
 	// surfaces as a saga compensation. Wired via WithFundHoldings.
 	fundHoldingRepo FundHoldingUpserter
+	exercises       OptionExerciseRepo
+	notifier        Notifier
 }
 
 // FundHoldingUpserter is the narrow surface PortfolioService needs to
@@ -965,183 +964,6 @@ func (s *PortfolioService) GetHoldingByID(holdingID uint64) (*model.Holding, err
 	return holding, nil
 }
 
-// ExerciseOption exercises an option holding if it's in the money and not
-// expired. Ownership is enforced on (owner_type, owner_id) so cross-owner ID
-// collisions cannot exercise another owner's option.
-func (s *PortfolioService) ExerciseOption(holdingID uint64, ownerType model.OwnerType, ownerID *uint64) (*ExerciseResult, error) {
-	holding, err := s.holdingRepo.GetByID(holdingID)
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fmt.Errorf("holding not found: %w", ErrHoldingNotFound)
-		}
-		return nil, err
-	}
-	if holding.OwnerType != ownerType || !ownerIDEqual(holding.OwnerID, ownerID) {
-		return nil, fmt.Errorf("holding does not belong to user: %w", ErrHoldingOwnership)
-	}
-	if holding.SecurityType != "option" {
-		return nil, fmt.Errorf("holding is not an option: %w", ErrHoldingNotOption)
-	}
-
-	// Look up the option to get strike, type, settlement, stock info
-	option, err := s.optionRepo.GetByID(holding.SecurityID)
-	if err != nil {
-		return nil, fmt.Errorf("option not found: %w", ErrOptionNotFound)
-	}
-
-	// Check settlement date hasn't passed
-	if time.Now().After(option.SettlementDate) {
-		return nil, fmt.Errorf("option has expired (settlement date passed): %w", ErrOptionExpired)
-	}
-
-	// Look up current stock price via listing
-	stockListing, err := s.listingRepo.GetBySecurityIDAndType(option.StockID, "stock")
-	if err != nil {
-		return nil, fmt.Errorf("stock listing not found for option's underlying: %w", ErrListingNotFound)
-	}
-
-	sharesAffected := holding.Quantity * option.ContractSizeValue()
-	var profit decimal.Decimal
-
-	// Per-holding deterministic idempotency keys for the option-exercise
-	// path. Compensation steps reuse the original step's prefix so account-
-	// service's ledger dedup absorbs replays. ExerciseOption is a single
-	// shot per holding row (the holding is deleted at the end) so re-entry
-	// for the same holding can only happen on retry of a failed leg.
-	exDebitKey := fmt.Sprintf("exercise-option-%d:debit", holdingID)
-	exDebitCompStockErr := fmt.Sprintf("exercise-option-%d:debit-comp-stock-lookup", holdingID)
-	exDebitCompUpsert := fmt.Sprintf("exercise-option-%d:debit-comp-upsert", holdingID)
-	exCreditKey := fmt.Sprintf("exercise-option-%d:credit", holdingID)
-	exCreditCompDelete := fmt.Sprintf("exercise-option-%d:credit-comp-delete", holdingID)
-	exCreditCompUpdate := fmt.Sprintf("exercise-option-%d:credit-comp-update", holdingID)
-	exCreditCompCapGain := fmt.Sprintf("exercise-option-%d:credit-comp-capgain", holdingID)
-
-	if option.OptionType == "call" {
-		// CALL: stock price must be > strike price
-		if stockListing.Price.LessThanOrEqual(option.StrikePrice) {
-			return nil, fmt.Errorf("call option is not in the money: %w", ErrCallNotInTheMoney)
-		}
-		profit = stockListing.Price.Sub(option.StrikePrice).Mul(decimal.NewFromInt(sharesAffected))
-
-		// Debit account by strike × shares (buying stock at strike price)
-		debitAmount, err := s.strikeInAccountCurrency(holding.AccountID, option, sharesAffected, stockListing.Exchange.Currency)
-		if err != nil {
-			return nil, err
-		}
-		if err := s.debitAccount(holding.AccountID, debitAmount, exDebitKey); err != nil {
-			return nil, err
-		}
-
-		// Create/update stock holding at strike price
-		stock, err := s.stockRepo.GetByID(option.StockID)
-		if err != nil {
-			// Compensate: re-credit the debit amount
-			_ = s.creditAccount(holding.AccountID, debitAmount, exDebitCompStockErr)
-			return nil, err
-		}
-		stockHolding := &model.Holding{
-			OwnerType:     holding.OwnerType,
-			OwnerID:       holding.OwnerID,
-			UserFirstName: holding.UserFirstName,
-			UserLastName:  holding.UserLastName,
-			SecurityType:  "stock",
-			SecurityID:    option.StockID,
-			ListingID:     stockListing.ID,
-			Ticker:        stock.Ticker,
-			Name:          stock.Name,
-			Quantity:      sharesAffected,
-			AveragePrice:  option.StrikePrice,
-			AccountID:     holding.AccountID,
-		}
-		if err := s.holdingRepo.Upsert(context.Background(), stockHolding); err != nil {
-			// Compensate: re-credit the debit amount
-			_ = s.creditAccount(holding.AccountID, debitAmount, exDebitCompUpsert)
-			return nil, err
-		}
-
-	} else { // "put"
-		// PUT: stock price must be < strike price
-		if stockListing.Price.GreaterThanOrEqual(option.StrikePrice) {
-			return nil, fmt.Errorf("put option is not in the money: %w", ErrPutNotInTheMoney)
-		}
-		profit = option.StrikePrice.Sub(stockListing.Price).Mul(decimal.NewFromInt(sharesAffected))
-
-		// User must hold enough stock
-		stock, err := s.stockRepo.GetByID(option.StockID)
-		if err != nil {
-			return nil, err
-		}
-		stockHolding, err := s.holdingRepo.GetByOwnerAndSecurity(holding.OwnerType, holding.OwnerID, "stock", option.StockID)
-		if err != nil || stockHolding.Quantity-stockHolding.ReservedQuantity < sharesAffected {
-			return nil, fmt.Errorf("insufficient stock holdings to exercise put option: %w", ErrInsufficientStockForPut)
-		}
-
-		// Credit account by strike × shares (selling stock at strike price)
-		creditAmount, err := s.strikeInAccountCurrency(holding.AccountID, option, sharesAffected, stockListing.Exchange.Currency)
-		if err != nil {
-			return nil, err
-		}
-		if err := s.creditAccount(holding.AccountID, creditAmount, exCreditKey); err != nil {
-			return nil, err
-		}
-
-		// Record the average price before modifying stockHolding for capital gain calculation
-		avgPriceBeforeUpdate := stockHolding.AveragePrice
-
-		// Decrease stock holding
-		stockHolding.Quantity -= sharesAffected
-
-		if stockHolding.Quantity == 0 {
-			if err := s.holdingRepo.Delete(stockHolding.ID); err != nil {
-				// Compensate: re-debit the credit amount
-				_ = s.debitAccount(holding.AccountID, creditAmount, exCreditCompDelete)
-				return nil, err
-			}
-		} else {
-			if err := s.holdingRepo.Update(stockHolding); err != nil {
-				// Compensate: re-debit the credit amount
-				_ = s.debitAccount(holding.AccountID, creditAmount, exCreditCompUpdate)
-				return nil, err
-			}
-		}
-
-		// Record capital gain for the stock sale
-		gain := option.StrikePrice.Sub(avgPriceBeforeUpdate).Mul(decimal.NewFromInt(sharesAffected))
-		capitalGain := &model.CapitalGain{
-			OwnerType:        holding.OwnerType,
-			OwnerID:          holding.OwnerID,
-			SecurityType:     "stock",
-			Ticker:           stock.Ticker,
-			Quantity:         sharesAffected,
-			BuyPricePerUnit:  avgPriceBeforeUpdate,
-			SellPricePerUnit: option.StrikePrice,
-			TotalGain:        gain,
-			Currency:         stockListing.Exchange.Currency,
-			AccountID:        holding.AccountID,
-			TaxYear:          time.Now().Year(),
-			TaxMonth:         int(time.Now().Month()),
-		}
-		if err := s.capitalGainRepo.Create(capitalGain); err != nil {
-			// Compensate: re-debit the credit amount
-			_ = s.debitAccount(holding.AccountID, creditAmount, exCreditCompCapGain)
-			return nil, err
-		}
-	}
-
-	// Delete option holding
-	if err := s.holdingRepo.Delete(holdingID); err != nil {
-		return nil, err
-	}
-
-	return &ExerciseResult{
-		ID:                holdingID,
-		OptionTicker:      holding.Ticker,
-		ExercisedQuantity: holding.Quantity,
-		SharesAffected:    sharesAffected,
-		Profit:            profit,
-	}, nil
-}
-
 // strikeInAccountCurrency returns the strike price of the shares in the currency of the
 // account that pays it (call) or gets it (put).
 func (s *PortfolioService) strikeInAccountCurrency(accountID uint64, option *model.Option, shares int64, currency string) (decimal.Decimal, error) {
@@ -1186,6 +1008,9 @@ func (s *PortfolioService) ExerciseOptionByOptionID(ctx context.Context, optionI
 	return s.ExerciseOption(holding.ID, ownerType, ownerID)
 }
 
+// moneyTimeout ends a call to account-service that gives no answer.
+const moneyTimeout = 10 * time.Second
+
 // --- Account helpers ---
 //
 // All three helpers require a non-empty idempotencyKey. account-service's
@@ -1194,11 +1019,13 @@ func (s *PortfolioService) ExerciseOptionByOptionID(ctx context.Context, optionI
 // dedup at the ledger level instead of double-debiting / double-crediting.
 
 func (s *PortfolioService) debitAccount(accountID uint64, amount decimal.Decimal, idempotencyKey string) error {
-	acctResp, err := s.accountClient.GetAccount(context.Background(), &accountpb.GetAccountRequest{Id: accountID})
+	ctx, cancel := context.WithTimeout(context.Background(), moneyTimeout)
+	defer cancel()
+	acctResp, err := s.accountClient.GetAccount(ctx, &accountpb.GetAccountRequest{Id: accountID})
 	if err != nil {
 		return err
 	}
-	_, err = s.accountClient.UpdateBalance(context.Background(), &accountpb.UpdateBalanceRequest{
+	_, err = s.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
 		AccountNumber:   acctResp.AccountNumber,
 		Amount:          amount.Neg().StringFixed(4), // negative for debit
 		UpdateAvailable: true,
@@ -1209,11 +1036,13 @@ func (s *PortfolioService) debitAccount(accountID uint64, amount decimal.Decimal
 }
 
 func (s *PortfolioService) creditAccount(accountID uint64, amount decimal.Decimal, idempotencyKey string) error {
-	acctResp, err := s.accountClient.GetAccount(context.Background(), &accountpb.GetAccountRequest{Id: accountID})
+	ctx, cancel := context.WithTimeout(context.Background(), moneyTimeout)
+	defer cancel()
+	acctResp, err := s.accountClient.GetAccount(ctx, &accountpb.GetAccountRequest{Id: accountID})
 	if err != nil {
 		return err
 	}
-	_, err = s.accountClient.UpdateBalance(context.Background(), &accountpb.UpdateBalanceRequest{
+	_, err = s.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
 		AccountNumber:   acctResp.AccountNumber,
 		Amount:          amount.StringFixed(4), // positive for credit
 		UpdateAvailable: true,
@@ -1244,4 +1073,5 @@ type ExerciseResult struct {
 	ExercisedQuantity int64
 	SharesAffected    int64
 	Profit            decimal.Decimal
+	Status            string // see model.OptionExercise
 }

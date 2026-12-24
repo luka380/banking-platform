@@ -17,6 +17,7 @@ import (
 	"google.golang.org/grpc/codes"
 
 	"github.com/exbanka/contract/shared/svcerr"
+	"github.com/exbanka/stock-service/internal/repository"
 )
 
 var (
@@ -191,7 +192,7 @@ var (
 
 	// ErrInsufficientStockForPut — put option exercise lacks underlying
 	// stock holdings.
-	ErrInsufficientStockForPut = svcerr.New(codes.FailedPrecondition, "insufficient stock holdings to exercise put option")
+	ErrInsufficientStockForPut = repository.ErrNotEnoughShares
 
 	// ErrInsufficientHolding — sell order requires more shares than the
 	// holding contains.

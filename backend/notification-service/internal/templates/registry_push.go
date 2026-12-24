@@ -72,6 +72,28 @@ var pushDefs = []Definition{
 		DefaultSubject: "Order cancelled",
 		DefaultBody:    "Your order to {{direction}} {{quantity}} {{ticker}} has been cancelled.",
 	},
+	{
+		Type: "OPTION_EXERCISED", Channel: "push",
+		Description: "An exercise of options that was waiting for the money is finished.",
+		Variables: []Variable{
+			{"quantity", "Number of options", "2"},
+			{"ticker", "Ticker of the option", "AAPL260620C00150000"},
+			{"shares", "Number of shares", "200"},
+			{"stock", "Ticker of the stock", "AAPL"},
+		},
+		DefaultSubject: "Options exercised",
+		DefaultBody:    "The exercise of {{quantity}} {{ticker}} is finished: {{shares}} shares of {{stock}}.",
+	},
+	{
+		Type: "OPTION_EXERCISE_FAILED", Channel: "push",
+		Description: "An exercise of options that was waiting for the money was refused.",
+		Variables: []Variable{
+			{"quantity", "Number of options", "2"},
+			{"ticker", "Ticker of the option", "AAPL260620C00150000"},
+		},
+		DefaultSubject: "Options not exercised",
+		DefaultBody:    "The exercise of {{quantity}} {{ticker}} was refused. The options are back in your portfolio.",
+	},
 	// ── OTC ──────────────────────────────────────────────────────────────────
 	{
 		Type: "OTC_OFFER_RECEIVED", Channel: "push",

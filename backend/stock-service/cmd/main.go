@@ -125,6 +125,7 @@ func main() {
 		&model.FundPositionSettlement{},
 		&model.FundContribution{},
 		&model.FundHolding{},
+		&model.OptionExercise{},
 		&model.OTCOffer{},
 		&model.OTCOfferRevision{},
 		// Per-bidder negotiation chains against parent OTCOffer listings.
@@ -717,7 +718,7 @@ func main() {
 	// ListHoldingTransactions returns real data.
 	portfolioSvc = portfolioSvc.WithHoldingTxRepo(orderTxRepo)
 	// Celina 4 Task 18: route on-behalf-of-fund buy fills into fund_holdings.
-	portfolioSvc = portfolioSvc.WithFundHoldings(fundHoldingRepo)
+	portfolioSvc = portfolioSvc.WithFundHoldings(fundHoldingRepo).WithOptionExercises(repository.NewOptionExerciseRepository(db), producer)
 	execEngine := service.NewOrderExecutionEngine(ctx, orderRepo, orderTxRepo, listingRepo, settingRepo, producer, portfolioSvc)
 	// Gate fills on the listing's exchange being open (same predicate as is_open:
 	// testing mode OR within trading hours) so orders never fill while the FE
@@ -921,6 +922,7 @@ func main() {
 	sagaRecovery.WithFundRecoverer(fundService)
 	sagaRecovery.WithPlacementRecoverer(orderSvc)
 	sagaRecovery.WithFillRecoverer(portfolioSvc, orderTxRepo)
+	sagaRecovery.AlsoRun(portfolioSvc.FinishExercises)
 	sagaRecovery.Run(ctx, 60*time.Second)
 
 	// --- Cross-bank OTC (Phase 4 SI-TX) ---

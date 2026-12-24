@@ -263,6 +263,7 @@ func toExerciseResultPB(result *service.ExerciseResult) *pb.ExerciseResult {
 		ExercisedQuantity: result.ExercisedQuantity,
 		SharesAffected:    result.SharesAffected,
 		Profit:            result.Profit.StringFixed(2),
+		Status:            result.Status,
 	}
 }
 

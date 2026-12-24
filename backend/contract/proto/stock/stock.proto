@@ -727,6 +727,9 @@ message ExerciseResult {
   int64 exercised_quantity = 3;
   int64 shares_affected = 4;
   string profit = 5;
+  // "completed", or "pending" when the money has not been confirmed yet. A pending exercise
+  // is finished within minutes and the client gets a notification.
+  string status = 6;
 }
 
 // HoldingTransaction is one executed order-transaction that touched a holding.

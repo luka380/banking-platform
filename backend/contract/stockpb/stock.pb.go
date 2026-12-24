@@ -5201,8 +5201,11 @@ type ExerciseResult struct {
 	ExercisedQuantity int64                  `protobuf:"varint,3,opt,name=exercised_quantity,json=exercisedQuantity,proto3" json:"exercised_quantity,omitempty"`
 	SharesAffected    int64                  `protobuf:"varint,4,opt,name=shares_affected,json=sharesAffected,proto3" json:"shares_affected,omitempty"`
 	Profit            string                 `protobuf:"bytes,5,opt,name=profit,proto3" json:"profit,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// "completed", or "pending" when the money has not been confirmed yet. A pending exercise
+	// is finished within minutes and the client gets a notification.
+	Status        string `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ExerciseResult) Reset() {
@@ -5266,6 +5269,13 @@ func (x *ExerciseResult) GetSharesAffected() int64 {
 func (x *ExerciseResult) GetProfit() string {
 	if x != nil {
 		return x.Profit
+	}
+	return ""
+}
+
+func (x *ExerciseResult) GetStatus() string {
+	if x != nil {
+		return x.Status
 	}
 	return ""
 }
@@ -18023,13 +18033,14 @@ const file_stock_stock_proto_rawDesc = "" +
 	"holding_id\x18\x03 \x01(\x04R\tholdingId\x12\x1f\n" +
 	"\vsystem_type\x18\n" +
 	" \x01(\tR\n" +
-	"systemType\"\xb5\x01\n" +
+	"systemType\"\xcd\x01\n" +
 	"\x0eExerciseResult\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12#\n" +
 	"\roption_ticker\x18\x02 \x01(\tR\foptionTicker\x12-\n" +
 	"\x12exercised_quantity\x18\x03 \x01(\x03R\x11exercisedQuantity\x12'\n" +
 	"\x0fshares_affected\x18\x04 \x01(\x03R\x0esharesAffected\x12\x16\n" +
-	"\x06profit\x18\x05 \x01(\tR\x06profit\"\xd4\x03\n" +
+	"\x06profit\x18\x05 \x01(\tR\x06profit\x12\x16\n" +
+	"\x06status\x18\x06 \x01(\tR\x06status\"\xd4\x03\n" +
 	"\x12HoldingTransaction\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x19\n" +
 	"\border_id\x18\x02 \x01(\x04R\aorderId\x12\x1f\n" +

@@ -117,6 +117,12 @@ type SagaRecovery struct {
 	// (tests) stateAccountNo is used.
 	bankAccounts BankAccounts
 	entry        *cronreg.Entry
+	alsoRun      []func(context.Context) error
+}
+
+// AlsoRun adds work that finishes something without a saga log. It runs with every sweep.
+func (r *SagaRecovery) AlsoRun(finish func(context.Context) error) {
+	r.alsoRun = append(r.alsoRun, finish)
 }
 
 // WithBankAccounts sets the accounts of the bank for repeated commissions.
@@ -249,6 +255,11 @@ func NewSagaRecovery(
 // (via IncrementRetryCount) rather than aborting the sweep — one flaky row
 // shouldn't block recovery of the rest.
 func (r *SagaRecovery) Reconcile(ctx context.Context) error {
+	for _, finish := range r.alsoRun {
+		if err := finish(ctx); err != nil {
+			log.Printf("WARN: saga recovery: %v", err)
+		}
+	}
 	stuck, err := r.sagaRepo.ListStuckSagas(30 * time.Second)
 	if err != nil {
 		return err
