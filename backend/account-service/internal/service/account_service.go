@@ -302,7 +302,17 @@ func (s *AccountService) UpdateAccountStatus(id uint64, newStatus string, change
 		return fmt.Errorf("UpdateAccountStatus(id=%d): account is already %s: %w", id, newStatus, ErrAccountInactive)
 	}
 
-	if err := s.repo.UpdateStatus(id, newStatus); err != nil {
+	if newStatus == "active" {
+		err = s.repo.UpdateStatus(id, newStatus)
+	} else {
+		err = s.db.Transaction(func(tx *gorm.DB) error {
+			if _, err := s.lockAccountToClose(tx, id); err != nil {
+				return err
+			}
+			return repository.NewAccountRepository(tx).UpdateStatus(id, newStatus)
+		})
+	}
+	if err != nil {
 		return err
 	}
 	AccountStatusChangesTotal.WithLabelValues(newStatus).Inc()
@@ -436,44 +446,52 @@ func (s *AccountService) ListBankAccounts() ([]model.Account, error) {
 
 func (s *AccountService) DeleteBankAccount(id uint64) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
-		// Lock ALL bank accounts to prevent concurrent deletion races.
-		// Two concurrent deletes could both see enough remaining accounts and
-		// both succeed, violating the "at least 1 RSD + 1 foreign" constraint.
-		var bankAccounts []model.Account
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Where("is_bank_account = ? AND status != ?", true, "deactivated").
-			Find(&bankAccounts).Error; err != nil {
+		target, err := s.lockAccountToClose(tx, id)
+		if err != nil {
 			return err
-		}
-
-		var target *model.Account
-		rsdCount, foreignCount := 0, 0
-		for i := range bankAccounts {
-			a := &bankAccounts[i]
-			if a.ID == id {
-				target = a
-				continue
-			}
-			if a.CurrencyCode == "RSD" {
-				rsdCount++
-			} else {
-				foreignCount++
-			}
-		}
-		if target == nil {
-			return fmt.Errorf("DeleteBankAccount(id=%d): %w", id, ErrAccountNotFound)
 		}
 		if !target.IsBankAccount {
 			return fmt.Errorf("DeleteBankAccount(id=%d): account is not a bank account: %w", id, ErrInvalidAccount)
 		}
-		if target.CurrencyCode == "RSD" && rsdCount == 0 {
-			return fmt.Errorf("DeleteBankAccount(id=%d): bank must maintain at least one RSD account: %w", id, ErrLastBankAccount)
-		}
-		if target.CurrencyCode != "RSD" && foreignCount == 0 {
-			return fmt.Errorf("DeleteBankAccount(id=%d): bank must maintain at least one foreign currency account: %w", id, ErrLastBankAccount)
+		// Whatever is on a deleted account would be gone.
+		if !target.Balance.IsZero() || !target.ReservedBalance.IsZero() {
+			return fmt.Errorf("DeleteBankAccount(id=%d): %w", id, ErrAccountNotEmpty)
 		}
 		return tx.Delete(target).Error
 	})
+}
+
+// lockAccountToClose returns an account that may be closed. The bank must keep one active
+// account of its own in RSD and one in another currency; the accounts of the funds hold
+// the money of the investors and do not count. All accounts of the bank are locked, so
+// that two parallel requests cannot close the last two.
+func (s *AccountService) lockAccountToClose(tx *gorm.DB, id uint64) (*model.Account, error) {
+	var target model.Account
+	if err := tx.First(&target, id).Error; err != nil {
+		return nil, fmt.Errorf("account id=%d: %w", id, ErrAccountNotFound)
+	}
+	if !target.IsBankAccount {
+		return &target, nil
+	}
+	var own []model.Account
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("is_bank_account = ? AND status = ?", true, "active").
+		Where("COALESCE(account_category, '') <> ?", "investment_fund").
+		Order("id").Find(&own).Error; err != nil {
+		return nil, err
+	}
+	isOwn, left := false, 0
+	for i := range own {
+		if own[i].ID == id {
+			isOwn, target = true, own[i]
+		} else if (own[i].CurrencyCode == "RSD") == (target.CurrencyCode == "RSD") {
+			left++
+		}
+	}
+	if isOwn && left == 0 {
+		return nil, fmt.Errorf("account id=%d: the bank needs an active account in RSD and one in another currency: %w", id, ErrLastBankAccount)
+	}
+	return &target, nil
 }
 
 func (s *AccountService) GetBankRSDAccount() (*model.Account, error) {

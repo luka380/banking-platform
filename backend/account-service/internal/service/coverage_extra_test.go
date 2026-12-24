@@ -17,6 +17,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -98,6 +99,32 @@ func TestDeleteBankAccount_AllowedWhenSecondaryExists(t *testing.T) {
 	got, err := svc.ListBankAccounts()
 	require.NoError(t, err)
 	assert.Len(t, got, 2)
+}
+
+// Closing an account another way must not leave the bank without one. The account of a
+// fund and a closed one do not count.
+func TestCloseBankAccount_TheLastOneIsRefusedInEveryWay(t *testing.T) {
+	svc := newAccountService(t)
+	n := 0
+	open := func(currency, kind string, balance int64) *model.Account {
+		n++
+		a, err := svc.CreateBankAccount(currency, kind, fmt.Sprintf("%s %d", currency, n), decimal.NewFromInt(balance))
+		require.NoError(t, err)
+		return a
+	}
+	main, closed, fund, eur := open("RSD", "current", 0), open("RSD", "current", 0), open("RSD", "current", 0), open("EUR", "foreign", 0)
+	require.NoError(t, svc.SetAccountCategory(fund.ID, "investment_fund"))
+	require.NoError(t, svc.UpdateAccountStatus(closed.ID, "inactive", 1))
+
+	for _, a := range []*model.Account{main, eur} {
+		assert.ErrorIs(t, svc.UpdateAccountStatus(a.ID, "inactive", 1), ErrLastBankAccount, a.CurrencyCode)
+		assert.ErrorIs(t, svc.DeleteBankAccount(a.ID), ErrLastBankAccount, a.CurrencyCode)
+	}
+	require.NoError(t, svc.UpdateAccountStatus(closed.ID, "active", 1))
+	require.NoError(t, svc.UpdateAccountStatus(main.ID, "inactive", 1))
+
+	full := open("RSD", "current", 100)
+	assert.ErrorIs(t, svc.DeleteBankAccount(full.ID), ErrAccountNotEmpty)
 }
 
 func TestDeleteBankAccount_NotFound(t *testing.T) {

@@ -50,7 +50,10 @@ var (
 
 	// ErrLastBankAccount — bank must keep at least one account per currency
 	// of (RSD or non-RSD); deletion would violate that invariant.
-	ErrLastBankAccount = svcerr.New(codes.FailedPrecondition, "cannot delete last bank account of currency")
+	ErrLastBankAccount = svcerr.New(codes.FailedPrecondition, "the bank needs an active account in RSD and one in another currency")
+
+	// ErrAccountNotEmpty means that an account with money on it cannot be deleted.
+	ErrAccountNotEmpty = svcerr.New(codes.FailedPrecondition, "move the money to another account first")
 
 	// ErrInvalidAccount — caller-supplied account fields fail validation
 	// (kind, currency, type combination).

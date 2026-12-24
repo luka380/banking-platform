@@ -3030,8 +3030,8 @@ Delete a bank-owned account by ID.
 
 **Business rules:**
 - The account must be a bank account (returns 400 if not).
-- Deletion fails if it would leave the bank with zero RSD accounts.
-- Deletion fails if it would leave the bank with zero foreign currency accounts.
+- Deletion fails with 409 if it would leave the bank without an active RSD account or without an active account in another currency. The accounts of investment funds do not count. `POST /api/v3/accounts/:id/deactivate` follows the same rule.
+- Deletion fails with 409 while there is money on the account.
 
 **Response 200:**
 ```json

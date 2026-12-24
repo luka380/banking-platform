@@ -75,7 +75,8 @@ func (r *BankAccountRepository) applyBankOp(ctx context.Context, currency string
 		// Lock the bank sentinel row for this currency.
 		var acct model.Account
 		findErr := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Where("is_bank_account = ? AND currency_code = ?", true, currency).
+			Where("is_bank_account = ? AND currency_code = ? AND status = ?", true, currency, "active").
+			Where("COALESCE(account_category, '') <> ?", "investment_fund").
 			First(&acct).Error
 		if errors.Is(findErr, gorm.ErrRecordNotFound) {
 			return ErrBankAccountNotFound
