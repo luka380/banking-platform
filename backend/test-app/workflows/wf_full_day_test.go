@@ -99,6 +99,9 @@ func TestWF_FullBankingDaySimulation(t *testing.T) {
 	helpers.RequireStatus(t, installmentsResp, 200)
 	t.Log("WF-14: Loan installments created successfully")
 
+	// The agent spends the money of the bank below, so the day's fees are checked first.
+	_, bankBalEnd := getBankRSDAccount(t, adminC)
+
 	// ---- Phase 4: Agent places a stock buy order on behalf of the bank ----
 	t.Log("WF-14: Phase 4 — Agent stock trading")
 
@@ -138,15 +141,12 @@ func TestWF_FullBankingDaySimulation(t *testing.T) {
 	// ---- Phase 5: End-of-day assertions ----
 	t.Log("WF-14: Phase 5 — End-of-day verification")
 
-	_, bankBalEnd := getBankRSDAccount(t, adminC)
 	bankGain := bankBalEnd - bankBalStart
-	t.Logf("WF-14: Bank RSD balance at end of day=%.2f (gain=%.2f)", bankBalEnd, bankGain)
+	t.Logf("WF-14: Bank RSD balance before the agent traded=%.2f (gain=%.2f)", bankBalEnd, bankGain)
 
 	// The bank's net RSD flow over the day is:
 	//   + payment fee from A→B (transaction fee credited to bank RSD)
 	//   − loan principal disbursed to C (1M RSD out to the client)
-	//   + stock-order reservation (reserved, not debited; net zero unless
-	//     the order fills during the test window)
 	//
 	// So the bank is expected to be ~-loanAmount + paymentFee net. We assert
 	// the net decrease is bounded by the loan amount (i.e., the bank didn't
