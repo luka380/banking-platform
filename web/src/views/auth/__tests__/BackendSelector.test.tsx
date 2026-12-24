@@ -12,7 +12,7 @@ describe('BackendSelector', () => {
   it('shows the own server by default and no other named server', async () => {
     renderWithProviders(<BackendSelector />)
 
-    expect(screen.getByText(/backend/i)).toBeInTheDocument()
+    expect(screen.getByText(/^server$/i)).toBeInTheDocument()
     expect(screen.getByRole('combobox')).toHaveTextContent(DEFAULT_HOST)
     await userEvent.click(screen.getByRole('combobox'))
     const options = await screen.findAllByRole('option')

@@ -11,7 +11,7 @@ import {
   formatChange,
   formatDate,
   formatLabel,
-  formatPercent,
+  formatPercentChange,
   formatPrice,
 } from '@/lib/utils/format'
 import type { WatchlistItem } from '@/types/watchlist'
@@ -62,7 +62,7 @@ export function FavoritesTable({ items, onRemove, busyListingId, onOrder }: Favo
                 {formatChange(item.daily_change)}
               </TableCell>
               <TableCell className={`text-right ${changeClass}`}>
-                {formatPercent(item.daily_change_percent)}
+                {formatPercentChange(item.daily_change_percent)}
               </TableCell>
               <TableCell>{formatDate(item.added_at_unix)}</TableCell>
               <TableCell className="text-right">

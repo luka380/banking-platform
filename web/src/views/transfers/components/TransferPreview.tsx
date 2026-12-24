@@ -53,7 +53,7 @@ export function TransferPreview({
         <DetailRow label="Amount" value={formatCurrency(amount, fromCurrency)} />
         <DetailRow label="Rate" value={formatRate(rate)} />
         <DetailRow label="Commission" value={formatCurrency(commission, fromCurrency)} />
-        <DetailRow label="Final Amount" value={formatCurrency(finalAmount, toCurrency)} />
+        <DetailRow label="Amount Received" value={formatCurrency(finalAmount, toCurrency)} />
 
         <div className="flex gap-3 pt-4">
           <Button variant="outline" onClick={onBack} className="flex-1">

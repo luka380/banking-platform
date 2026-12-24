@@ -6,6 +6,7 @@ import {
   formatDateTime,
   formatNumber,
   formatPercent,
+  formatPercentChange,
   formatPrice,
   formatShare,
 } from './format'
@@ -52,6 +53,15 @@ describe('formatShare', () => {
   it('shows the fraction the API sends as a percentage', () => {
     expect(formatShare('1')).toBe('100.00%')
     expect(formatShare('0.085')).toBe('8.50%')
+  })
+})
+
+describe('formatPercentChange', () => {
+  it('shows the sign of a change', () => {
+    expect(formatPercentChange('0.56')).toBe('+0.56%')
+    expect(formatPercentChange('-0.24')).toBe('-0.24%')
+    expect(formatPercentChange('0')).toBe('0.00%')
+    expect(formatPercentChange(null)).toBe('—')
   })
 })
 

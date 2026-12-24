@@ -78,6 +78,12 @@ export function formatPercent(percent: Numeric): string {
   return number === NO_VALUE ? number : `${number}%`
 }
 
+/** A change in percent, with its sign: "+0.56%" or "-0.24%". */
+export function formatPercentChange(percent: Numeric): string {
+  const number = formatPercent(percent)
+  return Number(percent) > 0 ? `+${number}` : number
+}
+
 /** Formats a fraction such as "0.125" as "12.50%". */
 export function formatShare(fraction: Numeric): string {
   return formatPercent(

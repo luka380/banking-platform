@@ -55,7 +55,7 @@ export function BackendSelector({ onHostChange, className }: BackendSelectorProp
     <div className={className}>
       <Label htmlFor="backend-selector" className="flex items-center gap-1.5 mb-1">
         <Server className="size-4" aria-hidden />
-        Backend
+        Server
       </Label>
       <Select value={presetId} onValueChange={(v) => v && handlePresetChange(v as BackendPresetId)}>
         <SelectTrigger id="backend-selector" className="w-full">

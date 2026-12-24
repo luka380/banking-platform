@@ -6,11 +6,18 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { formatDateTime, formatLabel } from '@/lib/utils/format'
+import { isDecimal } from '@/lib/utils/decimal'
+import { formatDateTime, formatLabel, formatPrice } from '@/lib/utils/format'
 import type { AuditChangelogEntry } from '@/types/audit'
 
+const AMOUNT_FIELD = /limit|amount|balance/
+
 /** The server quotes a text value: '"+381601112223"'. */
-const toText = (value: string) => value.replace(/^"(.*)"$/, '$1') || '—'
+function toText(value: string, field: string): string {
+  const text = value.replace(/^"(.*)"$/, '$1')
+  if (AMOUNT_FIELD.test(field) && isDecimal(text)) return formatPrice(text)
+  return text || '—'
+}
 
 interface AuditLogTableProps {
   entries: AuditChangelogEntry[]
@@ -46,15 +53,15 @@ export function AuditLogTable({ entries }: AuditLogTableProps) {
             <TableCell>{formatLabel(e.field_name)}</TableCell>
             <TableCell
               className="max-w-[14ch] truncate font-mono text-xs"
-              title={toText(e.old_value)}
+              title={toText(e.old_value, e.field_name)}
             >
-              {toText(e.old_value)}
+              {toText(e.old_value, e.field_name)}
             </TableCell>
             <TableCell
               className="max-w-[14ch] truncate font-mono text-xs"
-              title={toText(e.new_value)}
+              title={toText(e.new_value, e.field_name)}
             >
-              {toText(e.new_value)}
+              {toText(e.new_value, e.field_name)}
             </TableCell>
             <TableCell className="text-right">Employee {e.actor_id}</TableCell>
             <TableCell>{formatDateTime(e.timestamp)}</TableCell>
