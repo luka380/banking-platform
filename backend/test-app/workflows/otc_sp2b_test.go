@@ -28,10 +28,9 @@ package workflows
 // SP-2b also stamps my_negotiation_id / my_negotiation_status on offer reads so
 // the FE can jump straight to its own chain.
 //
-// Tests here exercise the LOCAL dispatch path end-to-end. Cross-bank dispatch
-// (remote routing_number) is unreachable from a single stack and is left as a
-// documented t.Skip — never a silent omission. All ids are pulled from REST
-// responses (FE-style), never read from the DB.
+// Tests here exercise the LOCAL dispatch path end-to-end; two_banks_otc_test.go has the
+// cross-bank one. All ids are pulled from REST responses (FE-style), never read from
+// the DB.
 
 import (
 	"fmt"
@@ -394,32 +393,4 @@ func TestSP2b_MyNegotiationID_PresentForBidderAbsentForOther(t *testing.T) {
 			t.Errorf("SP-2b my-neg-id: third-party (non-bidder) must not carry my_negotiation_id; item=%v", item)
 		}
 	}
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 4. Cross-bank dispatch — documented skips (require a 2nd live stack)
-// ─────────────────────────────────────────────────────────────────────────────
-
-// TestSP2b_UnifiedRemoteBid_RequiresTwoStacks documents that the SAME unified
-// bid route (POST /api/v3/otc/options/:id/bid) dispatches a cross-bank SI-TX
-// negotiation when :id is a remote listing. Exercising it requires a second
-// docker-compose stack registered as a peer; unreachable from a single stack.
-func TestSP2b_UnifiedRemoteBid_RequiresTwoStacks(t *testing.T) {
-	t.Skip("SP-2b remote-bid: requires a 2nd stack — the unified bid route dispatches cross-bank when :id is a remote listing; run with a second live bank registered as a peer")
-}
-
-// TestSP2b_UnifiedRemoteCounterAccept_RequiresTwoStacks documents that
-// counter/accept/reject/cancel on a remote chain go through the SAME unified
-// /me/otc/options/:id/negotiations/:nid/* routes (stock-service dispatches to
-// the peer via SI-TX). Requires a 2nd stack.
-func TestSP2b_UnifiedRemoteCounterAccept_RequiresTwoStacks(t *testing.T) {
-	t.Skip("SP-2b remote-counter/accept: requires a 2nd stack with an active cross-bank negotiation chain")
-}
-
-// TestSP2b_UnifiedRemoteExercise_RequiresTwoStacks documents that exercising a
-// cross-bank-formed contract goes through the unified
-// POST /api/v3/otc/contracts/:id/exercise route (the deleted peer-exercise
-// route is gone). Requires a 2nd stack.
-func TestSP2b_UnifiedRemoteExercise_RequiresTwoStacks(t *testing.T) {
-	t.Skip("SP-2b remote-exercise: requires a 2nd stack with a completed cross-bank option contract")
 }

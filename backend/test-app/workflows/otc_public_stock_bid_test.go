@@ -157,23 +157,3 @@ func TestPublicStockBid_LocalOfferTermsViewerContextual(t *testing.T) {
 		t.Logf("public-stock bid: own offer (id=%d) not found in list within 30s (cache lag); skipping list assertion", offerID)
 	}
 }
-
-// TestPublicStockBid_RemoteShellBid_RequiresTwoStacks documents the cross-bank
-// path: a peer's /public-stock listing is synthesised into a local shell
-// OTCOffer row that surfaces in GET /api/v3/otc/options with kind="remote" and
-// empty viewer-contextual terms (the buyer proposes their own strike/premium on
-// bid). Bidding on it (POST /api/v3/otc/options/:id/bid) triggers a freshness
-// guard that re-fetches the peer's live /public-stock before opening the SI-TX
-// negotiation. This cannot be driven from a single stack.
-//
-// The freshness guard itself is exercised at the unit level in
-// stock-service/internal/handler/otc_negotiation_remote_shell_test.go
-// (TestOpenNegotiation_ShellFreshness_BlocksWhenSellerGone and
-// TestOpenNegotiation_ShellFreshness_PassesWhenSellerLive). The two-stack
-// end-to-end scenario was verified manually with two docker-compose stacks.
-func TestPublicStockBid_RemoteShellBid_RequiresTwoStacks(t *testing.T) {
-	t.Skip("public-stock bid: cross-bank shell bid requires a 2nd bank stack " +
-		"registered as a peer via POST /api/v3/peer-banks with a live " +
-		"/public-stock listing; run manually with two docker-compose stacks. " +
-		"Unit coverage: stock-service/internal/handler/otc_negotiation_remote_shell_test.go")
-}

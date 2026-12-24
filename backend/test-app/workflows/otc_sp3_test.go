@@ -23,10 +23,7 @@ package workflows
 // gateway forwards identity unchanged. The LOCAL slice below — an employee
 // (admin) acting as the bank creating a bank-owned OTC option offer through the
 // real unified route — is runnable on a single stack and is exercised here. The
-// cross-bank bank-principal flows (bid as bank / a peer bidding on our bank
-// offer / bank counter+accept+exercise) require a second docker-compose stack
-// registered as a peer and are left as documented t.Skip — never silent
-// omissions; they are exercised in the Docker two-stack run.
+// cross-bank flows of the bank are in two_banks_otc_test.go.
 //
 // FE-style: every id is pulled from a REST response, never read from the DB.
 
@@ -175,8 +172,8 @@ func TestSP3_BankOwnedOptionOffer_CreatedAndListedAsOwner(t *testing.T) {
 // chain on it via POST /api/v3/otc/options/:id/bid with the bank's RSD account.
 //
 // This exercises the gateway-side gate that SP-3 documents (bank principal MAY
-// bid; a non-bank account would 403). Cross-bank dispatch is a separate,
-// two-stack-only concern (see the skips below).
+// bid; a non-bank account would 403). Cross-bank dispatch is tested in
+// two_banks_otc_test.go.
 func TestSP3_BankCanBidOnLocalOption_OwnerTypeBank(t *testing.T) {
 	adminC := loginAsAdmin(t)
 	enableTestingMode(t, adminC)
@@ -255,38 +252,4 @@ func TestSP3_BankCanBidOnLocalOption_OwnerTypeBank(t *testing.T) {
 	default:
 		t.Fatalf("SP-3 bank-bid-local: bank bid: want 201 (bank accepted), got %d body=%v", bidResp.StatusCode, bidResp.Body)
 	}
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 2. Cross-bank bank-principal flows — documented skips (require a 2nd live stack)
-// ─────────────────────────────────────────────────────────────────────────────
-
-// TestSP3_BankBidsCrossBank_RequiresTwoStacks documents that the bank (an
-// employee acting as the bank) can bid on a REMOTE peer listing through the SAME
-// unified route POST /api/v3/otc/options/:id/bid. The bid publishes
-// buyerId="employee-<ActingEmployeeID>" to the seller's bank and settles against
-// a BANK account. Exercising it needs a second docker-compose stack registered
-// as a peer; unreachable from a single stack.
-func TestSP3_BankBidsCrossBank_RequiresTwoStacks(t *testing.T) {
-	t.Skip("SP-3 bank-bid cross-bank: requires a 2nd stack — the bank's bid on a remote listing publishes buyerId=employee-<N> and settles a bank account; run with a second live bank registered as a peer")
-}
-
-// TestSP3_PeerBidsOnOurBankOffer_RequiresTwoStacks documents that a peer bank
-// can bid on OUR bank-owned LOCAL listing (which publishes
-// sellerId="employee-<ActingEmployeeID>" cross-bank). Those peer bids surface to
-// the bank caller in GET /api/v3/otc/options/:id/negotiations as kind="remote",
-// me_owner=true (SP-3 Task 5b). Requires a 2nd stack to originate the peer bid.
-func TestSP3_PeerBidsOnOurBankOffer_RequiresTwoStacks(t *testing.T) {
-	t.Skip("SP-3 peer-bids-on-our-bank-offer: requires a 2nd stack — a peer must bid cross-bank on our employee-<N> bank offer for the remote-chain merge to surface")
-}
-
-// TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks documents that
-// the bank can counter / accept / reject / cancel a cross-bank chain (reusing
-// the row's stable employee-<N> wire id) and exercise a cross-bank-formed
-// contract through the unified /me/otc/options/:id/negotiations/* and
-// /otc/contracts/:id/exercise routes — the exercise strike account being gated
-// to a BANK account by ResolveAndCheckAccountByNumber. Requires a 2nd stack with
-// an active cross-bank bank-principal chain.
-func TestSP3_BankCounterAcceptExerciseCrossBank_RequiresTwoStacks(t *testing.T) {
-	t.Skip("SP-3 bank counter/accept/exercise cross-bank: requires a 2nd stack with an active cross-bank chain where this bank is a party (employee-<N>)")
 }

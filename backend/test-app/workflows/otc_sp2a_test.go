@@ -264,9 +264,3 @@ func TestSP2a_OTCOptions_HasProvenanceFields(t *testing.T) {
 		}
 	}
 }
-
-// TestSP2a_RemotePeerOffer_RequiresTwoStacks documents the cross-bank assertion.
-// Requires two docker-compose stacks + a registered peer; guarded with t.Skip.
-func TestSP2a_RemotePeerOffer_RequiresTwoStacks(t *testing.T) {
-	t.Skip("SP-2a remote-offer: requires two-stack peer — run with a second live bank registered as a peer")
-}

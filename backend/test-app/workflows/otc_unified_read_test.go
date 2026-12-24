@@ -493,57 +493,6 @@ func TestSP1_MyContracts_BuyerIsOwner(t *testing.T) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Cross-bank tests (require a second live bank — skipped in single-stack setup)
-// ─────────────────────────────────────────────────────────────────────────────
-
-// TestSP1_RemoteOffer_AppearsWithKindRemote is the integration test for remote
-// offers appearing in the unified list.  It requires a second live bank
-// (registered as a peer via POST /api/v3/peer-banks) with an open OTC option
-// listing.  Run with COHORT_DRY_RUN_PEER set (or any env-controlled flag) and
-// two docker-compose stacks up.
-//
-// NOTE: This test is intentionally skip-guarded for single-stack CI.  Do not
-// remove the t.Skip — it is the correct behaviour when no peer is reachable.
-func TestSP1_RemoteOffer_AppearsWithKindRemote(t *testing.T) {
-	t.Skip("SP-1 remote-offer: requires two-stack peer — run with a live second bank registered as a peer")
-	// Implementation hint when a peer is available:
-	//   1. Register the peer bank via POST /api/v3/peer-banks.
-	//   2. Wait for the option cache to refresh (< 60 s typically).
-	//   3. GET /api/v3/otc/options — expect at least one item with kind="remote" and me_owner=false.
-	//   4. GET /api/v3/otc/options/:local_id for a remote item — expect kind="remote", me_owner=false.
-}
-
-// TestSP1_RemoteNegotiation_MergesIntoMyNegotiations verifies that when a
-// caller has a cross-bank negotiation chain (they bid on a peer-bank listing),
-// the chain appears in GET /api/v3/me/otc/options/negotiations with kind="remote"
-// and me_owner=false (bidder is never the owner).
-//
-// NOTE: Skipped in single-stack setup.
-func TestSP1_RemoteNegotiation_MergesIntoMyNegotiations(t *testing.T) {
-	t.Skip("SP-1 remote-negotiation: requires two-stack peer with an active cross-bank negotiation chain")
-}
-
-// TestSP1_RemoteContract_AppearsWithKindRemote verifies that when a caller
-// bought an option from a peer bank (cross-bank exercise), their
-// GET /api/v3/me/otc/contracts list includes the remote contract with
-// kind="remote" and me_owner=true (they are the buyer/holder).
-//
-// NOTE: Skipped in single-stack setup.
-func TestSP1_RemoteContract_AppearsWithKindRemote(t *testing.T) {
-	t.Skip("SP-1 remote-contract: requires two-stack peer with a completed cross-bank option contract")
-}
-
-// TestSP1_PeerCancelReconciler_SkipInSingleStack documents the peer-cancel
-// reconciler (offer-cancel and safety-net negotiation reconciler from SP-1
-// Task 9).  Both reconcilers are background goroutines; verifying them
-// end-to-end requires a second bank whose state the reconciler polls.
-//
-// NOTE: Skipped in single-stack setup.
-func TestSP1_PeerCancelReconciler_SkipInSingleStack(t *testing.T) {
-	t.Skip("SP-1 peer-cancel-reconciler: requires two-stack peer to exercise offer-cancel and negotiation safety-net reconciliation")
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // SP-2b — my_negotiation_id / my_negotiation_status on offer reads
 // ─────────────────────────────────────────────────────────────────────────────
 

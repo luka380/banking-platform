@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -210,6 +211,23 @@ func getBankRSDAccount(t *testing.T, c *client.APIClient) (string, float64) {
 // This mirrors ensureAdminActivated in auth_test.go but is parameterised by email.
 func scanKafkaForActivationToken(t *testing.T, email string) string {
 	t.Helper()
+	if container, ok := strings.CutPrefix(cfg.KafkaBrokers, "container:"); ok {
+		token := ""
+		for _, line := range strings.Split(string(containerEmails(container)), "\n") {
+			var body struct {
+				To        string            `json:"to"`
+				EmailType string            `json:"email_type"`
+				Data      map[string]string `json:"data"`
+			}
+			if json.Unmarshal([]byte(line), &body) == nil && body.To == email && body.EmailType == "ACTIVATION" {
+				token = body.Data["token"]
+			}
+		}
+		if token == "" {
+			t.Fatalf("no activation e-mail for %s", email)
+		}
+		return token
+	}
 	// No GroupID: use direct partition reader so Kafka never redirects us to
 	// the group coordinator (which advertises the internal kafka:9092 address
 	// unreachable from outside Docker).
