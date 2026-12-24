@@ -19,6 +19,7 @@ type DividendPayment struct {
 	Status               string          `gorm:"size:20;not null;default:'declared'"` // declared|paid_out|cancelled
 	DeclaredByEmployeeID int64           `gorm:"not null"`
 	PaidOutAt            *time.Time
+	HoldersFixed         bool `gorm:"not null;default:false"` // everybody who gets it has a DividendPayout
 	CreatedAt            time.Time
 }
 

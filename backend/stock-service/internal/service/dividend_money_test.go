@@ -157,3 +157,76 @@ func TestDividendPayout_Money(t *testing.T) {
 		}
 	}
 }
+
+// Who gets a dividend is fixed when the payout begins. The recovery pays the rest, also when the
+// shares belong to somebody else by then.
+func TestDividendPayout_SharesSoldMeanwhile(t *testing.T) {
+	db := openDividendTestDB(t)
+	sqlDB, _ := db.DB()
+	sqlDB.SetMaxOpenConns(1)
+	ledger := &dividendLedger{
+		fakeDividendAccountClient: *newFakeDividendAccountClient(),
+		balance:                   map[string]decimal.Decimal{}, seen: map[string]bool{}, failAt: 3,
+	}
+	ledger.addAccount(5, "seller")
+	ledger.addAccount(6, "second")
+	ledger.addAccount(7, "buyer")
+	for i, account := range []uint64{5, 6} {
+		client := uint64(i + 1)
+		if err := db.Create(&model.Holding{OwnerType: model.OwnerClient, OwnerID: &client, SecurityType: "stock", SecurityID: 42, Quantity: 1, AccountID: account}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc := newDividendService(db, ledger).WithBankAccounts(bankAccountByCurrency{}, "state")
+	payment, err := svc.Declare(context.Background(), 42, "AAPL", decimal.NewFromInt(100), time.Now(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Payout(context.Background(), payment.ID); err == nil {
+		t.Fatal("one dividend was not paid, and nobody says so")
+	}
+	// Both sell to a third client.
+	buyer := uint64(3)
+	if err := db.Where("1 = 1").Delete(&model.Holding{}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&model.Holding{ID: 9, OwnerType: model.OwnerClient, OwnerID: &buyer, SecurityType: "stock", SecurityID: 42, Quantity: 2, AccountID: 7}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Payout(context.Background(), payment.ID); err != nil {
+		t.Fatal(err)
+	}
+	for account, want := range map[string]string{"seller": "85", "second": "85", "buyer": "0", "state": "30"} {
+		if got := ledger.balance[account]; !got.Equal(decimal.RequireFromString(want)) {
+			t.Errorf("%s got %s, want %s", account, got, want)
+		}
+	}
+}
+
+func TestDividend_FinishPayouts(t *testing.T) {
+	db := openDividendTestDB(t)
+	sqlDB, _ := db.DB()
+	sqlDB.SetMaxOpenConns(1)
+	ledger := &dividendLedger{
+		fakeDividendAccountClient: *newFakeDividendAccountClient(),
+		balance:                   map[string]decimal.Decimal{}, seen: map[string]bool{}, failAt: 1,
+	}
+	ledger.addAccount(5, "client")
+	client := uint64(1)
+	if err := db.Create(&model.Holding{OwnerType: model.OwnerClient, OwnerID: &client, SecurityType: "stock", SecurityID: 42, Quantity: 1, AccountID: 5}).Error; err != nil {
+		t.Fatal(err)
+	}
+	svc := newDividendService(db, ledger)
+	payment, err := svc.Declare(context.Background(), 42, "AAPL", decimal.NewFromInt(100), time.Now(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = svc.Payout(context.Background(), payment.ID)
+	db.Exec("UPDATE dividend_payouts SET created_at = ?", time.Now().Add(-time.Hour))
+	if err := svc.FinishPayouts(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := svc.GetPayment(payment.ID); err != nil || got.Status != "paid_out" || !ledger.balance["client"].Equal(decimal.NewFromInt(85)) {
+		t.Errorf("after the recovery: %+v, %s, %v", got, ledger.balance["client"], err)
+	}
+}

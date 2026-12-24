@@ -207,7 +207,7 @@ func (s *DividendService) Declare(
 
 // Payout walks every holding (client/bank/investment_fund) of the stock, pays the
 // dividends and records DividendPayout rows. When some of them fail, the dividend stays
-// "declared"; the next call pays only those.
+// "declared"; the next call, or FinishPayouts, pays only those.
 func (s *DividendService) Payout(ctx context.Context, dividendPaymentID uint64) (DividendPayoutSummary, error) {
 	payment, err := s.paymentRepo.GetByID(dividendPaymentID)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -223,84 +223,136 @@ func (s *DividendService) Payout(ctx context.Context, dividendPaymentID uint64) 
 		return DividendPayoutSummary{}, status.Errorf(codes.FailedPrecondition, "dividend payment %d is cancelled", dividendPaymentID)
 	}
 
+	if !payment.HoldersFixed {
+		if err := s.fixHolders(payment); err != nil {
+			return DividendPayoutSummary{}, err
+		}
+	}
+	payouts, err := s.payoutRepo.ListByPaymentID(payment.ID)
+	if err != nil {
+		return DividendPayoutSummary{}, fmt.Errorf("list the payouts of dividend %d: %w", payment.ID, err)
+	}
+	var summary DividendPayoutSummary
+	failed := 0
+	for i := range payouts {
+		payout := &payouts[i]
+		if payout.Status == model.DividendPaid {
+			continue
+		}
+		pay := s.payHolder
+		if payout.HoldingOwnerType == fundHolder {
+			pay = s.payFund
+		}
+		paid, err := pay(ctx, payment, payout)
+		if err != nil {
+			log.Printf("WARN: dividend payout %d: holding %d of a %s: %v", payment.ID, payout.HoldingID, payout.HoldingOwnerType, err)
+			failed++
+			continue
+		}
+		if !paid {
+			continue // another call was faster
+		}
+		summary.TotalAmountRSD = summary.TotalAmountRSD.Add(payout.NetAmountRSD)
+		if payout.HoldingOwnerType == fundHolder {
+			summary.FundPayouts++
+		} else {
+			summary.PayoutsCreated++
+		}
+	}
+
+	if failed > 0 {
+		return summary, status.Errorf(codes.Unavailable, "%d of %d dividends could not be paid yet; they are paid later", failed, len(payouts))
+	}
+	if err := s.paymentRepo.MarkPaidOut(payment.ID, time.Now().UTC()); err != nil {
+		return summary, fmt.Errorf("mark dividend payment %d as paid out: %w", payment.ID, err)
+	}
+	return summary, nil
+}
+
+// FinishPayouts pays the rest of the dividends that a payout could not pay.
+func (s *DividendService) FinishPayouts(ctx context.Context) error {
+	ids, err := s.payoutRepo.ListUnfinishedPayments(unfinishedAfter)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if _, err := s.Payout(ctx, id); err != nil {
+			log.Printf("WARN: dividend payout %d is not finished: %v", id, err)
+		}
+	}
+	return nil
+}
+
+const fundHolder = "investment_fund"
+
+// fixHolders stores who gets the dividend and for how many shares. Shares that are sold before
+// everybody is paid must not be paid twice.
+func (s *DividendService) fixHolders(payment *model.DividendPayment) error {
 	holdings, err := s.holdingRepo.ListBySecurityID(payment.SecurityID)
 	if err != nil {
-		return DividendPayoutSummary{}, fmt.Errorf("list holdings for security %d: %w", payment.SecurityID, err)
+		return fmt.Errorf("list holdings for security %d: %w", payment.SecurityID, err)
 	}
 	fundHoldings, err := s.fundHoldingRepo.ListBySecurityID(payment.SecurityID)
 	if err != nil {
-		return DividendPayoutSummary{}, fmt.Errorf("list fund holdings for security %d: %w", payment.SecurityID, err)
+		return fmt.Errorf("list fund holdings for security %d: %w", payment.SecurityID, err)
 	}
-
-	var summary DividendPayoutSummary
-	failed := 0
+	var payouts []model.DividendPayout
 	for _, h := range holdings {
 		gross := payment.AmountPerShareRSD.Mul(decimal.NewFromInt(h.Quantity)).Round(4)
 		tax := decimal.Zero
 		if h.OwnerType == model.OwnerClient {
 			tax = gross.Mul(taxRate).Round(4)
 		}
-		payout := &model.DividendPayout{
+		payouts = append(payouts, model.DividendPayout{
 			DividendPaymentID: payment.ID, HoldingOwnerType: string(h.OwnerType), HoldingOwnerID: h.OwnerID, HoldingID: h.ID,
-			Shares: h.Quantity, GrossAmountRSD: gross, TaxAmountRSD: tax, NetAmountRSD: gross.Sub(tax),
+			Shares: h.Quantity, GrossAmountRSD: gross, TaxAmountRSD: tax, NetAmountRSD: gross.Sub(tax), Status: model.DividendPending,
 			CreditedAccountID: h.AccountID, IdempotencyKey: fmt.Sprintf("dividend-%d-%d", payment.ID, h.ID),
-		}
-		paid, err := s.pay(ctx, payment, payout, fmt.Sprintf("dividend-credit-%d-%d", payment.ID, h.ID), nil)
-		if err != nil {
-			log.Printf("WARN: dividend payout %d: holding %d: %v", payment.ID, h.ID, err)
-			failed++
-		} else if paid {
-			summary.PayoutsCreated++
-			summary.TotalAmountRSD = summary.TotalAmountRSD.Add(payout.NetAmountRSD)
-		}
+		})
 	}
-
 	for _, fh := range fundHoldings {
 		fund, err := s.fundRepo.GetByID(fh.FundID)
 		if err != nil {
-			log.Printf("WARN: dividend payout %d: fund %d: %v", payment.ID, fh.FundID, err)
-			failed++
-			continue
+			return fmt.Errorf("fund %d: %w", fh.FundID, err)
 		}
 		// No tax at fund level: the investor pays it when redeeming.
 		gross := payment.AmountPerShareRSD.Mul(decimal.NewFromInt(fh.Quantity)).Round(4)
-		fundID := fund.ID
-		payout := &model.DividendPayout{
-			DividendPaymentID: payment.ID, HoldingOwnerType: "investment_fund", HoldingOwnerID: &fundID, HoldingID: fh.ID,
-			Shares: fh.Quantity, GrossAmountRSD: gross, NetAmountRSD: gross,
+		payouts = append(payouts, model.DividendPayout{
+			DividendPaymentID: payment.ID, HoldingOwnerType: fundHolder, HoldingOwnerID: &fund.ID, HoldingID: fh.ID,
+			Shares: fh.Quantity, GrossAmountRSD: gross, NetAmountRSD: gross, Status: model.DividendPending,
 			CreditedAccountID: fund.RSDAccountID, IdempotencyKey: fmt.Sprintf("dividend-fund-%d-%d", payment.ID, fh.ID),
-		}
-		// The share of every investor at the moment of the payout
-		snapshot, err := s.buildInvestorSnapshot(fund.ID, gross)
-		if err != nil {
-			log.Printf("WARN: dividend payout %d: investors of fund %d: %v", payment.ID, fund.ID, err)
-			snapshot = "[]"
-		}
-		paid, err := s.pay(ctx, payment, payout, fmt.Sprintf("dividend-credit-fund-%d-%d", payment.ID, fh.ID), func(tx *gorm.DB) error {
-			return s.fundPayoutRepo.Create(tx, &model.FundDividendPayment{
-				DividendPaymentID: payment.ID, FundID: fund.ID, AmountRSD: gross, PerInvestorSnapshot: snapshot,
-			})
 		})
-		if err != nil {
-			log.Printf("WARN: dividend payout %d: holding %d of fund %d: %v", payment.ID, fh.ID, fund.ID, err)
-			failed++
-		} else if paid {
-			summary.FundPayouts++
-			summary.TotalAmountRSD = summary.TotalAmountRSD.Add(gross)
-			// Only after the money has arrived. When the order fails, the fund keeps the cash.
-			if fund.DividendMode == model.DividendModeReinvest {
-				s.reinvestFundDividend(ctx, fund, payment.SecurityID, gross)
-			}
-		}
 	}
+	if err := s.payoutRepo.FixHolders(payment.ID, payouts); err != nil {
+		return fmt.Errorf("store the holders for dividend %d: %w", payment.ID, err)
+	}
+	return nil
+}
 
-	if failed > 0 {
-		return summary, status.Errorf(codes.Unavailable, "%d of %d dividends could not be paid; try again to pay the rest", failed, len(holdings)+len(fundHoldings))
+func (s *DividendService) payHolder(ctx context.Context, payment *model.DividendPayment, payout *model.DividendPayout) (bool, error) {
+	return s.pay(ctx, payment, payout, fmt.Sprintf("dividend-credit-%d-%d", payment.ID, payout.HoldingID), nil)
+}
+
+func (s *DividendService) payFund(ctx context.Context, payment *model.DividendPayment, payout *model.DividendPayout) (bool, error) {
+	fund, err := s.fundRepo.GetByID(model.OwnerIDOrZero(payout.HoldingOwnerID))
+	if err != nil {
+		return false, err
 	}
-	if err := s.paymentRepo.MarkPaidOut(payment.ID, time.Now().UTC()); err != nil {
-		return summary, fmt.Errorf("mark dividend payment %d as paid out: %w", payment.ID, err)
+	// The share of every investor at the moment of the payout
+	snapshot, err := s.buildInvestorSnapshot(fund.ID, payout.NetAmountRSD)
+	if err != nil {
+		log.Printf("WARN: dividend payout %d: investors of fund %d: %v", payment.ID, fund.ID, err)
+		snapshot = "[]"
 	}
-	return summary, nil
+	paid, err := s.pay(ctx, payment, payout, fmt.Sprintf("dividend-credit-fund-%d-%d", payment.ID, payout.HoldingID), func(tx *gorm.DB) error {
+		return s.fundPayoutRepo.Create(tx, &model.FundDividendPayment{
+			DividendPaymentID: payment.ID, FundID: fund.ID, AmountRSD: payout.NetAmountRSD, PerInvestorSnapshot: snapshot,
+		})
+	})
+	// Only after the money has arrived. When the order fails, the fund keeps the cash.
+	if paid && err == nil && fund.DividendMode == model.DividendModeReinvest {
+		s.reinvestFundDividend(ctx, fund, payment.SecurityID, payout.NetAmountRSD)
+	}
+	return paid, err
 }
 
 // pay moves the money of one payout and reports whether this call finished it. The
@@ -315,25 +367,18 @@ func (s *DividendService) pay(ctx context.Context, payment *model.DividendPaymen
 	if err != nil {
 		return false, fmt.Errorf("account %d: %w", payout.CreditedAccountID, err)
 	}
-	stored, err := s.payoutRepo.GetByIdempotencyKey(payout.IdempotencyKey)
-	switch {
-	case err == nil && stored.Status == model.DividendPaid:
-		return false, nil
-	case err == nil:
-		*payout = *stored
-	case errors.Is(err, gorm.ErrRecordNotFound):
-		payout.CreditedAmount, payout.CreditedCurrency, payout.Status = payout.NetAmountRSD, "RSD", model.DividendPending
+	if payout.CreditedAmount.IsZero() { // no money has moved yet
+		payout.CreditedAmount, payout.CreditedCurrency = payout.NetAmountRSD, "RSD"
 		if currency := account.GetCurrencyCode(); currency != "" && currency != "RSD" {
 			if payout.CreditedAmount, err = s.fromRSD(ctx, payout.NetAmountRSD, currency); err != nil {
 				return false, err
 			}
 			payout.CreditedCurrency = currency
 		}
-		if err := s.payoutRepo.Create(s.db, payout); err != nil {
+		// Another call may have converted it a moment ago; its amount counts.
+		if err := s.payoutRepo.FixAmount(payout); err != nil {
 			return false, fmt.Errorf("save the payout: %w", err)
 		}
-	default:
-		return false, err
 	}
 
 	memo := fmt.Sprintf("Dividend %s: %d shares at %s RSD", payment.Ticker, payout.Shares, payment.AmountPerShareRSD.StringFixed(4))

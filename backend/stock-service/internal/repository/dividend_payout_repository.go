@@ -1,7 +1,10 @@
 package repository
 
 import (
+	"time"
+
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/shopspring/decimal"
 
@@ -22,6 +25,43 @@ func NewDividendPayoutRepository(db *gorm.DB) *DividendPayoutRepository {
 // caller controls the transaction boundary.
 func (r *DividendPayoutRepository) Create(tx *gorm.DB, dp *model.DividendPayout) error {
 	return tx.Create(dp).Error
+}
+
+// FixHolders stores the payouts of a dividend, once.
+func (r *DividendPayoutRepository) FixHolders(paymentID uint64, payouts []model.DividendPayout) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		res := tx.Model(&model.DividendPayment{}).Where("id = ? AND NOT holders_fixed", paymentID).Update("holders_fixed", true)
+		if res.Error != nil || res.RowsAffected == 0 || len(payouts) == 0 {
+			return res.Error
+		}
+		// Payouts from before holders_fixed may exist.
+		return tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "idempotency_key"}}, DoNothing: true}).Create(&payouts).Error
+	})
+}
+
+// FixAmount stores what the account gets, unless that was stored before, and loads the row.
+func (r *DividendPayoutRepository) FixAmount(p *model.DividendPayout) error {
+	err := r.db.Model(&model.DividendPayout{}).Where("id = ? AND credited_amount = 0 AND status = ?", p.ID, model.DividendPending).
+		Updates(map[string]any{"credited_amount": p.CreditedAmount, "credited_currency": p.CreditedCurrency}).Error
+	if err != nil {
+		return err
+	}
+	var stored model.DividendPayout
+	if err := r.db.First(&stored, p.ID).Error; err != nil {
+		return err
+	}
+	*p = stored
+	return nil
+}
+
+// ListUnfinishedPayments returns the dividends whose payout began at least the given time ago
+// and has not reached everybody.
+func (r *DividendPayoutRepository) ListUnfinishedPayments(age time.Duration) ([]uint64, error) {
+	var ids []uint64
+	err := r.db.Model(&model.DividendPayout{}).Distinct("dividend_payment_id").
+		Where("status = ? AND created_at < ?", model.DividendPending, time.Now().Add(-age)).
+		Order("dividend_payment_id").Pluck("dividend_payment_id", &ids).Error
+	return ids, err
 }
 
 // MarkPaid says that all the money of a payout has moved. It is false when that was known
