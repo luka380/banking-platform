@@ -44,7 +44,7 @@ func TestConsumeLocalSellOfferForSeller_RelistRemainder(t *testing.T) {
 	seller := uint64(1)
 	listing := seedListing(t, env, seller, model.OTCDirectionSellInitiated, model.OTCOfferStatusOpen)
 	// listing qty is 10; accept 4 → remainder 6 re-listed.
-	if err := env.svc.ConsumeLocalSellOfferForSeller(model.OwnerClient, &seller, "AAPL", 4); err != nil {
+	if err := env.svc.ConsumeLocalSellOfferForSeller(0, model.OwnerClient, &seller, "AAPL", 4); err != nil {
 		t.Fatalf("consume: %v", err)
 	}
 	// Original consumed.
@@ -62,7 +62,7 @@ func TestConsumeLocalSellOfferForSeller_RelistRemainder(t *testing.T) {
 
 	// Idempotent: a second consume of the now-only-open remainder with full qty
 	// consumes it without relisting.
-	if err := env.svc.ConsumeLocalSellOfferForSeller(model.OwnerClient, &seller, "AAPL", 6); err != nil {
+	if err := env.svc.ConsumeLocalSellOfferForSeller(0, model.OwnerClient, &seller, "AAPL", 6); err != nil {
 		t.Fatalf("second consume: %v", err)
 	}
 	if env.svc.LocalSellOfferOpenForSeller(model.OwnerClient, &seller, "AAPL") {
@@ -70,7 +70,7 @@ func TestConsumeLocalSellOfferForSeller_RelistRemainder(t *testing.T) {
 	}
 
 	// Third consume → nothing open → no-op (idempotent).
-	if err := env.svc.ConsumeLocalSellOfferForSeller(model.OwnerClient, &seller, "AAPL", 1); err != nil {
+	if err := env.svc.ConsumeLocalSellOfferForSeller(0, model.OwnerClient, &seller, "AAPL", 1); err != nil {
 		t.Fatalf("idempotent consume: %v", err)
 	}
 }

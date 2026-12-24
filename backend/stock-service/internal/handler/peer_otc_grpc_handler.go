@@ -21,6 +21,7 @@ import (
 	"github.com/exbanka/contract/accounts"
 	"github.com/exbanka/contract/identity"
 	contractkafka "github.com/exbanka/contract/kafka"
+	"github.com/exbanka/contract/shared/saga"
 	contractsitx "github.com/exbanka/contract/sitx"
 	stockpb "github.com/exbanka/contract/stockpb"
 	transactionpb "github.com/exbanka/contract/transactionpb"
@@ -84,7 +85,7 @@ type LocalParentChecker interface {
 	// ConsumeLocalSellOfferForSeller flips that listing to consumed once an inbound
 	// accept forms a contract against it — one listing backs exactly one accepted
 	// contract (symmetric with the outbound acceptRemoteNegotiation consume).
-	ConsumeLocalSellOfferForSeller(ownerType model.OwnerType, ownerID *uint64, ticker string, acceptedQty int64) error
+	ConsumeLocalSellOfferForSeller(negotiationID uint64, ownerType model.OwnerType, ownerID *uint64, ticker string, acceptedQty int64) error
 }
 
 // SellerAccountResolver returns the seller's NOMINATED account NUMBER for a
@@ -1033,11 +1034,25 @@ func (h *PeerOTCGRPCHandler) AcceptNegotiation(ctx context.Context, req *stockpb
 		{RoutingNumber: buyerRouting, AccountId: buyerID, AccountType: accountTypeFor(buyerID), AssetId: optAssetID, AssetType: contractsitx.AssetTypeOption, Amount: "1", Direction: contractsitx.DirectionCredit},
 	}
 
+	// Stored before it is sent: FinishAccepts asks how it ended when we do not hear it.
+	txID := uuid.NewString()
+	if err := h.negRepo.SetRemoteAcceptTx(row.ID, txID); err != nil {
+		if _, rerr := h.negRepo.CompareAndSetRemoteNegStatus(peerRouting, req.GetNegotiationId().GetId(), "accepted", "ongoing"); rerr != nil {
+			log.Printf("WARN: peer-otc accept: revert claim for negotiation %d: %v", row.ID, rerr)
+		}
+		return nil, status.Errorf(codes.Unavailable, "store the transaction: %v", err)
+	}
 	resp, err := h.peerTx.InitiateOutboundTxWithPostings(ctx, &transactionpb.SiTxInitiateWithPostingsRequest{
 		PeerBankCode: req.GetPeerBankCode(),
 		Postings:     postings,
 		TxKind:       "otc-accept",
+
+		TransactionId: txID,
 	})
+	if err != nil && saga.Uncertain(err) {
+		log.Printf("WARN: accept %s of negotiation %d is not finished: %v", txID, row.ID, err)
+		resp, err = &transactionpb.SiTxInitiateResponse{TransactionId: txID, Status: "pending"}, nil
+	}
 	if err != nil {
 		// Dispatch failed — release the acceptance claim (accepted → ongoing) so
 		// the negotiation can be re-accepted after the cause is resolved.
@@ -1102,7 +1117,7 @@ func (h *PeerOTCGRPCHandler) AcceptNegotiation(ctx context.Context, req *stockpb
 	// listing). Symmetric with the OUTBOUND acceptRemoteNegotiation consume.
 	if h.parentChecker != nil && sellerRouting == h.ownRouting && offer.Ticker != "" {
 		if ot, oid, perr := parseSellerOwner(sellerID); perr == nil {
-			if cerr := h.parentChecker.ConsumeLocalSellOfferForSeller(ot, oid, offer.Ticker, offer.Amount); cerr != nil {
+			if cerr := h.parentChecker.ConsumeLocalSellOfferForSeller(row.ID, ot, oid, offer.Ticker, offer.Amount); cerr != nil {
 				log.Printf("WARN: peer-otc accept: consume local listing failed for %s/%s: %v",
 					req.GetPeerBankCode(), req.GetNegotiationId().GetId(), cerr)
 			}
@@ -2236,7 +2251,11 @@ func (h *PeerOTCGRPCHandler) InitiateOptionExercise(ctx context.Context, req *st
 	// (the share delivery is idempotent, but the money leg was not). On any
 	// synchronous dispatch failure below we revert exercising → active so the
 	// buyer can retry (e.g. after funding their account).
-	claimed, cerr := h.peerOptionRepo.CompareAndSetRemoteContractStatus(contract.ID, "active", "exercising")
+	//
+	// The id of the transaction is stored with the claim, so that FinishExercises can ask
+	// how it ended when this request does not hear it.
+	txID := uuid.NewString()
+	claimed, cerr := h.peerOptionRepo.ClaimRemoteExercise(contract.ID, txID)
 	if cerr != nil {
 		return nil, status.Errorf(codes.Internal, "claim contract for exercise: %v", cerr)
 	}
@@ -2280,12 +2299,18 @@ func (h *PeerOTCGRPCHandler) InitiateOptionExercise(ctx context.Context, req *st
 		PeerBankCode: strconv.FormatInt(sellerRouting, 10),
 		Postings:     postings,
 		TxKind:       "otc-exercise",
+
+		TransactionId: txID,
 	})
+	if err != nil && saga.Uncertain(err) {
+		log.Printf("WARN: exercise %s of peer-option contract %d is not finished: %v", txID, contract.ID, err)
+		return &stockpb.InitiateOptionExerciseResponse{TransactionId: txID, Status: "pending"}, nil
+	}
 	if err != nil {
 		// Dispatch failed synchronously (e.g. buyer can't afford the strike →
 		// INSUFFICIENT_ASSET) — release the exercise claim so the contract is
 		// exercisable again after the buyer funds their account.
-		if _, rerr := h.peerOptionRepo.CompareAndSetRemoteContractStatus(contract.ID, "exercising", "active"); rerr != nil {
+		if _, rerr := h.peerOptionRepo.GiveBackRemoteExercise(contract.ID, txID); rerr != nil {
 			log.Printf("WARN: peer-option contract %d: failed to revert exercise claim after dispatch error: %v", contract.ID, rerr)
 		}
 		// Preserve the underlying gRPC code (FailedPrecondition for a business
@@ -2306,7 +2331,7 @@ func (h *PeerOTCGRPCHandler) InitiateOptionExercise(ctx context.Context, req *st
 	// exercisable", the user's bug). On rolled_back/failed, revert exercising → active
 	// so the buyer can retry, and surface a clear 409.
 	if txStatus := resp.GetStatus(); txStatus == "rolled_back" || txStatus == "failed" {
-		if _, rerr := h.peerOptionRepo.CompareAndSetRemoteContractStatus(contract.ID, "exercising", "active"); rerr != nil {
+		if _, rerr := h.peerOptionRepo.GiveBackRemoteExercise(contract.ID, txID); rerr != nil {
 			log.Printf("WARN: peer-option contract %d: failed to revert exercise claim after %s settlement: %v", contract.ID, txStatus, rerr)
 		}
 		return nil, status.Errorf(codes.FailedPrecondition,

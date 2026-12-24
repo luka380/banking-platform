@@ -136,6 +136,7 @@ type RemoteNegotiationOps interface {
 	CompareAndSetRemoteNegStatusWithRevision(routing int64, native, from, to string, rev *model.OTCNegotiationRevision) (bool, error)
 	SetRemoteNegStatusWithRevision(routing int64, native, to string, rev *model.OTCNegotiationRevision) (bool, error)
 	SetRemoteSellerAccount(id, accountID uint64) error
+	SetRemoteAcceptTx(id uint64, txID string) error
 }
 
 // RemoteNegotiationWriter persists a REMOTE OTCNegotiation mirror row (the

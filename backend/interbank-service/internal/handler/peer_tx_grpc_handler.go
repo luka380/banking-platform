@@ -761,12 +761,19 @@ func (h *PeerTxGRPCHandler) InitiateOutboundTxWithPostings(ctx context.Context, 
 	if len(req.GetPostings()) == 0 {
 		return nil, status.Error(codes.InvalidArgument, "postings required")
 	}
+	idem := req.GetTransactionId()
+	if idem == "" {
+		idem = uuid.NewString()
+	} else if row, err := h.outRepo.GetByIdempotenceKey(idem); err == nil {
+		return otcInitiated(idem, row.Status), nil // the caller repeats itself
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, status.Errorf(codes.Unavailable, "outbound lookup: %v", err)
+	}
 	target, err := h.peerLookup(ctx, req.GetPeerBankCode())
 	if err != nil || target == nil {
 		return nil, status.Errorf(codes.NotFound, "peer bank %s not registered", req.GetPeerBankCode())
 	}
 
-	idem := uuid.NewString()
 	// The incoming proto postings are already in the executor's internal form
 	// (flat, magnitude-string Amount + explicit account/asset type tags).
 	postings := protoToPostings(req.GetPostings())
@@ -849,7 +856,7 @@ func (h *PeerTxGRPCHandler) InitiateOutboundTxWithPostings(ctx context.Context, 
 			// cron; do not attempt the commit inline. The peer voted YES so this is
 			// committing-forward, not a failure: report it as such so the caller
 			// proceeds (the cron drives it to committed).
-			return &transactionpb.SiTxInitiateResponse{TransactionId: idem, PollUrl: "/api/v3/me/otc/transactions/" + idem + "/status", Status: "committing"}, nil
+			return otcInitiated(idem, "committing"), nil
 		}
 		// Finalise ALL local legs, then tell the peer to commit, then mark
 		// committed — but ONLY if every step succeeds. Any failure leaves the row
@@ -934,11 +941,11 @@ func (h *PeerTxGRPCHandler) InitiateOutboundTxWithPostings(ctx context.Context, 
 	// poll URL points at the OTC transaction-status endpoint (resolves this
 	// idem via PeerTxService.GetTxStatus), not the payment endpoint. Status is the
 	// row's terminal state so the caller can fail the accept on "rolled_back".
-	return &transactionpb.SiTxInitiateResponse{
-		TransactionId: idem,
-		PollUrl:       "/api/v3/me/otc/transactions/" + idem + "/status",
-		Status:        finalStatus,
-	}, nil
+	return otcInitiated(idem, finalStatus), nil
+}
+
+func otcInitiated(idem, state string) *transactionpb.SiTxInitiateResponse {
+	return &transactionpb.SiTxInitiateResponse{TransactionId: idem, PollUrl: "/api/v3/me/otc/transactions/" + idem + "/status", Status: state}
 }
 
 // ReserveOutboundLocal places the local holds of an outbound row again before it is sent;

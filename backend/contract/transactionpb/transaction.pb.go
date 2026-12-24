@@ -3506,10 +3506,13 @@ func (x *SiTxInitiateResponse) GetStatus() string {
 }
 
 type SiTxInitiateWithPostingsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PeerBankCode  string                 `protobuf:"bytes,1,opt,name=peer_bank_code,json=peerBankCode,proto3" json:"peer_bank_code,omitempty"`
-	Postings      []*SiTxPosting         `protobuf:"bytes,2,rep,name=postings,proto3" json:"postings,omitempty"`
-	TxKind        string                 `protobuf:"bytes,3,opt,name=tx_kind,json=txKind,proto3" json:"tx_kind,omitempty"` // "transfer" | "otc-accept" | "otc-exercise"
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	PeerBankCode string                 `protobuf:"bytes,1,opt,name=peer_bank_code,json=peerBankCode,proto3" json:"peer_bank_code,omitempty"`
+	Postings     []*SiTxPosting         `protobuf:"bytes,2,rep,name=postings,proto3" json:"postings,omitempty"`
+	TxKind       string                 `protobuf:"bytes,3,opt,name=tx_kind,json=txKind,proto3" json:"tx_kind,omitempty"` // "transfer" | "otc-accept" | "otc-exercise"
+	// Chosen by the caller, so that it can ask for the state later. A repeated id starts
+	// nothing and returns the state. Empty: a new one is made.
+	TransactionId string `protobuf:"bytes,4,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3561,6 +3564,13 @@ func (x *SiTxInitiateWithPostingsRequest) GetPostings() []*SiTxPosting {
 func (x *SiTxInitiateWithPostingsRequest) GetTxKind() string {
 	if x != nil {
 		return x.TxKind
+	}
+	return ""
+}
+
+func (x *SiTxInitiateWithPostingsRequest) GetTransactionId() string {
+	if x != nil {
+		return x.TransactionId
 	}
 	return ""
 }
@@ -5104,11 +5114,12 @@ const file_transaction_transaction_proto_rawDesc = "" +
 	"\x14SiTxInitiateResponse\x12%\n" +
 	"\x0etransaction_id\x18\x01 \x01(\tR\rtransactionId\x12\x19\n" +
 	"\bpoll_url\x18\x02 \x01(\tR\apollUrl\x12\x16\n" +
-	"\x06status\x18\x03 \x01(\tR\x06status\"\x96\x01\n" +
+	"\x06status\x18\x03 \x01(\tR\x06status\"\xbd\x01\n" +
 	"\x1fSiTxInitiateWithPostingsRequest\x12$\n" +
 	"\x0epeer_bank_code\x18\x01 \x01(\tR\fpeerBankCode\x124\n" +
 	"\bpostings\x18\x02 \x03(\v2\x18.transaction.SiTxPostingR\bpostings\x12\x17\n" +
-	"\atx_kind\x18\x03 \x01(\tR\x06txKind\"n\n" +
+	"\atx_kind\x18\x03 \x01(\tR\x06txKind\x12%\n" +
+	"\x0etransaction_id\x18\x04 \x01(\tR\rtransactionId\"n\n" +
 	"\x12GetTxStatusRequest\x12%\n" +
 	"\x0etransaction_id\x18\x01 \x01(\tR\rtransactionId\x121\n" +
 	"\x15caller_peer_bank_code\x18\x02 \x01(\tR\x12callerPeerBankCode\"\x8b\x01\n" +

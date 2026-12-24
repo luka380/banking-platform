@@ -102,7 +102,7 @@ func TestConsumeLocalSellOfferForSeller_PartialReList(t *testing.T) {
 		t.Fatalf("set qty: %v", err)
 	}
 
-	if err := env.svc.ConsumeLocalSellOfferForSeller(model.OwnerClient, &owner, "AAPL", 30); err != nil {
+	if err := env.svc.ConsumeLocalSellOfferForSeller(0, model.OwnerClient, &owner, "AAPL", 30); err != nil {
 		t.Fatalf("consume+relist: %v", err)
 	}
 
@@ -125,7 +125,7 @@ func TestConsumeLocalSellOfferForSeller_PartialReList(t *testing.T) {
 	}
 
 	// A subsequent FULL take of the remainder re-lists nothing.
-	if err := env.svc.ConsumeLocalSellOfferForSeller(model.OwnerClient, &owner, "AAPL", 20); err != nil {
+	if err := env.svc.ConsumeLocalSellOfferForSeller(0, model.OwnerClient, &owner, "AAPL", 20); err != nil {
 		t.Fatalf("consume full: %v", err)
 	}
 	open2, _ := env.offerRepo.ListOpenForCache(100)

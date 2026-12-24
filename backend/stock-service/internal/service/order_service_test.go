@@ -143,6 +143,16 @@ func (m *mockOrderRepo) ListAll(filter repository.OrderFilter) ([]model.Order, i
 	return result, int64(len(result)), nil
 }
 
+func (m *mockOrderRepo) ListPlacing(unchanged time.Duration) ([]model.Order, error) {
+	var out []model.Order
+	for _, o := range m.orders {
+		if o.Placing && time.Since(o.LastModification) > unchanged {
+			out = append(out, *o)
+		}
+	}
+	return out, nil
+}
+
 func (m *mockOrderRepo) ListUnfinished() ([]uint64, error) {
 	var ids []uint64
 	for _, o := range m.orders {

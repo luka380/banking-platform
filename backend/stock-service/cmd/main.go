@@ -1086,7 +1086,6 @@ func main() {
 		WithNotifier(producer)
 	sagaRecovery.AlsoRun(otcOfferSvc.FinishExercises)
 	sagaRecovery.AlsoRun(otcNegotiationSvc.FinishAccepts)
-	sagaRecovery.Run(ctx, 60*time.Second)
 
 	// Inbound orphan-accept guard: wire the local-parent-open check so an inbound
 	// AcceptNegotiation against a child of a CANCELLED/CONSUMED local listing is
@@ -1151,6 +1150,11 @@ func main() {
 	// counter/accept/cancel) through interbank-service's ProxyToPeer egress —
 	// peer resolution + signing live there, not in stock-service.
 	peerNegDispatcher := peeregress.NewDispatcher(peerEgressClient)
+	peerOTCFinisher := handler.NewPeerOTCFinisher(peerOtcHandler, peerNegDispatcher, otcNegotiationSvc)
+	sagaRecovery.AlsoRun(peerOTCFinisher.FinishExercises)
+	sagaRecovery.AlsoRun(peerOTCFinisher.FinishAccepts)
+	sagaRecovery.AlsoRun(orderSvc.FinishPlacements)
+	sagaRecovery.Run(ctx, 60*time.Second)
 
 	// D2 — owner-latest-counter adapter: re-source an offer-row's terms onto the
 	// LOCAL offers the acting owner posted, from that principal's most recent

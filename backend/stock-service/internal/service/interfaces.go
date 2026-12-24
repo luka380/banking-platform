@@ -113,6 +113,7 @@ type OrderRepo interface {
 	ListByOwner(ownerType model.OwnerType, ownerID *uint64, filter repository.OrderFilter) ([]model.Order, int64, error)
 	ListAll(filter repository.OrderFilter) ([]model.Order, int64, error)
 	ListUnfinished() ([]uint64, error)
+	ListPlacing(unchanged time.Duration) ([]model.Order, error)
 	FinishFill(txn *model.OrderTransaction) (*model.Order, error)
 	MarkReleased(id uint64) error
 	SyncLimit(id uint64, report func(*model.Order) error) error

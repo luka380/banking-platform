@@ -1,0 +1,203 @@
+package handler_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+
+	"github.com/shopspring/decimal"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"gorm.io/gorm"
+
+	contractsitx "github.com/exbanka/contract/sitx"
+	stockpb "github.com/exbanka/contract/stockpb"
+	"github.com/exbanka/stock-service/internal/handler"
+	"github.com/exbanka/stock-service/internal/model"
+	"github.com/exbanka/stock-service/internal/repository"
+	"github.com/exbanka/stock-service/internal/service"
+)
+
+type answeringBank struct {
+	handler.PeerNegotiationDispatcher
+	body string
+	asks int
+}
+
+func (a *answeringBank) Proxy(context.Context, string, string, string, string, string, []byte) ([]byte, int, error) {
+	a.asks++
+	if a.body == "" {
+		return nil, 0, errors.New("no answer")
+	}
+	return []byte(a.body), 200, nil
+}
+
+func newFinisher(h *handler.PeerOTCGRPCHandler, db *gorm.DB, bank *answeringBank) *handler.PeerOTCFinisher {
+	return handler.NewPeerOTCFinisher(h, bank, service.NewOTCNegotiationService(db, repository.NewOTCOfferRepository(db), repository.NewOTCNegotiationRepository(db)))
+}
+
+func age(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	for _, table := range []string{"option_contracts", "otc_negotiations"} {
+		if err := db.Exec("UPDATE " + table + " SET updated_at = datetime('now', '-5 minutes')").Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestFinishExercises(t *testing.T) {
+	for state, want := range map[string]string{
+		"rolled_back": "active", "dead_letter": "active", "unknown": "active", "prepared": "exercising", "committed": "exercising",
+	} {
+		t.Run(state, func(t *testing.T) {
+			h, db, peerTx, _ := newPeerOtcHandler(t)
+			h.SetHoldingReserver(&fakeReserver{})
+			contracts := repository.NewOptionContractRepository(db)
+			id := seedActiveBuyerContract(t, h, "neg")
+			exercise := &stockpb.InitiateOptionExerciseRequest{PeerOptionContractId: id, BuyerAccountNumber: "BUYER"}
+			finisher := newFinisher(h, db, &answeringBank{})
+
+			peerTx.err = status.Error(codes.Unavailable, "the connection was lost")
+			out, err := h.InitiateOptionExercise(context.Background(), exercise)
+			if err != nil || out.GetStatus() != "pending" || out.GetTransactionId() != peerTx.gotReq.GetTransactionId() || out.GetTransactionId() == "" {
+				t.Fatalf("got %v, %v; want a pending exercise with the id that was sent", out, err)
+			}
+			peerTx.err, peerTx.state = nil, state
+			if err := finisher.FinishExercises(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if c, _ := contracts.GetRemoteContractByID(id); c.Status != "exercising" {
+				t.Fatal("the recovery has not waited for the request")
+			}
+			age(t, db)
+			if err := finisher.FinishExercises(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			c, err := contracts.GetRemoteContractByID(id)
+			if err != nil || c.Status != want {
+				t.Fatalf("the contract is %s (%v), want %s", c.Status, err, want)
+			}
+			_, err = h.InitiateOptionExercise(context.Background(), exercise)
+			if (err == nil) != (want == "active") {
+				t.Errorf("a new try: %v", err)
+			}
+		})
+	}
+}
+
+func seedListingOf30(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	seller := uint64(9)
+	if err := db.Create(&model.OTCOffer{InitiatorOwnerType: model.OwnerClient, InitiatorOwnerID: &seller, Direction: model.OTCDirectionSellInitiated,
+		StockID: 1, Ticker: "AAPL", Quantity: decimal.NewFromInt(30), Status: model.OTCOfferStatusPending, LastModifiedByPrincipalType: "client", LastModifiedByPrincipalID: 9}).Error; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func openShares(t *testing.T, db *gorm.DB) string {
+	t.Helper()
+	open, err := repository.NewOTCOfferRepository(db).ListOpenForCache(10)
+	if err != nil || len(open) > 1 {
+		t.Fatalf("%d open listings, %v", len(open), err)
+	}
+	if len(open) == 0 {
+		return "0"
+	}
+	return open[0].Quantity.String()
+}
+
+// The other bank accepts our offer, and the transaction we send fails later.
+func TestFinishAccepts_WeSend(t *testing.T) {
+	for state, want := range map[string]string{"rolled_back": "ongoing", "unknown": "ongoing", "prepared": "accepted"} {
+		for quantity, left := range map[int64]string{10: "20", 30: "0"} {
+			h, db, peerTx, _ := newPeerOtcHandler(t)
+			undoer := service.NewOTCNegotiationService(db, repository.NewOTCOfferRepository(db), repository.NewOTCNegotiationRepository(db))
+			h = h.WithParentChecker(undoer)
+			seedListingOf30(t, db)
+			seedChain(t, db, quantity, 111)
+			peerTx.err = status.Error(codes.Unavailable, "the connection was lost")
+			out, err := h.AcceptNegotiation(context.Background(), &stockpb.AcceptNegotiationRequest{PeerBankCode: "222", NegotiationId: &stockpb.PeerForeignBankId{RoutingNumber: 111, Id: "neg"}})
+			if err != nil || out.GetStatus() != "pending" || out.GetTransactionId() != peerTx.gotReq.GetTransactionId() {
+				t.Fatalf("got %v, %v; want a pending accept", out, err)
+			}
+			if got := openShares(t, db); got != left {
+				t.Fatalf("%s shares listed, want %s", got, left)
+			}
+			peerTx.err, peerTx.state = nil, state
+			age(t, db)
+			for range 2 {
+				if err := newFinisher(h, db, &answeringBank{}).FinishAccepts(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got := chainStatus(t, db); got != want {
+				t.Errorf("%s: the chain is %s, want %s", state, got, want)
+			}
+			if want == "ongoing" {
+				left = "30"
+			}
+			if got := openShares(t, db); got != left {
+				t.Errorf("%s: %s shares listed, want %s", state, got, left)
+			}
+		}
+	}
+}
+
+// We accept an offer of the other bank, and hear nothing.
+func TestFinishAccepts_TheySend(t *testing.T) {
+	for name, tc := range map[string]struct{ txID, state, answer, want string }{
+		"their claim is gone":     {"", "", `{"isOngoing":true}`, "ongoing"},
+		"they still work on it":   {"", "", `{"isOngoing":false}`, "accepted"},
+		"they cannot be asked":    {"", "", "", "accepted"},
+		"rolled back at our side": {"tx", "rolled_back", "", "ongoing"},
+		"prepared at our side":    {"tx", "prepared", `{"isOngoing":true}`, "accepted"},
+		"never arrived":           {"tx", "unknown", `{"isOngoing":true}`, "ongoing"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, db, peerTx, _ := newPeerOtcHandler(t)
+			negs := repository.NewOTCNegotiationRepository(db)
+			neg := seedChain(t, db, 10, 222)
+			if won, err := negs.CompareAndSetRemoteNegStatus(222, "neg", "ongoing", "accepted"); err != nil || !won {
+				t.Fatal(won, err)
+			}
+			if tc.txID != "" {
+				if err := negs.SetRemoteAcceptTx(neg.ID, tc.txID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			age(t, db)
+			peerTx.state = tc.state
+			err := newFinisher(h, db, &answeringBank{body: tc.answer}).FinishAccepts(context.Background())
+			if (err != nil) != (name == "they cannot be asked") {
+				t.Fatal(err)
+			}
+			if got := chainStatus(t, db); got != tc.want {
+				t.Errorf("the chain is %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+// seedChain is a bid of client 7 of bank 222 for shares of our client 9.
+func seedChain(t *testing.T, db *gorm.DB, quantity, lastOfferBy int64) *model.OTCNegotiation {
+	t.Helper()
+	price := decimal.NewFromInt(1)
+	offer := contractsitx.OtcOffer{Ticker: "AAPL", Amount: quantity, PricePerStock: price, Currency: "USD", Premium: price, PremiumCurrency: "USD",
+		SettlementDate: futureSettlementDate(), LastModifiedBy: contractsitx.ForeignBankId{RoutingNumber: lastOfferBy, ID: "client-9"}}
+	body, _ := json.Marshal(offer)
+	neg := buildRemoteNegForTest(222, "neg", offer, string(body), 222, "client-7", 111, "client-9")
+	if err := repository.NewOTCNegotiationRepository(db).UpsertRemoteNeg(neg); err != nil {
+		t.Fatal(err)
+	}
+	return neg
+}
+
+func chainStatus(t *testing.T, db *gorm.DB) string {
+	t.Helper()
+	neg, err := repository.NewOTCNegotiationRepository(db).GetRemoteNegByNative("neg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return neg.Status
+}

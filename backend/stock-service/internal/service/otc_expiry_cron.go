@@ -137,19 +137,9 @@ func notifyOTCPartyVia(ctx context.Context, n otcNotifier, party kafkamsg.OTCPar
 // expiring-soon warning pass. OTC offers are termless and never expire here.
 func (cr *OTCExpiryCron) RunOnce(ctx context.Context) error {
 	today := time.Now().UTC().Format("2006-01-02")
-	for {
-		rows, err := cr.contracts.ListExpiring(today, cr.batchSize)
-		if err != nil {
-			return err
-		}
-		if len(rows) == 0 {
-			break
-		}
-		for i := range rows {
-			if err := cr.expireContract(ctx, &rows[i]); err != nil {
-				log.Printf("WARN: expire contract %d: %v", rows[i].ID, err)
-			}
-		}
+	if err := expireAll(func() ([]model.OptionContract, error) { return cr.contracts.ListExpiring(today, cr.batchSize) },
+		func(c *model.OptionContract) error { return cr.expireContract(ctx, c) }); err != nil {
+		return err
 	}
 	// SP5 E: warn parties whose contract settles exactly warnDays from now.
 	// Matching a single calendar day means each contract is warned once.
@@ -165,22 +155,33 @@ func (cr *OTCExpiryCron) RunOnce(ctx context.Context) error {
 		}
 	}
 	if cr.peerContracts != nil {
-		for {
-			rows, err := cr.peerContracts.ListRemoteContractsExpiring(today, cr.batchSize)
-			if err != nil {
-				return err
-			}
-			if len(rows) == 0 {
-				break
-			}
-			for i := range rows {
-				if err := cr.expirePeerContract(ctx, &rows[i]); err != nil {
-					log.Printf("WARN: expire peer contract %d: %v", rows[i].ID, err)
-				}
-			}
-		}
+		return expireAll(func() ([]model.OptionContract, error) {
+			return cr.peerContracts.ListRemoteContractsExpiring(today, cr.batchSize)
+		}, func(c *model.OptionContract) error { return cr.expirePeerContract(ctx, c) })
 	}
 	return nil
+}
+
+// expireAll expires one batch after the other. A contract that fails stays in the list for the
+// next run; a batch in which every contract fails ends this one.
+func expireAll(list func() ([]model.OptionContract, error), expire func(*model.OptionContract) error) error {
+	for {
+		rows, err := list()
+		if err != nil {
+			return err
+		}
+		expired := 0
+		for i := range rows {
+			if err := expire(&rows[i]); err != nil {
+				log.Printf("WARN: expire contract %d: %v", rows[i].ID, err)
+				continue
+			}
+			expired++
+		}
+		if expired == 0 {
+			return nil
+		}
+	}
 }
 
 // expirePeerContract releases the seller's underlying-share lock (only
@@ -215,43 +216,29 @@ func (cr *OTCExpiryCron) warnContractExpiring(ctx context.Context, c *model.Opti
 }
 
 func (cr *OTCExpiryCron) expireContract(ctx context.Context, c *model.OptionContract) error {
-	if cr.holdingRes != nil {
-		if _, err := cr.holdingRes.ReleaseForOTCContract(ctx, c.ID); err != nil {
-			return err
-		}
-	}
 	now := time.Now().UTC()
-	// Resolution-month model: the buyer's premium is realised as a loss at
-	// expiry, reducing their capital gain for the expiry month. The seller
-	// keeps the premium (already taxed at accept). Booked BEFORE the status
-	// flip so a crash between insert and flip re-runs safely; Create is
-	// idempotent on the contract-scoped key (ON CONFLICT DO NOTHING), so a
-	// re-run never double-books. Spec §3.1, §4 C3.
-	if cr.capitalGains != nil && c.PremiumPaid.IsPositive() {
-		lossKey := fmt.Sprintf("expire-contract-%d-buyer-premium-loss", c.ID)
-		loss := &model.CapitalGain{
-			OwnerType:        c.BuyerOwnerType,
-			OwnerID:          c.BuyerOwnerID,
-			OTC:              true,
-			SecurityType:     "option",
-			Ticker:           c.Ticker,
-			Quantity:         c.Quantity.IntPart(),
-			BuyPricePerUnit:  decimal.Zero,
-			SellPricePerUnit: decimal.Zero,
-			TotalGain:        c.PremiumPaid.Neg(),
-			Currency:         c.PremiumCurrency,
-			AccountID:        c.BuyerAccountID,
-			TaxYear:          now.Year(),
-			TaxMonth:         int(now.Month()),
-			IdempotencyKey:   &lossKey,
+	// One transaction, so that an exercise that starts now finds either the active contract
+	// with its shares or the expired one.
+	expired := false
+	_, err := cr.contracts.Change(c.ID, func(tx *gorm.DB, fresh *model.OptionContract) error {
+		if fresh.Status != model.OptionContractStatusActive {
+			return nil
 		}
-		if err := cr.capitalGains.Create(loss); err != nil {
-			return err // do not flip status if the loss row failed; retry next pass
+		if cr.holdingRes != nil {
+			if _, err := cr.holdingRes.WithTx(tx).ReleaseForOTCContract(ctx, c.ID); err != nil {
+				return err
+			}
 		}
-	}
-	c.Status = model.OptionContractStatusExpired
-	c.ExpiredAt = &now
-	if err := cr.contracts.Save(c); err != nil {
+		if cr.capitalGains != nil && c.PremiumPaid.IsPositive() {
+			if err := bookLostPremium(cr.capitalGains, tx, fresh, now); err != nil {
+				return err
+			}
+		}
+		fresh.Status, fresh.ExpiredAt = model.OptionContractStatusExpired, &now
+		*c, expired = *fresh, true
+		return nil
+	})
+	if err != nil || !expired {
 		return err
 	}
 	if cr.producer != nil {
@@ -279,6 +266,37 @@ func (cr *OTCExpiryCron) expireContract(ctx context.Context, c *model.OptionCont
 	notifyOTCPartyVia(ctx, cr.notifier, kafkamsg.OTCParty{OwnerType: string(c.BuyerOwnerType), OwnerID: c.BuyerOwnerID}, "OTC_CONTRACT_EXPIRED", "otc_contract", c.ID, ceData)
 	notifyOTCPartyVia(ctx, cr.notifier, kafkamsg.OTCParty{OwnerType: string(c.SellerOwnerType), OwnerID: c.SellerOwnerID}, "OTC_CONTRACT_EXPIRED", "otc_contract", c.ID, ceData)
 	return nil
+}
+
+// txCapitalGains is implemented by *repository.CapitalGainRepository.
+type txCapitalGains interface {
+	CreateTx(tx *gorm.DB, gain *model.CapitalGain) error
+}
+
+// bookLostPremium records the premium as a loss of the buyer in the month of the expiry. The
+// seller keeps it; it was taxed at the accept. The key keeps it to one row per contract.
+func bookLostPremium(gains CapitalGainRepo, tx *gorm.DB, c *model.OptionContract, now time.Time) error {
+	key := fmt.Sprintf("expire-contract-%d-buyer-premium-loss", c.ID)
+	loss := &model.CapitalGain{
+		OwnerType:        c.BuyerOwnerType,
+		OwnerID:          c.BuyerOwnerID,
+		OTC:              true,
+		SecurityType:     "option",
+		Ticker:           c.Ticker,
+		Quantity:         c.Quantity.IntPart(),
+		BuyPricePerUnit:  decimal.Zero,
+		SellPricePerUnit: decimal.Zero,
+		TotalGain:        c.PremiumPaid.Neg(),
+		Currency:         c.PremiumCurrency,
+		AccountID:        c.BuyerAccountID,
+		TaxYear:          now.Year(),
+		TaxMonth:         int(now.Month()),
+		IdempotencyKey:   &key,
+	}
+	if gains, ok := gains.(txCapitalGains); ok {
+		return gains.CreateTx(tx, loss)
+	}
+	return gains.Create(loss)
 }
 
 // Start launches a goroutine that triggers RunOnce immediately (to

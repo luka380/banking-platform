@@ -425,6 +425,40 @@ func (r *OTCNegotiationRepository) UpdateRemoteNegStatus(routing int64, native, 
 		Updates(map[string]any{"status": status, "updated_at": time.Now().UTC()}).Error
 }
 
+// remoteStatusChange is the change to a status. An accept stays open until its transaction has
+// ended; any other status ends it.
+func remoteStatusChange(to string) map[string]any {
+	return map[string]any{
+		"status": to, "updated_at": time.Now().UTC(),
+		"remote_accept_open": to == "accepted", "remote_accept_tx_id": "", "remote_accept_took": 0,
+	}
+}
+
+// SetRemoteAcceptTx stores the transaction that forms the contract of an accepted chain.
+func (r *OTCNegotiationRepository) SetRemoteAcceptTx(id uint64, txID string) error {
+	res := r.db.Session(&gorm.Session{SkipHooks: true}).Model(&model.OTCNegotiation{}).
+		Where("id = ? AND local = ? AND remote_accept_open", id, false).Update("remote_accept_tx_id", txID)
+	if res.Error == nil && res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return res.Error
+}
+
+// CloseRemoteAccept marks the accept of a chain as ended: the contract exists.
+func (r *OTCNegotiationRepository) CloseRemoteAccept(id uint64) error {
+	return r.db.Session(&gorm.Session{SkipHooks: true}).Model(&model.OTCNegotiation{}).
+		Where("id = ? AND local = ?", id, false).Update("remote_accept_open", false).Error
+}
+
+// ListOpenRemoteAccepts returns the accepted remote chains without a known end that nobody
+// has changed for the given time.
+func (r *OTCNegotiationRepository) ListOpenRemoteAccepts(unchanged time.Duration) ([]model.OTCNegotiation, error) {
+	var out []model.OTCNegotiation
+	err := r.db.Where("local = ? AND status = ? AND remote_accept_open AND updated_at < ?", false, "accepted", time.Now().UTC().Add(-unchanged)).
+		Order("id").Find(&out).Error
+	return out, err
+}
+
 // CompareAndSetRemoteNegStatus atomically transitions a remote negotiation from
 // `from` to `to` in one guarded UPDATE, returning true iff exactly one row
 // matched. Same semantics as the retired CompareAndSetStatus: serialises
@@ -435,7 +469,7 @@ func (r *OTCNegotiationRepository) CompareAndSetRemoteNegStatus(routing int64, n
 		Model(&model.OTCNegotiation{}).
 		Where("routing_number = ? AND native_id = ? AND status = ? AND local = ?",
 			routing, native, from, false).
-		Updates(map[string]any{"status": to, "updated_at": time.Now().UTC()})
+		Updates(remoteStatusChange(to))
 	if res.Error != nil {
 		return false, res.Error
 	}
@@ -669,7 +703,7 @@ func (r *OTCNegotiationRepository) CompareAndSetRemoteNegStatusWithRevision(rout
 		res := tx.Session(&gorm.Session{SkipHooks: true}).
 			Model(&model.OTCNegotiation{}).
 			Where("routing_number = ? AND native_id = ? AND status = ? AND local = ?", routing, native, from, false).
-			Updates(map[string]any{"status": to, "updated_at": time.Now().UTC()})
+			Updates(remoteStatusChange(to))
 		if res.Error != nil {
 			return res.Error
 		}

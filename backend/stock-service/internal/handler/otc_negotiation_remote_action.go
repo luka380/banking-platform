@@ -37,6 +37,7 @@ import (
 	"google.golang.org/grpc/status"
 	"gorm.io/gorm"
 
+	"github.com/exbanka/contract/shared/saga"
 	contractsitx "github.com/exbanka/contract/sitx"
 	stockpb "github.com/exbanka/contract/stockpb"
 	"github.com/exbanka/stock-service/internal/model"
@@ -407,11 +408,15 @@ func (h *OTCOptionsHandler) acceptRemoteNegotiation(
 	}
 
 	resp, code, err := h.peerDispatch.Proxy(ctx, rc.counterpartyCode, rc.rid, rc.foreignID, "GET", "/accept", nil)
-	if err != nil {
+	if err != nil && !saga.Uncertain(err) {
 		h.revertRemoteAcceptClaim(rc)
 		return nil, status.Errorf(codes.FailedPrecondition, "cross-bank accept dispatch failed: %v", err)
 	}
-	if code < 200 || code >= 300 {
+	if err != nil || code >= 500 {
+		// The other bank may have accepted. FinishAccepts asks it later.
+		log.Printf("WARN: accept of negotiation %d has no answer (%d): %v", rc.row.ID, code, err)
+		resp = nil
+	} else if code < 200 || code >= 300 {
 		h.revertRemoteAcceptClaim(rc)
 		return nil, status.Errorf(codes.FailedPrecondition, "peer rejected accept (%d): %s", code, string(resp))
 	}
@@ -431,6 +436,11 @@ func (h *OTCOptionsHandler) acceptRemoteNegotiation(
 			log.Printf("WARN acceptRemoteNegotiation: row %d peer /accept body decode failed: %v", rc.row.ID, jerr)
 		} else {
 			crossBankTxID = peerBody.TransactionID
+			if crossBankTxID != "" {
+				if err := h.remoteNegOps.SetRemoteAcceptTx(rc.row.ID, crossBankTxID); err != nil {
+					log.Printf("WARN: transaction of negotiation %d: %v", rc.row.ID, err)
+				}
+			}
 			// Settlement-status safety gate (mirror of the inbound AcceptNegotiation
 			// guard). Some peer implementations return HTTP 200 on /accept even when
 			// their settlement ABORTED (rolled_back/failed). Proceeding here would
@@ -468,7 +478,7 @@ func (h *OTCOptionsHandler) acceptRemoteNegotiation(
 	if h.negotiations != nil {
 		if sellerRouting, sellerID := remoteSeller(rc.row); sellerRouting == h.ownRouting {
 			if ot, oid, perr := parseSellerOwner(sellerID); perr == nil {
-				if cerr := h.negotiations.ConsumeLocalSellOfferForSeller(ot, oid, rc.offer.Ticker, rc.offer.Amount); cerr != nil {
+				if cerr := h.negotiations.ConsumeLocalSellOfferForSeller(rc.row.ID, ot, oid, rc.offer.Ticker, rc.offer.Amount); cerr != nil {
 					log.Printf("WARN acceptRemoteNegotiation: row %d consume local listing failed: %v", rc.row.ID, cerr)
 				}
 			} else {

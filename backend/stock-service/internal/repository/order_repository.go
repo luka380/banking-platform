@@ -129,6 +129,13 @@ func (r *OrderRepository) ListUnfinished() ([]uint64, error) {
 	return ids, err
 }
 
+// ListPlacing returns the orders whose placement has not changed for the given time.
+func (r *OrderRepository) ListPlacing(unchanged time.Duration) ([]model.Order, error) {
+	var out []model.Order
+	err := r.db.Where("placing AND saga_id <> '' AND last_modification < ?", time.Now().Add(-unchanged)).Order("id").Find(&out).Error
+	return out, err
+}
+
 // FinishFill closes a pending transaction and takes its quantity off the order. It
 // returns the order as it is then; the order may have been cancelled in the meantime.
 func (r *OrderRepository) FinishFill(txn *model.OrderTransaction) (*model.Order, error) {

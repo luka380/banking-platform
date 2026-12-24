@@ -192,6 +192,24 @@ func (r *OTCOfferRepository) GetOpenSellListingForUpdate(tx *gorm.DB, ownerType 
 	return &o, nil
 }
 
+// LatestConsumedSellListing returns the seller's last listing of a stock that a contract has
+// used up.
+func (r *OTCOfferRepository) LatestConsumedSellListing(tx *gorm.DB, ownerType model.OwnerType, ownerID *uint64, ticker string) (*model.OTCOffer, error) {
+	q := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("status = ? AND local = ? AND ticker = ? AND direction = ? AND initiator_owner_type = ?",
+			model.OTCOfferStatusConsumed, true, ticker, model.OTCDirectionSellInitiated, ownerType)
+	if ownerID != nil {
+		q = q.Where("initiator_owner_id = ?", *ownerID)
+	} else {
+		q = q.Where("initiator_owner_id IS NULL")
+	}
+	var o model.OTCOffer
+	if err := q.Order("id DESC").First(&o).Error; err != nil {
+		return nil, err
+	}
+	return &o, nil
+}
+
 func (r *OTCOfferRepository) GetByID(id uint64) (*model.OTCOffer, error) {
 	return r.getByID(r.db, id)
 }

@@ -28,13 +28,18 @@ func NewCapitalGainRepository(db *gorm.DB) *CapitalGainRepository {
 // uses ON CONFLICT DO NOTHING so a saga retry (or recovery re-run) of the
 // recording step is a safe no-op instead of a unique-constraint error.
 func (r *CapitalGainRepository) Create(gain *model.CapitalGain) error {
+	return r.CreateTx(r.db, gain)
+}
+
+// CreateTx is Create inside a transaction.
+func (r *CapitalGainRepository) CreateTx(tx *gorm.DB, gain *model.CapitalGain) error {
 	if gain.IdempotencyKey != nil && *gain.IdempotencyKey != "" {
-		return r.db.Clauses(clause.OnConflict{
+		return tx.Clauses(clause.OnConflict{
 			Columns:   []clause.Column{{Name: "idempotency_key"}},
 			DoNothing: true,
 		}).Create(gain).Error
 	}
-	return r.db.Create(gain).Error
+	return tx.Create(gain).Error
 }
 
 // DeleteByIdempotencyKey deletes the capital_gain row with the given

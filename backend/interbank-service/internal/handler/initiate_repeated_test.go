@@ -138,3 +138,20 @@ func TestInitiateOutboundTx_RecoveryJobsWaitForTheRunningRequest(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, row.LastAttemptAt, "a row without an attempt is taken over at once")
 }
+
+func TestInitiateOutboundTxWithPostings_SameIDSendsOnce(t *testing.T) {
+	f := newInitiateFixture(t)
+	for range 3 {
+		resp, err := f.h.InitiateOutboundTxWithPostings(context.Background(), &transactionpb.SiTxInitiateWithPostingsRequest{
+			PeerBankCode: "222", TxKind: "otc-exercise", TransactionId: "exercise-1",
+			Postings: []*transactionpb.SiTxPosting{
+				{RoutingNumber: 111, AccountId: "111-A", AccountType: "ACCOUNT", AssetId: "RSD", AssetType: "MONAS", Amount: "10", Direction: contractsitx.DirectionDebit},
+				{RoutingNumber: 222, AccountId: "222-B", AccountType: "ACCOUNT", AssetId: "RSD", AssetType: "MONAS", Amount: "10", Direction: contractsitx.DirectionCredit},
+			},
+		})
+		require.NoError(t, err)
+		assert.Equal(t, "exercise-1", resp.GetTransactionId())
+		assert.Equal(t, "committed", resp.GetStatus())
+	}
+	assert.Equal(t, int32(1), f.newTx.Load())
+}

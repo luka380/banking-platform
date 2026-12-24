@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 
 	"github.com/shopspring/decimal"
 	"google.golang.org/grpc/codes"
@@ -12,6 +13,21 @@ import (
 	"github.com/exbanka/contract/shared/svcerr"
 	"github.com/exbanka/stock-service/internal/model"
 )
+
+// FinishPlacements continues the placement of orders that their request could not end. An order
+// is placed afterwards, or gone.
+func (s *OrderService) FinishPlacements(ctx context.Context) error {
+	orders, err := s.orderRepo.ListPlacing(unfinishedAfter)
+	if err != nil {
+		return err
+	}
+	for i := range orders {
+		if err := s.RecoverPlacementSaga(ctx, orders[i].SagaID, orders[i].ID); err != nil {
+			log.Printf("WARN: placement of order %d is not finished: %v", orders[i].ID, err)
+		}
+	}
+	return nil
+}
 
 // RecoverPlacementSaga auto-resolves a crash-stranded order-placement saga with
 // no human intervention. Called by the saga-recovery reconciler for any stuck

@@ -25,6 +25,7 @@ import (
 
 	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	contractkafka "github.com/exbanka/contract/kafka"
 	"github.com/exbanka/contract/shared/saga"
@@ -1075,7 +1076,7 @@ func (s *OTCNegotiationService) LocalParentIsOpen(offerID uint64) bool {
 // never resurfaces on it; and a second accept of a cascade-cancelled sibling is
 // rejected by the chain-status guard in acceptRemoteNegotiation.) Pass 0 to
 // consume without re-listing.
-func (s *OTCNegotiationService) ConsumeLocalSellOfferForSeller(ownerType model.OwnerType, ownerID *uint64, ticker string, acceptedQty int64) error {
+func (s *OTCNegotiationService) ConsumeLocalSellOfferForSeller(negotiationID uint64, ownerType model.OwnerType, ownerID *uint64, ticker string, acceptedQty int64) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		parent, err := s.offerRepo.GetOpenSellListingForUpdate(tx, ownerType, ownerID, ticker)
 		if err != nil {
@@ -1091,6 +1092,12 @@ func (s *OTCNegotiationService) ConsumeLocalSellOfferForSeller(ownerType model.O
 		}
 		if acceptedQty <= 0 {
 			return nil
+		}
+		// What UndoRemoteAccept gives back.
+		if err := tx.Session(&gorm.Session{SkipHooks: true}).Model(&model.OTCNegotiation{}).
+			Where("id = ? AND local = ?", negotiationID, false).
+			Update("remote_accept_took", decimal.Min(prevQty, decimal.NewFromInt(acceptedQty)).IntPart()).Error; err != nil {
+			return err
 		}
 		remainder := prevQty.Sub(decimal.NewFromInt(acceptedQty))
 		if !remainder.IsPositive() {
@@ -1116,6 +1123,59 @@ func (s *OTCNegotiationService) ConsumeLocalSellOfferForSeller(ownerType model.O
 		}
 		return s.offerRepo.SaveTx(tx, fresh)
 	})
+}
+
+// UndoRemoteAccept opens a chain with another bank again after the transaction that should have
+// formed its contract has failed, and gives the shares back to the listing of our seller. It
+// reports false when the accept has ended already. seller is nil when he is at the other bank.
+func (s *OTCNegotiationService) UndoRemoteAccept(negotiationID uint64, seller *ListingKey) (bool, error) {
+	undone := false
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		var neg model.OTCNegotiation
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("local = ?", false).First(&neg, negotiationID).Error; err != nil {
+			return err
+		}
+		if neg.Status != "accepted" || !neg.RemoteAcceptOpen {
+			return nil
+		}
+		if err := tx.Session(&gorm.Session{SkipHooks: true}).Model(&model.OTCNegotiation{}).Where("id = ?", neg.ID).
+			Updates(map[string]any{"status": "ongoing", "remote_accept_open": false, "remote_accept_took": 0, "updated_at": time.Now().UTC()}).Error; err != nil {
+			return err
+		}
+		undone = true
+		if seller == nil || neg.RemoteAcceptTook == 0 {
+			return nil
+		}
+		return s.giveBackToListing(tx, *seller, decimal.NewFromInt(neg.RemoteAcceptTook))
+	})
+	return undone, err
+}
+
+// ListingKey names the one open listing that a seller can have for a stock.
+type ListingKey struct {
+	OwnerType model.OwnerType
+	OwnerID   *uint64
+	Ticker    string
+}
+
+func (s *OTCNegotiationService) giveBackToListing(tx *gorm.DB, seller ListingKey, shares decimal.Decimal) error {
+	listing, err := s.offerRepo.GetOpenSellListingForUpdate(tx, seller.OwnerType, seller.OwnerID, seller.Ticker)
+	if err == nil {
+		listing.Quantity = listing.Quantity.Add(shares)
+		return s.offerRepo.SaveTx(tx, listing)
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+	listing, err = s.offerRepo.LatestConsumedSellListing(tx, seller.OwnerType, seller.OwnerID, seller.Ticker)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil // the seller has withdrawn it
+	}
+	if err != nil {
+		return err
+	}
+	listing.Status, listing.Quantity = model.OTCOfferStatusPending, shares
+	return s.offerRepo.SaveTx(tx, listing)
 }
 
 // LocalSellOfferOpenForSeller reports whether this bank has an OPEN local option

@@ -119,6 +119,10 @@ func (s *OTCOfferService) FinishExercises(ctx context.Context) error {
 		if err := s.RecoverExerciseSaga(ctx, contracts[i].ExerciseSagaID, contracts[i].ID); err != nil {
 			log.Printf("WARN: exercise of contract %d is not finished: %v", contracts[i].ID, err)
 		}
+		if c, err := s.contracts.GetByID(contracts[i].ID); err == nil && c.Status == model.OptionContractStatusActive {
+			s.notifyOTCParty(ctx, kafkamsg.OTCParty{OwnerType: string(c.BuyerOwnerType), OwnerID: c.BuyerOwnerID}, "OTC_CONTRACT_FAILED", "otc_contract", c.ID,
+				map[string]string{"failure_reason": "the exercise of " + c.Ticker + " was refused; the contract is active again"})
+		}
 	}
 	return nil
 }

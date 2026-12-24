@@ -351,6 +351,35 @@ func (r *OptionContractRepository) CompareAndSetRemoteContractStatus(id uint64, 
 	return res.RowsAffected == 1, nil
 }
 
+// ClaimRemoteExercise lets one exercise at a time work on a remote contract and stores its
+// transaction. It reports false when the contract is not active.
+func (r *OptionContractRepository) ClaimRemoteExercise(id uint64, txID string) (bool, error) {
+	res := r.db.Session(&gorm.Session{SkipHooks: true}).
+		Model(&model.OptionContract{}).
+		Where("id = ? AND status = ? AND local = ?", id, "active", false).
+		Updates(map[string]any{"status": "exercising", "crossbank_exercise_tx_id": txID, "updated_at": time.Now().UTC()})
+	return res.RowsAffected == 1, res.Error
+}
+
+// GiveBackRemoteExercise makes the contract active again after the exercise with this
+// transaction has failed. It reports false when that exercise is not under way any more.
+func (r *OptionContractRepository) GiveBackRemoteExercise(id uint64, txID string) (bool, error) {
+	res := r.db.Session(&gorm.Session{SkipHooks: true}).
+		Model(&model.OptionContract{}).
+		Where("id = ? AND status = ? AND crossbank_exercise_tx_id = ? AND local = ?", id, "exercising", txID, false).
+		Updates(map[string]any{"status": "active", "crossbank_exercise_tx_id": nil, "updated_at": time.Now().UTC()})
+	return res.RowsAffected == 1, res.Error
+}
+
+// ListRemoteExercising returns the remote contracts whose exercise has not changed for the
+// given time.
+func (r *OptionContractRepository) ListRemoteExercising(unchanged time.Duration) ([]model.OptionContract, error) {
+	var out []model.OptionContract
+	err := r.db.Where("local = ? AND status = ? AND crossbank_exercise_tx_id IS NOT NULL AND updated_at < ?", false, "exercising", time.Now().UTC().Add(-unchanged)).
+		Order("id").Find(&out).Error
+	return out, err
+}
+
 // HasRemoteContractForNegotiation returns true if at least one remote contract
 // row exists for the given negotiation reference. Used by the reconciler to
 // distinguish an ACCEPTED negotiation (contract formed) from a CANCELLED one

@@ -161,6 +161,12 @@ type OTCNegotiation struct {
 	RemoteSellerID       *string `gorm:"size:128" json:"-"`
 	RemoteParentRouting  *int64  `gorm:"index:idx_otcneg_remote_parent,priority:1" json:"-"`
 	RemoteParentNativeID *string `gorm:"size:128;index:idx_otcneg_remote_parent,priority:2" json:"-"`
+	// RemoteAcceptOpen is set from the accept of a REMOTE chain until its transaction has
+	// ended, RemoteAcceptTxID is that transaction, if known, and RemoteAcceptTook the
+	// number of shares taken from our seller's listing for it.
+	RemoteAcceptOpen bool   `gorm:"not null;default:false;index" json:"-"`
+	RemoteAcceptTxID string `gorm:"size:128;not null;default:''" json:"-"`
+	RemoteAcceptTook int64  `gorm:"not null;default:0" json:"-"`
 
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`

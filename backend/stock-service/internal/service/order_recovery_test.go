@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/shopspring/decimal"
 	"google.golang.org/grpc/codes"
@@ -177,5 +178,40 @@ func TestStopOrder_ReservesAtLeastTheStopPrice(t *testing.T) {
 	}
 	if got := fx.accountClient.reserveCalls[0].Amount; got.LessThan(decimal.NewFromInt(3000)) {
 		t.Errorf("reserved %s for 10 pieces that are bought at 300 or more", got)
+	}
+}
+
+// The process ended between two steps of a placement, so no step looks stuck.
+func TestFinishPlacements(t *testing.T) {
+	fx := newOrderServiceFixture()
+	fx.listingRepo.addListing(defaultListing(1))
+	fx.accountClient.stub.accountCcy[77] = "USD"
+	placed, err := fx.svc.CreateOrder(context.Background(), CreateOrderRequest{
+		UserID: 5, SystemType: "employee", ListingID: 1, Direction: "buy", OrderType: "limit", Quantity: 10, LimitValue: ptrDec(100), AccountID: 77,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	left := *placed
+	left.ID, left.SagaID, left.Status, left.Placing, left.ApprovedBy = 0, "left", "pending", true, ""
+	left.LastModification = time.Now()
+	if err := fx.orderRepo.Create(&left); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		age    time.Duration
+		status string
+	}{{0, "pending"}, {5 * time.Minute, "approved"}} {
+		stored := fx.orderRepo.orders[left.ID]
+		stored.LastModification = time.Now().Add(-step.age)
+		if err := fx.svc.FinishPlacements(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := fx.orderRepo.GetByID(left.ID); err != nil || got.Status != step.status {
+			t.Errorf("after %s the order is %s (%v), want %s", step.age, got.Status, err, step.status)
+		}
+	}
+	if n := len(fx.accountClient.reserveCalls); n != 2 {
+		t.Errorf("%d reservations for two orders", n)
 	}
 }

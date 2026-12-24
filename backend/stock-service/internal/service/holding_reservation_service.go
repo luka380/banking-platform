@@ -64,6 +64,11 @@ func NewHoldingReservationService(
 	return &HoldingReservationService{db: db, holdingRepo: holdingRepo, resRepo: resRepo}
 }
 
+// WithTx returns a service that works inside the given transaction.
+func (s *HoldingReservationService) WithTx(tx *gorm.DB) *HoldingReservationService {
+	return &HoldingReservationService{db: tx, holdingRepo: s.holdingRepo, resRepo: s.resRepo.WithTx(tx)}
+}
+
 // ReserveHoldingResult is returned by Reserve.
 type ReserveHoldingResult struct {
 	ReservationID     uint64

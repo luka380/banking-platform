@@ -881,13 +881,17 @@ func TestPeerOTC_AcceptNegotiation_DispatchError(t *testing.T) {
 	)); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	peerTx.err = errors.New("peer down")
+	peerTx.err = status.Error(codes.NotFound, "peer bank 222 not registered")
 	_, err := h.AcceptNegotiation(context.Background(), &stockpb.AcceptNegotiationRequest{
 		PeerBankCode:  "222",
 		NegotiationId: &stockpb.PeerForeignBankId{RoutingNumber: 111, Id: "neg-dispatch-err"},
 	})
-	if status.Code(err) != codes.Internal {
-		t.Errorf("expected Internal on dispatch fail, got %v", err)
+	if status.Code(err) != codes.NotFound {
+		t.Errorf("expected the refusal, got %v", err)
+	}
+	neg, err := repository.NewOTCNegotiationRepository(db).GetRemoteNegByNative("neg-dispatch-err")
+	if err != nil || neg.Status != "ongoing" {
+		t.Errorf("the chain is %+v, %v; want it open again", neg, err)
 	}
 }
 
