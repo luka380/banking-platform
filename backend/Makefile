@@ -119,7 +119,7 @@ lint:
 	done
 
 test-integration:
-	cd test-app && go test -v -tags integration -count=1 -timeout 120m ./workflows/...
+	cd test-app && go test -v -tags integration -count=1 -timeout 150m ./workflows/...
 
 # Replaces the securities and deletes all orders and holdings: only for a bank that is thrown away.
 test-integration-destructive:

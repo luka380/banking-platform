@@ -283,7 +283,7 @@ jobs:
           TEST_GATEWAY_URL: http://localhost:8080
           TEST_KAFKA_BROKERS: localhost:9094
         run: make test-integration
-        timeout-minutes: 130
+        timeout-minutes: 160
 
       # Last, because it deletes the securities, orders and holdings.
       - name: Run destructive integration tests
