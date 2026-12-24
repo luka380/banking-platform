@@ -21,6 +21,9 @@ import (
 	"github.com/exbanka/transaction-service/internal/repository"
 )
 
+// oneCent is the smallest amount that anybody gets.
+var oneCent = decimal.New(1, -2)
+
 // PaymentRepo abstracts the PaymentRepository for testing.
 type PaymentRepo interface {
 	Create(payment *model.Payment) error
@@ -191,7 +194,7 @@ func (s *PaymentService) CreatePayment(ctx context.Context, payment *model.Payme
 			return err
 		}
 		if fromAccount.OwnerId == toAccount.OwnerId {
-			return fmt.Errorf("payments must be between accounts of different clients; use transfers for same-client transactions")
+			return ErrSameClient
 		}
 		if c := toAccount.GetCurrencyCode(); c != "" {
 			payment.RecipientCurrency = c
@@ -209,8 +212,8 @@ func (s *PaymentService) CreatePayment(ctx context.Context, payment *model.Payme
 		if err != nil {
 			return fmt.Errorf("currency conversion failed: %w", err)
 		}
-		if !received.IsPositive() {
-			return fmt.Errorf("CreatePayment: %s %s is too little to convert to %s: %w", payment.InitialAmount, currency, payment.RecipientCurrency, ErrInvalidPayment)
+		if received.LessThan(oneCent) {
+			return ErrTooLittle
 		}
 		payment.ReceivedAmount, payment.ExchangeRate = received, rate
 	}

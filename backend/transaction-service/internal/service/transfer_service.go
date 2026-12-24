@@ -163,7 +163,7 @@ func (s *TransferService) CreateTransfer(ctx context.Context, transfer *model.Tr
 			}
 		}
 		if fromAccount.OwnerId != toAccount.OwnerId {
-			return fmt.Errorf("transfers must be between accounts of the same client; use payments for different-client transactions")
+			return ErrOtherClient
 		}
 
 		// E0 — Fund RSD account outflow restriction.
@@ -218,6 +218,9 @@ func (s *TransferService) CreateTransfer(ctx context.Context, transfer *model.Tr
 		convertedAmount, effectiveRate, err := s.exchangeClient.ConvertViaRSD(ctx, transfer.FromCurrency, transfer.ToCurrency, transfer.InitialAmount)
 		if err != nil {
 			return fmt.Errorf("currency conversion failed: %w", err)
+		}
+		if convertedAmount.LessThan(oneCent) {
+			return ErrTooLittle
 		}
 		transfer.FinalAmount = convertedAmount
 		transfer.ExchangeRate = effectiveRate

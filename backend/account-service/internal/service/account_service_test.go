@@ -555,7 +555,7 @@ func TestUpdateBalance_SpendingLimitExceeded(t *testing.T) {
 
 	err := svc.UpdateBalance(context.Background(), "111000100000009011", decimal.NewFromInt(-600), true)
 	require.Error(t, err)
-	// Maps to ResourceExhausted (429), not a 500 leaking the account number/limits.
+	// Maps to FailedPrecondition (409), not a 500 leaking the account number/limits.
 	assert.ErrorIs(t, err, ErrSpendingLimitExceeded)
 	assert.NotContains(t, err.Error(), "111000100000009011", "must not leak the account number")
 }

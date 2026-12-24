@@ -69,6 +69,11 @@ allowed through rather than blocked.
 Every response carries an **`X-Request-Id`** header (echoing an inbound
 `X-Request-Id` if present, else a fresh UUID) for log correlation.
 
+**Texts in one line** (names, addresses, phone numbers, purposes, codes) have at most 255
+characters. A longer one, a missing field, or a number that does not fit is answered with
+`400 validation_error` and a sentence that names the field. An operation over a spending
+limit is answered with `409 business_rule_violation`.
+
 ---
 
 ## Table of Contents
@@ -1636,7 +1641,7 @@ Initiate a new payment from a client account. The destination may be at this ban
 |---|---|---|---|
 | `from_account_number` | string | Yes | Source account number |
 | `to_account_number` | string | Yes | Destination account number |
-| `amount` | float64 | Yes | Payment amount (in source currency) |
+| `amount` | float64 | Yes | Payment amount (in source currency), from 0.01 to 1000000000000 |
 | `currency` | string | No | Cross-bank only. A payment is made in the currency of the **sender's** account; any other value gives `409`. |
 | `recipient_name` | string | No | Recipient display name |
 | `payment_code` | string | No | Payment code (e.g., `"289"`) |
@@ -1796,7 +1801,7 @@ Preview what a payment would cost **before** creating it, so the frontend can sh
 |---|---|---|---|
 | `from_account_number` | string | Yes | Source account number |
 | `to_account_number` | string | Yes | Destination account number |
-| `amount` | float64 | Yes | Payment amount (in source currency) |
+| `amount` | float64 | Yes | Payment amount (in source currency), from 0.01 to 1000000000000 |
 
 **Response 200:**
 ```json
@@ -1928,7 +1933,7 @@ Initiate a currency transfer between accounts.
 |---|---|---|---|
 | `from_account_number` | string | Yes | Source account number |
 | `to_account_number` | string | Yes | Destination account number |
-| `amount` | float64 | Yes | Amount to transfer (in source currency) |
+| `amount` | float64 | Yes | Amount to transfer (in source currency), from 0.01 to 1000000000000 |
 
 **Example Request:**
 ```json
@@ -2148,8 +2153,8 @@ Save a new payment recipient.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `client_id` | uint64 | Yes | ID of the client saving this recipient |
-| `recipient_name` | string | Yes | Display name for the recipient |
-| `account_number` | string | Yes | Recipient's account number |
+| `recipient_name` | string | Yes | Display name for the recipient, at most 255 characters |
+| `account_number` | string | Yes | Recipient's account number: 18 digits, or `265-9876543210987-12`. It is stored without dashes |
 
 **Example Request:**
 ```json
@@ -2166,7 +2171,7 @@ Save a new payment recipient.
   "id": 1,
   "client_id": 1,
   "recipient_name": "Mama",
-  "account_number": "265-9876543210987-12",
+  "account_number": "265987654321098712",
   "created_at": "2026-03-13T10:00:00Z"
 }
 ```
@@ -2351,10 +2356,10 @@ Submit a new loan application. The `client_id` field in the request body is igno
 | `client_id` | uint64 | No | Ignored — JWT `user_id` is used as the applicant |
 | `loan_type` | string | Yes | `"PERSONAL"`, `"MORTGAGE"`, `"AUTO"`, `"STUDENT"`, `"BUSINESS"` |
 | `interest_type` | string | Yes | `"FIXED"` or `"VARIABLE"` |
-| `amount` | float64 | Yes | Requested loan amount |
+| `amount` | float64 | Yes | Requested loan amount, at least 1 for each installment |
 | `currency_code` | string | Yes | Currency of the loan (e.g., `"RSD"`, `"EUR"`) |
 | `purpose` | string | No | Purpose/reason for the loan |
-| `monthly_salary` | float64 | No | Applicant's monthly salary |
+| `monthly_salary` | float64 | No | Applicant's monthly salary, not negative |
 | `employment_status` | string | No | `"EMPLOYED"`, `"SELF_EMPLOYED"`, `"UNEMPLOYED"`, `"RETIRED"` |
 | `employment_period` | int32 | No | Years of current employment |
 | `repayment_period` | int32 | Yes | Loan term in months |
@@ -9079,7 +9084,7 @@ The `code` field is a stable machine-readable string. The `message` field is hum
 | 403 | Forbidden (insufficient permissions or wrong role) |
 | 404 | Resource not found |
 | 409 | Business rule violation (gRPC FailedPrecondition) |
-| 429 | Rate limited |
+| 429 | Too many requests |
 | 500 | Internal server error |
 | 501 | Not implemented |
 

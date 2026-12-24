@@ -173,7 +173,7 @@ func TestFindBankAccountByCurrencyWithBalance_NotFound(t *testing.T) {
 // TestPaymentRecipientService_GetByID covers the read-by-id wrapper.
 func TestPaymentRecipientService_GetByID(t *testing.T) {
 	svc, _ := newRecipientService(t)
-	pr := &model.PaymentRecipient{ClientID: 1, RecipientName: "X", AccountNumber: "ACC"}
+	pr := &model.PaymentRecipient{ClientID: 1, RecipientName: "X", AccountNumber: "111000112345678911"}
 	require.NoError(t, svc.Create(pr))
 	got, err := svc.GetByID(pr.ID)
 	require.NoError(t, err)

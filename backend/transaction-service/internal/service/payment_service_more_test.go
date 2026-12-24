@@ -86,8 +86,7 @@ func TestCreatePayment_SameClient_Rejected(t *testing.T) {
 
 	p := &model.Payment{IdempotencyKey: "same-client", FromAccountNumber: "ACC-FROM", ToAccountNumber: "ACC-TO", InitialAmount: decimal.NewFromInt(100), CurrencyCode: "RSD"}
 	err := svc.CreatePayment(context.Background(), p)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "different clients")
+	assert.ErrorIs(t, err, ErrSameClient, "a mistake of the client, not of the bank")
 }
 
 // TestExecutePayment_AlreadyCompleted_Idempotent verifies that re-executing a

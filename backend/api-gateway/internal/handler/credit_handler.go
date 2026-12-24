@@ -64,7 +64,15 @@ func (h *CreditHandler) CreateLoanRequest(c *gin.Context) {
 		apiError(c, 400, ErrValidation, err.Error())
 		return
 	}
-	if err := positive("amount", req.Amount); err != nil {
+	if err := moneyAmount("amount", req.Amount); err != nil {
+		apiError(c, 400, ErrValidation, err.Error())
+		return
+	}
+	if err := nonNegative("monthly_salary", req.MonthlySalary); err != nil {
+		apiError(c, 400, ErrValidation, err.Error())
+		return
+	}
+	if err := nonNegative("employment_period", float64(req.EmploymentPeriod)); err != nil {
 		apiError(c, 400, ErrValidation, err.Error())
 		return
 	}
@@ -87,6 +95,10 @@ func (h *CreditHandler) CreateLoanRequest(c *gin.Context) {
 			apiError(c, 400, ErrValidation, fmt.Sprintf("repayment_period %d is not allowed for %s loans; allowed: %v", req.RepaymentPeriod, loanType, periods))
 			return
 		}
+	}
+	if req.Amount < float64(req.RepaymentPeriod) {
+		apiError(c, 400, ErrValidation, fmt.Sprintf("amount is too small for %d installments", req.RepaymentPeriod))
+		return
 	}
 	// Always derive ClientId from the JWT — never trust the request body.
 	uid := c.GetInt64("principal_id")

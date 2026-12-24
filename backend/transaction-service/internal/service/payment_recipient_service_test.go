@@ -51,7 +51,7 @@ func TestPaymentRecipient_Create(t *testing.T) {
 	assert.NotZero(t, pr.ID, "ID must be set after Create")
 	assert.Equal(t, uint64(42), pr.ClientID)
 	assert.Equal(t, "Marko Markovic", pr.RecipientName)
-	assert.Equal(t, "RS35000000000000000001", pr.AccountNumber)
+	assert.Equal(t, "000000000000000001", pr.AccountNumber, "an IBAN is kept as the account number in it")
 }
 
 // TestPaymentRecipient_ListByClient verifies that ListByClient returns only the
@@ -61,9 +61,9 @@ func TestPaymentRecipient_ListByClient(t *testing.T) {
 
 	// Seed two recipients for client 10, one for client 20.
 	for _, pr := range []*model.PaymentRecipient{
-		{ClientID: 10, RecipientName: "Alice", AccountNumber: "ACC-A"},
-		{ClientID: 10, RecipientName: "Bob", AccountNumber: "ACC-B"},
-		{ClientID: 20, RecipientName: "Carol", AccountNumber: "ACC-C"},
+		{ClientID: 10, RecipientName: "Alice", AccountNumber: "111000000000000011"},
+		{ClientID: 10, RecipientName: "Bob", AccountNumber: "111000000000000022"},
+		{ClientID: 20, RecipientName: "Carol", AccountNumber: "111000000000000033"},
 	} {
 		require.NoError(t, svc.Create(pr))
 	}
@@ -92,18 +92,18 @@ func TestPaymentRecipient_Update(t *testing.T) {
 	pr := &model.PaymentRecipient{
 		ClientID:      5,
 		RecipientName: "Original Name",
-		AccountNumber: "OLD-ACC-001",
+		AccountNumber: "111000000000000044",
 	}
 	require.NoError(t, svc.Create(pr))
 	id := pr.ID
 
 	newName := "Updated Name"
-	newAcc := "NEW-ACC-002"
+	newAcc := "111000000000000055"
 
 	updated, err := svc.Update(id, &newName, &newAcc)
 	require.NoError(t, err)
 	assert.Equal(t, "Updated Name", updated.RecipientName)
-	assert.Equal(t, "NEW-ACC-002", updated.AccountNumber)
+	assert.Equal(t, "111000000000000055", updated.AccountNumber)
 	assert.Equal(t, id, updated.ID, "ID must not change after update")
 
 	// Partial update: change only name, leave account number untouched.
@@ -111,7 +111,7 @@ func TestPaymentRecipient_Update(t *testing.T) {
 	partial, err := svc.Update(id, &anotherName, nil)
 	require.NoError(t, err)
 	assert.Equal(t, "Partial Update", partial.RecipientName)
-	assert.Equal(t, "NEW-ACC-002", partial.AccountNumber, "account number must not change on nil update")
+	assert.Equal(t, "111000000000000055", partial.AccountNumber, "account number must not change on nil update")
 }
 
 // TestPaymentRecipient_Delete verifies that a deleted recipient can no longer be
@@ -122,7 +122,7 @@ func TestPaymentRecipient_Delete(t *testing.T) {
 	pr := &model.PaymentRecipient{
 		ClientID:      7,
 		RecipientName: "To Be Deleted",
-		AccountNumber: "DEL-ACC-001",
+		AccountNumber: "111000000000000066",
 	}
 	require.NoError(t, svc.Create(pr))
 	id := pr.ID
@@ -137,4 +137,29 @@ func TestPaymentRecipient_Delete(t *testing.T) {
 	list, err := svc.ListByClient(7)
 	require.NoError(t, err)
 	assert.Empty(t, list, "deleted recipient must not appear in ListByClient")
+}
+
+func TestPaymentRecipient_OnlyUsableOnes(t *testing.T) {
+	svc, _ := newRecipientService(t)
+	for number, want := range map[string]string{
+		"111000112345678911": "111000112345678911", "111-0001123456789-11": "111000112345678911",
+		"908-0000000001-00": "908000000000000100", "zzz": "", "": "", "11100011234567891": "", "1110001123456789112": "",
+	} {
+		pr := &model.PaymentRecipient{ClientID: 1, RecipientName: " Ana ", AccountNumber: number}
+		err := svc.Create(pr)
+		if want == "" {
+			assert.ErrorIs(t, err, ErrRecipientAccount, number)
+			continue
+		}
+		require.NoError(t, err, number)
+		assert.Equal(t, want, pr.AccountNumber)
+		assert.Equal(t, "Ana", pr.RecipientName)
+
+		long, wrong := strings.Repeat("a", 5000), "zzz"
+		_, err = svc.Update(pr.ID, &long, nil)
+		assert.ErrorIs(t, err, ErrRecipientName)
+		_, err = svc.Update(pr.ID, nil, &wrong)
+		assert.ErrorIs(t, err, ErrRecipientAccount)
+	}
+	assert.ErrorIs(t, svc.Create(&model.PaymentRecipient{ClientID: 1, RecipientName: "  ", AccountNumber: "111000112345678911"}), ErrRecipientName)
 }

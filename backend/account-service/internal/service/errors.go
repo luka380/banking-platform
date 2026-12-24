@@ -46,7 +46,7 @@ var (
 	// ErrSpendingLimitExceeded — spending would push the account beyond its
 	// daily / monthly limit. Authoritative check lives in
 	// repository.UpdateBalance under SELECT FOR UPDATE.
-	ErrSpendingLimitExceeded = svcerr.New(codes.ResourceExhausted, "spending limit exceeded")
+	ErrSpendingLimitExceeded = svcerr.New(codes.FailedPrecondition, "spending limit exceeded")
 
 	// ErrLastBankAccount — bank must keep at least one account per currency
 	// of (RSD or non-RSD); deletion would violate that invariant.

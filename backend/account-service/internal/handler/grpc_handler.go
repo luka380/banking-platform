@@ -450,7 +450,13 @@ func (h *AccountGRPCHandler) executeReleaseOutgoing(ctx context.Context, req *pb
 }
 
 func (h *AccountGRPCHandler) CreateAccount(ctx context.Context, req *pb.CreateAccountRequest) (*pb.AccountResponse, error) {
-	initialBalance, _ := decimal.NewFromString(req.InitialBalance)
+	initialBalance := decimal.Zero
+	if req.InitialBalance != "" {
+		var err error
+		if initialBalance, err = decimal.NewFromString(req.InitialBalance); err != nil || initialBalance.IsNegative() {
+			return nil, status.Errorf(codes.InvalidArgument, "invalid initial balance %q", req.InitialBalance)
+		}
+	}
 	account := &model.Account{
 		OwnerID:          req.OwnerId,
 		AccountKind:      req.AccountKind,
@@ -697,7 +703,10 @@ func (h *AccountGRPCHandler) UpdateBalance(ctx context.Context, req *pb.UpdateBa
 // the IdempotencyRepository.Run wrapper above can call it as the cached
 // fn. It opens its own balance transaction inside the service layer.
 func (h *AccountGRPCHandler) executeUpdateBalance(ctx context.Context, req *pb.UpdateBalanceRequest) (*pb.AccountResponse, error) {
-	amount, _ := decimal.NewFromString(req.Amount)
+	amount, err := decimal.NewFromString(req.Amount)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid amount %q", req.Amount)
+	}
 	opts := repository.UpdateBalanceOpts{
 		Memo:           req.GetMemo(),
 		IdempotencyKey: req.GetIdempotencyKey(),

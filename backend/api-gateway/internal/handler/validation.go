@@ -2,6 +2,7 @@ package handler
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"strings"
@@ -64,6 +65,22 @@ func validatePin(pin string) error {
 func positive(field string, value float64) error {
 	if value <= 0 {
 		return fmt.Errorf("%s must be positive", field)
+	}
+	return nil
+}
+
+// largestAmount is more than any client needs and fits into every column.
+const largestAmount = 1e12
+
+// moneyAmount checks an amount that somebody pays: at least one cent.
+func moneyAmount(field string, value float64) error {
+	switch {
+	case value <= 0:
+		return fmt.Errorf("%s must be positive", field)
+	case value < 0.01:
+		return fmt.Errorf("%s must be at least 0.01", field)
+	case value > largestAmount:
+		return fmt.Errorf("%s is too large", field)
 	}
 	return nil
 }
@@ -324,6 +341,11 @@ const (
 // Format: {"error": {"code": "...", "message": "...", "details": {...}}}
 // The `details` parameter is optional; pass nil or omit to skip it.
 func apiError(c *gin.Context, status int, code, message string, details ...map[string]interface{}) {
+	message = plainMessage(message)
+	if status == http.StatusInternalServerError && technicalText.MatchString(message) {
+		slog.ErrorContext(c.Request.Context(), "internal error", "path", c.FullPath(), "error", message)
+		message = "something went wrong, please try again later"
+	}
 	body := gin.H{"code": code, "message": message}
 	if len(details) > 0 && details[0] != nil {
 		body["details"] = details[0]
@@ -331,8 +353,45 @@ func apiError(c *gin.Context, status int, code, message string, details ...map[s
 	c.JSON(status, gin.H{"error": body})
 }
 
+var (
+	grpcPrefix    = regexp.MustCompile(`rpc error: code = \w+ desc = `)
+	fieldRule     = regexp.MustCompile(`Key: '[^']*' Error:Field validation for '(\w+)' failed on the '(\w+)' tag`)
+	wrongType     = regexp.MustCompile(`json: cannot unmarshal \w+ into Go (?:struct field \w*\.([\w.]+)|value) of type [\w.\[\]*]+`)
+	brokenJSON    = regexp.MustCompile(`invalid character .*|unexpected end of JSON input|(?:unexpected )?EOF$`)
+	technicalText = regexp.MustCompile(`SQLSTATE|dial tcp|connection (?:refused|reset|error)|context (?:deadline|canceled)|sql:|gorm|panic|nil pointer|unmarshal`)
+	wordStart     = regexp.MustCompile(`([a-z0-9])([A-Z])`)
+)
+
+// plainMessage removes what the libraries for gRPC, JSON and validation add to a message.
+func plainMessage(message string) string {
+	message = grpcPrefix.ReplaceAllString(message, "")
+	message = fieldRule.ReplaceAllStringFunc(message, func(text string) string {
+		found := fieldRule.FindStringSubmatch(text)
+		field := strings.ToLower(wordStart.ReplaceAllString(found[1], "${1}_$2"))
+		if found[2] == "required" {
+			return field + " is required"
+		}
+		return field + " is not valid"
+	})
+	message = wrongType.ReplaceAllStringFunc(message, func(text string) string {
+		if field := wrongType.FindStringSubmatch(text)[1]; field != "" {
+			return field + " has a wrong type"
+		}
+		return "the body has a wrong type"
+	})
+	message = brokenJSON.ReplaceAllString(message, "the body is not valid JSON")
+	return strings.ReplaceAll(message, "\n", ", ")
+}
+
 // grpcToHTTPError maps a gRPC error to an HTTP status code and error code string.
 func grpcToHTTPError(err error) (int, string, string) {
+	// What does not fit into a column of the database is a mistake of the caller.
+	switch text := err.Error(); {
+	case strings.Contains(text, "SQLSTATE 22003"):
+		return 400, ErrValidation, "a number is too large"
+	case strings.Contains(text, "SQLSTATE 22001"):
+		return 400, ErrValidation, "a text is too long"
+	}
 	s, ok := status.FromError(err)
 	if !ok {
 		return 500, ErrInternal, err.Error()

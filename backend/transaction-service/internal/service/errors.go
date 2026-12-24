@@ -39,9 +39,18 @@ var (
 	// ErrSameAccount — source and destination must differ.
 	ErrSameAccount = svcerr.New(codes.InvalidArgument, "source and destination must differ")
 
+	// ErrTooLittle — after the conversion less than a cent would be left.
+	ErrTooLittle = svcerr.New(codes.InvalidArgument, "the amount is too small to be converted")
+
+	// ErrSameClient — money between the accounts of one client goes by a transfer.
+	ErrSameClient = svcerr.New(codes.InvalidArgument, "a payment goes to another client; use a transfer between your own accounts")
+
+	// ErrOtherClient — a transfer stays between the accounts of one client.
+	ErrOtherClient = svcerr.New(codes.InvalidArgument, "a transfer needs two accounts of the same client; use a payment to another client")
+
 	// ErrTransferLimitExceeded — daily/monthly spending or transfer limit
 	// would be exceeded by this operation.
-	ErrTransferLimitExceeded = svcerr.New(codes.ResourceExhausted, "transfer limit exceeded")
+	ErrTransferLimitExceeded = svcerr.New(codes.FailedPrecondition, "transfer limit exceeded")
 
 	// ErrFeeLookupFailed — fee-rules lookup failed (DB error). Unlike a
 	// missing rule, a fee LOOKUP failure rejects the transaction.

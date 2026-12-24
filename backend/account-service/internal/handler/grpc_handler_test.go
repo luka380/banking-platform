@@ -259,7 +259,7 @@ func TestSentinel_Passthrough_AccountHandler(t *testing.T) {
 		{"ErrAccountInactive", service.ErrAccountInactive, codes.FailedPrecondition},
 		{"ErrLastBankAccount", service.ErrLastBankAccount, codes.FailedPrecondition},
 		{"ErrInsufficientBalance", service.ErrInsufficientBalance, codes.FailedPrecondition},
-		{"ErrSpendingLimitExceeded", service.ErrSpendingLimitExceeded, codes.ResourceExhausted},
+		{"ErrSpendingLimitExceeded", service.ErrSpendingLimitExceeded, codes.FailedPrecondition},
 		{"ErrCurrencyNotFound", service.ErrCurrencyNotFound, codes.NotFound},
 		{"ErrCompanyNotFound", service.ErrCompanyNotFound, codes.NotFound},
 		// shared optimistic-lock sentinel maps to Aborted

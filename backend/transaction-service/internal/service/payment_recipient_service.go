@@ -2,6 +2,9 @@ package service
 
 import (
 	"errors"
+	"regexp"
+	"strings"
+	"unicode/utf8"
 
 	"google.golang.org/grpc/codes"
 	"gorm.io/gorm"
@@ -25,7 +28,38 @@ func NewPaymentRecipientService(repo *repository.PaymentRecipientRepository) *Pa
 	return &PaymentRecipientService{repo: repo}
 }
 
+// Errors for a recipient that nobody could pay.
+var (
+	ErrRecipientName    = svcerr.New(codes.InvalidArgument, "the recipient needs a name of at most 255 characters")
+	ErrRecipientAccount = svcerr.New(codes.InvalidArgument, "an account number has 18 digits, for example 111000112345678911 or 111-0001123456789-11")
+
+	accountWithDashes = regexp.MustCompile(`^(\d{3})-(\d{1,13})-(\d{2})$`)
+	iban              = regexp.MustCompile(`^RS\d{2}(\d{18})$`)
+	accountDigits     = regexp.MustCompile(`^\d{18}$`)
+)
+
+// checkRecipient trims the name and writes the account number with 18 digits: in the form
+// with dashes, the zeros in the middle can be left out.
+func checkRecipient(pr *model.PaymentRecipient) error {
+	pr.RecipientName = strings.TrimSpace(pr.RecipientName)
+	if pr.RecipientName == "" || utf8.RuneCountInString(pr.RecipientName) > 255 {
+		return ErrRecipientName
+	}
+	number := iban.ReplaceAllString(strings.ReplaceAll(pr.AccountNumber, " ", ""), "$1")
+	if parts := accountWithDashes.FindStringSubmatch(number); parts != nil {
+		number = parts[1] + strings.Repeat("0", 13-len(parts[2])) + parts[2] + parts[3]
+	}
+	if !accountDigits.MatchString(number) {
+		return ErrRecipientAccount
+	}
+	pr.AccountNumber = number
+	return nil
+}
+
 func (s *PaymentRecipientService) Create(pr *model.PaymentRecipient) error {
+	if err := checkRecipient(pr); err != nil {
+		return err
+	}
 	return s.repo.Create(pr)
 }
 
@@ -57,6 +91,9 @@ func (s *PaymentRecipientService) Update(id uint64, recipientName, accountNumber
 	}
 	if accountNumber != nil {
 		pr.AccountNumber = *accountNumber
+	}
+	if err := checkRecipient(pr); err != nil {
+		return nil, err
 	}
 	if err := s.repo.Update(pr); err != nil {
 		return nil, err

@@ -3,8 +3,10 @@ package handler
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,6 +14,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/exbanka/api-gateway/internal/middleware"
 	accountpb "github.com/exbanka/contract/accountpb"
@@ -302,4 +306,51 @@ func TestNotBeforeToday(t *testing.T) {
 	// Unparseable input is rejected.
 	require.Error(t, notBeforeToday("settlement_date", "not-a-date"))
 	require.Error(t, notBeforeToday("settlement_date", ""))
+}
+
+func TestPlainMessage(t *testing.T) {
+	var req struct {
+		ToAccountNumber string  `json:"to_account_number" binding:"required"`
+		Amount          float64 `json:"amount" binding:"required"`
+	}
+	answer := func(body string) string {
+		c, rec := newTestGinCtx()
+		c.Request = httptest.NewRequest("POST", "/", strings.NewReader(body))
+		err := c.ShouldBindJSON(&req)
+		require.Error(t, err, body)
+		apiError(c, 400, ErrValidation, err.Error())
+		return rec.Body.String()
+	}
+	assert.Contains(t, answer(`{}`), `"to_account_number is required, amount is required"`)
+	assert.Contains(t, answer(`{"amount":"x"}`), `"amount has a wrong type"`)
+	assert.Contains(t, answer(``), `"the body is not valid JSON"`)
+	assert.Contains(t, answer(`{"amount":`), `"the body is not valid JSON"`)
+	assert.Contains(t, answer(`{"amount":1,"to_account_number":"`+strings.Repeat("1", 256)+`"}`), `"to_account_number must have at most 255 characters"`)
+}
+
+func TestHandleGRPCError_PlainAnswers(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		code int
+		text string
+	}{
+		{fmt.Errorf("pay: %w", status.Error(codes.NotFound, "account not found")), 404, `"pay: account not found"`},
+		{status.Error(codes.Internal, `ERROR: numeric field overflow (SQLSTATE 22003)`), 400, `"a number is too large"`},
+		{status.Error(codes.Unknown, `ERROR: value too long for type character varying(50) (SQLSTATE 22001)`), 400, `"a text is too long"`},
+		{status.Error(codes.Internal, `ERROR: relation "x" does not exist (SQLSTATE 42P01)`), 500, `"something went wrong, please try again later"`},
+		{status.Error(codes.Unavailable, `connection error: desc = "transport: dial tcp 10.0.0.1:50051"`), 500, `"something went wrong, please try again later"`},
+		{status.Error(codes.FailedPrecondition, "spending limit exceeded"), 409, `"spending limit exceeded"`},
+	} {
+		c, rec := newTestGinCtx()
+		c.Request = httptest.NewRequest("POST", "/", nil)
+		handleGRPCError(c, tc.err)
+		assert.Equal(t, tc.code, rec.Code, tc.err)
+		assert.Contains(t, rec.Body.String(), tc.text)
+	}
+}
+
+func TestMoneyAmount(t *testing.T) {
+	for value, ok := range map[float64]bool{-1: false, 0: false, 0.001: false, 0.01: true, 1e12: true, 1e15: false} {
+		assert.Equal(t, ok, moneyAmount("amount", value) == nil, value)
+	}
 }

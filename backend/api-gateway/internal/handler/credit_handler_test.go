@@ -466,3 +466,17 @@ func TestCredit_ApplyVariableRateUpdate_BadID(t *testing.T) {
 	r.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusBadRequest, rec.Code)
 }
+
+func TestCredit_CreateLoanRequest_MeaninglessValues(t *testing.T) {
+	r := creditRouter(handler.NewCreditHandler(&stubCreditClient{}))
+	for _, values := range []string{
+		`"amount":0.001`, `"amount":1e15`, `"amount":23`, `"amount":1000,"monthly_salary":-1`, `"amount":1000,"employment_period":-1`,
+	} {
+		body := `{"loan_type":"cash","interest_type":"fixed","currency_code":"RSD","repayment_period":24,"account_number":"a",` + values + `}`
+		req := httptest.NewRequest("POST", "/loans/requests", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusBadRequest, rec.Code, values)
+	}
+}

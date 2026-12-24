@@ -718,7 +718,7 @@ func TestSentinel_Passthrough_TransactionHandler(t *testing.T) {
 		{"ErrInsufficientBalance", service.ErrInsufficientBalance, codes.FailedPrecondition},
 		{"ErrAccountInactive", service.ErrAccountInactive, codes.FailedPrecondition},
 		{"ErrSameAccount", service.ErrSameAccount, codes.InvalidArgument},
-		{"ErrTransferLimitExceeded", service.ErrTransferLimitExceeded, codes.ResourceExhausted},
+		{"ErrTransferLimitExceeded", service.ErrTransferLimitExceeded, codes.FailedPrecondition},
 		{"ErrFeeLookupFailed", service.ErrFeeLookupFailed, codes.Unavailable},
 		{"ErrVerificationRequired", service.ErrVerificationRequired, codes.PermissionDenied},
 		{"ErrIdempotencyMissing", service.ErrIdempotencyMissing, codes.InvalidArgument},

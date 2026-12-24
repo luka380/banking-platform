@@ -78,7 +78,7 @@ func (h *TransactionHandler) CreatePayment(c *gin.Context) {
 }
 
 func (h *TransactionHandler) createPayment(c *gin.Context, req createPaymentRequest) {
-	if err := positive("amount", req.Amount); err != nil {
+	if err := moneyAmount("amount", req.Amount); err != nil {
 		apiError(c, 400, ErrValidation, err.Error())
 		return
 	}
@@ -309,7 +309,7 @@ func (h *TransactionHandler) CreateTransfer(c *gin.Context) {
 		return
 	}
 
-	if err := positive("amount", req.Amount); err != nil {
+	if err := moneyAmount("amount", req.Amount); err != nil {
 		apiError(c, 400, ErrValidation, err.Error())
 		return
 	}
@@ -1210,7 +1210,7 @@ func (h *TransactionHandler) PreviewTransfer(c *gin.Context) {
 		apiError(c, 400, ErrValidation, err.Error())
 		return
 	}
-	if err := positive("amount", req.Amount); err != nil {
+	if err := moneyAmount("amount", req.Amount); err != nil {
 		apiError(c, 400, ErrValidation, err.Error())
 		return
 	}
@@ -1310,7 +1310,7 @@ func (h *TransactionHandler) previewPayment(c *gin.Context, isForeign func(recei
 		apiError(c, 400, ErrValidation, err.Error())
 		return
 	}
-	if err := positive("amount", req.Amount); err != nil {
+	if err := moneyAmount("amount", req.Amount); err != nil {
 		apiError(c, 400, ErrValidation, err.Error())
 		return
 	}
