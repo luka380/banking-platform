@@ -772,6 +772,7 @@ func (r *SagaRecovery) reconcileCreditDebit(ctx context.Context, step model.Saga
 	}
 
 	memo := fmt.Sprintf("Recovery of %s for order #%d txn #%d", step.StepName, order.ID, txnID)
+	ctx = saga.WithMoneyUnderWay(ctx)
 	switch step.StepName {
 	case "compensate_credit_via_debit":
 		// The sell-side compensation is a debit (reverses the earlier credit_proceeds).

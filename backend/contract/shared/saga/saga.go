@@ -556,7 +556,7 @@ func (s *Saga) runBackward(ctx context.Context, step Step, state *State) error {
 		if err := faultCompensate(ctx, s.id, step.Name); err != nil {
 			return err
 		}
-		return step.Backward(ctx, state)
+		return step.Backward(WithMoneyUnderWay(ctx), state)
 	}
 	if s.retry.MaxAttempts > 0 {
 		return shared.Retry(ctx, s.retry, do)

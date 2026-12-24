@@ -29,6 +29,7 @@ import (
 
 	accountpb "github.com/exbanka/contract/accountpb"
 	exchangepb "github.com/exbanka/contract/exchangepb"
+	"github.com/exbanka/contract/shared/saga"
 	"github.com/exbanka/stock-service/internal/model"
 	"github.com/exbanka/stock-service/internal/repository"
 )
@@ -350,7 +351,7 @@ func (s *DividendService) pay(ctx context.Context, payment *model.DividendPaymen
 		}
 	}
 	if payout.CreditedAmount.IsPositive() {
-		if _, err := s.accounts.CreditAccount(ctx, account.GetAccountNumber(), payout.CreditedAmount, memo, creditKey); err != nil {
+		if _, err := s.accounts.CreditAccount(saga.WithMoneyUnderWay(ctx), account.GetAccountNumber(), payout.CreditedAmount, memo, creditKey); err != nil {
 			return false, fmt.Errorf("credit account %s: %w", account.GetAccountNumber(), err)
 		}
 	}

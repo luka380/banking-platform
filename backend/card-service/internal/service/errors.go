@@ -53,6 +53,9 @@ var (
 	// or per-person card cap.
 	ErrCardLimitReached = svcerr.New(codes.FailedPrecondition, "card limit reached for account/person")
 
+	// ErrNotAuthorizedPerson — the person does not exist or belongs to another account.
+	ErrNotAuthorizedPerson = svcerr.New(codes.FailedPrecondition, "the person is not authorized for this account")
+
 	// ErrAccountInactive — owning account is not in an active state.
 	ErrAccountInactive = svcerr.New(codes.FailedPrecondition, "account is not active")
 

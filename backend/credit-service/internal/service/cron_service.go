@@ -12,6 +12,7 @@ import (
 	"github.com/exbanka/contract/cronreg"
 	kafkamsg "github.com/exbanka/contract/kafka"
 	shared "github.com/exbanka/contract/shared"
+	sharedsaga "github.com/exbanka/contract/shared/saga"
 	"github.com/exbanka/credit-service/internal/kafka"
 	"github.com/exbanka/credit-service/internal/model"
 	"github.com/exbanka/credit-service/internal/repository"
@@ -339,7 +340,7 @@ func (c *CronService) processInstallment(ctx context.Context, installmentID, loa
 		}
 		if creditErr != nil {
 			log.Printf("CronService: failed to credit bank account for installment %d: %v — reversing client debit", installmentID, creditErr)
-			_, compErr := c.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
+			_, compErr := c.accountClient.UpdateBalance(sharedsaga.WithMoneyUnderWay(ctx), &accountpb.UpdateBalanceRequest{
 				AccountNumber:   loan.AccountNumber,
 				Amount:          amount, // positive = credit back to client
 				UpdateAvailable: true,
@@ -368,7 +369,7 @@ func (c *CronService) processInstallment(ctx context.Context, installmentID, loa
 		log.Printf("CronService: mark-paid failed for installment %d: %v — compensating debit+credit", installmentID, err)
 		// Reverse bank credit (debit the bank account back)
 		if bankAccount != "" {
-			if _, compErr := c.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
+			if _, compErr := c.accountClient.UpdateBalance(sharedsaga.WithMoneyUnderWay(ctx), &accountpb.UpdateBalanceRequest{
 				AccountNumber:   bankAccount,
 				Amount:          amtDecimal.Neg().StringFixed(4),
 				UpdateAvailable: true,
@@ -379,7 +380,7 @@ func (c *CronService) processInstallment(ctx context.Context, installmentID, loa
 		}
 		// Reverse client debit (credit the borrower account back)
 		if c.accountClient != nil {
-			if _, compErr := c.accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
+			if _, compErr := c.accountClient.UpdateBalance(sharedsaga.WithMoneyUnderWay(ctx), &accountpb.UpdateBalanceRequest{
 				AccountNumber:   loan.AccountNumber,
 				Amount:          amtDecimal.StringFixed(4),
 				UpdateAvailable: true,

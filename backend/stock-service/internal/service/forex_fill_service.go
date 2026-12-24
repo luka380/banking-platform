@@ -152,7 +152,7 @@ func (s *ForexFillService) buildForexBuySaga(ctx context.Context, sagaID string,
 					return fmt.Errorf("base account lookup: %w", err)
 				}
 				st.Set("step:credit_base:currency", baseAcct.CurrencyCode)
-				_, cerr := s.accountClient.CreditAccount(ctx, baseAcct.AccountNumber, baseAmount, baseMemo, recoveryKeyFor("credit_base", txn.ID))
+				_, cerr := s.accountClient.CreditAccount(saga.WithMoneyUnderWay(ctx), baseAcct.AccountNumber, baseAmount, baseMemo, recoveryKeyFor("credit_base", txn.ID))
 				return cerr
 			},
 			// Last money step in the saga. Nothing after, so no Backward.

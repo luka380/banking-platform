@@ -15,6 +15,7 @@ import (
 	"gorm.io/gorm"
 
 	accountpb "github.com/exbanka/contract/accountpb"
+	"github.com/exbanka/contract/accounts"
 	exchangepb "github.com/exbanka/contract/exchangepb"
 	contract "github.com/exbanka/contract/kafka"
 	"github.com/exbanka/contract/shared/orderkind"
@@ -356,6 +357,11 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 		return nil, err
 	}
 
+	if req.Direction == "sell" && req.AccountID != 0 {
+		if _, err := s.accountCurrency(ctx, req.AccountID); err != nil {
+			return nil, err
+		}
+	}
 	if req.Direction == "buy" {
 		// compute_reservation_amount runs as a pre-saga step (pure read +
 		// validation) so the resulting reserveAmount is captured before
@@ -1012,7 +1018,8 @@ func (s *OrderService) computeNativeReservation(req CreateOrderRequest, listing 
 	return base.Add(commission), nil
 }
 
-// accountCurrency resolves an account's currency_code via account-service.
+// accountCurrency resolves an account's currency_code via account-service, and refuses an
+// account that cannot be used.
 // Returns an empty string (not an error) when the stub is absent — the caller
 // treats that as "same as listing currency" for graceful degradation in tests.
 func (s *OrderService) accountCurrency(ctx context.Context, accountID uint64) (string, error) {
@@ -1026,6 +1033,9 @@ func (s *OrderService) accountCurrency(ctx context.Context, accountID uint64) (s
 	resp, err := stub.GetAccount(ctx, &accountpb.GetAccountRequest{Id: accountID})
 	if err != nil {
 		return "", status.Errorf(codes.FailedPrecondition, "account lookup failed: %v", err)
+	}
+	if err := accounts.CheckUsable(resp); err != nil {
+		return "", err
 	}
 	return resp.GetCurrencyCode(), nil
 }

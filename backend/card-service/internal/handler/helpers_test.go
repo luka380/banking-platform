@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/exbanka/card-service/internal/model"
+	"github.com/exbanka/card-service/internal/service"
 	clientpb "github.com/exbanka/contract/clientpb"
 	kafkamsg "github.com/exbanka/contract/kafka"
 	"google.golang.org/grpc"
@@ -15,6 +16,7 @@ import (
 // ---------------------------------------------------------------------------
 
 type stubCardService struct {
+	authorizedFor            uint64 // the account of every authorized person; 0 accepts all
 	createCardFn             func(ctx context.Context, accountNumber string, ownerID uint64, ownerType, cardBrand string) (*model.Card, string, error)
 	getCardFn                func(id uint64) (*model.Card, error)
 	listCardsByAccountFn     func(accountNumber string) ([]model.Card, error)
@@ -29,6 +31,13 @@ type stubCardService struct {
 	verifyPinFn              func(cardID uint64, pin string) (bool, error)
 	temporaryBlockCardFn     func(ctx context.Context, cardID uint64, durationHours int, reason string) (*model.Card, error)
 	useCardFn                func(cardID uint64) error
+}
+
+func (s *stubCardService) CheckAuthorizedPerson(_, accountID uint64) error {
+	if s.authorizedFor != 0 && s.authorizedFor != accountID {
+		return service.ErrNotAuthorizedPerson
+	}
+	return nil
 }
 
 func (s *stubCardService) CreateCard(ctx context.Context, accountNumber string, ownerID uint64, ownerType, cardBrand string) (*model.Card, string, error) {

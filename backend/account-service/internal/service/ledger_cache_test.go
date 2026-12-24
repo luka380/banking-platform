@@ -71,7 +71,7 @@ func TestUpdateBalance_EvictsBothCacheKeys(t *testing.T) {
 	require.True(t, byID.Balance.Equal(decimal.NewFromInt(1000)))
 
 	// Credit 200 via the UpdateBalance path (what CreditAccount RPC uses).
-	require.NoError(t, acctSvc.UpdateBalanceWithOpts("111000100000999033", decimal.NewFromInt(200), true,
+	require.NoError(t, acctSvc.UpdateBalanceWithOpts(context.Background(), "111000100000999033", decimal.NewFromInt(200), true,
 		repository.UpdateBalanceOpts{Memo: "OTC premium credit", IdempotencyKey: "otc-prem-1"}))
 
 	// The by-ID read must be fresh (1200) — the key that was stale before the fix.

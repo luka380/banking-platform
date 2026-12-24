@@ -137,6 +137,7 @@ func (s *LoanDisbursementSaga) Disburse(ctx context.Context, loan *model.Loan) e
 // The idempotency keys used here are the same as those in the original Disburse
 // backward closures, so safe re-execution is guaranteed.
 func (s *LoanDisbursementSaga) RetryStuckCompensation(ctx context.Context, loan *model.Loan, stepName string) error {
+	ctx = sharedsaga.WithMoneyUnderWay(ctx)
 	sagaID := fmt.Sprintf("loan-disbursement-%d", loan.ID)
 	amountStr := loan.Amount.StringFixed(4)
 	currency := loan.CurrencyCode

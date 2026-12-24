@@ -11,6 +11,7 @@ import (
 	"gorm.io/gorm"
 
 	accountpb "github.com/exbanka/contract/accountpb"
+	"github.com/exbanka/contract/accounts"
 	"github.com/exbanka/contract/cronreg"
 	kafkamsg "github.com/exbanka/contract/kafka"
 	shared "github.com/exbanka/contract/shared"
@@ -155,6 +156,11 @@ func (s *TransferService) CreateTransfer(ctx context.Context, transfer *model.Tr
 			return e
 		}); err != nil {
 			return fmt.Errorf("failed to fetch recipient account %s: %w", transfer.ToAccountNumber, err)
+		}
+		for _, account := range []*accountpb.AccountResponse{fromAccount, toAccount} {
+			if err := accounts.CheckUsable(account); err != nil {
+				return err
+			}
 		}
 		if fromAccount.OwnerId != toAccount.OwnerId {
 			return fmt.Errorf("transfers must be between accounts of the same client; use payments for different-client transactions")

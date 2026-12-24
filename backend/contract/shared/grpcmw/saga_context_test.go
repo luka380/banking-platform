@@ -71,3 +71,26 @@ func TestIncomingInterceptor_RestoresSagaContext(t *testing.T) {
 		t.Errorf("actor: %d", seenActor)
 	}
 }
+
+// The mark of money under way reaches the called service, and is not there without reason.
+func TestMoneyUnderWay_ReachesTheService(t *testing.T) {
+	for _, want := range []bool{true, false} {
+		ctx := context.Background()
+		if want {
+			ctx = saga.WithMoneyUnderWay(ctx)
+		}
+		var sent metadata.MD
+		_ = grpcmw.UnaryClientSagaContextInterceptor()(ctx, "/Test/Method", nil, nil, nil,
+			func(ctx context.Context, _ string, _, _ interface{}, _ *grpc.ClientConn, _ ...grpc.CallOption) error {
+				sent, _ = metadata.FromOutgoingContext(ctx)
+				return nil
+			})
+		_, _ = grpcmw.UnarySagaContextInterceptor()(metadata.NewIncomingContext(context.Background(), sent), nil, nil,
+			func(ctx context.Context, _ interface{}) (interface{}, error) {
+				if got := saga.MoneyUnderWay(ctx); got != want {
+					t.Errorf("under way: %v, want %v", got, want)
+				}
+				return nil, nil
+			})
+	}
+}

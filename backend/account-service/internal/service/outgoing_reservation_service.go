@@ -87,7 +87,7 @@ func (s *OutgoingReservationService) ReserveOutgoing(
 			return err
 		}
 		acctID = acct.ID
-		if acct.Status != "active" {
+		if acct.CheckUsable(ctx) != nil {
 			return status.Error(codes.FailedPrecondition, "account_inactive")
 		}
 		if acct.CurrencyCode != currency {

@@ -733,7 +733,8 @@ func (s *PortfolioService) buildSellFillSaga(ctx context.Context, sagaID string,
 				st.Set("step:credit_proceeds:amount", netProceeds)
 				st.Set("step:credit_proceeds:currency", sh.accountCurrency)
 				creditMemo := fmt.Sprintf("Sell fill for order #%d (txn #%d) — net of commission", order.ID, txn.ID)
-				_, cerr := s.fillClient.CreditAccount(ctx, sh.accountNumber, netProceeds, creditMemo, recoveryKeyFor("credit_proceeds", txn.ID))
+				// The shares are sold, so the money must reach the account whatever its status.
+				_, cerr := s.fillClient.CreditAccount(saga.WithMoneyUnderWay(ctx), sh.accountNumber, netProceeds, creditMemo, recoveryKeyFor("credit_proceeds", txn.ID))
 				return cerr
 			},
 			Backward: func(ctx context.Context, _ *saga.State) error {

@@ -69,6 +69,8 @@ message CreateCardRequest {
   uint64 owner_id = 2;
   string owner_type = 3;
   string card_brand = 4;
+  // The id of the account. An authorized person gets a card only for their own one.
+  uint64 account_id = 5;
 }
 
 message GetCardRequest { uint64 id = 1; }

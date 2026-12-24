@@ -80,7 +80,7 @@ func (s *IncomingReservationService) ReserveIncoming(
 		}
 		return nil, err
 	}
-	if acct.Status != "active" {
+	if acct.CheckUsable(ctx) != nil {
 		return nil, status.Error(codes.FailedPrecondition, "account_inactive")
 	}
 	if acct.CurrencyCode != currency {

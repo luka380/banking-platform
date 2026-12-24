@@ -8,6 +8,7 @@ import (
 
 	"github.com/exbanka/api-gateway/internal/middleware"
 	accountpb "github.com/exbanka/contract/accountpb"
+	"github.com/exbanka/contract/accounts"
 	cardpb "github.com/exbanka/contract/cardpb"
 )
 
@@ -56,6 +57,20 @@ type createCardRequest struct {
 	CardBrand     string `json:"card_brand"`
 }
 
+// usableAccount returns the account that a card is wanted for. When it does not exist or is
+// deactivated or expired, it answers the request and returns nil.
+func (h *CardHandler) usableAccount(c *gin.Context, number string) *accountpb.AccountResponse {
+	account, err := h.accountClient.GetAccountByNumber(c.Request.Context(), &accountpb.GetAccountByNumberRequest{AccountNumber: number})
+	if err == nil {
+		err = accounts.CheckUsable(account)
+	}
+	if err != nil {
+		handleGRPCError(c, err)
+		return nil
+	}
+	return account
+}
+
 // @Summary      Issue a card
 // @Description  Issues a new physical card for a client or authorized person. Requires cards.create permission.
 // @Tags         cards
@@ -88,7 +103,16 @@ func (h *CardHandler) CreateCard(c *gin.Context) {
 			return
 		}
 	}
+	account := h.usableAccount(c, req.AccountNumber)
+	if account == nil {
+		return
+	}
+	if ownerType == "client" && account.GetOwnerId() != req.OwnerID {
+		apiError(c, 409, ErrBusinessRule, "the account does not belong to this client")
+		return
+	}
 	resp, err := h.cardClient.CreateCard(c.Request.Context(), &cardpb.CreateCardRequest{
+		AccountId:     account.GetId(),
 		AccountNumber: req.AccountNumber,
 		OwnerId:       req.OwnerID,
 		OwnerType:     ownerType,
@@ -339,9 +363,8 @@ func (h *CardHandler) CreateVirtualCard(c *gin.Context) {
 	}
 
 	// Verify the account_number belongs to the caller. Body-supplied owner_id is ignored.
-	acctResp, acctErr := h.accountClient.GetAccountByNumber(c.Request.Context(), &accountpb.GetAccountByNumberRequest{AccountNumber: body.AccountNumber})
-	if acctErr != nil {
-		handleGRPCError(c, acctErr)
+	acctResp := h.usableAccount(c, body.AccountNumber)
+	if acctResp == nil {
 		return
 	}
 	if ownErr := enforceOwnership(c, acctResp.OwnerId); ownErr != nil {
@@ -533,9 +556,8 @@ func (h *CardHandler) CreateCardRequest(c *gin.Context) {
 		return
 	}
 
-	acct, err := h.accountClient.GetAccountByNumber(c.Request.Context(), &accountpb.GetAccountByNumberRequest{AccountNumber: body.AccountNumber})
-	if err != nil {
-		handleGRPCError(c, err)
+	acct := h.usableAccount(c, body.AccountNumber)
+	if acct == nil {
 		return
 	}
 	if err := enforceOwnership(c, acct.GetOwnerId()); err != nil {
@@ -731,6 +753,16 @@ func (h *CardHandler) ApproveCardRequest(c *gin.Context) {
 	employeeID, ok := uid.(int64)
 	if !ok || employeeID <= 0 {
 		apiError(c, 401, ErrUnauthorized, "invalid employee identity")
+		return
+	}
+
+	// The account may have been deactivated since the request.
+	request, err := h.cardRequestClient.GetCardRequest(c.Request.Context(), &cardpb.GetCardRequestRequest{Id: id})
+	if err != nil {
+		handleGRPCError(c, err)
+		return
+	}
+	if h.usableAccount(c, request.GetAccountNumber()) == nil {
 		return
 	}
 

@@ -12,6 +12,7 @@ import (
 	"gorm.io/gorm"
 
 	accountpb "github.com/exbanka/contract/accountpb"
+	"github.com/exbanka/contract/accounts"
 	kafkamsg "github.com/exbanka/contract/kafka"
 	shared "github.com/exbanka/contract/shared"
 	sharedsaga "github.com/exbanka/contract/shared/saga"
@@ -151,6 +152,9 @@ func (s *PaymentService) CreatePayment(ctx context.Context, payment *model.Payme
 		}); err != nil {
 			return fmt.Errorf("failed to fetch sender account %s: %w", payment.FromAccountNumber, err)
 		}
+		if err := accounts.CheckUsable(fromAccount); err != nil {
+			return err
+		}
 		if payment.CurrencyCode == "" {
 			payment.CurrencyCode = fromAccount.GetCurrencyCode()
 		}
@@ -182,6 +186,9 @@ func (s *PaymentService) CreatePayment(ctx context.Context, payment *model.Payme
 			return e
 		}); err != nil {
 			return fmt.Errorf("failed to fetch recipient account %s: %w", payment.ToAccountNumber, err)
+		}
+		if err := accounts.CheckUsable(toAccount); err != nil {
+			return err
 		}
 		if fromAccount.OwnerId == toAccount.OwnerId {
 			return fmt.Errorf("payments must be between accounts of different clients; use transfers for same-client transactions")

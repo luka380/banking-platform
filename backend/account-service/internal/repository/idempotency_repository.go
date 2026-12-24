@@ -86,3 +86,9 @@ func Run[T proto.Message](r *IdempotencyRepository, tx *gorm.DB, key string,
 	}
 	return resp, nil
 }
+
+// Claim marks a key as used and reports whether it was used before.
+func (r *IdempotencyRepository) Claim(key string) (used bool, err error) {
+	res := r.db.Clauses(clause.OnConflict{DoNothing: true}).Create(&model.IdempotencyRecord{Key: key, ResponseBlob: []byte{}})
+	return res.Error == nil && res.RowsAffected == 0, res.Error
+}

@@ -52,6 +52,15 @@ func NewCardService(cardRepo *repository.CardRepository, blockRepo *repository.C
 	return svc
 }
 
+// CheckAuthorizedPerson returns an error unless the person was authorized for the account.
+func (s *CardService) CheckAuthorizedPerson(id, accountID uint64) error {
+	person, err := s.authRepo.GetByID(id)
+	if errors.Is(err, gorm.ErrRecordNotFound) || (err == nil && person.AccountID != accountID) {
+		return ErrNotAuthorizedPerson
+	}
+	return err
+}
+
 func (s *CardService) CreateCard(ctx context.Context, accountNumber string, ownerID uint64, ownerType, cardBrand string) (*model.Card, string, error) {
 	validBrands := map[string]bool{"visa": true, "mastercard": true, "dinacard": true, "amex": true}
 	if !validBrands[cardBrand] {

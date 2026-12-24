@@ -68,6 +68,9 @@ func (r *LedgerRepository) DebitWithLock(ctx context.Context, tx *gorm.DB, accou
 		First(&acct).Error; err != nil {
 		return nil, err
 	}
+	if err := acct.CheckUsable(ctx); err != nil {
+		return nil, err
+	}
 	if acct.AvailableBalance.LessThan(amount) {
 		return nil, errors.New("insufficient funds")
 	}
@@ -107,6 +110,9 @@ func (r *LedgerRepository) CreditWithLock(ctx context.Context, tx *gorm.DB, acco
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 		Where("account_number = ?", accountNumber).
 		First(&acct).Error; err != nil {
+		return nil, err
+	}
+	if err := acct.CheckUsable(ctx); err != nil {
 		return nil, err
 	}
 	before := acct.Balance

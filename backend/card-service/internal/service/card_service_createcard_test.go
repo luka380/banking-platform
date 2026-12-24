@@ -219,3 +219,15 @@ func TestApproveRequest_NotFound(t *testing.T) {
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrCardRequestNotFound)
 }
+
+func TestCheckAuthorizedPerson(t *testing.T) {
+	db := newCardTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.AuthorizedPerson{}))
+	person := &model.AuthorizedPerson{FirstName: "A", LastName: "B", AccountID: 5}
+	require.NoError(t, db.Create(person).Error)
+	svc := &CardService{authRepo: repository.NewAuthorizedPersonRepository(db), db: db}
+
+	require.NoError(t, svc.CheckAuthorizedPerson(person.ID, 5))
+	require.ErrorIs(t, svc.CheckAuthorizedPerson(person.ID, 6), ErrNotAuthorizedPerson)
+	require.ErrorIs(t, svc.CheckAuthorizedPerson(person.ID+1, 5), ErrNotAuthorizedPerson)
+}

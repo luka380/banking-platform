@@ -415,6 +415,8 @@ type CreateCardRequest struct {
 	OwnerId       uint64                 `protobuf:"varint,2,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
 	OwnerType     string                 `protobuf:"bytes,3,opt,name=owner_type,json=ownerType,proto3" json:"owner_type,omitempty"`
 	CardBrand     string                 `protobuf:"bytes,4,opt,name=card_brand,json=cardBrand,proto3" json:"card_brand,omitempty"`
+	// The id of the account. An authorized person gets a card only for their own one.
+	AccountId     uint64 `protobuf:"varint,5,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -475,6 +477,13 @@ func (x *CreateCardRequest) GetCardBrand() string {
 		return x.CardBrand
 	}
 	return ""
+}
+
+func (x *CreateCardRequest) GetAccountId() uint64 {
+	if x != nil {
+		return x.AccountId
+	}
+	return 0
 }
 
 type GetCardRequest struct {
@@ -2262,14 +2271,16 @@ const file_card_card_proto_rawDesc = "" +
 	"\aentries\x18\x01 \x03(\v2\x14.card.ChangelogEntryR\aentries\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\"\x93\x01\n" +
+	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\"\xb2\x01\n" +
 	"\x11CreateCardRequest\x12%\n" +
 	"\x0eaccount_number\x18\x01 \x01(\tR\raccountNumber\x12\x19\n" +
 	"\bowner_id\x18\x02 \x01(\x04R\aownerId\x12\x1d\n" +
 	"\n" +
 	"owner_type\x18\x03 \x01(\tR\townerType\x12\x1d\n" +
 	"\n" +
-	"card_brand\x18\x04 \x01(\tR\tcardBrand\" \n" +
+	"card_brand\x18\x04 \x01(\tR\tcardBrand\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x05 \x01(\x04R\taccountId\" \n" +
 	"\x0eGetCardRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\"B\n" +
 	"\x19ListCardsByAccountRequest\x12%\n" +

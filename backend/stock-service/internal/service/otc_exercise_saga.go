@@ -314,7 +314,8 @@ func (s *OTCOfferService) buildExerciseSaga(ctx context.Context, sagaID string, 
 		Add(saga.Step{
 			Name: saga.StepCreditStrikeSeller,
 			Forward: func(ctx context.Context, _ *saga.State) error {
-				_, e := s.accounts.CreditAccount(ctx, sellerAcct.AccountNumber, strikeSellerCcy, creditMemo, idemSeller)
+				// The seller is bound by the contract, also when the account was closed since.
+				_, e := s.accounts.CreditAccount(saga.WithMoneyUnderWay(ctx), sellerAcct.AccountNumber, strikeSellerCcy, creditMemo, idemSeller)
 				return e
 			},
 			Backward: func(ctx context.Context, _ *saga.State) error {
