@@ -1,11 +1,9 @@
 //go:build integration && destructive
-// +build integration,destructive
 
 package workflows
 
 import (
 	"testing"
-	"time"
 
 	"github.com/exbanka/test-app/internal/helpers"
 )
@@ -25,31 +23,7 @@ import (
 func TestOptionsV2_Exercise_RouteWired(t *testing.T) {
 	admin := loginAsAdmin(t)
 
-	// Switch to generated so we have seeded options with listing_ids.
-	switchResp, err := admin.POST("/api/v3/stock-sources", map[string]string{"source": "generated"})
-	if err != nil {
-		t.Fatalf("switch to generated: %v", err)
-	}
-	helpers.RequireStatus(t, switchResp, 202)
-
-	// Cleanup: restore external at test end.
-	t.Cleanup(func() {
-		_, _ = admin.POST("/api/v3/stock-sources", map[string]string{"source": "external"})
-	})
-
-	// Poll for idle — the generated source switch is synchronous but we poll for safety.
-	deadline := time.Now().Add(15 * time.Second)
-	for time.Now().Before(deadline) {
-		statusResp, err := admin.GET("/api/v3/stock-sources/active")
-		if err != nil {
-			time.Sleep(300 * time.Millisecond)
-			continue
-		}
-		if s, ok := statusResp.Body["status"].(string); ok && s == "idle" {
-			break
-		}
-		time.Sleep(300 * time.Millisecond)
-	}
+	switchToGenerated(t, admin) // its options have listing ids
 
 	// Find a stock and its options.
 	stocksResp, err := admin.GET("/api/v3/securities/stocks?page=1&page_size=1")

@@ -7214,9 +7214,8 @@ Switch the active stock data source and reseed the database. For `generated`, th
 
 - `400 validation_error` — unknown `source` value
 - `403 forbidden` — missing `securities.manage.catalog` permission
-- `409 conflict` — another switch is already in progress
+- `409 business_rule_violation` — another switch is in progress until the new source has filled the tables, the first loading of securities is still running, or the simulator cannot be reached
 - `500 internal_error` — wipe or reseed failed; check `last_error` via GET
-- `503 unavailable` — simulator unreachable (when `source=simulator`)
 
 ---
 

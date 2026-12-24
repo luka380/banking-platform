@@ -8,9 +8,11 @@ import (
 	"time"
 
 	"github.com/shopspring/decimal"
+	"google.golang.org/grpc/codes"
 
 	"github.com/exbanka/contract/influx"
 	"github.com/exbanka/contract/shared"
+	"github.com/exbanka/contract/shared/svcerr"
 	"github.com/exbanka/stock-service/internal/cache"
 	"github.com/exbanka/stock-service/internal/model"
 	"github.com/exbanka/stock-service/internal/provider"
@@ -43,7 +45,8 @@ type SecuritySyncService struct {
 
 	// Switch orchestration state.
 	wipe       Wiper
-	switchMu   sync.Mutex
+	switchMu   sync.Mutex    // held until the new source has filled the tables
+	writing    chan struct{} // holds one token while somebody writes securities
 	statusMu   sync.RWMutex
 	status     string // "idle" | "reseeding" | "failed"
 	lastErr    string
@@ -82,6 +85,7 @@ func NewSecuritySyncService(
 		src:           initialSource,
 		wipe:          wipe,
 		status:        "idle",
+		writing:       make(chan struct{}, 1),
 	}
 }
 
@@ -108,15 +112,26 @@ func (s *SecuritySyncService) SetSource(newSrc source.Source) {
 
 // SeedAll runs the full initial data seed.
 func (s *SecuritySyncService) SeedAll(ctx context.Context, futuresSeedPath string) {
+	s.writing <- struct{}{}
+	s.seedSecurities(ctx, futuresSeedPath)
+	<-s.writing
+	s.fillHistory()
+}
+
+// seedSecurities is called with s.writing held.
+func (s *SecuritySyncService) seedSecurities(ctx context.Context, futuresSeedPath string) {
 	s.syncExchanges()
 	s.syncStocks(ctx)
 	s.seedForexPairs()
 	s.seedFutures(futuresSeedPath)
-	s.generateAllOptions()
-	// Sync listings from the securities we just seeded
+	// The options need the listings of their stocks.
 	if s.listingSvc != nil {
 		s.listingSvc.SyncListingsFromSecurities()
 	}
+	s.generateAllOptions()
+}
+
+func (s *SecuritySyncService) fillHistory() {
 	if s.backfill != nil {
 		if err := s.backfill.Run(); err != nil {
 			log.Printf("WARN: listing history backfill: %v", err)
@@ -141,6 +156,36 @@ func (s *SecuritySyncService) SeedAll(ctx context.Context, futuresSeedPath strin
 func (s *SecuritySyncService) RefreshPrices(ctx context.Context) {
 	start := time.Now()
 
+	select {
+	case s.writing <- struct{}{}:
+	default:
+		log.Println("price refresh skipped: the securities are being loaded")
+		return
+	}
+	s.refreshSecurities(ctx)
+	<-s.writing
+
+	if s.listingSvc != nil {
+		// Append an intraday history point per listing so the
+		// /securities/stocks/:id/history endpoint surfaces oscillation /
+		// minute-by-minute movement to the frontend chart, not just the
+		// end-of-day snapshot.
+		s.listingSvc.SnapshotIntradayPrices()
+	}
+
+	// Invalidate all cached securities after price refresh
+	if s.cache != nil {
+		if err := s.cache.DeleteByPattern(ctx, "security:*"); err != nil {
+			log.Printf("warn: failed to invalidate security cache: %v", err)
+		}
+	}
+
+	StockPriceRefreshDuration.Observe(time.Since(start).Seconds())
+	log.Println("price refresh complete")
+}
+
+// refreshSecurities is called with s.writing held.
+func (s *SecuritySyncService) refreshSecurities(ctx context.Context) {
 	src := s.Source()
 	sourceName := ""
 	if src != nil {
@@ -186,22 +231,7 @@ func (s *SecuritySyncService) RefreshPrices(ctx context.Context) {
 
 	if s.listingSvc != nil {
 		s.listingSvc.SyncListingsFromSecurities()
-		// Append an intraday history point per listing so the
-		// /securities/stocks/:id/history endpoint surfaces oscillation /
-		// minute-by-minute movement to the frontend chart, not just the
-		// end-of-day snapshot.
-		s.listingSvc.SnapshotIntradayPrices()
 	}
-
-	// Invalidate all cached securities after price refresh
-	if s.cache != nil {
-		if err := s.cache.DeleteByPattern(ctx, "security:*"); err != nil {
-			log.Printf("warn: failed to invalidate security cache: %v", err)
-		}
-	}
-
-	StockPriceRefreshDuration.Observe(time.Since(start).Seconds())
-	log.Println("price refresh complete")
 }
 
 // StartPeriodicRefresh launches a background goroutine that refreshes prices.
@@ -465,75 +495,78 @@ func (s *SecuritySyncService) GenerateAllOptionsForTest() {
 
 // --- Switch orchestration ---
 
-// SwitchSource atomically switches the active data source. Wipes all
-// stock-service tables and reseeds from the new source. Concurrent calls
-// fail fast with an error.
+// ErrSourceSwitchRunning and ErrSecuritiesBusy ask the administrator to try again later.
+var (
+	ErrSourceSwitchRunning = svcerr.New(codes.FailedPrecondition, "another source switch is in progress")
+	ErrSecuritiesBusy      = svcerr.New(codes.FailedPrecondition, "the securities are being loaded, try again later")
+)
+
+// SwitchSource empties all tables of stock-service and fills them from the new source.
+// Nothing else writes securities meanwhile, and a second switch is refused.
 func (s *SecuritySyncService) SwitchSource(ctx context.Context, newSource source.Source) error {
 	if !s.switchMu.TryLock() {
-		return fmt.Errorf("another source switch is in progress")
+		return ErrSourceSwitchRunning
 	}
-	defer s.switchMu.Unlock()
+	// A refresh takes seconds, but the first loading of an external source can take minutes.
+	select {
+	case s.writing <- struct{}{}:
+	case <-time.After(20 * time.Second):
+		s.switchMu.Unlock()
+		return ErrSecuritiesBusy
+	case <-ctx.Done():
+		s.switchMu.Unlock()
+		return ctx.Err()
+	}
 
+	if err := s.emptyFor(newSource); err != nil {
+		s.setStatus("failed", err.Error())
+		<-s.writing
+		s.switchMu.Unlock()
+		return err
+	}
+
+	fill := func(ctx context.Context) {
+		defer s.switchMu.Unlock()
+		s.seedSecurities(ctx, "")
+		<-s.writing
+		s.fillHistory()
+		if newSource.Name() == "simulator" {
+			s.startSimulatorRefreshLoop()
+		}
+		s.setStatus("idle", "")
+	}
+	if newSource.Name() == "generated" { // local, takes seconds
+		fill(ctx)
+		return nil
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+		defer cancel()
+		fill(ctx)
+	}()
+	return nil
+}
+
+// emptyFor stores the choice, so that a restart keeps it, and empties the tables.
+func (s *SecuritySyncService) emptyFor(newSource source.Source) error {
 	s.setStatus("reseeding", "")
 	s.statusMu.Lock()
 	s.startedAt = time.Now()
 	s.statusMu.Unlock()
 
-	// Stop the current simulator refresh loop if any.
-	if s.refreshCtx != nil {
+	if s.refreshCtx != nil { // the refresh loop of the simulator
 		s.refreshCtx()
 		s.refreshCtx = nil
 	}
-
-	// Persist the new source choice so restarts pick it up.
 	if err := s.settingRepo.Set("active_stock_source", newSource.Name()); err != nil {
-		s.setStatus("failed", err.Error())
 		return err
 	}
-
-	// Wipe.
 	if s.wipe != nil {
 		if err := s.wipe.WipeAll(); err != nil {
-			s.setStatus("failed", "wipe: "+err.Error())
-			return err
+			return fmt.Errorf("wipe: %w", err)
 		}
 	}
-
-	// Swap the source pointer.
 	s.SetSource(newSource)
-
-	// Reseed synchronously for generated (local, instant); async for others.
-	if newSource.Name() == "generated" {
-		if err := s.reseedAll(ctx, ""); err != nil {
-			s.setStatus("failed", err.Error())
-			return err
-		}
-		s.setStatus("idle", "")
-		return nil
-	}
-
-	// Async reseed for external / simulator sources.
-	go func() {
-		bgCtx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
-		defer cancel()
-		if err := s.reseedAll(bgCtx, ""); err != nil {
-			s.setStatus("failed", err.Error())
-			return
-		}
-		s.setStatus("idle", "")
-		if newSource.Name() == "simulator" {
-			s.startSimulatorRefreshLoop()
-		}
-	}()
-	return nil
-}
-
-// reseedAll calls SeedAll and wraps it so it returns an error.
-// SeedAll itself logs errors internally and never returns one, so this
-// always returns nil — but having the error signature lets us slot it into
-// the orchestration flow uniformly.
-func (s *SecuritySyncService) reseedAll(ctx context.Context, futuresSeedPath string) error {
-	s.SeedAll(ctx, futuresSeedPath)
 	return nil
 }
 

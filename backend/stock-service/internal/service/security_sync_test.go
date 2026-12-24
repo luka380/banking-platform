@@ -216,7 +216,10 @@ func (m *syncMockListingRepo) Update(listing *model.Listing) error {
 	m.listings[listing.ID] = &cp
 	return nil
 }
-func (m *syncMockListingRepo) UpsertBySecurity(l *model.Listing) error { return nil }
+func (m *syncMockListingRepo) UpsertBySecurity(l *model.Listing) error {
+	_, err := m.UpsertForOption(l) // stores by (security_id, security_type)
+	return err
+}
 func (m *syncMockListingRepo) UpsertForOption(l *model.Listing) (*model.Listing, error) {
 	// Find existing by (security_id, security_type).
 	for id, existing := range m.listings {

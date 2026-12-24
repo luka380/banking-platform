@@ -1,6 +1,10 @@
 package repository
 
-import "gorm.io/gorm"
+import (
+	"strings"
+
+	"gorm.io/gorm"
+)
 
 // WipeRepository clears all stock-service tables and user-trading state.
 // Used ONLY by the admin source-switch flow. DESTRUCTIVE.
@@ -31,6 +35,13 @@ func (r *WipeRepository) WipeAll() error {
 			"futures_contracts",
 			"stocks",
 			"stock_exchanges",
+		}
+		// Prices and orders are written all the time. A row that appeared between two of the
+		// deletions would keep its parent from being deleted.
+		if tx.Name() == "postgres" {
+			if err := tx.Exec("LOCK TABLE " + strings.Join(tables, ", ") + " IN SHARE ROW EXCLUSIVE MODE").Error; err != nil {
+				return err
+			}
 		}
 		for _, t := range tables {
 			if err := tx.Exec("DELETE FROM " + t).Error; err != nil { //nolint:gosec // table names are hardcoded, no user input

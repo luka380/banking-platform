@@ -286,7 +286,14 @@ jobs:
         # so CI gating matches: main pass must pass, stock-service
         # informational pass is shown but does not affect the exit code.
         run: make test-integration
-        timeout-minutes: 100
+        timeout-minutes: 130
+
+      # Last, because it deletes the securities, orders and holdings.
+      - name: Run destructive integration tests
+        env:
+          TEST_GATEWAY_URL: http://localhost:8080
+        run: make test-integration-destructive
+        timeout-minutes: 12
 
       - name: Stop services
         if: always()

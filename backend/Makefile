@@ -1,4 +1,4 @@
-.PHONY: proto permissions proto-check clean build tidy docker-up docker-down docker-logs test swagger test-integration lint fmt fmt-check ci-build ci-test tidy-check ci
+.PHONY: proto permissions proto-check clean build tidy docker-up docker-down docker-logs test swagger test-integration test-integration-destructive lint fmt fmt-check ci-build ci-test tidy-check ci
 
 # Go modules and buildable services exactly as enumerated by the CI matrices in
 # .github/workflows/backend.yml. Keep these in sync with that file.
@@ -132,10 +132,14 @@ lint:
 STOCK_TEST_REGEX := ^(TestOTC_|TestOrder_|TestPortfolio_|TestSecurities_|TestStockExchange_|TestTax_|TestEmployeeOnBehalf_|TestWF_ClientTradesStockAfterBanking|TestWF_CrossCurrencyTradingAndTransfer|TestWF_FullBankingDaySimulation|TestWF_LimitEnforcementAcrossDomains|TestWF_MultiAssetOrderTypes|TestWF_MultiCurrencyClientLifecycle|TestWF_OTCTradingBetweenUsers|TestWF_OrderApprovalWorkflow|TestWF_StockBuySellCycle|TestWF_TaxCollectionCycle|TestWF_StockBuy_CrossCurrency_ConvertedDebit|TestWF_StockBuy_CancelReleasesReservation|TestWF_SellAllAcrossAggregatedHolding|TestInterBank_IncomingSuccess)
 
 test-integration:
-	cd test-app && go test -v -tags integration -timeout 60m -skip '$(STOCK_TEST_REGEX)' ./workflows/...
+	cd test-app && go test -v -tags integration -timeout 90m -skip '$(STOCK_TEST_REGEX)' ./workflows/...
 	@echo ""
 	@echo "=== Stock-service informational tests (pass/fail shown, does not affect exit code) ==="
 	-cd test-app && go test -v -tags integration -timeout 60m -run '$(STOCK_TEST_REGEX)' ./workflows/...
+
+# Replaces the securities and deletes all orders and holdings: only for a bank that is thrown away.
+test-integration-destructive:
+	cd test-app && go test -v -tags 'integration destructive' -count=1 -timeout 10m -run '^(TestStockSource_|TestOptionsV2_)' ./workflows/...
 
 # Populates a freshly-bootstrapped stack with OTC demo data (Celina 4 + Celina 5 setup notes).
 # Run AFTER `seeder` has bootstrapped the three test clients.

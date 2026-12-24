@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"log"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -40,10 +41,14 @@ func (h *SourceAdminHandler) SwitchSource(ctx context.Context, req *pb.SwitchSou
 
 	newSrc, err := h.factory(req.Source)
 	if err != nil {
-		return nil, status.Errorf(codes.FailedPrecondition, "build source: %v", err)
+		log.Printf("WARN: source %s: %v", req.Source, err)
+		return nil, status.Errorf(codes.FailedPrecondition, "the source %q cannot be reached", req.Source)
 	}
 
 	if err := h.svc.SwitchSource(ctx, newSrc); err != nil {
+		if status.Code(err) == codes.FailedPrecondition {
+			return nil, err
+		}
 		return nil, status.Errorf(codes.Internal, "switch: %v", err)
 	}
 

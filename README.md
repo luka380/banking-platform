@@ -107,6 +107,7 @@ The [backend README](backend/README.md#configuration) lists every variable, and 
 |---|---|---|
 | `backend/` | `make ci-test` | Unit tests of every service |
 | `backend/` | `make test-integration` | Workflows against the running bank |
+| `backend/` | `make test-integration-destructive` | Switch of the stock source; deletes orders and holdings |
 | `web/` | `npm test` | Components and API adapters |
 | `web/` | `npm run cy:run` | Pages in a browser, with a faked backend |
 

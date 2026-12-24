@@ -6,8 +6,87 @@ import (
 	"testing"
 	"time"
 
+	"github.com/exbanka/test-app/internal/client"
 	"github.com/exbanka/test-app/internal/helpers"
 )
+
+// activeSource waits until no switch is running and returns the name of the source.
+func activeSource(t *testing.T, admin *client.APIClient) string {
+	t.Helper()
+	for deadline := time.Now().Add(3 * time.Minute); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+		resp, err := admin.GET("/api/v3/stock-sources/active")
+		if err != nil {
+			t.Fatal(err)
+		}
+		helpers.RequireStatus(t, resp, 200)
+		if resp.Body["status"] == "failed" {
+			t.Fatalf("the switch failed: %s", resp.RawBody)
+		}
+		if resp.Body["status"] == "idle" {
+			return resp.Body["source"].(string)
+		}
+	}
+	t.Fatal("the switch did not end")
+	return ""
+}
+
+func switchSource(t *testing.T, admin *client.APIClient, name string) {
+	t.Helper()
+	activeSource(t, admin)
+	resp, err := admin.POST("/api/v3/stock-sources", map[string]string{"source": name})
+	if err != nil {
+		t.Fatal(err)
+	}
+	helpers.RequireStatus(t, resp, 202)
+}
+
+// switchToGenerated loads the generated securities and brings the old source back at the end.
+func switchToGenerated(t *testing.T, admin *client.APIClient) {
+	t.Helper()
+	before := activeSource(t, admin)
+	t.Cleanup(func() {
+		switchSource(t, admin, before)
+		activeSource(t, admin)
+	})
+	switchSource(t, admin, "generated")
+}
+
+// Of several switches at once, one runs and the others are refused; the tables are whole after it.
+func TestStockSource_ParallelSwitches(t *testing.T) {
+	admin := loginAsAdmin(t)
+	switchToGenerated(t, admin)
+	for round := 0; round < 3; round++ {
+		codes := make(chan int, 4)
+		for i := 0; i < cap(codes); i++ {
+			go func() {
+				resp, err := admin.POST("/api/v3/stock-sources", map[string]string{"source": "generated"})
+				if err != nil {
+					codes <- 0
+					return
+				}
+				codes <- resp.StatusCode
+			}()
+		}
+		accepted := 0
+		for i := 0; i < cap(codes); i++ {
+			switch code := <-codes; code {
+			case 202:
+				accepted++
+			case 409:
+			default:
+				t.Errorf("a parallel switch answered %d", code)
+			}
+		}
+		activeSource(t, admin)
+		resp, err := admin.GET("/api/v3/securities/stocks?page=1&page_size=50")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stocks := objects(resp.Body["stocks"]); accepted == 0 || len(stocks) != 20 {
+			t.Errorf("round %d: %d switches accepted, %d stocks", round, accepted, len(stocks))
+		}
+	}
+}
 
 // TestStockSource_SwitchToGenerated exercises the admin stock-source switch flow:
 //
@@ -23,47 +102,7 @@ import (
 func TestStockSource_SwitchToGenerated(t *testing.T) {
 	adminC := loginAsAdmin(t)
 
-	// Restore source to "external" when the test finishes so later tests see live data.
-	t.Cleanup(func() {
-		restoreResp, err := adminC.POST("/api/v3/stock-sources", map[string]string{
-			"source": "external",
-		})
-		if err != nil {
-			t.Logf("cleanup: failed to restore stock source to external: %v", err)
-			return
-		}
-		if restoreResp.StatusCode != 202 {
-			t.Logf("cleanup: restore stock source returned %d (body: %s)", restoreResp.StatusCode, string(restoreResp.RawBody))
-		}
-	})
-
-	// Switch to generated source.
-	switchResp, err := adminC.POST("/api/v3/stock-sources", map[string]string{
-		"source": "generated",
-	})
-	if err != nil {
-		t.Fatalf("POST /api/v3/stock-sources: %v", err)
-	}
-	helpers.RequireStatus(t, switchResp, 202)
-
-	// Poll for idle — the generated source switch is synchronous but we poll for safety.
-	deadline := time.Now().Add(10 * time.Second)
-	finalStatus := ""
-	for time.Now().Before(deadline) {
-		statusResp, err := adminC.GET("/api/v3/stock-sources/active")
-		if err != nil {
-			t.Fatalf("GET /api/v3/stock-sources/active: %v", err)
-		}
-		helpers.RequireStatus(t, statusResp, 200)
-		if s, ok := statusResp.Body["status"].(string); ok && s == "idle" {
-			finalStatus = s
-			break
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
-	if finalStatus != "idle" {
-		t.Fatalf("expected stock-source switch to reach status=idle within 10s, last status=%q", finalStatus)
-	}
+	switchToGenerated(t, adminC)
 
 	// Verify 20 generated stocks were seeded.
 	stocksResp, err := adminC.GET("/api/v3/securities/stocks?page=1&page_size=50")

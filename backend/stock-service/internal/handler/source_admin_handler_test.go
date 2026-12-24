@@ -13,6 +13,7 @@ import (
 	pb "github.com/exbanka/contract/stockpb"
 	"github.com/exbanka/stock-service/internal/handler"
 	"github.com/exbanka/stock-service/internal/model"
+	"github.com/exbanka/stock-service/internal/service"
 	"github.com/exbanka/stock-service/internal/source"
 )
 
@@ -106,4 +107,17 @@ func TestSourceAdminHandler_GetSourceStatus(t *testing.T) {
 	require.Equal(t, "simulator", resp.Source)
 	require.Equal(t, "reseeding", resp.Status)
 	require.NotEmpty(t, resp.StartedAt)
+}
+
+func TestSourceAdminHandler_SwitchSource_Refused(t *testing.T) {
+	busy := &fakeSwitchableSvc{switchErr: service.ErrSourceSwitchRunning}
+	_, err := handler.NewSourceAdminHandler(busy, buildFactory()).SwitchSource(context.Background(), &pb.SwitchSourceRequest{Source: "generated"})
+	require.Equal(t, codes.FailedPrecondition, status.Code(err))
+
+	unreachable := func(string) (source.Source, error) {
+		return nil, errors.New("Post http://10.0.0.1:9090: connection refused")
+	}
+	_, err = handler.NewSourceAdminHandler(&fakeSwitchableSvc{}, unreachable).SwitchSource(context.Background(), &pb.SwitchSourceRequest{Source: "simulator"})
+	require.Equal(t, codes.FailedPrecondition, status.Code(err))
+	require.NotContains(t, err.Error(), "10.0.0.1")
 }
