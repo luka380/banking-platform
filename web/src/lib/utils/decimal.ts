@@ -51,13 +51,6 @@ export function compareDecimals(a: string, b: string): number {
   return difference < 0n ? -1 : difference > 0n ? 1 : 0
 }
 
-export function subtractDecimals(a: string, b: string): string {
-  const left = parse(a)
-  const right = parse(b)
-  const scale = Math.max(left.scale, right.scale)
-  return toText({ units: rescale(left, scale) - rescale(right, scale), scale })
-}
-
 export function multiplyDecimals(...values: string[]): string {
   return toText(
     values.map(parse).reduce(

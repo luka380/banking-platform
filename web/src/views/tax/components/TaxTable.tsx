@@ -7,7 +7,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
-import { formatDate, formatRsd } from '@/lib/utils/format'
+import { formatDate, formatLabel, formatRsd } from '@/lib/utils/format'
 import type { TaxRecord } from '@/views/tax/types'
 import { hoverLift, rowEnter } from '@/views/shared'
 
@@ -38,7 +38,8 @@ export function TaxTable({ records }: TaxTableProps) {
             className={`${hoverLift} ${rowEnter}`}
           >
             <TableCell className="font-medium">
-              {record.first_name} {record.last_name}
+              {[record.first_name, record.last_name].filter(Boolean).join(' ') ||
+                `${formatLabel(record.user_type)} ${record.user_id}`}
             </TableCell>
             <TableCell>
               <Badge variant={record.user_type === 'actuary' ? 'default' : 'secondary'}>

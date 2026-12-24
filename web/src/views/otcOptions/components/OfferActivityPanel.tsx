@@ -113,10 +113,11 @@ export function OfferActivityPanel({ offer, accounts, currentPrincipal, onBack }
               {offer.ticker} · offer {offerId}
             </h2>
             <p className="text-xs text-muted-foreground">
-              {offer.direction === 'sell_initiated' ? 'Sell offer' : 'Buy offer'} · strike price{' '}
-              {formatPrice(offer.strike_price, offer.strike_currency)} · premium{' '}
-              {formatPrice(offer.premium, offer.premium_currency)} · settles{' '}
-              {formatDate(offer.settlement_date)}
+              {offer.direction === 'sell_initiated' ? 'Sell offer' : 'Buy offer'}
+              {offer.strike_price &&
+                ` · strike price ${formatPrice(offer.strike_price, offer.strike_currency)}`}
+              {offer.premium && ` · premium ${formatPrice(offer.premium, offer.premium_currency)}`}
+              {offer.settlement_date && ` · settles ${formatDate(offer.settlement_date)}`}
             </p>
             <AmountEditor offerId={offerId} amount={offer.amount} />
           </div>

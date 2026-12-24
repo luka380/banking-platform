@@ -44,41 +44,10 @@ export const dateOfBirthStringSchema = required('Date of birth is required')
     message: 'Must be at least 16 years old',
   })
 
-export const dateOfBirthTimestampSchema = z
-  .number()
-  .refine((ts) => ts * 1000 <= Date.now(), {
-    message: 'Date of birth cannot be in the future',
-  })
-  .refine((ts) => isAtLeast16YearsAgo(new Date(ts * 1000)), {
-    message: 'Must be at least 16 years old',
-  })
-
 export const loginSchema = z.object({
   email: emailSchema,
   password: required('Password is required'),
 })
-
-export const passwordResetSchema = z
-  .object({
-    token: z.string().min(1),
-    new_password: passwordSchema,
-    confirm_password: z.string(),
-  })
-  .refine((data) => data.new_password === data.confirm_password, {
-    message: 'Passwords do not match',
-    path: ['confirm_password'],
-  })
-
-export const activationSchema = z
-  .object({
-    token: z.string().min(1),
-    password: passwordSchema,
-    confirm_password: z.string(),
-  })
-  .refine((data) => data.password === data.confirm_password, {
-    message: 'Passwords do not match',
-    path: ['confirm_password'],
-  })
 
 export const createEmployeeSchema = z.object({
   first_name: required('First name is required').max(
@@ -86,7 +55,7 @@ export const createEmployeeSchema = z.object({
     'First name must be at most 20 characters'
   ),
   last_name: required('Last name is required').max(20, 'Last name must be at most 20 characters'),
-  date_of_birth: dateOfBirthTimestampSchema,
+  date_of_birth: dateOfBirthStringSchema,
   gender: z.string().optional(),
   email: emailSchema,
   phone: phoneSchema.optional().or(z.literal('')),
@@ -95,11 +64,8 @@ export const createEmployeeSchema = z.object({
   position: z.string().optional(),
   department: z.string().optional(),
   role: z.enum(EMPLOYEE_ROLES, { message: 'Role is required' }),
-  active: z.boolean().optional().default(true),
-  jmbg: z
-    .string()
-    .regex(/^\d{13}$/, 'JMBG must be exactly 13 digits')
-    .optional(),
+  active: z.boolean().optional(),
+  jmbg: z.string().regex(/^\d{13}$/, 'JMBG must be exactly 13 digits'),
 })
 
 // --- Banking Schemas ---
@@ -174,8 +140,8 @@ export const createAccountSchema = z.object({
 
 export const createTransferSchema = z
   .object({
-    from_account_number: required('From account is required'),
-    to_account_number: required('To account is required'),
+    from_account_number: required('Choose an account'),
+    to_account_number: required('Choose an account'),
     amount: positiveAmountSchema,
   })
   .refine((data) => data.from_account_number !== data.to_account_number, {
@@ -184,9 +150,9 @@ export const createTransferSchema = z
   })
 
 export const createPaymentSchema = z.object({
-  from_account_number: required('From account is required'),
-  to_account_number: required('To account is required'),
-  recipient_name: required('Receiver name is required'),
+  from_account_number: required('Choose an account'),
+  to_account_number: required('Recipient account number is required'),
+  recipient_name: required('Recipient name is required'),
   amount: positiveAmountSchema,
   payment_code: required('Payment code is required'),
   reference_number: z.string().optional(),
@@ -195,8 +161,8 @@ export const createPaymentSchema = z.object({
 
 export const createInternalTransferSchema = z
   .object({
-    from_account_number: required('From account is required'),
-    to_account_number: required('To account is required'),
+    from_account_number: required('Choose an account'),
+    to_account_number: required('Choose an account'),
     amount: positiveAmountSchema,
     payment_purpose: z.string().optional(),
   })

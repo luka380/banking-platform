@@ -1,7 +1,6 @@
 import { apiClient } from '@/lib/api/axios'
 import type {
   ExerciseContractPayload,
-  ExerciseOtcContractResponse,
   MyContractsFilters,
   MyOtcContractsResponse,
   OptionContract,
@@ -83,13 +82,9 @@ function normalizeContract(raw: RawOptionContract): OptionContract {
 export async function getOtcOptionContract(
   id: number
 ): Promise<{ contract: OptionContract | null }> {
-  const { data } = await apiClient.get<{ contract?: RawOptionContract | null }>(
-    `/otc/contracts/${id}`
-  )
-  // A cross-bank contract is minted asynchronously on the counterparty bank, so
-  // this endpoint can return a null contract while it is still settling. Guard
-  // before normalising — `normalizeContract(null)` would throw on `raw.buyer`.
-  return { contract: data?.contract ? normalizeContract(data.contract) : null }
+  // The answer is the contract itself. It is empty while another bank still settles it.
+  const { data } = await apiClient.get<RawOptionContract | null>(`/otc/contracts/${id}`)
+  return { contract: data?.id ? normalizeContract(data) : null }
 }
 
 export async function getMyOtcOptionContracts(
@@ -113,12 +108,6 @@ export async function getMyOtcOptionContracts(
 export async function exerciseOtcOptionContract(
   id: number,
   payload: ExerciseContractPayload
-): Promise<ExerciseOtcContractResponse> {
-  const { data } = await apiClient.post<
-    Omit<ExerciseOtcContractResponse, 'contract'> & { contract?: RawOptionContract | null }
-  >(`/otc/contracts/${id}/exercise`, payload)
-  // A cross-bank exercise dispatches asynchronously, so the 201 has no contract
-  // (just saga_id/status). Guard before normalising — normalizeContract(null)
-  // would throw on `raw.buyer`.
-  return { ...data, contract: data?.contract ? normalizeContract(data.contract) : null }
+): Promise<void> {
+  await apiClient.post(`/otc/contracts/${id}/exercise`, payload)
 }

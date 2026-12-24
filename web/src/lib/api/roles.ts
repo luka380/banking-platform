@@ -10,11 +10,6 @@ export async function getRoles(): Promise<RoleListResponse> {
   return { ...data, roles: data.roles ?? [] }
 }
 
-export async function getRole(id: number): Promise<Role> {
-  const { data } = await apiClient.get<Role>(`/roles/${id}`)
-  return data
-}
-
 export async function createRole(payload: CreateRolePayload): Promise<Role> {
   const { data } = await apiClient.post<Role>('/roles', payload)
   return data

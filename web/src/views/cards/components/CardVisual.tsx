@@ -126,7 +126,7 @@ export function CardVisual({ card, holderName, className = '' }: CardVisualProps
 
   return (
     <div
-      className={`relative w-full max-w-sm aspect-[1.586/1] rounded-2xl bg-gradient-to-br ${gradient} p-6 shadow-xl text-white select-none overflow-hidden ${className}`}
+      className={`@container relative w-full max-w-sm aspect-[1.586/1] rounded-2xl bg-gradient-to-br ${gradient} p-6 shadow-xl text-white select-none overflow-hidden ${className}`}
     >
       <BrandPattern brand={brand} />
 
@@ -181,7 +181,7 @@ export function CardVisual({ card, holderName, className = '' }: CardVisualProps
 
       {/* Card number — center */}
       <div className="absolute top-[48%] left-6 right-6 -translate-y-1/2">
-        <p className="font-mono text-lg sm:text-xl tracking-[0.15em] drop-shadow-md">
+        <p className="font-mono text-[min(1.25rem,6.5cqw)] tracking-[0.08em] whitespace-nowrap drop-shadow-md">
           {maskCardNumber(card.card_number)}
         </p>
       </div>

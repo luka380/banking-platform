@@ -4,6 +4,7 @@ import { renderWithProviders } from '@/__tests__/utils/test-utils'
 import { OtcOptionsView } from '@/views/otcOptions/OtcOptionsView'
 import { otcOptionsApi } from '@/views/otcOptions/api/otcOptionsApi'
 import * as accountsApi from '@/lib/api/accounts'
+import { createMockAccount } from '@/__tests__/fixtures/account-fixtures'
 import type { AuthUser } from '@/types/auth'
 
 jest.mock('@/views/otcOptions/api/otcOptionsApi', () => ({
@@ -56,22 +57,10 @@ beforeEach(() => {
   jest.mocked(otcOptionsApi.getOfferTimeline).mockResolvedValue({ offer: {}, timeline: [] })
   jest.mocked(accountsApi.getClientAccounts).mockResolvedValue({
     accounts: [
-      {
-        id: 11,
-        account_number: '265-1',
-        account_name: 'Main',
-        currency_code: 'USD',
-        account_kind: 'current',
-        account_type: 'standard',
-        account_category: 'personal',
-        balance: '1000',
-        available_balance: '1000',
-        reserved_balance: '0',
-        status: 'ACTIVE',
-        owner_id: 5,
-      },
+      createMockAccount({ id: 12, currency_code: 'RSD' }),
+      createMockAccount({ id: 11, currency_code: 'USD' }),
     ],
-    total: 1,
+    total: 2,
   })
   jest.mocked(accountsApi.getBankAccounts).mockResolvedValue({
     accounts: [
@@ -379,7 +368,13 @@ describe('OtcOptionsView', () => {
     await waitFor(() =>
       expect(otcOptionsApi.placeBid).toHaveBeenCalledWith(
         17,
-        expect.objectContaining({ quantity: '10', strike_price: '175.5', premium: '700' })
+        expect.objectContaining({
+          // The dollar account, because the offer is in dollars.
+          bidder_account_id: 11,
+          quantity: '10',
+          strike_price: '175.5',
+          premium: '700',
+        })
       )
     )
   })

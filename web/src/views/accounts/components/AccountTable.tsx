@@ -20,6 +20,7 @@ const ACCOUNT_KIND_LABELS: Record<string, string> = {
 const ACCOUNT_CATEGORY_LABELS: Record<string, string> = {
   personal: 'Personal',
   business: 'Business',
+  investment_fund: 'Investment fund',
 }
 
 interface AccountTableProps {
@@ -63,9 +64,7 @@ export function AccountTable({
             </TableCell>
             <TableCell>{acc.account_name || '—'}</TableCell>
             <TableCell>{ACCOUNT_KIND_LABELS[acc.account_kind] ?? acc.account_kind}</TableCell>
-            <TableCell>
-              {ACCOUNT_CATEGORY_LABELS[acc.account_category] ?? acc.account_category}
-            </TableCell>
+            <TableCell>{ACCOUNT_CATEGORY_LABELS[acc.account_category] ?? 'Bank'}</TableCell>
             <TableCell>{acc.currency_code}</TableCell>
             <TableCell>{formatCurrency(acc.available_balance, acc.currency_code)}</TableCell>
             <TableCell>

@@ -15,37 +15,11 @@ import { FormField } from '@/components/shared/FormField'
 import { PhoneInput } from '@/views/employees/components/PhoneInput'
 import { EMPLOYEE_ROLES as ROLES, GENDERS, formatRoleLabel } from '@/lib/utils/constants'
 import { todayISO } from '@/lib/utils/dateFormatter'
-import { phoneSchema, dateOfBirthStringSchema } from '@/lib/utils/validation'
+import { createEmployeeSchema } from '@/lib/utils/validation'
 import { formatLabel } from '@/lib/utils/format'
 import type { CreateEmployeeRequest } from '@/types/employee'
 
-const createFormSchema = z.object({
-  first_name: z
-    .string()
-    .min(1, 'First name is required')
-    .max(20, 'First name must be at most 20 characters'),
-  last_name: z
-    .string()
-    .min(1, 'Last name is required')
-    .max(20, 'Last name must be at most 20 characters'),
-  date_of_birth: dateOfBirthStringSchema,
-  gender: z.string().optional(),
-  email: z.string().email('Invalid email address'),
-  phone: phoneSchema.optional().or(z.literal('')),
-  address: z.string().optional(),
-  username: z.string().min(1, 'Username is required'),
-  position: z.string().optional(),
-  department: z.string().optional(),
-  role: z
-    .enum(['EmployeeBasic', 'EmployeeAgent', 'EmployeeSupervisor', 'EmployeeAdmin'], {
-      message: 'Role is required',
-    })
-    .optional(),
-  active: z.boolean().optional(),
-  jmbg: z.string().regex(/^\d{13}$/, 'JMBG must be exactly 13 digits'),
-})
-
-type CreateFormData = z.infer<typeof createFormSchema>
+type CreateFormData = z.infer<typeof createEmployeeSchema>
 
 interface EmployeeCreateFormProps {
   onSubmit: (data: CreateEmployeeRequest) => void
@@ -66,7 +40,7 @@ export function EmployeeCreateForm({
     control,
     formState: { errors },
   } = useForm<CreateFormData>({
-    resolver: zodResolver(createFormSchema),
+    resolver: zodResolver(createEmployeeSchema),
     defaultValues: { active: true },
   })
 
@@ -82,14 +56,10 @@ export function EmployeeCreateForm({
   const gender = useWatch({ control, name: 'gender' })
 
   const handleCreateSubmit = (data: CreateFormData) => {
-    const timestamp = data.date_of_birth
-      ? Math.floor(new Date(data.date_of_birth).getTime() / 1000)
-      : 0
     onSubmit({
       ...data,
-      date_of_birth: timestamp,
-      jmbg: data.jmbg,
-    } as CreateEmployeeRequest)
+      date_of_birth: Math.floor(new Date(data.date_of_birth).getTime() / 1000),
+    })
   }
 
   return (
@@ -173,7 +143,9 @@ export function EmployeeCreateForm({
       <FormField label="Role" id="role" error={errors.role?.message}>
         <Select
           value={role}
-          onValueChange={(val) => setValue('role', val as (typeof ROLES)[number])}
+          onValueChange={(val) =>
+            setValue('role', val as (typeof ROLES)[number], { shouldValidate: true })
+          }
         >
           <SelectTrigger id="role">
             <SelectValue placeholder="Select role" />

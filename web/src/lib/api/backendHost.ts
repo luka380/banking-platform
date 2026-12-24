@@ -84,21 +84,4 @@ export function setSelection({ presetId, customUrl }: SetSelectionInput): void {
     localStorage.setItem(STORAGE_KEY_CUSTOM_URL, stripTrailingSlash(customUrl))
   }
   localStorage.setItem(STORAGE_KEY_PRESET, presetId)
-  emit(getCurrentHost())
-}
-
-type Listener = (host: string) => void
-const listeners = new Set<Listener>()
-
-export function subscribeToHostChange(listener: Listener): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
-
-function emit(host: string): void {
-  for (const listener of listeners) {
-    listener(host)
-  }
 }

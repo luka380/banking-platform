@@ -64,4 +64,10 @@ describe('TaxTable', () => {
     renderWithProviders(<TaxTable records={[]} />)
     expect(screen.getByText('No tax records found.')).toBeInTheDocument()
   })
+
+  it('names a user without a name by number', () => {
+    const record = createMockTaxRecord({ user_id: 7, first_name: undefined, last_name: undefined })
+    renderWithProviders(<TaxTable records={[record]} />)
+    expect(screen.getByText('Client 7')).toBeInTheDocument()
+  })
 })

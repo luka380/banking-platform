@@ -83,7 +83,6 @@ export interface PriceHistoryResponse {
   total_count: number
 }
 
-export type SecurityType = 'stock' | 'futures' | 'forex'
 export type PriceHistoryPeriod = 'day' | 'week' | 'month' | 'year' | '5y' | 'all'
 export type SortOrder = 'asc' | 'desc'
 

@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { formatCurrency } from '@/lib/utils/format'
+import { formatCurrency, formatAccountNumber, formatRate } from '@/lib/utils/format'
 import type { CreatePaymentRequest, PaymentPreview } from '@/types/payment'
 
 interface PaymentConfirmationProps {
@@ -37,8 +37,11 @@ export function PaymentConfirmation({
         <CardTitle>Confirm Payment</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <ConfirmRow label="From Account" value={formData.from_account_number} />
-        <ConfirmRow label="To Account" value={formData.to_account_number} />
+        <ConfirmRow
+          label="From Account"
+          value={formatAccountNumber(formData.from_account_number)}
+        />
+        <ConfirmRow label="To Account" value={formatAccountNumber(formData.to_account_number)} />
         <ConfirmRow label="Recipient" value={formData.recipient_name} />
         <ConfirmRow label="Amount" value={formatCurrency(formData.amount, currency)} />
         {preview && (
@@ -53,7 +56,7 @@ export function PaymentConfirmation({
             />
             {preview.recipient_currency !== preview.currency && (
               <>
-                <ConfirmRow label="Rate" value={String(preview.exchange_rate)} />
+                <ConfirmRow label="Rate" value={formatRate(preview.exchange_rate)} />
                 <ConfirmRow
                   label="Recipient gets"
                   value={formatCurrency(preview.amount_received, preview.recipient_currency)}

@@ -53,7 +53,7 @@ describe('AuditLogsView', () => {
           entity_type: 'account',
           entity_id: 9,
           field_name: 'status',
-          old_value: 'active',
+          old_value: '"active"',
           new_value: 'inactive',
         }),
       ],

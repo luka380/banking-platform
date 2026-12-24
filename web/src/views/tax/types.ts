@@ -1,7 +1,8 @@
 export interface TaxRecord {
   user_id: number
-  first_name: string
-  last_name: string
+  /** Missing when the service of the clients does not know the user. */
+  first_name?: string
+  last_name?: string
   user_type: 'client' | 'actuary'
   total_debt_rsd: string
   last_collection?: string | null

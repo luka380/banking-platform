@@ -41,11 +41,6 @@ export async function getMyOrders(filters: MyOrderFilters = {}): Promise<OrderLi
   return { ...data, orders: (data.orders ?? []).map(normalizeOrder) }
 }
 
-export async function getMyOrder(id: number): Promise<Order> {
-  const { data } = await apiClient.get<Order>(`/me/orders/${id}`)
-  return data
-}
-
 export async function cancelOrder(id: number): Promise<Order> {
   const { data } = await apiClient.post<Order>(`/me/orders/${id}/cancel`)
   return data

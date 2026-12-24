@@ -38,15 +38,7 @@ describe('useMyOtcOptionContracts', () => {
 
 describe('useExerciseOtcOptionContract', () => {
   it('calls exerciseOtcOptionContract with empty body', async () => {
-    jest.mocked(otcOptionApi.exerciseOtcOptionContract).mockResolvedValue({
-      contract: createMockOptionContract({ status: 'EXERCISED' }),
-      holding: {
-        id: 9001,
-        stock_id: 42,
-        quantity: '100',
-        owner: { owner_type: 'client', owner_id: 7 },
-      },
-    })
+    jest.mocked(otcOptionApi.exerciseOtcOptionContract).mockResolvedValue()
     const { result } = renderHook(() => useExerciseOtcOptionContract(5001), {
       wrapper: createQueryWrapper(),
     })

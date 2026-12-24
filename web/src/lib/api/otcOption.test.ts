@@ -17,7 +17,7 @@ beforeEach(() => jest.clearAllMocks())
 
 describe('getOtcOptionContract', () => {
   it('GET /otc/contracts/:id', async () => {
-    mockGet.mockResolvedValue({ data: { contract: createMockOptionContract() } })
+    mockGet.mockResolvedValue({ data: createMockOptionContract() })
     await getOtcOptionContract(5001)
     expect(mockGet).toHaveBeenCalledWith('/otc/contracts/5001')
   })
@@ -25,19 +25,17 @@ describe('getOtcOptionContract', () => {
   it('normalises flat buyer/seller fields into nested OtcParty objects', async () => {
     mockGet.mockResolvedValue({
       data: {
-        contract: {
-          id: 5001,
-          status: 'ACTIVE',
-          ticker: 'AAPL',
-          quantity: '100',
-          strike_price: '5000.00',
-          premium_paid: '50000.00',
-          settlement_date: '2026-06-05',
-          buyer_owner_type: 'client',
-          buyer_owner_id: 7,
-          seller_owner_type: 'client',
-          seller_owner_id: 42,
-        },
+        id: 5001,
+        status: 'ACTIVE',
+        ticker: 'AAPL',
+        quantity: '100',
+        strike_price: '5000.00',
+        premium_paid: '50000.00',
+        settlement_date: '2026-06-05',
+        buyer_owner_type: 'client',
+        buyer_owner_id: 7,
+        seller_owner_type: 'client',
+        seller_owner_id: 42,
       },
     })
     const { contract } = await getOtcOptionContract(5001)
@@ -50,7 +48,7 @@ describe('getOtcOptionContract', () => {
       buyer: { owner_type: 'bank', owner_id: null },
       seller: { owner_type: 'client', owner_id: 99 },
     })
-    mockGet.mockResolvedValue({ data: { contract: nested } })
+    mockGet.mockResolvedValue({ data: nested })
     const { contract } = await getOtcOptionContract(5001)
     expect(contract?.buyer).toEqual({ owner_type: 'bank', owner_id: null })
     expect(contract?.seller).toEqual({ owner_type: 'client', owner_id: 99 })
@@ -59,19 +57,17 @@ describe('getOtcOptionContract', () => {
   it('maps wire ticker into contract.ticker', async () => {
     mockGet.mockResolvedValue({
       data: {
-        contract: {
-          id: 17,
-          status: 'ACTIVE',
-          ticker: 'AAPL',
-          quantity: '10',
-          strike_price: '175.50',
-          premium_paid: '700.00',
-          settlement_date: '2027-08-01T00:00:00Z',
-          buyer_owner_type: 'client',
-          buyer_owner_id: 7,
-          seller_owner_type: 'client',
-          seller_owner_id: 42,
-        },
+        id: 17,
+        status: 'ACTIVE',
+        ticker: 'AAPL',
+        quantity: '10',
+        strike_price: '175.50',
+        premium_paid: '700.00',
+        settlement_date: '2027-08-01T00:00:00Z',
+        buyer_owner_type: 'client',
+        buyer_owner_id: 7,
+        seller_owner_type: 'client',
+        seller_owner_id: 42,
       },
     })
     const { contract } = await getOtcOptionContract(17)
@@ -81,19 +77,17 @@ describe('getOtcOptionContract', () => {
   it('maps wire premium_paid into contract.premium', async () => {
     mockGet.mockResolvedValue({
       data: {
-        contract: {
-          id: 17,
-          status: 'ACTIVE',
-          ticker: 'AAPL',
-          quantity: '10',
-          strike_price: '175.50',
-          premium_paid: '700.00',
-          settlement_date: '2027-08-01T00:00:00Z',
-          buyer_owner_type: 'client',
-          buyer_owner_id: 7,
-          seller_owner_type: 'client',
-          seller_owner_id: 42,
-        },
+        id: 17,
+        status: 'ACTIVE',
+        ticker: 'AAPL',
+        quantity: '10',
+        strike_price: '175.50',
+        premium_paid: '700.00',
+        settlement_date: '2027-08-01T00:00:00Z',
+        buyer_owner_type: 'client',
+        buyer_owner_id: 7,
+        seller_owner_type: 'client',
+        seller_owner_id: 42,
       },
     })
     const { contract } = await getOtcOptionContract(17)
@@ -102,13 +96,13 @@ describe('getOtcOptionContract', () => {
 
   it('falls back to premium when premium_paid absent', async () => {
     const nested = createMockOptionContract({ premium: '500.00' })
-    mockGet.mockResolvedValue({ data: { contract: nested } })
+    mockGet.mockResolvedValue({ data: nested })
     const { contract } = await getOtcOptionContract(5001)
     expect(contract?.premium).toBe('500.00')
   })
 
   it('defaults kind to "local" when the wire omits it', async () => {
-    mockGet.mockResolvedValue({ data: { contract: createMockOptionContract() } })
+    mockGet.mockResolvedValue({ data: createMockOptionContract() })
     const { contract } = await getOtcOptionContract(5001)
     expect(contract?.kind).toBe('local')
   })
@@ -116,21 +110,19 @@ describe('getOtcOptionContract', () => {
   it('maps wire kind="remote" and strike_currency for cross-bank contracts', async () => {
     mockGet.mockResolvedValue({
       data: {
-        contract: {
-          id: 1,
-          status: 'active',
-          kind: 'remote',
-          ticker: 'ACME',
-          quantity: '10',
-          strike_price: '175.50',
-          strike_currency: 'USD',
-          premium_paid: '700.00',
-          settlement_date: '2027-08-01T00:00:00Z',
-          buyer_owner_type: 'client',
-          buyer_owner_id: 7,
-          seller_owner_type: 'client',
-          seller_owner_id: 42,
-        },
+        id: 1,
+        status: 'active',
+        kind: 'remote',
+        ticker: 'ACME',
+        quantity: '10',
+        strike_price: '175.50',
+        strike_currency: 'USD',
+        premium_paid: '700.00',
+        settlement_date: '2027-08-01T00:00:00Z',
+        buyer_owner_type: 'client',
+        buyer_owner_id: 7,
+        seller_owner_type: 'client',
+        seller_owner_id: 42,
       },
     })
     const { contract } = await getOtcOptionContract(1)
@@ -143,21 +135,19 @@ describe('getOtcOptionContract', () => {
     // not `ticker` (REST_API_v3 §30).
     mockGet.mockResolvedValue({
       data: {
-        contract: {
-          id: 1,
-          status: 'active',
-          kind: 'remote',
-          stock_ticker: 'ACME',
-          quantity: '10',
-          strike_price: '175.50',
-          strike_currency: 'USD',
-          premium_paid: '700.00',
-          settlement_date: '2027-08-01T00:00:00Z',
-          buyer_owner_type: 'client',
-          buyer_owner_id: 7,
-          seller_owner_type: 'client',
-          seller_owner_id: 42,
-        },
+        id: 1,
+        status: 'active',
+        kind: 'remote',
+        stock_ticker: 'ACME',
+        quantity: '10',
+        strike_price: '175.50',
+        strike_currency: 'USD',
+        premium_paid: '700.00',
+        settlement_date: '2027-08-01T00:00:00Z',
+        buyer_owner_type: 'client',
+        buyer_owner_id: 7,
+        seller_owner_type: 'client',
+        seller_owner_id: 42,
       },
     })
     const { contract } = await getOtcOptionContract(1)
@@ -167,20 +157,18 @@ describe('getOtcOptionContract', () => {
   it('passes through the me_owner holder flag from the wire', async () => {
     mockGet.mockResolvedValue({
       data: {
-        contract: {
-          id: 17,
-          status: 'ACTIVE',
-          ticker: 'AAPL',
-          quantity: '10',
-          strike_price: '175.50',
-          premium_paid: '700.00',
-          settlement_date: '2027-08-01T00:00:00Z',
-          buyer_owner_type: 'client',
-          buyer_owner_id: 7,
-          seller_owner_type: 'client',
-          seller_owner_id: 42,
-          me_owner: true,
-        },
+        id: 17,
+        status: 'ACTIVE',
+        ticker: 'AAPL',
+        quantity: '10',
+        strike_price: '175.50',
+        premium_paid: '700.00',
+        settlement_date: '2027-08-01T00:00:00Z',
+        buyer_owner_type: 'client',
+        buyer_owner_id: 7,
+        seller_owner_type: 'client',
+        seller_owner_id: 42,
+        me_owner: true,
       },
     })
     const { contract } = await getOtcOptionContract(17)
@@ -190,19 +178,17 @@ describe('getOtcOptionContract', () => {
   it('defaults me_owner to false when the wire omits it (non-holder is safe)', async () => {
     mockGet.mockResolvedValue({
       data: {
-        contract: {
-          id: 17,
-          status: 'ACTIVE',
-          ticker: 'AAPL',
-          quantity: '10',
-          strike_price: '175.50',
-          premium_paid: '700.00',
-          settlement_date: '2027-08-01T00:00:00Z',
-          buyer_owner_type: 'client',
-          buyer_owner_id: 7,
-          seller_owner_type: 'client',
-          seller_owner_id: 42,
-        },
+        id: 17,
+        status: 'ACTIVE',
+        ticker: 'AAPL',
+        quantity: '10',
+        strike_price: '175.50',
+        premium_paid: '700.00',
+        settlement_date: '2027-08-01T00:00:00Z',
+        buyer_owner_type: 'client',
+        buyer_owner_id: 7,
+        seller_owner_type: 'client',
+        seller_owner_id: 42,
       },
     })
     const { contract } = await getOtcOptionContract(17)
@@ -214,7 +200,7 @@ describe('getOtcOptionContract', () => {
     // counterparty bank, so GET /otc/contracts/:id can return a null contract
     // during settlement. normalizeContract must not run on null (it would crash
     // on `raw.buyer`).
-    mockGet.mockResolvedValue({ data: { contract: null } })
+    mockGet.mockResolvedValue({ data: null })
     const { contract } = await getOtcOptionContract(9)
     expect(contract).toBeNull()
   })
@@ -231,19 +217,17 @@ describe('getOtcOptionContract', () => {
     // (active/concluded grouping, exercise gating, badge colour) work.
     mockGet.mockResolvedValue({
       data: {
-        contract: {
-          id: 17,
-          status: 'active',
-          ticker: 'ACME',
-          quantity: '10',
-          strike_price: '175.50',
-          premium_paid: '700.00',
-          settlement_date: '2027-08-01T00:00:00Z',
-          buyer_owner_type: 'client',
-          buyer_owner_id: 7,
-          seller_owner_type: 'client',
-          seller_owner_id: 42,
-        },
+        id: 17,
+        status: 'active',
+        ticker: 'ACME',
+        quantity: '10',
+        strike_price: '175.50',
+        premium_paid: '700.00',
+        settlement_date: '2027-08-01T00:00:00Z',
+        buyer_owner_type: 'client',
+        buyer_owner_id: 7,
+        seller_owner_type: 'client',
+        seller_owner_id: 42,
       },
     })
     const { contract } = await getOtcOptionContract(17)
@@ -334,82 +318,12 @@ describe('getMyOtcOptionContracts', () => {
 })
 
 describe('exerciseOtcOptionContract', () => {
-  it('POST /otc/contracts/:id/exercise', async () => {
-    mockPost.mockResolvedValue({
-      data: {
-        contract: createMockOptionContract({ status: 'EXERCISED' }),
-        holding: {
-          id: 9001,
-          stock_id: 42,
-          quantity: '100',
-          owner: { owner_type: 'client', owner_id: 7 },
-        },
-      },
-    })
-    await exerciseOtcOptionContract(5001, {})
-    expect(mockPost).toHaveBeenCalledWith('/otc/contracts/5001/exercise', {})
-  })
-
-  it('forwards buyer_account_number and on_behalf_of_fund_id when provided', async () => {
-    mockPost.mockResolvedValue({
-      data: {
-        contract: createMockOptionContract({ status: 'EXERCISED' }),
-        holding: {
-          id: 9001,
-          stock_id: 42,
-          quantity: '100',
-          owner: { owner_type: 'client', owner_id: 7 },
-        },
-      },
-    })
-    await exerciseOtcOptionContract(5001, {
-      buyer_account_number: '111000123456789011',
-      on_behalf_of_fund_id: 101,
-    })
-    expect(mockPost).toHaveBeenCalledWith('/otc/contracts/5001/exercise', {
-      buyer_account_number: '111000123456789011',
-      on_behalf_of_fund_id: 101,
-    })
-  })
-
-  it("normalises the returned contract's buyer/seller", async () => {
-    mockPost.mockResolvedValue({
-      data: {
-        contract: {
-          id: 5001,
-          status: 'EXERCISED',
-          ticker: 'AAPL',
-          quantity: '100',
-          strike_price: '5000.00',
-          premium_paid: '50000.00',
-          settlement_date: '2026-06-05',
-          buyer_owner_type: 'client',
-          buyer_owner_id: 7,
-          seller_owner_type: 'client',
-          seller_owner_id: 42,
-        },
-        holding: {
-          id: 9001,
-          stock_id: 42,
-          quantity: '100',
-          owner: { owner_type: 'client', owner_id: 7 },
-        },
-      },
-    })
-    const result = await exerciseOtcOptionContract(5001, {})
-    expect(result.contract?.buyer).toEqual({ owner_type: 'client', owner_id: 7 })
-    expect(result.contract?.seller).toEqual({ owner_type: 'client', owner_id: 42 })
-  })
-
-  it('returns contract: null without throwing for a cross-bank exercise (async dispatch, no contract)', async () => {
-    // A remote exercise dispatches the SI-TX flow: the 201 carries saga_id +
-    // status and NO contract/holding. normalizeContract must not run on the
-    // absent contract (it would crash on `raw.buyer`).
-    mockPost.mockResolvedValue({
-      data: { saga_id: '8b1c2ef8-0000-4000-8000-000000000000', status: 'pending' },
-    })
-    const result = await exerciseOtcOptionContract(29, { buyer_account_number: 'USD-ACC' })
-    expect(result.contract).toBeNull()
-    expect(result.status).toBe('pending')
-  })
+  it.each([[{}], [{ buyer_account_number: '111000123456789011', on_behalf_of_fund_id: 101 }]])(
+    'sends %j',
+    async (payload) => {
+      mockPost.mockResolvedValue({ data: { contract_id: 5001, status: 'EXERCISED' } })
+      await exerciseOtcOptionContract(5001, payload)
+      expect(mockPost).toHaveBeenCalledWith('/otc/contracts/5001/exercise', payload)
+    }
+  )
 })

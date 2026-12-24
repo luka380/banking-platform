@@ -3,7 +3,6 @@ import {
   isDecimal,
   multiplyDecimals,
   normalizeDecimal,
-  subtractDecimals,
   truncateDecimal,
 } from '@/lib/utils/decimal'
 
@@ -12,8 +11,6 @@ describe('decimal', () => {
     expect(0.1 * 3).not.toBe(0.3)
     expect(multiplyDecimals('0.1', '3')).toBe('0.3')
     expect(multiplyDecimals('100', '1.0823', '5')).toBe('541.15')
-    expect(subtractDecimals('0.3', '0.1')).toBe('0.2')
-    expect(subtractDecimals('5', '7.25')).toBe('-2.25')
   })
 
   it('keeps every digit of a large amount', () => {

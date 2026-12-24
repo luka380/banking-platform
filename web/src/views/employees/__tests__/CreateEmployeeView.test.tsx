@@ -32,9 +32,16 @@ describe('CreateEmployeeView', () => {
     await userEvent.type(screen.getByLabelText(/jmbg/i), '1234567890123')
     fireEvent.change(screen.getByLabelText(/date of birth/i), { target: { value: '1990-01-01' } })
     await userEvent.click(screen.getByRole('button', { name: /save/i }))
+    expect(await screen.findByText('Role is required')).toBeInTheDocument()
+    expect(employeesApi.createEmployee).not.toHaveBeenCalled()
 
+    await userEvent.click(screen.getByRole('combobox', { name: /role/i }))
+    await userEvent.click(await screen.findByRole('option', { name: /agent/i }))
+    await userEvent.click(screen.getByRole('button', { name: /save/i }))
     await waitFor(() => {
-      expect(employeesApi.createEmployee).toHaveBeenCalled()
+      expect(employeesApi.createEmployee).toHaveBeenCalledWith(
+        expect.objectContaining({ role: 'EmployeeAgent', date_of_birth: 631152000 })
+      )
     })
   }, 15000)
 })

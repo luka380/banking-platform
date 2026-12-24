@@ -27,6 +27,7 @@ import {
   useCancelRecurringOrder,
 } from '@/hooks/useRecurringOrders'
 import { notifySuccess } from '@/lib/errors'
+import { formatCount } from '@/lib/utils/format'
 import type { ClientFundPosition, RedeemPayload } from '@/types/fund'
 import type { Account } from '@/types/account'
 import type { FilterFieldDef, FilterValues } from '@/types/filters'
@@ -207,7 +208,7 @@ export function PortfolioView() {
                 onExercise={handleExercise}
               />
               <p className="text-sm text-muted-foreground mt-2">
-                {filteredPositions.length} holdings
+                {formatCount(filteredPositions.length, 'holding')}
               </p>
             </>
           ) : (

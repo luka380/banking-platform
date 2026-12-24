@@ -31,8 +31,8 @@ describe('PaymentConfirmation', () => {
       />
     )
     expect(screen.getByText('Elektro Beograd')).toBeInTheDocument()
-    expect(screen.getByText('111000100000000011')).toBeInTheDocument()
-    expect(screen.getByText('111000100000000099')).toBeInTheDocument()
+    expect(screen.getByText('111-0001000000000-11')).toBeInTheDocument()
+    expect(screen.getByText('111-0001000000000-99')).toBeInTheDocument()
   })
 
   it('renders Confirm and Back buttons', () => {

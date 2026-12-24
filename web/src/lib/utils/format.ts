@@ -46,7 +46,7 @@ export function formatNumber(value: Numeric, minDecimals = 0, maxDecimals = 4): 
 }
 
 /** An amount of money: "1,234.50 EUR". */
-export function formatCurrency(amount: Numeric, currency: string): string {
+export function formatCurrency(amount: Numeric, currency = ''): string {
   const number = formatNumber(amount, 2, 2)
   return number === NO_VALUE ? number : `${number} ${currency}`.trim()
 }

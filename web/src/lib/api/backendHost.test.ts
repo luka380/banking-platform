@@ -6,7 +6,6 @@ import {
   getCurrentHost,
   getCurrentSelection,
   setSelection,
-  subscribeToHostChange,
   STORAGE_KEY_PRESET,
   STORAGE_KEY_CUSTOM_URL,
 } from '@/lib/api/backendHost'
@@ -78,27 +77,5 @@ describe('setSelection', () => {
 
   it('rejects a non-http(s) custom URL', () => {
     expect(() => setSelection({ presetId: 'custom', customUrl: 'ftp://x' })).toThrow(/address/i)
-  })
-})
-
-describe('subscribeToHostChange', () => {
-  beforeEach(() => {
-    localStorage.clear()
-  })
-
-  it('notifies subscribers when the host changes', () => {
-    const listener = jest.fn()
-    const unsubscribe = subscribeToHostChange(listener)
-    setSelection({ presetId: 'custom', customUrl: 'https://staging.example.com' })
-    expect(listener).toHaveBeenCalledWith('https://staging.example.com')
-    unsubscribe()
-  })
-
-  it('does not call listener after unsubscribe', () => {
-    const listener = jest.fn()
-    const unsubscribe = subscribeToHostChange(listener)
-    unsubscribe()
-    setSelection({ presetId: 'default' })
-    expect(listener).not.toHaveBeenCalled()
   })
 })

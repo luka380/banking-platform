@@ -5,7 +5,6 @@ import {
   createLoanRequestSchema,
   phoneSchema,
   dateOfBirthStringSchema,
-  dateOfBirthTimestampSchema,
   createEmployeeSchema,
   createClientSchema,
   authorizedPersonSchema,
@@ -190,36 +189,21 @@ describe('dateOfBirthStringSchema', () => {
   })
 })
 
-const unixSecondsYearsAgo = (years: number, monthOffset = 0): number => {
-  const d = new Date()
-  d.setFullYear(d.getFullYear() - years)
-  d.setMonth(d.getMonth() + monthOffset)
-  return Math.floor(d.getTime() / 1000)
+const dateYearsAgo = (years: number): string => {
+  const date = new Date()
+  date.setFullYear(date.getFullYear() - years)
+  return date.toISOString().slice(0, 10)
 }
-
-describe('dateOfBirthTimestampSchema', () => {
-  it('accepts a timestamp 16 years ago', () => {
-    expect(dateOfBirthTimestampSchema.safeParse(unixSecondsYearsAgo(16)).success).toBe(true)
-  })
-
-  it('rejects a future timestamp', () => {
-    const futureTs = Math.floor(Date.now() / 1000) + 86_400
-    expect(dateOfBirthTimestampSchema.safeParse(futureTs).success).toBe(false)
-  })
-
-  it('rejects a timestamp under 16 years ago', () => {
-    expect(dateOfBirthTimestampSchema.safeParse(unixSecondsYearsAgo(15, -1)).success).toBe(false)
-  })
-})
 
 describe('createEmployeeSchema (DoB + phone)', () => {
   const validBase = {
     first_name: 'Ana',
     last_name: 'Petrovic',
-    date_of_birth: unixSecondsYearsAgo(30),
+    date_of_birth: dateYearsAgo(30),
     email: 'ana@example.com',
     username: 'apetrovic',
     role: 'EmployeeBasic' as const,
+    jmbg: '0101990710006',
   }
 
   it('accepts a valid employee with phone "+381601234567"', () => {
@@ -244,13 +228,13 @@ describe('createEmployeeSchema (DoB + phone)', () => {
     expect(
       createEmployeeSchema.safeParse({
         ...validBase,
-        date_of_birth: unixSecondsYearsAgo(10),
+        date_of_birth: dateYearsAgo(10),
       }).success
     ).toBe(false)
   })
 
   it('rejects an employee with future date of birth', () => {
-    const future = Math.floor(Date.now() / 1000) + 86_400
+    const future = dateYearsAgo(-1)
     expect(createEmployeeSchema.safeParse({ ...validBase, date_of_birth: future }).success).toBe(
       false
     )

@@ -41,7 +41,7 @@ describe('AccountActivityView', () => {
   it('renders activity entry data on load', async () => {
     renderWithProviders(<AccountActivityView />)
     expect(await screen.findByText(/^\+500\.00 /)).toBeInTheDocument()
-    expect(screen.getByText('Order #9 partial fill (txn #15)')).toBeInTheDocument()
+    expect(screen.getByText('Order #9 partial fill')).toBeInTheDocument()
   })
 
   it('shows empty state when no activity', async () => {

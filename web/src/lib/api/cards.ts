@@ -14,19 +14,31 @@ import type {
 } from '@/types/authorized-person'
 import type { CardRequest, CardRequestListResponse, CardRequestFilters } from '@/types/cardRequest'
 
+type RawCard = Omit<Card, 'brand' | 'limit'> & { card_brand: string; card_limit: string }
+
+/** The server writes codes in lower case and has other names for two fields. */
+function toCard({ card_brand, card_limit, ...card }: RawCard): Card {
+  return {
+    ...card,
+    brand: card_brand.toUpperCase() as Card['brand'],
+    limit: card_limit,
+    status: card.status.toUpperCase() as Card['status'],
+  }
+}
+
 export async function getCards(): Promise<Card[]> {
-  const response = await apiClient.get<{ cards: Card[] }>('/me/cards')
-  return response.data.cards
+  const response = await apiClient.get<{ cards: RawCard[] }>('/me/cards')
+  return (response.data.cards ?? []).map(toCard)
 }
 
 export async function getMyCard(id: number): Promise<Card> {
-  const response = await apiClient.get<Card>(`/me/cards/${id}`)
-  return response.data
+  const response = await apiClient.get<RawCard>(`/me/cards/${id}`)
+  return toCard(response.data)
 }
 
 export async function getAccountCards(accountId: number): Promise<Card[]> {
-  const response = await apiClient.get<{ cards: Card[] }>(`/accounts/${accountId}/cards`)
-  return response.data.cards
+  const response = await apiClient.get<{ cards: RawCard[] }>(`/accounts/${accountId}/cards`)
+  return (response.data.cards ?? []).map(toCard)
 }
 
 export async function requestCard(
@@ -103,8 +115,8 @@ export async function createAuthorizedPerson(
 }
 
 export async function createCard(payload: CreateCardPayload): Promise<Card> {
-  const response = await apiClient.post<Card>('/cards', payload)
-  return response.data
+  const response = await apiClient.post<RawCard>('/cards', payload)
+  return toCard(response.data)
 }
 
 export async function createVirtualCard(

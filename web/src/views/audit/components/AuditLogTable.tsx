@@ -9,6 +9,9 @@ import {
 import { formatDateTime, formatLabel } from '@/lib/utils/format'
 import type { AuditChangelogEntry } from '@/types/audit'
 
+/** The server quotes a text value: '"+381601112223"'. */
+const toText = (value: string) => value.replace(/^"(.*)"$/, '$1') || '—'
+
 interface AuditLogTableProps {
   entries: AuditChangelogEntry[]
 }
@@ -41,11 +44,17 @@ export function AuditLogTable({ entries }: AuditLogTableProps) {
             </TableCell>
             <TableCell>{formatLabel(e.action)}</TableCell>
             <TableCell>{formatLabel(e.field_name)}</TableCell>
-            <TableCell className="max-w-[14ch] truncate font-mono text-xs" title={e.old_value}>
-              {e.old_value || '—'}
+            <TableCell
+              className="max-w-[14ch] truncate font-mono text-xs"
+              title={toText(e.old_value)}
+            >
+              {toText(e.old_value)}
             </TableCell>
-            <TableCell className="max-w-[14ch] truncate font-mono text-xs" title={e.new_value}>
-              {e.new_value || '—'}
+            <TableCell
+              className="max-w-[14ch] truncate font-mono text-xs"
+              title={toText(e.new_value)}
+            >
+              {toText(e.new_value)}
             </TableCell>
             <TableCell className="text-right">Employee {e.actor_id}</TableCell>
             <TableCell>{formatDateTime(e.timestamp)}</TableCell>

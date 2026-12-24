@@ -1,5 +1,5 @@
 import { apiClient } from '@/lib/api/axios'
-import { getRoles, getRole, createRole, updateRolePermissions } from '@/lib/api/roles'
+import { getRoles, createRole, updateRolePermissions } from '@/lib/api/roles'
 
 jest.mock('@/lib/api/axios', () => ({
   apiClient: { get: jest.fn(), post: jest.fn(), put: jest.fn() },
@@ -30,16 +30,6 @@ describe('roles API', () => {
     const result = await getRoles()
 
     expect(result).toEqual({ roles: [] })
-  })
-
-  it('GET /api/roles/:id returns single role', async () => {
-    const mockRole = { id: 1, name: 'EmployeeBasic', description: '', permissions: [] }
-    mockGet.mockResolvedValue({ data: mockRole })
-
-    const result = await getRole(1)
-
-    expect(mockGet).toHaveBeenCalledWith('/roles/1')
-    expect(result).toEqual(mockRole)
   })
 
   it('POST /api/roles creates a role', async () => {

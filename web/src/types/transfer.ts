@@ -27,14 +27,6 @@ export interface CreateTransferRequest {
   amount: string
 }
 
-export interface ExchangeRateResult {
-  from_currency: string
-  to_currency: string
-  rate: number
-  commission?: string
-  to_amount?: number
-}
-
 export interface TransferPreviewFee {
   name: string
   fee_type: string

@@ -3,18 +3,11 @@ import {
   getFunds,
   getFund,
   createFund,
-  updateFund,
   investInFund,
   redeemFromFund,
   getMyFundPositions,
 } from '@/lib/api/funds'
-import type {
-  FundFilters,
-  CreateFundPayload,
-  UpdateFundPayload,
-  InvestPayload,
-  RedeemPayload,
-} from '@/types/fund'
+import type { FundFilters, CreateFundPayload, InvestPayload, RedeemPayload } from '@/types/fund'
 
 export function useFunds(filters: FundFilters = {}) {
   return useQuery({
@@ -44,17 +37,6 @@ export function useCreateFund() {
     mutationFn: (payload: CreateFundPayload) => createFund(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['funds'] })
-    },
-  })
-}
-
-export function useUpdateFund(id: number) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (payload: UpdateFundPayload) => updateFund(id, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['funds'] })
-      queryClient.invalidateQueries({ queryKey: ['funds', id] })
     },
   })
 }

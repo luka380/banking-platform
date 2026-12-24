@@ -8,10 +8,6 @@ export interface AuthTokens {
   refresh_token: string
 }
 
-export interface PasswordResetRequestPayload {
-  email: string
-}
-
 export interface PasswordResetPayload {
   token: string
   new_password: string

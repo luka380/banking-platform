@@ -15,7 +15,7 @@ export function AccountCard({ account, onClick }: AccountCardProps) {
       onClick={onClick}
     >
       <CardContent className="p-4">
-        <div className="flex justify-between items-start">
+        <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
             {account.account_name && <p className="font-semibold">{account.account_name}</p>}
             <p className="text-sm text-muted-foreground font-mono">

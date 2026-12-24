@@ -17,11 +17,6 @@ export const selectIsAdmin = createSelector(
   (auth) => auth.user?.role === 'EmployeeAdmin'
 )
 
-export const selectIsSupervisor = createSelector(
-  selectAuthState,
-  (auth) => auth.user?.role === 'EmployeeSupervisor'
-)
-
 export const selectIsSupervisorOrAdmin = createSelector(
   selectAuthState,
   (auth) => auth.user?.role === 'EmployeeSupervisor' || auth.user?.role === 'EmployeeAdmin'

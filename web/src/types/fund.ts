@@ -88,13 +88,6 @@ export interface CreateFundPayload {
   minimum_contribution_rsd?: string
 }
 
-export interface UpdateFundPayload {
-  name?: string
-  description?: string
-  minimum_contribution_rsd?: string
-  active?: boolean
-}
-
 export interface InvestPayload {
   source_account_id: number
   amount: string

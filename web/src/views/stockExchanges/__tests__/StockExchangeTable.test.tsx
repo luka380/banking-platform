@@ -11,7 +11,7 @@ const mockExchanges = [
     mic_code: 'XNYS',
     polity: 'United States',
     currency: 'Dollar',
-    time_zone: '-5',
+    time_zone: 'America/New_York',
     is_open: true,
   }),
   createMockStockExchange({
@@ -21,7 +21,7 @@ const mockExchanges = [
     mic_code: 'XLON',
     polity: 'United Kingdom',
     currency: 'Pound',
-    time_zone: '0',
+    time_zone: 'Europe/London',
     is_open: false,
   }),
 ]
@@ -55,9 +55,9 @@ describe('StockExchangeTable', () => {
     expect(screen.getByText('LSE')).toBeInTheDocument()
   })
 
-  it('formats time zone with UTC prefix', () => {
+  it('shows the time zone in words', () => {
     renderWithProviders(<StockExchangeTable exchanges={mockExchanges} />)
-    expect(screen.getByText('UTC-5')).toBeInTheDocument()
-    expect(screen.getByText('UTC+0')).toBeInTheDocument()
+    expect(screen.getByText('America/New York')).toBeInTheDocument()
+    expect(screen.getByText('Europe/London')).toBeInTheDocument()
   })
 })
