@@ -11,6 +11,7 @@ import {
   useTestingMode,
 } from '@/views/stockExchanges/hooks/useStockExchanges'
 import { StockExchangeTable } from '@/views/stockExchanges/components/StockExchangeTable'
+import { formatCount } from '@/lib/utils/format'
 import type { StockExchangeFilters } from '@/views/stockExchanges/types'
 import type { FilterFieldDef, FilterValues } from '@/types/filters'
 import { EmptyState, LoadingState, ViewShell } from '@/views/shared'
@@ -35,7 +36,7 @@ export function StockExchangesView() {
   const { data, isLoading } = useStockExchanges(apiFilters)
   const totalPages = Math.max(1, Math.ceil((data?.total_count ?? 0) / PAGE_SIZE))
 
-  const { data: testingModeData } = useTestingMode()
+  const { data: testingModeData } = useTestingMode(canManageExchanges)
   const setTestingModeMutation = useSetTestingMode()
   const isTestingMode = testingModeData?.testing_mode ?? false
 
@@ -51,7 +52,7 @@ export function StockExchangesView() {
   return (
     <ViewShell
       title="Stock Exchanges"
-      subtitle="Browse and search supported global exchanges."
+      subtitle="The exchanges on which you can trade."
       actions={
         canManageExchanges && (
           <Button
@@ -77,7 +78,9 @@ export function StockExchangesView() {
           {!isLoading && data?.exchanges.length ? (
             <>
               <StockExchangeTable exchanges={data.exchanges} />
-              <p className="text-sm text-muted-foreground mt-2">{data.total_count} exchanges</p>
+              <p className="text-sm text-muted-foreground mt-2">
+                {formatCount(data.total_count, 'exchange')}
+              </p>
               <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />
             </>
           ) : null}

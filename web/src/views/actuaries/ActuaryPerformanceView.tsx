@@ -8,7 +8,7 @@ export function ActuaryPerformanceView() {
   return (
     <ViewShell
       title="Actuary Performance"
-      subtitle="Realised P&L per actuary across all trading activity."
+      subtitle="Realised profit of each actuary from all trades."
     >
       {isLoading ? (
         <div className="space-y-2">

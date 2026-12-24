@@ -11,6 +11,7 @@ import {
   useUpdateNotificationTemplate,
 } from '@/views/notificationTemplates/hooks/useNotificationTemplateMutations'
 import { findUnknownVariables, renderPreview } from '@/views/notificationTemplates/lib/preview'
+import { formatLabel } from '@/lib/utils/format'
 import type { NotificationTemplate } from '@/views/notificationTemplates/types'
 
 interface Props {
@@ -85,9 +86,9 @@ function EditorForm({ template, onBack }: Props) {
             Back
           </Button>
           <div className="min-w-0">
-            <h2 className="text-xl font-semibold truncate">{template.type}</h2>
+            <h2 className="text-xl font-semibold truncate">{formatLabel(template.type)}</h2>
             <p className="text-xs text-muted-foreground">
-              <span className="uppercase">{template.channel}</span> · {template.description}
+              {formatLabel(template.channel)} · {template.description}
             </p>
           </div>
         </div>
@@ -109,7 +110,7 @@ function EditorForm({ template, onBack }: Props) {
               size="sm"
               onClick={handleResetToDefault}
               disabled={subject === template.default_subject && body === template.default_body}
-              title="Load the registry default into the editor (does not save)"
+              title="Show the original text without saving it"
             >
               <RotateCcw className="h-3.5 w-3.5 mr-1" />
               Load default
@@ -157,9 +158,7 @@ function EditorForm({ template, onBack }: Props) {
                   {renderPreview(body, template.variables)}
                 </pre>
               </div>
-              <p className="text-[11px] text-muted-foreground">
-                Substituted using each variable's example value.
-              </p>
+              <p className="text-[11px] text-muted-foreground">Shown with example values.</p>
             </div>
 
             <div className="flex items-center justify-between gap-2 pt-2 border-t">
@@ -169,8 +168,8 @@ function EditorForm({ template, onBack }: Props) {
                 disabled={!template.is_customized || revert.isPending}
                 title={
                   template.is_customized
-                    ? 'Delete the override and use the registry default'
-                    : 'Already using the registry default'
+                    ? 'Delete the changed text and use the original'
+                    : 'The original text is already in use'
                 }
               >
                 {revert.isPending ? 'Reverting…' : 'Revert to default'}

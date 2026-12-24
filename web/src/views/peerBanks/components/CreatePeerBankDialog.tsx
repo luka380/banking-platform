@@ -47,18 +47,17 @@ function CreatePeerBankDialogInner({
   function handleSubmit() {
     if (!ready) return
     if (!isValidUrl(trimmedBaseUrl)) {
-      setError('Base URL must be a valid http(s) URL')
+      setError('Enter a full address that starts with http:// or https://.')
       return
     }
-    const routing = Number(trimmedRouting)
-    if (!Number.isFinite(routing) || routing < 0) {
-      setError('Routing number must be a non-negative integer')
+    if (!/^\d{1,9}$/.test(trimmedRouting)) {
+      setError('The routing number must have digits only')
       return
     }
     setError(null)
     const payload: CreatePeerBankPayload = {
       bank_code: trimmedBankCode,
-      routing_number: routing,
+      routing_number: Number(trimmedRouting),
       base_url: trimmedBaseUrl.replace(/\/+$/, ''),
       api_token: trimmedApiToken,
       active,
@@ -71,7 +70,7 @@ function CreatePeerBankDialogInner({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Add Peer Bank</DialogTitle>
+        <DialogTitle>Add Bank</DialogTitle>
       </DialogHeader>
       <div className="flex flex-col gap-4 py-2 max-h-[60vh] overflow-y-auto pr-1">
         <div className="flex flex-col gap-2">
@@ -87,14 +86,14 @@ function CreatePeerBankDialogInner({
           <Label htmlFor="peer-routing-number">Routing Number *</Label>
           <Input
             id="peer-routing-number"
-            type="number"
+            inputMode="numeric"
             value={routingNumber}
             onChange={(e) => setRoutingNumber(e.target.value)}
             placeholder="222"
           />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="peer-base-url">Base URL *</Label>
+          <Label htmlFor="peer-base-url">Address *</Label>
           <Input
             id="peer-base-url"
             type="url"
@@ -110,27 +109,27 @@ function CreatePeerBankDialogInner({
             type="password"
             value={apiToken}
             onChange={(e) => setApiToken(e.target.value)}
-            placeholder="Issued by peer bank"
+            placeholder="Issued by the other bank"
           />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="peer-hmac-inbound">HMAC Inbound Key</Label>
+          <Label htmlFor="peer-hmac-inbound">Key for received requests</Label>
           <Input
             id="peer-hmac-inbound"
             type="password"
             value={hmacInbound}
             onChange={(e) => setHmacInbound(e.target.value)}
-            placeholder="Optional — verify HMAC requests from peer"
+            placeholder="Optional: checks the signature (HMAC)"
           />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="peer-hmac-outbound">HMAC Outbound Key</Label>
+          <Label htmlFor="peer-hmac-outbound">Key for sent requests</Label>
           <Input
             id="peer-hmac-outbound"
             type="password"
             value={hmacOutbound}
             onChange={(e) => setHmacOutbound(e.target.value)}
-            placeholder="Optional — sign requests to peer"
+            placeholder="Optional: signs the requests (HMAC)"
           />
         </div>
         <div className="flex items-center gap-2">
@@ -140,14 +139,14 @@ function CreatePeerBankDialogInner({
             onCheckedChange={(checked) => setActive(checked === true)}
           />
           <Label htmlFor="peer-active" className="text-sm font-normal">
-            Accept traffic to/from this peer
+            Exchange payments with this bank
           </Label>
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}
       </div>
       <DialogFooter>
         <Button onClick={handleSubmit} disabled={!ready || loading}>
-          {loading ? 'Adding...' : 'Add Peer Bank'}
+          {loading ? 'Adding...' : 'Add Bank'}
         </Button>
       </DialogFooter>
     </>

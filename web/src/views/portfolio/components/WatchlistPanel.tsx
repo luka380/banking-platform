@@ -82,7 +82,7 @@ export function WatchlistPanel() {
         <div className="min-w-48">
           <Label htmlFor="watchlist-picker">List</Label>
           <Select
-            value={currentId != null ? String(currentId) : undefined}
+            value={currentId != null ? String(currentId) : null}
             onValueChange={(v) => v && setPicked(Number(v))}
           >
             <SelectTrigger id="watchlist-picker" className="w-56" aria-label="Watchlist">

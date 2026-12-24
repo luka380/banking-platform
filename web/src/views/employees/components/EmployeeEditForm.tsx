@@ -15,6 +15,7 @@ import { FormField } from '@/components/shared/FormField'
 import { PhoneInput } from '@/views/employees/components/PhoneInput'
 import { EMPLOYEE_ROLES as ROLES, GENDERS, formatRoleLabel } from '@/lib/utils/constants'
 import { formatDate } from '@/lib/utils/format'
+import { formatLabel } from '@/lib/utils/format'
 import type { Employee, UpdateEmployeeRequest } from '@/types/employee'
 
 type EditFormData = z.infer<typeof updateEmployeeSchema>
@@ -98,7 +99,7 @@ export function EmployeeEditForm({
           disabled={readOnly}
         >
           <SelectTrigger id="gender" aria-label="Gender">
-            <SelectValue placeholder="Select gender" />
+            <SelectValue>{gender ? formatLabel(gender) : 'Select gender'}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             {GENDERS.map((g) => (

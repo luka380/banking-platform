@@ -25,11 +25,11 @@ export function RemovePeerBankDialog({ peer, loading, onCancel, onConfirm }: Pro
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Remove Peer Bank</DialogTitle>
+          <DialogTitle>Remove Bank</DialogTitle>
         </DialogHeader>
         <p>
-          Remove peer bank &quot;{peer?.bank_code}&quot; ({peer?.base_url})? This permanently
-          deletes its credentials. Disable it instead if you may need to re-enable later.
+          Remove bank {peer?.bank_code} ({peer?.base_url})? Its keys are deleted for good. Disable
+          it instead if you may need it later.
         </p>
         <DialogFooter>
           <Button variant="outline" onClick={onCancel}>

@@ -6,12 +6,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import {
-  formatCurrency,
-  formatAccountNumber,
-  formatDateTime,
-  formatPrice,
-} from '@/lib/utils/format'
+import { formatCurrency, formatAccountNumber, formatDateTime, formatRate } from '@/lib/utils/format'
 import type { Transfer } from '@/types/transfer'
 
 interface TransferHistoryTableProps {
@@ -44,7 +39,7 @@ export function TransferHistoryTable({ transfers }: TransferHistoryTableProps) {
             <TableCell>{formatAccountNumber(t.to_account_number)}</TableCell>
             <TableCell>{formatCurrency(t.initial_amount, t.from_currency ?? 'RSD')}</TableCell>
             <TableCell>{formatCurrency(t.final_amount, t.to_currency ?? 'RSD')}</TableCell>
-            <TableCell>{formatPrice(t.exchange_rate)}</TableCell>
+            <TableCell>{formatRate(t.exchange_rate)}</TableCell>
             <TableCell>{formatCurrency(t.commission, t.from_currency ?? 'RSD')}</TableCell>
           </TableRow>
         ))}

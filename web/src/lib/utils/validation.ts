@@ -163,7 +163,9 @@ export const createAccountSchema = z.object({
   owner_id: z.number().min(1, 'Owner is required'),
   account_kind: z.enum(ACCOUNT_KIND_ENUM),
   account_type: required('Account type is required'),
-  account_category: z.enum(ACCOUNT_CATEGORY_ENUM).optional(),
+  account_category: z.enum(ACCOUNT_CATEGORY_ENUM),
+  /** Only the form of a business account has these fields. */
+  company: companySchema.optional(),
   currency_code: required('Currency is required'),
   initial_balance: optionalAmountSchema,
   create_card: z.boolean().optional(),

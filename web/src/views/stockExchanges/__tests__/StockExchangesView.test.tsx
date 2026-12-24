@@ -145,4 +145,12 @@ describe('StockExchangesView', () => {
       )
     )
   })
+
+  it('asks for the testing mode only when the user may change it', async () => {
+    renderWithProviders(<StockExchangesView />, {
+      preloadedState: { auth: authWithoutExchangePermission },
+    })
+    await screen.findByText('New York Stock Exchange')
+    expect(stockExchangesApi.getTestingMode).not.toHaveBeenCalled()
+  })
 })

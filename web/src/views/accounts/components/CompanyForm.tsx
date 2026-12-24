@@ -35,7 +35,7 @@ export function CompanyForm({ register, errors, prefix = 'company' }: CompanyFor
           )}
         </div>
         <div>
-          <Label htmlFor={field('tax_number')}>Tax Number (PIB)</Label>
+          <Label htmlFor={field('tax_number')}>Tax Number</Label>
           <Input
             id={field('tax_number')}
             {...register(field('tax_number'))}

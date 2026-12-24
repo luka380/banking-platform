@@ -8,7 +8,7 @@ import type { Loan } from '@/types/loan'
 const STATUS_LABELS: Record<string, string> = {
   ACTIVE: 'Active',
   PAID_OFF: 'Paid Off',
-  DELINQUENT: 'Delinquent',
+  DELINQUENT: 'Overdue',
 }
 
 // PAID_OFF -> neutral (dim), DELINQUENT -> danger; ACTIVE handled by tone map

@@ -35,7 +35,7 @@ describe('StockExchangeTable', () => {
     expect(screen.getByText('Country')).toBeInTheDocument()
     expect(screen.getByText('Currency')).toBeInTheDocument()
     expect(screen.getByText('Time Zone')).toBeInTheDocument()
-    expect(screen.getByText('Working')).toBeInTheDocument()
+    expect(screen.getByText('Open')).toBeInTheDocument()
   })
 
   it('shows Yes/No in the Working column based on is_open', () => {

@@ -54,9 +54,15 @@ export function formatCurrency(amount: Numeric, currency: string): string {
 /** An amount of dinars: "1,234.50 RSD". */
 export const formatRsd = (amount: Numeric): string => formatCurrency(amount, 'RSD')
 
-/** A price or an exchange rate, which may need more than two decimals: "1.0823". */
+/** A price, which may need more than two decimals: "1.0823". */
 export function formatPrice(price: Numeric, currency = ''): string {
   const number = formatNumber(price, 2, 4)
+  return number === NO_VALUE ? number : `${number} ${currency}`.trim()
+}
+
+/** An exchange rate, always with four decimals: "117.4323". */
+export function formatRate(rate: Numeric, currency = ''): string {
+  const number = formatNumber(rate, 4, 4)
   return number === NO_VALUE ? number : `${number} ${currency}`.trim()
 }
 
@@ -107,6 +113,11 @@ export function formatDateTime(value: DateInput): string {
   return date
     ? date.toLocaleString('en-GB', { ...DATE, hour: '2-digit', minute: '2-digit' })
     : NO_VALUE
+}
+
+/** A number of things: "1 order", "2 orders". */
+export function formatCount(count: number, one: string, many = `${one}s`): string {
+  return `${formatNumber(count)} ${count === 1 ? one : many}`
 }
 
 /** Turns a code of the API into words: "stop_limit" becomes "Stop limit". */

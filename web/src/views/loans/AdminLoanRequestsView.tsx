@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { PaginationControls } from '@/components/shared/PaginationControls'
 import { LOAN_TYPES } from '@/lib/constants/banking'
-import { formatCurrency } from '@/lib/utils/format'
+import { formatAccountNumber, formatCurrency } from '@/lib/utils/format'
 import type { LoanType } from '@/types/loan'
 import type { FilterFieldDef, FilterValues } from '@/types/filters'
 import { LoadingState, ViewShell } from '@/views/shared'
@@ -103,13 +103,15 @@ export function AdminLoanRequestsView() {
                 const client = clientsById[req.client_id ?? -1]
                 const clientName = client
                   ? `${client.first_name} ${client.last_name}`
-                  : `Client #${req.client_id}`
+                  : `Client ${req.client_id}`
                 const currency = req.currency_code ?? 'RSD'
 
                 return (
                   <TableRow key={req.id}>
                     <TableCell>{clientName}</TableCell>
-                    <TableCell className="font-mono text-sm">{req.account_number}</TableCell>
+                    <TableCell className="font-mono text-sm">
+                      {formatAccountNumber(req.account_number)}
+                    </TableCell>
                     <TableCell>{formatCurrency(req.amount, currency)}</TableCell>
                     <TableCell>{currency}</TableCell>
                     <TableCell>{req.repayment_period} months</TableCell>

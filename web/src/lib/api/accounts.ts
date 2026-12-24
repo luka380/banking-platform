@@ -4,6 +4,7 @@ import type {
   Account,
   AccountListResponse,
   AccountFilters,
+  Company,
   CreateAccountRequest,
   UpdateAccountNameRequest,
   UpdateAccountLimitsRequest,
@@ -24,6 +25,19 @@ export async function getAccount(id: number): Promise<Account> {
 export async function getClientAccount(id: number): Promise<Account> {
   const response = await apiClient.get<Account>(`/me/accounts/${id}`)
   return response.data
+}
+
+/** Saves the company that will own a business account and returns its id. */
+export async function createCompany(
+  { name, ...details }: Company,
+  ownerId: number
+): Promise<number> {
+  const response = await apiClient.post<{ id: number }>('/companies', {
+    ...details,
+    company_name: name,
+    owner_id: ownerId,
+  })
+  return response.data.id
 }
 
 export async function createAccount(payload: CreateAccountRequest): Promise<Account> {

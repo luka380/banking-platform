@@ -12,7 +12,7 @@ export function CreateFundView() {
   return (
     <ViewShell
       title="Create fund"
-      subtitle="Define a new fund. The bank seeds liquidity; clients can invest immediately."
+      subtitle="Clients can invest in the fund as soon as it is created."
     >
       <Card>
         <CardContent className="pt-6">

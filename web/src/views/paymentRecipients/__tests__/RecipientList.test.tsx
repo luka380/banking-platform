@@ -25,8 +25,8 @@ describe('RecipientList', () => {
 
   it('renders account numbers', () => {
     render(<RecipientList recipients={recipients} onEdit={jest.fn()} onDelete={jest.fn()} />)
-    expect(screen.getByText('111000100000000099')).toBeInTheDocument()
-    expect(screen.getByText('111000100000000088')).toBeInTheDocument()
+    expect(screen.getByText('111-0001000000000-99')).toBeInTheDocument()
+    expect(screen.getByText('111-0001000000000-88')).toBeInTheDocument()
   })
 
   it('calls onEdit with the recipient when edit button clicked', async () => {

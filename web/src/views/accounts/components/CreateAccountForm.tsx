@@ -14,11 +14,11 @@ import {
 } from '@/components/ui/select'
 import { ClientSelector } from '@/views/accounts/components/ClientSelector'
 import { CompanyForm } from '@/views/accounts/components/CompanyForm'
-import { useCreateAccount } from '@/hooks/useAccounts'
+import { useCreateAccount, type NewAccount } from '@/hooks/useAccounts'
 import { createAccountSchema } from '@/lib/utils/validation'
 import { FOREIGN_CURRENCIES } from '@/lib/constants/banking'
+import { parseApiError } from '@/lib/errors/parseApiError'
 import type { Client } from '@/types/client'
-import type { CreateAccountRequest } from '@/types/account'
 
 interface CreateAccountFormProps {
   onSuccess: () => void
@@ -55,6 +55,7 @@ export function CreateAccountForm({ onSuccess }: CreateAccountFormProps) {
     handleSubmit,
     control,
     setValue,
+    unregister,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(createAccountSchema),
@@ -98,9 +99,10 @@ export function CreateAccountForm({ onSuccess }: CreateAccountFormProps) {
     const cat = v ?? 'personal'
     setValue('account_category', cat)
     setValue('account_type', cat === 'business' ? 'doo' : 'standard')
+    if (cat === 'personal') unregister('company')
   }
 
-  const onSubmit = (data: CreateAccountRequest) => {
+  const onSubmit = (data: NewAccount) => {
     createAccount.mutate(
       { ...data, initial_balance: data.initial_balance || undefined },
       { onSuccess }
@@ -232,7 +234,7 @@ export function CreateAccountForm({ onSuccess }: CreateAccountFormProps) {
       </Button>
 
       {createAccount.isError && (
-        <p className="text-sm text-destructive">Failed to create account. Please try again.</p>
+        <p className="text-sm text-destructive">{parseApiError(createAccount.error).message}</p>
       )}
     </form>
   )

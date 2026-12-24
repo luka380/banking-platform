@@ -57,7 +57,7 @@ export function AdminAccountsView() {
   return (
     <ViewShell
       title="Account Management"
-      subtitle="Every account at EXBanka — open new ones, drill into cards or activity."
+      subtitle="Every account at the bank, with its cards and activity."
       actions={<Button onClick={() => navigate('/accounts/new')}>New Account</Button>}
     >
       <FilterBar

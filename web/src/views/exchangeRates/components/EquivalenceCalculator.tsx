@@ -12,7 +12,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { SUPPORTED_CURRENCIES } from '@/lib/constants/banking'
 import { amountError } from '@/lib/utils/validation'
-import { formatCurrency, formatPrice, formatShare } from '@/lib/utils/format'
+import { formatCurrency, formatRate, formatShare } from '@/lib/utils/format'
 import type { ConversionResult } from '@/types/exchange'
 
 interface EquivalenceCalculatorProps {
@@ -100,7 +100,7 @@ export function EquivalenceCalculator({ onConvert, result, loading }: Equivalenc
               {formatCurrency(result.converted_amount, result.to_currency)}
             </p>
             <p className="text-sm text-muted-foreground text-center">
-              Rate: {formatPrice(result.effective_rate)} · Commission:{' '}
+              Rate: {formatRate(result.effective_rate)} · Commission:{' '}
               {formatShare(result.commission_rate)}
             </p>
           </div>

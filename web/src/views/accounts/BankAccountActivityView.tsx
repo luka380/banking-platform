@@ -6,6 +6,7 @@ import { useBankAccountActivity } from '@/hooks/useAccounts'
 import { parseApiError } from '@/lib/errors'
 import { EmptyState, LoadingState, ViewShell } from '@/views/shared'
 import { AccountActivityTable } from '@/views/accounts/components/AccountActivityTable'
+import { formatCount } from '@/lib/utils/format'
 
 const PAGE_SIZE = 20
 
@@ -51,7 +52,9 @@ export function BankAccountActivityView() {
       ) : data?.entries.length ? (
         <>
           <AccountActivityTable entries={data.entries} />
-          <p className="text-sm text-muted-foreground mt-2">{data.total_count} entries</p>
+          <p className="text-sm text-muted-foreground mt-2">
+            {formatCount(data.total_count, 'entry', 'entries')}
+          </p>
           <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />
         </>
       ) : (

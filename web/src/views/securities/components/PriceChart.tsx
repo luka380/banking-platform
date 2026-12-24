@@ -223,7 +223,7 @@ export function PriceChart({ data, selectedPeriod, onPeriodChange, isLoading }: 
               tickFormatter={fmtTick(selectedPeriod)}
               minTickGap={40}
             />
-            <YAxis domain={['auto', 'auto']} />
+            <YAxis domain={['auto', 'auto']} width="auto" />
             <Tooltip content={<CandleTooltip period={selectedPeriod} />} />
             <Bar dataKey="range" shape={<Candle />} isAnimationActive={false} />
           </ComposedChart>

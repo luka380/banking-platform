@@ -4,7 +4,6 @@ import { useClientAccount, useUpdateAccountName, useClientAccounts } from '@/hoo
 import { AccountCard } from '@/views/accounts/components/AccountCard'
 import { RenameAccountDialog } from '@/views/accounts/components/RenameAccountDialog'
 import { ChangeLimitsDialog } from '@/views/accounts/components/ChangeLimitsDialog'
-import { BusinessAccountInfo } from '@/views/accounts/components/BusinessAccountInfo'
 import { LimitsUsageCard } from '@/views/accounts/components/LimitsUsageCard'
 import { AccountActivityPanel } from '@/views/accounts/components/AccountActivityPanel'
 import { Button } from '@/components/ui/button'
@@ -65,7 +64,7 @@ export function AccountDetailsView() {
           {account.owner_name && <InfoRow label="Owner" value={account.owner_name} />}
           <InfoRow
             label="Account Type"
-            value={account.account_kind === 'foreign' ? 'Foreign Currency' : 'Checking'}
+            value={account.account_kind === 'foreign' ? 'Foreign currency' : 'Current'}
           />
           <InfoRow
             label="Owner Type"
@@ -90,8 +89,6 @@ export function AccountDetailsView() {
         monthlySpending={account.monthly_spending}
         currency={account.currency_code}
       />
-
-      <BusinessAccountInfo company={account.company} />
 
       <div className="flex flex-wrap gap-3">
         <Button variant="outline" onClick={() => navigate('/payments/new')}>
@@ -132,7 +129,7 @@ export function AccountDetailsView() {
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between border-b pb-2">
+    <div className="flex justify-between gap-4 border-b pb-2 [&>span:last-child]:text-right">
       <span className="text-muted-foreground">{label}</span>
       <span className="font-medium">{value}</span>
     </div>

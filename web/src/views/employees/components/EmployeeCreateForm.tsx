@@ -16,6 +16,7 @@ import { PhoneInput } from '@/views/employees/components/PhoneInput'
 import { EMPLOYEE_ROLES as ROLES, GENDERS, formatRoleLabel } from '@/lib/utils/constants'
 import { todayISO } from '@/lib/utils/dateFormatter'
 import { phoneSchema, dateOfBirthStringSchema } from '@/lib/utils/validation'
+import { formatLabel } from '@/lib/utils/format'
 import type { CreateEmployeeRequest } from '@/types/employee'
 
 const createFormSchema = z.object({
@@ -108,7 +109,7 @@ export function EmployeeCreateForm({
       <FormField label="Gender" id="gender">
         <Select value={gender ?? ''} onValueChange={(val) => setValue('gender', val || undefined)}>
           <SelectTrigger id="gender" aria-label="Gender">
-            <SelectValue placeholder="Select gender" />
+            <SelectValue>{gender ? formatLabel(gender) : 'Select gender'}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             {GENDERS.map((g) => (

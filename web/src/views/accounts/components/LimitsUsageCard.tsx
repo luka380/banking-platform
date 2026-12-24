@@ -42,9 +42,9 @@ function LimitRow({
 
   return (
     <div className="space-y-1">
-      <div className="flex justify-between text-sm">
+      <div className="flex justify-between gap-4 text-sm">
         <span className="font-medium">{label}</span>
-        <span className="text-muted-foreground">
+        <span className="text-right text-muted-foreground">
           {formatCurrency(spentAmount, currency)} / {formatCurrency(limit, currency)} ({percentage}
           %)
         </span>

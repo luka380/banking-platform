@@ -20,7 +20,7 @@ describe('LoanDetails', () => {
   it('renders interest rate', () => {
     const loan = createMockLoan({ interest_rate: '8.5' })
     renderWithProviders(<LoanDetails loan={loan} />)
-    expect(screen.getByText(/8\.5%/)).toBeInTheDocument()
+    expect(screen.getByText('8.50%')).toBeInTheDocument()
   })
 
   it('renders effective interest rate', () => {

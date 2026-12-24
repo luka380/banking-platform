@@ -24,7 +24,7 @@ export function StockExchangeTable({ exchanges }: StockExchangeTableProps) {
           <TableHead>Country</TableHead>
           <TableHead>Currency</TableHead>
           <TableHead>Time Zone</TableHead>
-          <TableHead>Working</TableHead>
+          <TableHead>Open</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>

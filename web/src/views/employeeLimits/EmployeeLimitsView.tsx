@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
+import { formatCount } from '@/lib/utils/format'
 import type { Employee } from '@/types/employee'
 import type { EmployeeFilters } from '@/types/employee'
 import type { FilterFieldDef, FilterValues } from '@/types/filters'
@@ -52,7 +53,7 @@ export function EmployeeLimitsView() {
   return (
     <ViewShell
       title="Employee Limits"
-      subtitle="Per-employee transactional ceilings; manage shared templates for fast assignment."
+      subtitle="How much each employee may approve. Templates set the same limits for several people."
       actions={<Button onClick={() => setTemplatesOpen(true)}>Manage Templates</Button>}
     >
       <Tabs value="employees">
@@ -107,7 +108,9 @@ export function EmployeeLimitsView() {
                   ))}
                 </TableBody>
               </Table>
-              <p className="text-sm text-muted-foreground mt-2">{data.total_count} employees</p>
+              <p className="text-sm text-muted-foreground mt-2">
+                {formatCount(data.total_count, 'employee')}
+              </p>
               <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />
             </>
           ) : (

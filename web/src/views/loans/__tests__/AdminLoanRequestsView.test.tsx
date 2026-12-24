@@ -60,7 +60,7 @@ describe('AdminLoanRequestsView', () => {
 
   it('shows account number, amount, currency, repayment period and purpose', () => {
     renderWithProviders(<AdminLoanRequestsView />)
-    expect(screen.getByText('111000100000000011')).toBeInTheDocument()
+    expect(screen.getByText('111-0001000000000-11')).toBeInTheDocument()
     expect(screen.getByText(/500,000/)).toBeInTheDocument()
     expect(screen.getAllByText(/RSD/).length).toBeGreaterThan(0)
     expect(screen.getByText(/60 months/i)).toBeInTheDocument()

@@ -3,6 +3,7 @@ export type AccountType = string
 export type AccountCategory = 'personal' | 'business' | 'investment_fund'
 export type AccountStatus = 'ACTIVE' | 'INACTIVE' | 'BLOCKED' | 'CLOSED'
 
+/** The company that owns a business account. */
 export interface Company {
   name: string
   registration_number: string
@@ -30,7 +31,6 @@ export interface Account {
   monthly_limit?: string
   daily_spending?: string
   monthly_spending?: string
-  company?: Company
   created_at?: string
 }
 
@@ -52,6 +52,7 @@ export interface CreateAccountRequest {
   account_kind: AccountKind
   account_type: string
   account_category?: AccountCategory
+  company_id?: number
   currency_code: string
   initial_balance?: string
   create_card?: boolean

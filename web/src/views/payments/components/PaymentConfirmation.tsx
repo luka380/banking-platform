@@ -15,7 +15,7 @@ interface PaymentConfirmationProps {
 
 function ConfirmRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between border-b pb-2">
+    <div className="flex justify-between gap-4 border-b pb-2 [&>span:last-child]:text-right">
       <span className="text-muted-foreground">{label}</span>
       <span className="font-medium">{value}</span>
     </div>

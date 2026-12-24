@@ -79,7 +79,7 @@ export function InterestRatesView() {
   return (
     <ViewShell
       title="Interest Rates"
-      subtitle="Tiers that price variable-rate loans, plus the bank's margin per currency."
+      subtitle="Interest by loan amount, and the margin of the bank by loan type."
     >
       {isLoading ? (
         <LoadingState />

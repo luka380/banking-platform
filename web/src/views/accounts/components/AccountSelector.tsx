@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useSearchAccounts } from '@/hooks/useAccounts'
+import { formatAccountOption } from '@/lib/utils/format'
 import type { Account } from '@/types/account'
 
 interface AccountSelectorProps {
@@ -26,10 +27,7 @@ export function AccountSelector({
   if (selectedAccount) {
     return (
       <div className="flex items-center justify-between p-3 border rounded-md">
-        <span className="text-sm">
-          {selectedAccount.account_number} — {selectedAccount.account_name} (
-          {selectedAccount.currency_code})
-        </span>
+        <span className="text-sm">{formatAccountOption(selectedAccount)}</span>
         <Button variant="ghost" size="sm" onClick={() => onAccountSelected(null)}>
           Change
         </Button>
@@ -56,7 +54,7 @@ export function AccountSelector({
                 setSearch('')
               }}
             >
-              {account.account_number} — {account.account_name} ({account.currency_code})
+              {formatAccountOption(account)}
             </li>
           ))}
         </ul>

@@ -4,6 +4,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { PaginationControls } from '@/components/shared/PaginationControls'
 import { useAllOrders, useApproveOrder, useDeclineOrder } from '@/hooks/useOrders'
 import { useListingMap } from '@/hooks/useSecurities'
+import { formatCount } from '@/lib/utils/format'
 import type { AdminOrderFilters } from '@/types/order'
 import type { FilterFieldDef, FilterValues } from '@/types/filters'
 import { useOrderOwner } from '@/views/orders/components/useOrderOwner'
@@ -77,7 +78,9 @@ export function AdminOrdersView() {
                 onApprove={handleApprove}
                 onDecline={handleDecline}
               />
-              <p className="text-sm text-muted-foreground mt-2">{data?.total_count} orders</p>
+              <p className="text-sm text-muted-foreground mt-2">
+                {formatCount(data?.total_count ?? 0, 'order')}
+              </p>
               <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />
             </>
           )}

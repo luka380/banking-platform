@@ -3,7 +3,7 @@ import { useEmployee } from '@/hooks/useEmployee'
 import { selectCurrentUser } from '@/store/selectors/authSelectors'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { ErrorMessage } from '@/components/shared/ErrorMessage'
-import { formatDate } from '@/lib/utils/format'
+import { formatDate, formatLabel } from '@/lib/utils/format'
 
 export function EmployeeProfileTab() {
   const currentUser = useAppSelector(selectCurrentUser)
@@ -19,7 +19,7 @@ export function EmployeeProfileTab() {
     { label: 'Email', value: employee.email },
     { label: 'Username', value: employee.username },
     { label: 'Date of Birth', value: formatDate(employee.date_of_birth) },
-    { label: 'Gender', value: employee.gender },
+    { label: 'Gender', value: employee.gender && formatLabel(employee.gender) },
     { label: 'Phone', value: employee.phone },
     { label: 'Address', value: employee.address },
     { label: 'Position', value: employee.position },

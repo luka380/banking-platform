@@ -191,7 +191,10 @@ export function CreateTransferView() {
   }
 
   return (
-    <ViewShell title="New Transfer" subtitle="Move funds between two of your accounts.">
+    <ViewShell
+      title="New Transfer"
+      subtitle="Move money between two of your accounts, also in different currencies."
+    >
       <Card>
         <CardContent className="pt-6">
           <CreateTransferForm accounts={accounts} onSubmit={handleFormSubmit} />

@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { formatCurrency, formatDate } from '@/lib/utils/format'
+import { formatCurrency, formatDate, formatPercent } from '@/lib/utils/format'
 import { LOAN_TYPES } from '@/lib/constants/banking'
 import type { Loan } from '@/types/loan'
 
@@ -9,7 +9,7 @@ interface LoanDetailsProps {
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between border-b pb-2">
+    <div className="flex justify-between gap-4 border-b pb-2 [&>span:last-child]:text-right">
       <span className="text-muted-foreground">{label}</span>
       <span className="font-medium">{value}</span>
     </div>
@@ -43,15 +43,18 @@ export function LoanDetails({ loan }: LoanDetailsProps) {
         <InfoRow label="Currency" value={currency} />
         <InfoRow label="Interest Type" value={interestTypeLabel(loan.interest_type)} />
         <InfoRow label="Amount" value={formatCurrency(loan.amount, currency)} />
-        <InfoRow
-          label="Interest Rate"
-          value={loan.interest_rate != null ? `${loan.interest_rate}%` : '—'}
-        />
+        <InfoRow label="Interest Rate" value={formatPercent(loan.interest_rate)} />
         {loan.nominal_interest_rate !== undefined && (
-          <InfoRow label="Nominal Interest Rate" value={`${loan.nominal_interest_rate}%`} />
+          <InfoRow
+            label="Nominal Interest Rate"
+            value={formatPercent(loan.nominal_interest_rate)}
+          />
         )}
         {loan.effective_interest_rate !== undefined && (
-          <InfoRow label="Effective Interest Rate" value={`${loan.effective_interest_rate}%`} />
+          <InfoRow
+            label="Effective Interest Rate"
+            value={formatPercent(loan.effective_interest_rate)}
+          />
         )}
         <InfoRow label="Period" value={loan.period != null ? `${loan.period} months` : '—'} />
         {loan.installment_amount !== undefined && (

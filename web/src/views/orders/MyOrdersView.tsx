@@ -4,6 +4,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { PaginationControls } from '@/components/shared/PaginationControls'
 import { useCancelOrder, useMyOrders } from '@/hooks/useOrders'
 import { useListingMap } from '@/hooks/useSecurities'
+import { formatCount } from '@/lib/utils/format'
 import type { MyOrderFilters } from '@/types/order'
 import type { FilterValues } from '@/types/filters'
 import { ORDER_FILTER_FIELDS, toOrderFilters } from '@/views/orders/components/orderFilters'
@@ -52,7 +53,9 @@ export function MyOrdersView() {
           {!isLoading && orders.length > 0 && (
             <>
               <OrderTable orders={orders} securities={securities} onCancel={handleCancel} />
-              <p className="text-sm text-muted-foreground mt-2">{data?.total_count} orders</p>
+              <p className="text-sm text-muted-foreground mt-2">
+                {formatCount(data?.total_count ?? 0, 'order')}
+              </p>
               <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />
             </>
           )}

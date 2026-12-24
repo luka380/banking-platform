@@ -29,10 +29,10 @@ export function PeerBanksTable({
       <TableHeader>
         <TableRow>
           <TableHead>Bank Code</TableHead>
-          <TableHead>Routing #</TableHead>
-          <TableHead>Base URL</TableHead>
+          <TableHead>Routing Number</TableHead>
+          <TableHead>Address</TableHead>
           <TableHead>API Token</TableHead>
-          <TableHead>HMAC</TableHead>
+          <TableHead>Signed Requests</TableHead>
           <TableHead>Status</TableHead>
           <TableHead>Actions</TableHead>
         </TableRow>

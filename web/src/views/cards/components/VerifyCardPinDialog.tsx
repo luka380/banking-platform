@@ -111,7 +111,7 @@ export function VerifyCardPinDialog({ open, onOpenChange, card }: Props) {
 
 function Detail({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div className="flex justify-between border-b pb-2">
+    <div className="flex justify-between gap-4 border-b pb-2 [&>span:last-child]:text-right">
       <span className="text-sm text-muted-foreground">{label}</span>
       <span className={`text-sm font-medium ${mono ? 'font-mono tracking-wider' : ''}`}>
         {value}

@@ -85,7 +85,7 @@ describe('CardRequestForm', () => {
     renderWithProviders(
       <CardRequestForm accounts={mockAccounts as any} onSubmit={onSubmit} loading={false} />
     )
-    await user.click(screen.getByText(/111000100000000011/i))
+    await user.click(screen.getByText(/111-0001000000000-11/))
     await user.click(screen.getByText(/visa/i))
     await user.click(screen.getByRole('button', { name: /request/i }))
     expect(onSubmit).toHaveBeenCalledWith('111000100000000011', 'VISA')
