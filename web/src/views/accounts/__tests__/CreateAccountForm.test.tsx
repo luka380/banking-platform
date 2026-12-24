@@ -78,10 +78,16 @@ describe('CreateAccountForm', () => {
     expect(screen.getByText('Foundation')).toBeInTheDocument()
   })
 
-  it('saves the company of a business account once, then opens the account for it', async () => {
+  it('saves the company of a business account once, and reuses it for the next account', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     const client = createMockClient({ id: 5, first_name: 'Ana', last_name: 'Kovac' })
     jest.mocked(clientsApi.getClients).mockResolvedValue({ clients: [client], total: 1 })
+    const saved = { id: 77, owner_id: 5, tax_number: '123456789' }
+    jest
+      .mocked(accountsApi.findCompany)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...saved, owner_id: 6 })
+      .mockResolvedValue(saved)
     jest.mocked(accountsApi.createCompany).mockResolvedValue(77)
     jest.mocked(accountsApi.createAccount).mockRejectedValueOnce(new Error('The bank is busy.'))
     renderWithProviders(<CreateAccountForm {...defaultProps} />, {
@@ -110,6 +116,9 @@ describe('CreateAccountForm', () => {
     await user.type(screen.getByLabelText('Address'), company.address)
     await user.click(screen.getByRole('button', { name: 'Create Account' }))
     expect(await screen.findByText('The bank is busy.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Create Account' }))
+    expect(await screen.findByText(/exists with another owner/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Create Account' }))
     await waitFor(() => expect(defaultProps.onSuccess).toHaveBeenCalled())

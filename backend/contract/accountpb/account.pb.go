@@ -1359,11 +1359,13 @@ func (x *CreateCompanyRequest) GetOwnerId() uint64 {
 	return 0
 }
 
+// GetCompanyRequest names a company by its id or, without one, by its registration number.
 type GetCompanyRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Id                 uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	RegistrationNumber string                 `protobuf:"bytes,2,opt,name=registration_number,json=registrationNumber,proto3" json:"registration_number,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *GetCompanyRequest) Reset() {
@@ -1401,6 +1403,13 @@ func (x *GetCompanyRequest) GetId() uint64 {
 		return x.Id
 	}
 	return 0
+}
+
+func (x *GetCompanyRequest) GetRegistrationNumber() string {
+	if x != nil {
+		return x.RegistrationNumber
+	}
+	return ""
 }
 
 type UpdateCompanyRequest struct {
@@ -3853,9 +3862,10 @@ const file_account_account_proto_rawDesc = "" +
 	"tax_number\x18\x03 \x01(\tR\ttaxNumber\x12#\n" +
 	"\ractivity_code\x18\x04 \x01(\tR\factivityCode\x12\x18\n" +
 	"\aaddress\x18\x05 \x01(\tR\aaddress\x12\x19\n" +
-	"\bowner_id\x18\x06 \x01(\x04R\aownerId\"#\n" +
+	"\bowner_id\x18\x06 \x01(\x04R\aownerId\"T\n" +
 	"\x11GetCompanyRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x04R\x02id\"\xf3\x01\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12/\n" +
+	"\x13registration_number\x18\x02 \x01(\tR\x12registrationNumber\"\xf3\x01\n" +
 	"\x14UpdateCompanyRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12&\n" +
 	"\fcompany_name\x18\x02 \x01(\tH\x00R\vcompanyName\x88\x01\x01\x12(\n" +

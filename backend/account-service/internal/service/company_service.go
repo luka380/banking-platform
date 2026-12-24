@@ -33,6 +33,10 @@ func (s *CompanyService) Get(id uint64) (*model.Company, error) {
 	return s.repo.GetByID(id)
 }
 
+func (s *CompanyService) GetByRegistrationNumber(number string) (*model.Company, error) {
+	return s.repo.GetByRegistrationNumber(number)
+}
+
 func (s *CompanyService) GetByOwnerID(ownerID uint64) (*model.Company, error) {
 	return s.repo.GetByOwnerID(ownerID)
 }

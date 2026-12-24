@@ -213,7 +213,11 @@ message CreateCompanyRequest {
   uint64 owner_id = 6;
 }
 
-message GetCompanyRequest { uint64 id = 1; }
+// GetCompanyRequest names a company by its id or, without one, by its registration number.
+message GetCompanyRequest {
+  uint64 id = 1;
+  string registration_number = 2;
+}
 
 message UpdateCompanyRequest {
   uint64 id = 1;

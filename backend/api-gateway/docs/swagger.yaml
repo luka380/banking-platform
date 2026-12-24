@@ -236,6 +236,7 @@ definitions:
     - company_name
     - owner_id
     - registration_number
+    - tax_number
     type: object
   handler.createEmployeeRequest:
     properties:
@@ -4262,6 +4263,38 @@ paths:
       tags:
       - transfers
   /api/v3/companies:
+    get:
+      parameters:
+      - description: Registration number
+        in: query
+        name: registration_number
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Find a company by its registration number
+      tags:
+      - accounts
     post:
       consumes:
       - application/json

@@ -109,7 +109,15 @@ func (m *mockAccountSvc) UpdateBalanceWithOpts(_ context.Context, accountNumber 
 type mockCompanySvc struct {
 	createFn func(company *model.Company) error
 	getFn    func(id uint64) (*model.Company, error)
+	byNumber map[string]*model.Company
 	updateFn func(company *model.Company) error
+}
+
+func (m *mockCompanySvc) GetByRegistrationNumber(number string) (*model.Company, error) {
+	if company, ok := m.byNumber[number]; ok {
+		return company, nil
+	}
+	return nil, gorm.ErrRecordNotFound
 }
 
 func (m *mockCompanySvc) Create(company *model.Company) error {
@@ -903,3 +911,13 @@ var (
 	_ currencySvcFacade = (*mockCurrencySvc)(nil)
 	_ ledgerSvcFacade   = (*mockLedgerSvc)(nil)
 )
+
+func TestGetCompany_ByRegistrationNumber(t *testing.T) {
+	h, f := newGRPCHandlerFixture(t)
+	f.companySvc.byNumber = map[string]*model.Company{"12345678": {ID: 3, OwnerID: 7}}
+	company, err := h.GetCompany(context.Background(), &pb.GetCompanyRequest{RegistrationNumber: "12345678"})
+	require.NoError(t, err)
+	assert.Equal(t, uint64(3), company.GetId())
+	_, err = h.GetCompany(context.Background(), &pb.GetCompanyRequest{RegistrationNumber: "87654321"})
+	assert.Equal(t, codes.NotFound, status.Code(err))
+}

@@ -1166,7 +1166,7 @@ Create a new company record.
 |---|---|---|---|
 | `company_name` | string | Yes | Legal company name |
 | `registration_number` | string | Yes | Company registration number (unique) |
-| `tax_number` | string | No | Tax identification number |
+| `tax_number` | string | Yes | Tax identification number (unique) |
 | `activity_code` | string | No | Industry activity code |
 | `address` | string | No | Registered address |
 | `owner_id` | uint64 | Yes | Client ID of the company owner |
@@ -1183,6 +1183,18 @@ Create a new company record.
   "owner_id": 1
 }
 ```
+
+**Error 409:** a company with this registration or tax number exists already. Find it with the next route.
+
+---
+
+### GET /api/v3/companies?registration_number=12345678
+
+Find a company, to open another account for it with its `id` as `company_id`.
+
+**Authentication:** Employee JWT + `accounts.create` permission
+
+**Response 200:** the company, as above. **Errors:** `400` without `registration_number`, `404` when there is none.
 
 ---
 

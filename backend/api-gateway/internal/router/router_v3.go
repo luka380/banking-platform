@@ -646,6 +646,7 @@ func SetupV3(r *gin.Engine, h *Handlers) {
 		companiesEmployee.Use(middleware.RequireAnyPermission(perms.Accounts.Create.Current, perms.Accounts.Create.Foreign))
 		{
 			companiesEmployee.POST("", h.Account.CreateCompany)
+			companiesEmployee.GET("", h.Account.FindCompany)
 		}
 
 		// Bank account management — single umbrella perm.

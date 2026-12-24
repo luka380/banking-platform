@@ -27,6 +27,21 @@ export async function getClientAccount(id: number): Promise<Account> {
   return response.data
 }
 
+interface SavedCompany {
+  id: number
+  owner_id: number
+  tax_number: string
+}
+
+/** Finds a company that the bank knows already; null when it is new. */
+export async function findCompany(registrationNumber: string): Promise<SavedCompany | null> {
+  const response = await apiClient.get<SavedCompany>('/companies', {
+    params: { registration_number: registrationNumber },
+    validateStatus: (status) => status === 200 || status === 404,
+  })
+  return response.status === 404 ? null : response.data
+}
+
 /** Saves the company that will own a business account and returns its id. */
 export async function createCompany(
   { name, ...details }: Company,

@@ -500,9 +500,10 @@ func TestAccount_CreateCompany(t *testing.T) {
 	c := loginAsAdmin(t)
 	clientID := createTestClient(t, c)
 
+	number := fmt.Sprintf("%08d", time.Now().UnixNano()%100000000)
 	resp, err := c.POST("/api/v3/companies", map[string]interface{}{
 		"company_name":        fmt.Sprintf("TestCo_%d", helpers.DateOfBirthUnix()),
-		"registration_number": fmt.Sprintf("%08d", time.Now().UnixNano()%100000000),
+		"registration_number": number,
 		"tax_number":          fmt.Sprintf("%09d", time.Now().UnixNano()%1000000000),
 		"activity_code":       "62.01",
 		"address":             "Test Business St 1",
@@ -513,5 +514,18 @@ func TestAccount_CreateCompany(t *testing.T) {
 	}
 	if resp.StatusCode >= 400 {
 		t.Fatalf("expected success creating company, got %d: %s", resp.StatusCode, string(resp.RawBody))
+	}
+
+	// The company can get a second account, so it can be found.
+	found, err := c.GET("/api/v3/companies?registration_number=" + number)
+	if err != nil {
+		t.Fatal(err)
+	}
+	helpers.RequireStatus(t, found, 200)
+	if jsonInt(found.Body["id"]) != jsonInt(resp.Body["id"]) {
+		t.Errorf("found %v, want %v", found.Body, resp.Body)
+	}
+	if none, err := c.GET("/api/v3/companies?registration_number=none"); err != nil || none.StatusCode != 404 {
+		t.Errorf("unknown company: %v %v", none, err)
 	}
 }

@@ -46,6 +46,7 @@ type accountSvcFacade interface {
 type companySvcFacade interface {
 	Create(company *model.Company) error
 	Get(id uint64) (*model.Company, error)
+	GetByRegistrationNumber(number string) (*model.Company, error)
 	Update(company *model.Company) error
 }
 
@@ -742,7 +743,11 @@ func (h *AccountGRPCHandler) CreateCompany(ctx context.Context, req *pb.CreateCo
 }
 
 func (h *AccountGRPCHandler) GetCompany(ctx context.Context, req *pb.GetCompanyRequest) (*pb.CompanyResponse, error) {
-	company, err := h.companyService.Get(req.Id)
+	find := func() (*model.Company, error) { return h.companyService.Get(req.Id) }
+	if req.Id == 0 && req.RegistrationNumber != "" {
+		find = func() (*model.Company, error) { return h.companyService.GetByRegistrationNumber(req.RegistrationNumber) }
+	}
+	company, err := find()
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, status.Errorf(codes.NotFound, "company not found")

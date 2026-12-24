@@ -4856,6 +4856,56 @@ const docTemplate = `{
             }
         },
         "/api/v3/companies": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "accounts"
+                ],
+                "summary": "Find a company by its registration number",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Registration number",
+                        "name": "registration_number",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
             "post": {
                 "security": [
                     {
@@ -15956,7 +16006,8 @@ const docTemplate = `{
             "required": [
                 "company_name",
                 "owner_id",
-                "registration_number"
+                "registration_number",
+                "tax_number"
             ],
             "properties": {
                 "activity_code": {

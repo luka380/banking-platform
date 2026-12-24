@@ -97,6 +97,7 @@ describe('Celina 1: Računi — Kreiranje i upravljanje računima', () => {
       cy.get('[aria-label="Account Category"]').click()
       cy.contains('[role="option"]', 'Company').realClick()
 
+      cy.intercept('GET', '**/api/v3/companies?*', { statusCode: 404, body: {} })
       cy.intercept('POST', '**/api/v3/companies', { statusCode: 201, body: { id: 77 } }).as(
         'createCompany'
       )

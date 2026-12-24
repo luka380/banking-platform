@@ -1,4 +1,3 @@
-import { useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getClientAccounts,
@@ -6,6 +5,7 @@ import {
   getClientAccount,
   createAccount,
   createCompany,
+  findCompany,
   updateAccountName,
   updateAccountLimits,
   getAllAccounts,
@@ -49,19 +49,26 @@ export function useClientAccount(id: number) {
 
 export type NewAccount = CreateAccountRequest & { company?: Company }
 
+/** Returns the id of the company: of the saved one when the client has opened an account for it. */
+async function companyId(company: Company, ownerId: number): Promise<number> {
+  const saved = await findCompany(company.registration_number)
+  if (!saved) return createCompany(company, ownerId)
+  if (saved.owner_id !== ownerId || saved.tax_number !== company.tax_number) {
+    throw new Error(
+      'A company with this registration number exists with another owner or tax number.'
+    )
+  }
+  return saved.id
+}
+
 /** Opens an account; the company of a business account is saved first. */
 export function useCreateAccount() {
   const queryClient = useQueryClient()
-  // A company can be saved only once, so a second try with the same company reuses it.
-  const savedCompany = useRef<{ key: string; id: number } | null>(null)
   return useMutation({
     mutationFn: async ({ company, ...account }: NewAccount) => {
       if (!company) return createAccount(account)
-      const key = JSON.stringify([company, account.owner_id])
-      if (savedCompany.current?.key !== key) {
-        savedCompany.current = { key, id: await createCompany(company, account.owner_id) }
-      }
-      return createAccount({ ...account, company_id: savedCompany.current.id })
+      const company_id = await companyId(company, account.owner_id)
+      return createAccount({ ...account, company_id })
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['accounts'] })

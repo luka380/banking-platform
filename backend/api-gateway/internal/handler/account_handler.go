@@ -556,7 +556,7 @@ func (h *AccountHandler) ListCurrencies(c *gin.Context) {
 type createCompanyRequest struct {
 	CompanyName        string `json:"company_name" binding:"required"`
 	RegistrationNumber string `json:"registration_number" binding:"required"`
-	TaxNumber          string `json:"tax_number"`
+	TaxNumber          string `json:"tax_number" binding:"required"`
 	ActivityCode       string `json:"activity_code"`
 	Address            string `json:"address"`
 	OwnerID            uint64 `json:"owner_id" binding:"required"`
@@ -599,15 +599,44 @@ func (h *AccountHandler) CreateCompany(c *gin.Context) {
 		handleGRPCError(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, gin.H{
-		"id":                  resp.Id,
-		"company_name":        resp.CompanyName,
-		"registration_number": resp.RegistrationNumber,
-		"tax_number":          resp.TaxNumber,
-		"activity_code":       resp.ActivityCode,
-		"address":             resp.Address,
-		"owner_id":            resp.OwnerId,
-	})
+	c.JSON(http.StatusCreated, companyToJSON(resp))
+}
+
+func companyToJSON(company *accountpb.CompanyResponse) gin.H {
+	return gin.H{
+		"id":                  company.Id,
+		"company_name":        company.CompanyName,
+		"registration_number": company.RegistrationNumber,
+		"tax_number":          company.TaxNumber,
+		"activity_code":       company.ActivityCode,
+		"address":             company.Address,
+		"owner_id":            company.OwnerId,
+	}
+}
+
+// FindCompany returns a company that has an account already, so that it can get another one.
+//
+// @Summary      Find a company by its registration number
+// @Tags         accounts
+// @Produce      json
+// @Param        registration_number  query  string  true  "Registration number"
+// @Security     BearerAuth
+// @Success      200   {object}  map[string]interface{}
+// @Failure      400   {object}  map[string]string
+// @Failure      404   {object}  map[string]string
+// @Router       /api/v3/companies [get]
+func (h *AccountHandler) FindCompany(c *gin.Context) {
+	number := c.Query("registration_number")
+	if number == "" {
+		apiError(c, http.StatusBadRequest, ErrValidation, "registration_number is required")
+		return
+	}
+	company, err := h.accountClient.GetCompany(c.Request.Context(), &accountpb.GetCompanyRequest{RegistrationNumber: number})
+	if err != nil {
+		handleGRPCError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, companyToJSON(company))
 }
 
 // ListBankAccounts godoc
