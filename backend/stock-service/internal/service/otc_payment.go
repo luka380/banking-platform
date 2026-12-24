@@ -107,34 +107,8 @@ func (s *OTCOfferService) addBankSteps(sg *saga.Saga, takes, gives saga.StepKind
 	if !p.converted() {
 		return sg
 	}
-	move := func(amount decimal.Decimal, currency, key string) func(context.Context, *saga.State) error {
-		return func(ctx context.Context, _ *saga.State) error {
-			if amount.IsZero() {
-				return nil
-			}
-			number, err := s.bankAccounts.BankAccountNumber(ctx, currency)
-			if err != nil {
-				return fmt.Errorf("account of the bank in %s: %w", currency, err)
-			}
-			if amount.IsPositive() {
-				_, err = s.accounts.CreditAccount(ctx, number, amount, memo(), key)
-			} else {
-				_, err = s.accounts.DebitAccount(ctx, number, amount.Neg(), memo(), key)
-			}
-			return err
-		}
-	}
-	return sg.
-		Add(saga.Step{
-			Name:     takes,
-			Forward:  move(p.buyer, p.buyerCurrency, key+"-bank-in"),
-			Backward: move(p.buyer.Neg(), p.buyerCurrency, key+"-bank-in-comp"),
-		}).
-		Add(saga.Step{
-			Name:     gives,
-			Forward:  move(p.seller.Neg(), p.sellerCurrency, key+"-bank-out"),
-			Backward: move(p.seller, p.sellerCurrency, key+"-bank-out-comp"),
-		})
+	return addExchangeSteps(sg, s.accounts, s.bankAccounts, takes, gives,
+		money{p.buyer, p.buyerCurrency}, money{p.seller, p.sellerCurrency}, memo, key)
 }
 
 // recordPremiumIncome is the step that books the premium as a gain of the seller, who

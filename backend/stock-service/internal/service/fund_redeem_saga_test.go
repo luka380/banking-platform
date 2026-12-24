@@ -69,7 +69,8 @@ func newRedeemFixture(t *testing.T, settings FundSettings, withBankFn bool) *red
 	}
 
 	svc := NewFundService(repo, bac, nil).
-		WithSaga(sagaRepo, accounts, nil, contribs, positions, holdings, settings, bankFn)
+		WithSaga(sagaRepo, accounts, nil, contribs, positions, holdings, settings, bankFn).
+		WithBankAccounts(bankAccountByCurrency{})
 
 	fund := &model.InvestmentFund{
 		Name: "Alpha", ManagerEmployeeID: 25,
@@ -257,7 +258,7 @@ func TestRedeem_ForeignAccountGetsConvertedAmount(t *testing.T) {
 	if got := fx.accounts.debitCalls[0].Amount; got != "1000" {
 		t.Errorf("fund debited %s, want 1000 RSD", got)
 	}
-	if got := fx.accounts.creditCalls[0].Amount; got != "9.055" {
+	if got := fx.accounts.sumCredited("USER"); got.String() != "9.055" {
 		t.Errorf("investor credited %s, want 9.055 USD", got)
 	}
 	if contrib.NativeCurrency != "USD" || !contrib.AmountRSD.Equal(decimal.NewFromInt(1000)) {

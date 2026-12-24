@@ -170,7 +170,7 @@ func newInvestSagaFixture(t *testing.T) *investSagaFixture {
 	bac := &fakeBankAccountClient{nextID: 4000}
 
 	svc := NewFundService(repo, bac, nil)
-	svc = svc.WithSaga(saga, accounts, exch, contribs, positions, holdings, nil, nil)
+	svc = svc.WithSaga(saga, accounts, exch, contribs, positions, holdings, nil, nil).WithBankAccounts(bankAccountByCurrency{})
 
 	fund := &model.InvestmentFund{
 		Name: "Alpha", ManagerEmployeeID: 25,

@@ -50,6 +50,10 @@ const (
 	StepCreditStrikeSeller   StepKind = "credit_strike_seller"
 	StepUpsertPosition       StepKind = "upsert_position"
 	// The bank changes the currency of a premium or a strike amount.
+	// The bank changes a currency for a fund investment or withdrawal.
+	StepBankTakesCurrency StepKind = "bank_takes_currency"
+	StepBankGivesCurrency StepKind = "bank_gives_currency"
+
 	StepBankTakesPremium    StepKind = "bank_takes_premium"
 	StepBankGivesPremium    StepKind = "bank_gives_premium"
 	StepBankTakesStrike     StepKind = "bank_takes_strike"
@@ -116,7 +120,8 @@ var allSteps = map[StepKind]struct{}{
 	StepSettlePremiumBuyer: {}, StepSettleStrikeBuyer: {}, StepConsumeSellerHolding: {},
 	StepDebitSource: {}, StepCreditTarget: {}, StepDebitFund: {},
 	StepCreditFund: {}, StepCreditPremiumSeller: {}, StepCreditStrikeSeller: {},
-	StepUpsertPosition:   {},
+	StepUpsertPosition:    {},
+	StepBankTakesCurrency: {}, StepBankGivesCurrency: {},
 	StepBankTakesPremium: {}, StepBankGivesPremium: {}, StepBankTakesStrike: {},
 	StepBankGivesStrike: {}, StepRecordPremiumIncome: {},
 	StepPersistOrderPending: {}, StepReserveFunds: {}, StepReserveHolding: {},

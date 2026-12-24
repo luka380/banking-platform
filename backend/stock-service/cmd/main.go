@@ -815,7 +815,7 @@ func main() {
 			return resp.AccountNumber, resp.Id, nil
 		},
 	).WithPositionReads(listingRepo).WithLiquidation(orderSvc).WithOutbox(ob, db).
-		WithDividendRepo(fundDividendPaymentRepo)
+		WithDividendRepo(fundDividendPaymentRepo).WithBankAccounts(bankAccounts)
 
 	// SP3: fund value-snapshot history + statistics metrics.
 	fundSnapshotRepo := repository.NewFundValueSnapshotRepository(db)

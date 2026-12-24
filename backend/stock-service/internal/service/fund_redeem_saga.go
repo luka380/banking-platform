@@ -35,7 +35,7 @@ type RedeemInput struct {
 // Redeem pays AmountRSD out of the caller's share of the fund, at what the share is worth now.
 //  1. The fund sells securities when its cash does not cover the amount.
 //  2. The saga takes the units from the position, the amount from the account of the fund,
-//     and pays the amount without the fee to the target account, in its currency. The fee
+//     and pays the amount without the fee to the target account, in its currency, which the bank changes over its own accounts. The fee
 //     (fund_redemption_fee_pct; the bank pays none) goes to the bank.
 //
 // Every step can be undone and repeated.
@@ -306,7 +306,13 @@ func (s *FundService) buildRedeemSaga(sagaID string, p redeemSagaParams) (*saga.
 				_, e := s.accounts.CreditAccount(ctx, p.fundAcctNumber, p.amountRSD, compFundMemo, compFundKey)
 				return e
 			},
-		}).
+		})
+	if p.payoutCurrency != "RSD" {
+		sg = addExchangeSteps(sg, s.accounts, s.bankAccounts, saga.StepBankTakesCurrency, saga.StepBankGivesCurrency,
+			money{p.amountRSD.Sub(p.feeRSD), "RSD"}, money{p.payout, p.payoutCurrency},
+			func() string { return creditMemo }, "redeem-"+sagaID)
+	}
+	sg = sg.
 		Add(saga.Step{
 			Name: saga.StepCreditTarget,
 			Forward: func(ctx context.Context, _ *saga.State) error {

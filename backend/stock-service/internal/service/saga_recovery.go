@@ -388,6 +388,8 @@ func (r *SagaRecovery) reconcileStep(ctx context.Context, step model.SagaLog) er
 	// reconcileFund.
 	case saga.StepDebitSource,
 		saga.StepCreditFund,
+		saga.StepBankTakesCurrency,
+		saga.StepBankGivesCurrency,
 		saga.StepUpsertPosition,
 		saga.StepDebitFund,
 		saga.StepCreditTarget,

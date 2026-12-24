@@ -79,6 +79,7 @@ type FundService struct {
 	holdings         *repository.FundHoldingRepository
 	settings         FundSettings
 	bankRSDAccountFn func(context.Context) (string, uint64, error)
+	bankAccounts     BankAccounts // for investments and withdrawals in another currency
 
 	// position-reads deps (optional; wired via WithPositionReads).
 	listingRepo *repository.ListingRepository
@@ -149,6 +150,13 @@ func (s *FundService) WithSaga(
 }
 
 var errSagaDepsNotWired = fmt.Errorf("fund saga dependencies not wired (Invest/Redeem unavailable): %w", ErrFundSagaUnavailable)
+
+// WithBankAccounts sets the accounts through which the bank changes currencies.
+func (s *FundService) WithBankAccounts(banks BankAccounts) *FundService {
+	cp := *s
+	cp.bankAccounts = banks
+	return &cp
+}
 
 // WithPositionReads wires the listing repo. The other deps needed for
 // position reads (accounts, exchange, holdings, positions) are already wired

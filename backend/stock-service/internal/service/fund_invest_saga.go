@@ -38,7 +38,8 @@ type InvestInput struct {
 // Invest is the saga that:
 //  1. Optionally converts the source amount to RSD via exchange-service.
 //  2. Validates the minimum-contribution threshold.
-//  3. Debits the source account.
+//  3. Debits the source account. When it is not in RSD, the bank takes that currency into
+//     its own account and gives the dinars.
 //  4. Credits the fund's RSD account.
 //  5. Adds the units bought, and AmountRSD, to the (fund, owner) position.
 //
@@ -229,7 +230,7 @@ type investSagaParams struct {
 	units          decimal.Decimal
 }
 
-// buildInvestSaga assembles the fund-invest saga under sagaID. All three steps
+// buildInvestSaga assembles the fund-invest saga under sagaID. All steps
 // are idempotent (keyed debit/credit + contrib-id-keyed position upsert), so a
 // crash-recovery forward-resume replays safely. state["order_id"]=contribID so
 // saga_logs rows carry it for the recovery lookup.
@@ -263,7 +264,13 @@ func (s *FundService) buildInvestSaga(sagaID string, p investSagaParams) (*saga.
 				_, e := s.accounts.CreditAccount(ctx, p.srcAcctNumber, p.amountNative, compSrcMemo, compSrcKey)
 				return e
 			},
-		}).
+		})
+	if p.nativeCurrency != "RSD" {
+		sg = addExchangeSteps(sg, s.accounts, s.bankAccounts, saga.StepBankTakesCurrency, saga.StepBankGivesCurrency,
+			money{p.amountNative, p.nativeCurrency}, money{p.amountRSD, "RSD"},
+			func() string { return creditMemo }, "invest-"+sagaID)
+	}
+	sg = sg.
 		Add(saga.Step{
 			Name: saga.StepCreditFund,
 			Forward: func(ctx context.Context, _ *saga.State) error {
