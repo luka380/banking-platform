@@ -34,8 +34,8 @@ func TestCardRepository_CRUD(t *testing.T) {
 	r := NewCardRepository(db)
 
 	c := &model.Card{
-		CardNumber: "4111-aaa", CardNumberFull: "4111111111111111",
-		CVV: "123", CardBrand: "visa", AccountNumber: "111-1",
+		CardNumber: "4111-aaa",
+		CardBrand:  "visa", AccountNumber: "111-1",
 		OwnerID: 1, OwnerType: "client", CardLimit: decimal.NewFromInt(1000),
 		Status: "active",
 	}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import axios from 'axios'
 import {
   Dialog,
   DialogContent,
@@ -9,7 +10,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
-import { useMyCard, useSetCardPin, useVerifyCardPin } from '@/hooks/useCards'
+import { useMyCard, useSetCardPin } from '@/hooks/useCards'
 import { notifySuccess, notifyError } from '@/lib/errors'
 
 interface Props {
@@ -22,51 +23,38 @@ const PIN_RE = /^\d{4}$/
 
 export function SetCardPinDialog({ open, onOpenChange, cardId }: Props) {
   const { data: card, isLoading: isCardLoading } = useMyCard(cardId)
-  const hasExistingPin = card?.pin != null
+  const hasExistingPin = card?.has_pin === true
   const [current, setCurrent] = useState('')
   const [pin, setPin] = useState('')
   const [confirm, setConfirm] = useState('')
   const [currentError, setCurrentError] = useState('')
-  const verifyMutation = useVerifyCardPin()
   const setPinMutation = useSetCardPin()
 
   const isValid = PIN_RE.test(pin) && pin === confirm && (!hasExistingPin || PIN_RE.test(current))
 
-  const finishSet = () => {
-    setPinMutation.mutate(
-      { cardId, pin },
-      {
-        onSuccess: () => {
-          notifySuccess(hasExistingPin ? 'PIN changed successfully.' : 'PIN set successfully.')
-          setCurrent('')
-          setPin('')
-          setConfirm('')
-          onOpenChange(false)
-        },
-        onError: (err) => notifyError(err),
-      }
-    )
-  }
-
   const handleSubmit = () => {
     if (!isValid) return
     setCurrentError('')
-    if (!hasExistingPin) {
-      finishSet()
-      return
-    }
-    verifyMutation.mutate(
-      { cardId, pin: current },
-      {
-        onSuccess: () => finishSet(),
-        onError: () => {
-          setCurrentError('Incorrect current PIN.')
-        },
-      }
-    )
+    setPinMutation.mutate(hasExistingPin ? { cardId, pin, currentPin: current } : { cardId, pin }, {
+      onSuccess: () => {
+        notifySuccess(hasExistingPin ? 'PIN changed successfully.' : 'PIN set successfully.')
+        setCurrent('')
+        setPin('')
+        setConfirm('')
+        onOpenChange(false)
+      },
+      onError: (err) => {
+        // The form checks the format, so 400 means that the current PIN is wrong.
+        if (hasExistingPin && axios.isAxiosError(err) && err.response?.status === 400) {
+          setCurrentError('Incorrect current PIN. The card is blocked after 3 wrong attempts.')
+        } else {
+          notifyError(err)
+        }
+      },
+    })
   }
 
-  const isPending = verifyMutation.isPending || setPinMutation.isPending
+  const isPending = setPinMutation.isPending
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

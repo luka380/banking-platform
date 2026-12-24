@@ -25,19 +25,17 @@ import (
 // sampleCard returns a fully populated *model.Card useful as a stub return.
 func sampleCard() *model.Card {
 	return &model.Card{
-		ID:             7,
-		CardNumber:     "4111XXXXXXXX1234",
-		CardNumberFull: "4111111111111234",
-		CVV:            "123",
-		CardType:       "debit",
-		CardBrand:      "visa",
-		AccountNumber:  "265000000000000001",
-		OwnerID:        42,
-		OwnerType:      "client",
-		Status:         "active",
-		CardLimit:      decimal.NewFromInt(1000000),
-		ExpiresAt:      time.Now().AddDate(3, 0, 0),
-		CreatedAt:      time.Now(),
+		ID:            7,
+		CardNumber:    "4111XXXXXXXX1234",
+		CardType:      "debit",
+		CardBrand:     "visa",
+		AccountNumber: "265000000000000001",
+		OwnerID:       42,
+		OwnerType:     "client",
+		Status:        "active",
+		CardLimit:     decimal.NewFromInt(1000000),
+		ExpiresAt:     time.Now().AddDate(3, 0, 0),
+		CreatedAt:     time.Now(),
 	}
 }
 
@@ -57,9 +55,9 @@ func TestSentinel_Passthrough_CardHandler(t *testing.T) {
 		{"ErrCardNotBlocked", service.ErrCardNotBlocked, codes.FailedPrecondition},
 		{"ErrSingleUseAlreadyUsed", service.ErrSingleUseAlreadyUsed, codes.FailedPrecondition},
 		{"ErrCardLimitReached", service.ErrCardLimitReached, codes.FailedPrecondition},
-		{"ErrCardLocked", service.ErrCardLocked, codes.PermissionDenied},
+		{"ErrCardLocked", service.ErrCardLocked, codes.FailedPrecondition},
 		{"ErrInvalidPIN", service.ErrInvalidPIN, codes.InvalidArgument},
-		{"ErrPINMismatch", service.ErrPINMismatch, codes.Unauthenticated},
+		{"ErrPINMismatch", service.ErrPINMismatch, codes.InvalidArgument},
 		{"ErrInvalidCard", service.ErrInvalidCard, codes.InvalidArgument},
 		{"ErrInvalidBlockDuration", service.ErrInvalidBlockDuration, codes.InvalidArgument},
 		{"ErrCardRequestNotFound", service.ErrCardRequestNotFound, codes.NotFound},

@@ -53,7 +53,7 @@ func init() {
 
 func TestCreateCard_Success(t *testing.T) {
 	db := newCardTestDB(t)
-	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db}
+	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 
 	card, cvv, err := svc.CreateCard(context.Background(), "265000000000000111", 7, "client", "visa")
 	require.NoError(t, err)
@@ -69,8 +69,10 @@ func TestCreateCard_Success(t *testing.T) {
 	assert.Len(t, cvv, 3, "CVV must be returned to the caller (3 digits)")
 	// The persisted CardNumber must be masked; the full PAN is stored separately.
 	assert.True(t, strings.Contains(card.CardNumber, "*"), "stored card number must be masked")
-	assert.Len(t, card.CardNumberFull, 16, "visa PAN must be 16 digits")
-	assert.True(t, LuhnCheck(card.CardNumberFull), "generated PAN must be Luhn-valid")
+	number, err := svc.GetCardNumber(card.ID)
+	require.NoError(t, err)
+	assert.Len(t, number, 16, "visa PAN must be 16 digits")
+	assert.True(t, LuhnCheck(number), "generated PAN must be Luhn-valid")
 	// Expiry ~3 years out.
 	assert.WithinDuration(t, time.Now().AddDate(3, 0, 0), card.ExpiresAt, 24*time.Hour)
 
@@ -78,7 +80,7 @@ func TestCreateCard_Success(t *testing.T) {
 	var persisted model.Card
 	require.NoError(t, db.First(&persisted, card.ID).Error)
 	assert.Equal(t, "active", persisted.Status)
-	assert.Equal(t, card.CardNumberFull, persisted.CardNumberFull)
+	assert.Equal(t, card.EncryptedNumber, persisted.EncryptedNumber)
 }
 
 // ---------------------------------------------------------------------------
@@ -87,7 +89,7 @@ func TestCreateCard_Success(t *testing.T) {
 
 func TestCreateCard_InvalidBrand(t *testing.T) {
 	db := newCardTestDB(t)
-	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db}
+	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 
 	_, _, err := svc.CreateCard(context.Background(), "265000000000000111", 1, "client", "discover")
 	require.Error(t, err)
@@ -97,7 +99,7 @@ func TestCreateCard_InvalidBrand(t *testing.T) {
 
 func TestCreateCard_InvalidOwnerType(t *testing.T) {
 	db := newCardTestDB(t)
-	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db}
+	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 
 	_, _, err := svc.CreateCard(context.Background(), "265000000000000111", 1, "robot", "visa")
 	require.Error(t, err)
@@ -111,7 +113,7 @@ func TestCreateCard_InvalidOwnerType(t *testing.T) {
 
 func TestCreateCard_PersonalAccount_ThirdRejected(t *testing.T) {
 	db := newCardTestDB(t)
-	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db}
+	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 	acct := "265000000000000222"
 
 	for i := 0; i < 2; i++ {
@@ -133,15 +135,15 @@ func TestCreateCard_PersonalAccount_ThirdRejected(t *testing.T) {
 // frees a slot: with one active + one deactivated card a new card is allowed.
 func TestCreateCard_DeactivatedDoesNotCountTowardLimit(t *testing.T) {
 	db := newCardTestDB(t)
-	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db}
+	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 	acct := "265000000000000333"
 
 	seedCard(t, db, model.Card{
-		CardNumber: "4111XXXXXXXX5001", CardNumberFull: "4111111111115001",
+		CardNumber:    "4111XXXXXXXX5001",
 		AccountNumber: acct, OwnerID: 1, OwnerType: "client", Status: "active",
 	})
 	seedCard(t, db, model.Card{
-		CardNumber: "4111XXXXXXXX5002", CardNumberFull: "4111111111115002",
+		CardNumber:    "4111XXXXXXXX5002",
 		AccountNumber: acct, OwnerID: 1, OwnerType: "client", Status: "deactivated",
 	})
 
@@ -156,7 +158,7 @@ func TestCreateCard_DeactivatedDoesNotCountTowardLimit(t *testing.T) {
 
 func TestCreateCard_AuthorizedPerson_SecondRejected(t *testing.T) {
 	db := newCardTestDB(t)
-	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db}
+	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 	acct := "265000000000000444"
 
 	_, _, err := svc.CreateCard(context.Background(), acct, 50, "authorized_person", "visa")
@@ -179,7 +181,7 @@ func TestApproveRequest_Success(t *testing.T) {
 	db := newRequestTestDB(t)
 	reqRepo := repository.NewCardRequestRepository(db)
 	cardRepo := repository.NewCardRepository(db)
-	cardSvc := &CardService{cardRepo: cardRepo, db: db}
+	cardSvc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 	svc := &CardRequestService{repo: reqRepo, cardSvc: cardSvc, producer: stubProducer()}
 
 	req := seedRequest(t, db, model.CardRequest{
@@ -212,7 +214,7 @@ func TestApproveRequest_Success(t *testing.T) {
 func TestApproveRequest_NotFound(t *testing.T) {
 	db := newRequestTestDB(t)
 	reqRepo := repository.NewCardRequestRepository(db)
-	cardSvc := &CardService{cardRepo: repository.NewCardRepository(db), db: db}
+	cardSvc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 	svc := &CardRequestService{repo: reqRepo, cardSvc: cardSvc, producer: stubProducer()}
 
 	_, err := svc.ApproveRequest(context.Background(), 99999, 1)
@@ -225,7 +227,7 @@ func TestCheckAuthorizedPerson(t *testing.T) {
 	require.NoError(t, db.AutoMigrate(&model.AuthorizedPerson{}))
 	person := &model.AuthorizedPerson{FirstName: "A", LastName: "B", AccountID: 5}
 	require.NoError(t, db.Create(person).Error)
-	svc := &CardService{authRepo: repository.NewAuthorizedPersonRepository(db), db: db}
+	svc := &CardService{authRepo: repository.NewAuthorizedPersonRepository(db), db: db, numbers: testVault}
 
 	require.NoError(t, svc.CheckAuthorizedPerson(person.ID, 5))
 	require.ErrorIs(t, svc.CheckAuthorizedPerson(person.ID, 6), ErrNotAuthorizedPerson)

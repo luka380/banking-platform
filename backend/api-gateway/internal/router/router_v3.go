@@ -126,6 +126,7 @@ func SetupV3(r *gin.Engine, h *Handlers) {
 		// Cards
 		me.GET("/cards", clientOnly, h.Card.ListMyCards)
 		me.GET("/cards/:id", clientOnly, h.Card.GetMyCard)
+		me.GET("/cards/:id/number", clientOnly, h.Card.GetMyCardNumber)
 		me.POST("/cards/:id/pin", clientOnly, h.Card.SetCardPin)
 		me.POST("/cards/:id/verify-pin", clientOnly, h.Card.VerifyCardPin)
 		me.POST("/cards/:id/temporary-block", clientOnly, h.Card.TemporaryBlockCard)

@@ -20,7 +20,7 @@ import (
 func TestCreateVirtualCard_InvalidUsageType(t *testing.T) {
 	db := newCardTestDB(t)
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, producer: stubProducer(), db: db}
+	svc := &CardService{cardRepo: cardRepo, producer: stubProducer(), db: db, numbers: testVault}
 
 	_, _, err := svc.CreateVirtualCard(context.Background(), "265000000000000001", 1, "visa", "bogus", 1, 1, "1000")
 	require.Error(t, err)
@@ -30,7 +30,7 @@ func TestCreateVirtualCard_InvalidUsageType(t *testing.T) {
 func TestCreateVirtualCard_InvalidExpiry(t *testing.T) {
 	db := newCardTestDB(t)
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, producer: stubProducer(), db: db}
+	svc := &CardService{cardRepo: cardRepo, producer: stubProducer(), db: db, numbers: testVault}
 
 	_, _, err := svc.CreateVirtualCard(context.Background(), "265000000000000001", 1, "visa", "single_use", 1, 5, "1000")
 	require.Error(t, err)
@@ -40,7 +40,7 @@ func TestCreateVirtualCard_InvalidExpiry(t *testing.T) {
 func TestCreateVirtualCard_MultiUseLowMax(t *testing.T) {
 	db := newCardTestDB(t)
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, producer: stubProducer(), db: db}
+	svc := &CardService{cardRepo: cardRepo, producer: stubProducer(), db: db, numbers: testVault}
 
 	_, _, err := svc.CreateVirtualCard(context.Background(), "265000000000000001", 1, "visa", "multi_use", 1, 1, "1000")
 	require.Error(t, err)
@@ -50,7 +50,7 @@ func TestCreateVirtualCard_MultiUseLowMax(t *testing.T) {
 func TestCreateVirtualCard_InvalidLimit(t *testing.T) {
 	db := newCardTestDB(t)
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, producer: stubProducer(), db: db}
+	svc := &CardService{cardRepo: cardRepo, producer: stubProducer(), db: db, numbers: testVault}
 
 	_, _, err := svc.CreateVirtualCard(context.Background(), "265000000000000001", 1, "visa", "single_use", 1, 1, "-100")
 	require.Error(t, err)
@@ -60,7 +60,7 @@ func TestCreateVirtualCard_InvalidLimit(t *testing.T) {
 func TestCreateVirtualCard_InvalidBrand(t *testing.T) {
 	db := newCardTestDB(t)
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, producer: stubProducer(), db: db}
+	svc := &CardService{cardRepo: cardRepo, producer: stubProducer(), db: db, numbers: testVault}
 
 	_, _, err := svc.CreateVirtualCard(context.Background(), "265000000000000001", 1, "discover", "single_use", 1, 1, "1000")
 	require.Error(t, err)
@@ -70,7 +70,7 @@ func TestCreateVirtualCard_InvalidBrand(t *testing.T) {
 func TestCreateVirtualCard_SingleUse_Success(t *testing.T) {
 	db := newCardTestDB(t)
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, producer: stubProducer(), db: db}
+	svc := &CardService{cardRepo: cardRepo, producer: stubProducer(), db: db, numbers: testVault}
 
 	card, cvv, err := svc.CreateVirtualCard(context.Background(), "265000000000000001", 1, "visa", "single_use", 99, 1, "5000")
 	require.NoError(t, err)
@@ -85,7 +85,7 @@ func TestCreateVirtualCard_SingleUse_Success(t *testing.T) {
 func TestCreateVirtualCard_MultiUse_Success(t *testing.T) {
 	db := newCardTestDB(t)
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, producer: stubProducer(), db: db}
+	svc := &CardService{cardRepo: cardRepo, producer: stubProducer(), db: db, numbers: testVault}
 
 	card, _, err := svc.CreateVirtualCard(context.Background(), "265000000000000001", 1, "visa", "multi_use", 5, 2, "1000")
 	require.NoError(t, err)
@@ -101,9 +101,9 @@ func TestSetPin_InvalidFormat(t *testing.T) {
 	db := newCardTestDB(t)
 	card := seedCard(t, db, model.Card{})
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
-	err := svc.SetPin(card.ID, "abc")
+	err := svc.SetPin(card.ID, "abc", "")
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrInvalidPIN)
 }
@@ -111,9 +111,9 @@ func TestSetPin_InvalidFormat(t *testing.T) {
 func TestSetPin_NotFound(t *testing.T) {
 	db := newCardTestDB(t)
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
-	err := svc.SetPin(9999, "1234")
+	err := svc.SetPin(9999, "1234", "")
 	require.Error(t, err)
 }
 
@@ -121,9 +121,9 @@ func TestSetPin_Success(t *testing.T) {
 	db := newCardTestDB(t)
 	card := seedCard(t, db, model.Card{PinAttempts: 2})
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
-	require.NoError(t, svc.SetPin(card.ID, "1234"))
+	require.NoError(t, svc.SetPin(card.ID, "1234", ""))
 
 	var persisted model.Card
 	require.NoError(t, db.First(&persisted, card.ID).Error)
@@ -144,7 +144,7 @@ func TestVerifyPin_CorrectPinResetsAttempts(t *testing.T) {
 	card := seedCard(t, db, model.Card{PinHash: string(hash), PinAttempts: 1})
 
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
 	ok, err := svc.VerifyPin(card.ID, "1234")
 	require.NoError(t, err)
@@ -163,7 +163,7 @@ func TestTemporaryBlockCard_InvalidDuration(t *testing.T) {
 	db := newCardTestDB(t)
 	cardRepo := repository.NewCardRepository(db)
 	blockRepo := repository.NewCardBlockRepository(db)
-	svc := &CardService{cardRepo: cardRepo, blockRepo: blockRepo, producer: stubProducer(), db: db}
+	svc := &CardService{cardRepo: cardRepo, blockRepo: blockRepo, producer: stubProducer(), db: db, numbers: testVault}
 
 	_, err := svc.TemporaryBlockCard(context.Background(), 1, 0, "lost")
 	require.Error(t, err)
@@ -174,7 +174,7 @@ func TestTemporaryBlockCard_TooLong(t *testing.T) {
 	db := newCardTestDB(t)
 	cardRepo := repository.NewCardRepository(db)
 	blockRepo := repository.NewCardBlockRepository(db)
-	svc := &CardService{cardRepo: cardRepo, blockRepo: blockRepo, producer: stubProducer(), db: db}
+	svc := &CardService{cardRepo: cardRepo, blockRepo: blockRepo, producer: stubProducer(), db: db, numbers: testVault}
 
 	_, err := svc.TemporaryBlockCard(context.Background(), 1, 1000, "lost")
 	require.Error(t, err)
@@ -186,7 +186,7 @@ func TestTemporaryBlockCard_Success(t *testing.T) {
 	card := seedCard(t, db, model.Card{Status: "active"})
 	cardRepo := repository.NewCardRepository(db)
 	blockRepo := repository.NewCardBlockRepository(db)
-	svc := &CardService{cardRepo: cardRepo, blockRepo: blockRepo, producer: stubProducer(), db: db}
+	svc := &CardService{cardRepo: cardRepo, blockRepo: blockRepo, producer: stubProducer(), db: db, numbers: testVault}
 
 	got, err := svc.TemporaryBlockCard(context.Background(), card.ID, 24, "lost wallet")
 	require.NoError(t, err)
@@ -209,7 +209,7 @@ func TestCreateAndGetAuthorizedPerson(t *testing.T) {
 	db := newCardTestDB(t)
 	require.NoError(t, db.AutoMigrate(&model.AuthorizedPerson{}))
 	authRepo := repository.NewAuthorizedPersonRepository(db)
-	svc := &CardService{authRepo: authRepo, db: db}
+	svc := &CardService{authRepo: authRepo, db: db, numbers: testVault}
 
 	ap := &model.AuthorizedPerson{
 		FirstName: "Alice", LastName: "Smith",
@@ -316,11 +316,10 @@ func TestRunCardCronTick_DeactivatesExpiredVirtualCards(t *testing.T) {
 		ExpiresAt: time.Now().Add(-1 * time.Hour),
 	})
 	notExpired := seedCard(t, db, model.Card{
-		CardNumber:     "411222XXXXXX9999",
-		CardNumberFull: "4112222222229999",
-		IsVirtual:      true,
-		Status:         "active",
-		ExpiresAt:      time.Now().Add(48 * time.Hour),
+		CardNumber: "411222XXXXXX9999",
+		IsVirtual:  true,
+		Status:     "active",
+		ExpiresAt:  time.Now().Add(48 * time.Hour),
 	})
 
 	cardRepo := repository.NewCardRepository(db)

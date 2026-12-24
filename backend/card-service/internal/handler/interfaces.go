@@ -22,7 +22,8 @@ type cardServiceFacade interface {
 	CreateAuthorizedPerson(ctx context.Context, ap *model.AuthorizedPerson) error
 	GetAuthorizedPerson(id uint64) (*model.AuthorizedPerson, error)
 	CreateVirtualCard(ctx context.Context, accountNumber string, ownerID uint64, cardBrand, usageType string, maxUses, expiryMonths int, limitStr string) (*model.Card, string, error)
-	SetPin(cardID uint64, pin string) error
+	SetPin(cardID uint64, pin, current string) error
+	GetCardNumber(id uint64) (string, error)
 	VerifyPin(cardID uint64, pin string) (bool, error)
 	TemporaryBlockCard(ctx context.Context, cardID uint64, durationHours int, reason string) (*model.Card, error)
 	UseCard(cardID uint64) error

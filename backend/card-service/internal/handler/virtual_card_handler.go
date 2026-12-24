@@ -9,9 +9,9 @@ import (
 	"gorm.io/gorm"
 
 	kafkaprod "github.com/exbanka/card-service/internal/kafka"
-	"github.com/exbanka/card-service/internal/model"
 	"github.com/exbanka/card-service/internal/service"
 	pb "github.com/exbanka/contract/cardpb"
+	"github.com/exbanka/contract/identity"
 	kafkamsg "github.com/exbanka/contract/kafka"
 )
 
@@ -41,16 +41,31 @@ func (h *VirtualCardGRPCHandler) CreateVirtualCard(ctx context.Context, req *pb.
 		})
 	}
 
-	resp := toCardResponseFull(card)
+	resp := toCardResponse(card)
 	resp.Cvv = cvv
 	return resp, nil
+}
+
+// GetCardNumber returns the full number, and only to the client who owns the card.
+func (h *VirtualCardGRPCHandler) GetCardNumber(ctx context.Context, req *pb.GetCardNumberRequest) (*pb.GetCardNumberResponse, error) {
+	if !identity.FromIncoming(ctx).IsClient() {
+		return nil, service.ErrForbidden
+	}
+	if err := requireCardOwnerByID(ctx, h.cardService, req.Id); err != nil {
+		return nil, err
+	}
+	number, err := h.cardService.GetCardNumber(req.Id)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.GetCardNumberResponse{CardNumber: number}, nil
 }
 
 func (h *VirtualCardGRPCHandler) SetCardPin(ctx context.Context, req *pb.SetCardPinRequest) (*pb.SetCardPinResponse, error) {
 	if err := requireCardOwnerByID(ctx, h.cardService, req.Id); err != nil {
 		return nil, err
 	}
-	if err := h.cardService.SetPin(req.Id, req.Pin); err != nil {
+	if err := h.cardService.SetPin(req.Id, req.Pin, req.CurrentPin); err != nil {
 		return nil, err
 	}
 	return &pb.SetCardPinResponse{Success: true, Message: "PIN set successfully"}, nil
@@ -62,7 +77,7 @@ func (h *VirtualCardGRPCHandler) VerifyCardPin(ctx context.Context, req *pb.Veri
 	}
 	valid, err := h.cardService.VerifyPin(req.Id, req.Pin)
 	if err != nil {
-		return nil, status.Errorf(codes.FailedPrecondition, "%s", err.Error())
+		return nil, err
 	}
 	msg := "PIN verified"
 	if !valid {
@@ -82,7 +97,7 @@ func (h *VirtualCardGRPCHandler) TemporaryBlockCard(ctx context.Context, req *pb
 		}
 		return nil, err
 	}
-	return toCardResponseFull(card), nil
+	return toCardResponse(card), nil
 }
 
 func (h *VirtualCardGRPCHandler) UseCard(ctx context.Context, req *pb.UseCardRequest) (*pb.UseCardResponse, error) {
@@ -90,24 +105,4 @@ func (h *VirtualCardGRPCHandler) UseCard(ctx context.Context, req *pb.UseCardReq
 		return nil, status.Errorf(codes.FailedPrecondition, "failed to use card: %v", err)
 	}
 	return &pb.UseCardResponse{Success: true}, nil
-}
-
-// toCardResponseFull converts a Card model to a CardResponse.
-func toCardResponseFull(c *model.Card) *pb.CardResponse {
-	resp := &pb.CardResponse{
-		Id:             c.ID,
-		CardNumber:     c.CardNumber,
-		CardNumberFull: c.CardNumberFull,
-		CardType:       c.CardType,
-		CardName:       c.CardName,
-		CardBrand:      c.CardBrand,
-		AccountNumber:  c.AccountNumber,
-		CardLimit:      c.CardLimit.StringFixed(4),
-		Status:         c.Status,
-		OwnerType:      c.OwnerType,
-		OwnerId:        c.OwnerID,
-		ExpiresAt:      c.ExpiresAt.Format("2006-01-02T15:04:05Z"),
-		CreatedAt:      c.CreatedAt.Format("2006-01-02T15:04:05Z"),
-	}
-	return resp
 }

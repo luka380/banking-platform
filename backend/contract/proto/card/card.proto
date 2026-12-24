@@ -84,18 +84,23 @@ message DeactivateCardRequest { uint64 id = 1; }
 message CardResponse {
   uint64 id = 1;
   string card_number = 2;
-  string card_number_full = 3;
+  reserved 3; // the full number, now only in GetCardNumber
   string card_type = 4;
   string card_name = 5;
   string card_brand = 6;
   string created_at = 7;
   string expires_at = 8;
   string account_number = 9;
-  string cvv = 10;
+  string cvv = 10; // only in the answer that issues the card; it is not stored
   string card_limit = 11;
   string status = 12;
   string owner_type = 13;
   uint64 owner_id = 14;
+  bool is_virtual = 15;
+  string usage_type = 16; // unlimited, single_use or multi_use
+  int32 max_uses = 17;
+  int32 uses_remaining = 18;
+  bool has_pin = 19;
 }
 
 message CreateAuthorizedPersonRequest {
@@ -130,6 +135,8 @@ service VirtualCardService {
   rpc VerifyCardPin(VerifyCardPinRequest) returns (VerifyCardPinResponse);
   rpc TemporaryBlockCard(TemporaryBlockCardRequest) returns (CardResponse);
   rpc UseCard(UseCardRequest) returns (UseCardResponse);
+  // The only way to the full number of a card, and only for its owner.
+  rpc GetCardNumber(GetCardNumberRequest) returns (GetCardNumberResponse);
 }
 
 message CreateVirtualCardRequest {
@@ -142,9 +149,13 @@ message CreateVirtualCardRequest {
   string card_limit = 7;
 }
 
+message GetCardNumberRequest { uint64 id = 1; }
+message GetCardNumberResponse { string card_number = 1; }
+
 message SetCardPinRequest {
   uint64 id = 1;
   string pin = 2;
+  string current_pin = 3; // needed when the card has a PIN
 }
 
 message SetCardPinResponse {

@@ -34,6 +34,7 @@ if [ "$target" = monitoring ]; then
 else
   put POSTGRES_PASSWORD "$(openssl rand -hex 16)"
   put PASSWORD_PEPPER "$(openssl rand -hex 32)"
+  put CARD_ENCRYPTION_KEY "$(openssl rand -hex 32)"
   put INFLUX_TOKEN "$(openssl rand -hex 32)"
   put INFLUX_ADMIN_PASSWORD "$(openssl rand -hex 16)"
   put ADMIN_PASSWORD "Aa10$(openssl rand -hex 10)"

@@ -9,10 +9,10 @@ struct Card: Decodable, Identifiable {
     let createdAt: String
     let expiresAt: String
     let accountNumber: String
-    let cvv: String?
     let cardLimit: String?
     let status: String
     let ownerName: String?
+    let isVirtual: Bool?
 
     var maskedNumber: String {
         guard cardNumber.count >= 4 else { return cardNumber }
@@ -27,6 +27,10 @@ struct Card: Decodable, Identifiable {
         f.dateFormat = "MM/yy"
         return f.string(from: date)
     }
+}
+
+struct CardNumberResponse: Decodable {
+    let cardNumber: String
 }
 
 struct CardsResponse: Decodable {

@@ -39,6 +39,22 @@ type CardService struct {
 	cache         *cache.RedisCache
 	changelogRepo *repository.ChangelogRepository
 	db            *gorm.DB
+	numbers       *NumberVault
+}
+
+// WithNumberVault sets how card numbers are encrypted. Without it no card can be issued.
+func (s *CardService) WithNumberVault(v *NumberVault) *CardService {
+	s.numbers = v
+	return s
+}
+
+// GetCardNumber returns the full number of a card.
+func (s *CardService) GetCardNumber(id uint64) (string, error) {
+	card, err := s.cardRepo.GetByID(id)
+	if err != nil {
+		return "", err
+	}
+	return s.numbers.Open(card)
 }
 
 func NewCardService(cardRepo *repository.CardRepository, blockRepo *repository.CardBlockRepository, authRepo *repository.AuthorizedPersonRepository, producer *kafkaprod.Producer, cache *cache.RedisCache, db *gorm.DB, changelogRepo ...*repository.ChangelogRepository) *CardService {
@@ -76,16 +92,17 @@ func (s *CardService) CreateCard(ctx context.Context, accountNumber string, owne
 	masked := MaskCardNumber(cardNumber)
 
 	card := &model.Card{
-		CardNumber:     masked,
-		CardNumberFull: cardNumber,
-		CVV:            cvv,
-		CardType:       "debit",
-		CardBrand:      cardBrand,
-		AccountNumber:  accountNumber,
-		OwnerID:        ownerID,
-		OwnerType:      ownerType,
-		Status:         "active",
-		ExpiresAt:      time.Now().AddDate(3, 0, 0),
+		CardNumber:    masked,
+		CardType:      "debit",
+		CardBrand:     cardBrand,
+		AccountNumber: accountNumber,
+		OwnerID:       ownerID,
+		OwnerType:     ownerType,
+		Status:        "active",
+		ExpiresAt:     time.Now().AddDate(3, 0, 0),
+	}
+	if err := s.numbers.Seal(card, cardNumber); err != nil {
+		return nil, "", err
 	}
 
 	// Serialize card creation for this account using a PostgreSQL advisory lock
@@ -218,6 +235,10 @@ func (s *CardService) UnblockCard(id uint64, changedBy int64) (*model.Card, erro
 			return e
 		}
 		card.Status = "active"
+		// After three wrong PINs the owner gets a new start and chooses a new one.
+		if card.PinAttempts >= maxPinAttempts {
+			card.PinHash, card.PinAttempts, card.HasPin = "", 0, false
+		}
 		return shared.CheckRowsAffected(tx.Save(card))
 	})
 	if err == nil {
@@ -300,21 +321,22 @@ func (s *CardService) CreateVirtualCard(ctx context.Context, accountNumber strin
 	masked := MaskCardNumber(cardNumber)
 
 	card := &model.Card{
-		CardNumber:     masked,
-		CardNumberFull: cardNumber,
-		CVV:            cvv,
-		CardType:       "debit",
-		CardBrand:      cardBrand,
-		AccountNumber:  accountNumber,
-		OwnerID:        ownerID,
-		OwnerType:      "client",
-		Status:         "active",
-		CardLimit:      limit,
-		IsVirtual:      true,
-		UsageType:      usageType,
-		MaxUses:        maxUses,
-		UsesRemaining:  maxUses,
-		ExpiresAt:      time.Now().AddDate(0, expiryMonths, 0),
+		CardNumber:    masked,
+		CardType:      "debit",
+		CardBrand:     cardBrand,
+		AccountNumber: accountNumber,
+		OwnerID:       ownerID,
+		OwnerType:     "client",
+		Status:        "active",
+		CardLimit:     limit,
+		IsVirtual:     true,
+		UsageType:     usageType,
+		MaxUses:       maxUses,
+		UsesRemaining: maxUses,
+		ExpiresAt:     time.Now().AddDate(0, expiryMonths, 0),
+	}
+	if err := s.numbers.Seal(card, cardNumber); err != nil {
+		return nil, "", err
 	}
 	if err := s.cardRepo.Create(card); err != nil {
 		return nil, "", err
@@ -329,26 +351,50 @@ func (s *CardService) CreateVirtualCard(ctx context.Context, accountNumber strin
 	return card, cvv, nil
 }
 
-func (s *CardService) SetPin(cardID uint64, pin string) error {
+const maxPinAttempts = 3
+
+// SetPin sets the first PIN of a card, or replaces it when the current one is right. A
+// wrong current PIN counts like any other wrong PIN.
+func (s *CardService) SetPin(cardID uint64, pin, current string) error {
 	matched, _ := regexp.MatchString(`^\d{4}$`, pin)
 	if !matched {
 		return fmt.Errorf("SetPin(card=%d): %w", cardID, ErrInvalidPIN)
-	}
-	card, err := s.cardRepo.GetByID(cardID)
-	if err != nil {
-		return err
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(pin), bcrypt.DefaultCost)
 	if err != nil {
 		return err
 	}
-	card.PinHash = string(hash)
-	card.PinAttempts = 0
-	if err := s.cardRepo.Update(card); err != nil {
-		return err
-	}
+	wrong := false
+	err = s.db.Transaction(func(tx *gorm.DB) error {
+		card, e := s.cardRepo.GetByIDForUpdate(tx, cardID)
+		if e != nil {
+			return e
+		}
+		if e = usable(card); e != nil {
+			return e
+		}
+		if card.PinHash != "" {
+			if current == "" {
+				return ErrCurrentPINRequired
+			}
+			ok, e := s.checkPin(tx, card, current)
+			if e != nil {
+				return e
+			}
+			if !ok {
+				wrong = true
+				return nil
+			}
+		}
+		card.PinHash = string(hash)
+		card.PinAttempts = 0
+		return shared.CheckRowsAffected(tx.Save(card))
+	})
 	s.invalidateCardCache(cardID)
-	return nil
+	if err == nil && wrong {
+		return ErrPINMismatch
+	}
+	return err
 }
 
 func (s *CardService) VerifyPin(cardID uint64, pin string) (bool, error) {
@@ -358,29 +404,49 @@ func (s *CardService) VerifyPin(cardID uint64, pin string) (bool, error) {
 		if e != nil {
 			return e
 		}
-		if card.PinAttempts >= 3 {
-			return fmt.Errorf("VerifyPin(card=%d): %w", cardID, ErrCardLocked)
+		if e = usable(card); e != nil {
+			return e
 		}
-		if e = bcrypt.CompareHashAndPassword([]byte(card.PinHash), []byte(pin)); e != nil {
-			card.PinAttempts++
-			if card.PinAttempts >= 3 {
-				if _, e := s.blockRepo.EndTemporary(tx, cardID); e != nil {
-					return e
-				}
-				card.Status = "blocked"
-				CardPinAttemptsTotal.WithLabelValues("locked").Inc()
-			} else {
-				CardPinAttemptsTotal.WithLabelValues("failure").Inc()
-			}
-			ok = false
-			return shared.CheckRowsAffected(tx.Save(card))
+		if card.PinHash == "" {
+			return ErrNoPIN
 		}
-		card.PinAttempts = 0
-		ok = true
-		CardPinAttemptsTotal.WithLabelValues("success").Inc()
-		return shared.CheckRowsAffected(tx.Save(card))
+		ok, e = s.checkPin(tx, card, pin)
+		return e
 	})
+	s.invalidateCardCache(cardID)
 	return ok, err
+}
+
+// usable returns an error for a card whose PIN must not be used or changed.
+func usable(card *model.Card) error {
+	switch {
+	case card.Status == "deactivated":
+		return ErrCardDeactivated
+	case card.PinAttempts >= maxPinAttempts:
+		return ErrCardLocked
+	case card.Status != "active":
+		return ErrCardBlocked
+	}
+	return nil
+}
+
+// checkPin compares the PIN and saves the number of wrong ones. The third blocks the card.
+func (s *CardService) checkPin(tx *gorm.DB, card *model.Card, pin string) (bool, error) {
+	ok := bcrypt.CompareHashAndPassword([]byte(card.PinHash), []byte(pin)) == nil
+	result := "success"
+	if ok {
+		card.PinAttempts = 0
+	} else if card.PinAttempts++; card.PinAttempts < maxPinAttempts {
+		result = "failure"
+	} else {
+		result = "locked"
+		card.Status = "blocked"
+		if _, err := s.blockRepo.EndTemporary(tx, card.ID); err != nil {
+			return false, err
+		}
+	}
+	CardPinAttemptsTotal.WithLabelValues(result).Inc()
+	return ok, shared.CheckRowsAffected(tx.Save(card))
 }
 
 func (s *CardService) TemporaryBlockCard(ctx context.Context, cardID uint64, durationHours int, reason string) (*model.Card, error) {

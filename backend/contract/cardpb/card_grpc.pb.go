@@ -516,6 +516,7 @@ const (
 	VirtualCardService_VerifyCardPin_FullMethodName      = "/card.VirtualCardService/VerifyCardPin"
 	VirtualCardService_TemporaryBlockCard_FullMethodName = "/card.VirtualCardService/TemporaryBlockCard"
 	VirtualCardService_UseCard_FullMethodName            = "/card.VirtualCardService/UseCard"
+	VirtualCardService_GetCardNumber_FullMethodName      = "/card.VirtualCardService/GetCardNumber"
 )
 
 // VirtualCardServiceClient is the client API for VirtualCardService service.
@@ -527,6 +528,8 @@ type VirtualCardServiceClient interface {
 	VerifyCardPin(ctx context.Context, in *VerifyCardPinRequest, opts ...grpc.CallOption) (*VerifyCardPinResponse, error)
 	TemporaryBlockCard(ctx context.Context, in *TemporaryBlockCardRequest, opts ...grpc.CallOption) (*CardResponse, error)
 	UseCard(ctx context.Context, in *UseCardRequest, opts ...grpc.CallOption) (*UseCardResponse, error)
+	// The only way to the full number of a card, and only for its owner.
+	GetCardNumber(ctx context.Context, in *GetCardNumberRequest, opts ...grpc.CallOption) (*GetCardNumberResponse, error)
 }
 
 type virtualCardServiceClient struct {
@@ -587,6 +590,16 @@ func (c *virtualCardServiceClient) UseCard(ctx context.Context, in *UseCardReque
 	return out, nil
 }
 
+func (c *virtualCardServiceClient) GetCardNumber(ctx context.Context, in *GetCardNumberRequest, opts ...grpc.CallOption) (*GetCardNumberResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetCardNumberResponse)
+	err := c.cc.Invoke(ctx, VirtualCardService_GetCardNumber_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // VirtualCardServiceServer is the server API for VirtualCardService service.
 // All implementations must embed UnimplementedVirtualCardServiceServer
 // for forward compatibility.
@@ -596,6 +609,8 @@ type VirtualCardServiceServer interface {
 	VerifyCardPin(context.Context, *VerifyCardPinRequest) (*VerifyCardPinResponse, error)
 	TemporaryBlockCard(context.Context, *TemporaryBlockCardRequest) (*CardResponse, error)
 	UseCard(context.Context, *UseCardRequest) (*UseCardResponse, error)
+	// The only way to the full number of a card, and only for its owner.
+	GetCardNumber(context.Context, *GetCardNumberRequest) (*GetCardNumberResponse, error)
 	mustEmbedUnimplementedVirtualCardServiceServer()
 }
 
@@ -620,6 +635,9 @@ func (UnimplementedVirtualCardServiceServer) TemporaryBlockCard(context.Context,
 }
 func (UnimplementedVirtualCardServiceServer) UseCard(context.Context, *UseCardRequest) (*UseCardResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UseCard not implemented")
+}
+func (UnimplementedVirtualCardServiceServer) GetCardNumber(context.Context, *GetCardNumberRequest) (*GetCardNumberResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetCardNumber not implemented")
 }
 func (UnimplementedVirtualCardServiceServer) mustEmbedUnimplementedVirtualCardServiceServer() {}
 func (UnimplementedVirtualCardServiceServer) testEmbeddedByValue()                            {}
@@ -732,6 +750,24 @@ func _VirtualCardService_UseCard_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _VirtualCardService_GetCardNumber_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetCardNumberRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(VirtualCardServiceServer).GetCardNumber(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: VirtualCardService_GetCardNumber_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(VirtualCardServiceServer).GetCardNumber(ctx, req.(*GetCardNumberRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // VirtualCardService_ServiceDesc is the grpc.ServiceDesc for VirtualCardService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -758,6 +794,10 @@ var VirtualCardService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UseCard",
 			Handler:    _VirtualCardService_UseCard_Handler,
+		},
+		{
+			MethodName: "GetCardNumber",
+			Handler:    _VirtualCardService_GetCardNumber_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

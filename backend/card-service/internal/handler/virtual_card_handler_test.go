@@ -8,12 +8,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"gorm.io/gorm"
 
 	"github.com/exbanka/card-service/internal/model"
 	"github.com/exbanka/card-service/internal/service"
 	pb "github.com/exbanka/contract/cardpb"
+	"github.com/exbanka/contract/identity"
 )
 
 // ---------------------------------------------------------------------------
@@ -112,7 +114,7 @@ func TestCreateVirtualCard_InvalidUsageType(t *testing.T) {
 
 func TestSetCardPin_Success(t *testing.T) {
 	cardSvc := &stubCardService{
-		setPinFn: func(_ uint64, _ string) error { return nil },
+		setPinFn: func(_ uint64, _, _ string) error { return nil },
 	}
 	h := &VirtualCardGRPCHandler{cardService: cardSvc}
 	resp, err := h.SetCardPin(context.Background(), &pb.SetCardPinRequest{Id: 7, Pin: "1234"})
@@ -123,7 +125,7 @@ func TestSetCardPin_Success(t *testing.T) {
 
 func TestSetCardPin_InvalidFormat(t *testing.T) {
 	cardSvc := &stubCardService{
-		setPinFn: func(_ uint64, _ string) error { return service.ErrInvalidPIN },
+		setPinFn: func(_ uint64, _, _ string) error { return service.ErrInvalidPIN },
 	}
 	h := &VirtualCardGRPCHandler{cardService: cardSvc}
 	_, err := h.SetCardPin(context.Background(), &pb.SetCardPinRequest{Id: 7, Pin: "abc"})
@@ -161,7 +163,7 @@ func TestVerifyCardPin_Invalid_NoError(t *testing.T) {
 func TestVerifyCardPin_Locked(t *testing.T) {
 	cardSvc := &stubCardService{
 		verifyPinFn: func(_ uint64, _ string) (bool, error) {
-			return false, errors.New("card blocked due to too many failed PIN attempts")
+			return false, service.ErrCardLocked
 		},
 	}
 	h := &VirtualCardGRPCHandler{cardService: cardSvc}
@@ -169,7 +171,7 @@ func TestVerifyCardPin_Locked(t *testing.T) {
 	require.Error(t, err)
 	st, _ := status.FromError(err)
 	assert.Equal(t, codes.FailedPrecondition, st.Code())
-	assert.Contains(t, st.Message(), "too many failed PIN attempts")
+	assert.Contains(t, st.Message(), "3 wrong PINs")
 }
 
 // ---------------------------------------------------------------------------
@@ -242,4 +244,42 @@ func TestUseCard_NoRemainingUses(t *testing.T) {
 	st, _ := status.FromError(err)
 	assert.Equal(t, codes.FailedPrecondition, st.Code())
 	assert.Contains(t, st.Message(), "no remaining uses")
+}
+
+// The full number is for the client who owns the card. The numbers of clients, employees
+// and authorized persons overlap, so the kind of user counts as well.
+func TestGetCardNumber_OnlyForTheOwner(t *testing.T) {
+	for name, tc := range map[string]struct {
+		caller identity.Caller
+		owner  string
+		ok     bool
+	}{
+		"owner":                                 {identity.Caller{PrincipalType: "client", PrincipalID: 7}, "client", true},
+		"another client":                        {identity.Caller{PrincipalType: "client", PrincipalID: 8}, "client", false},
+		"employee with the same number":         {identity.Caller{PrincipalType: "employee", PrincipalID: 7}, "client", false},
+		"employee for the client":               {identity.Caller{PrincipalType: "employee", PrincipalID: 1, OnBehalfClientID: 7}, "client", false},
+		"card of a person with the same number": {identity.Caller{PrincipalType: "client", PrincipalID: 7}, "authorized_person", false},
+		"no caller":                             {identity.Caller{}, "client", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			card := &model.Card{ID: 1, OwnerID: 7, OwnerType: tc.owner}
+			svc := &stubCardService{
+				getCardFn:       func(uint64) (*model.Card, error) { return card, nil },
+				getCardNumberFn: func(uint64) (string, error) { return "4111111111111111", nil },
+			}
+			out, _ := metadata.FromOutgoingContext(identity.Inject(context.Background(), tc.caller))
+			ctx := metadata.NewIncomingContext(context.Background(), out)
+			resp, err := (&VirtualCardGRPCHandler{cardService: svc}).GetCardNumber(ctx, &pb.GetCardNumberRequest{Id: 1})
+			if tc.ok {
+				require.NoError(t, err)
+				assert.Equal(t, "4111111111111111", resp.CardNumber)
+				return
+			}
+			require.Error(t, err)
+			if tc.owner == "authorized_person" {
+				_, err = (&CardGRPCHandler{cardService: svc}).GetCard(ctx, &pb.GetCardRequest{Id: 1})
+				require.Error(t, err)
+			}
+		})
+	}
 }

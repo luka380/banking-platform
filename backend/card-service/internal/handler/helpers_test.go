@@ -27,7 +27,8 @@ type stubCardService struct {
 	createAuthorizedPersonFn func(ctx context.Context, ap *model.AuthorizedPerson) error
 	getAuthorizedPersonFn    func(id uint64) (*model.AuthorizedPerson, error)
 	createVirtualCardFn      func(ctx context.Context, accountNumber string, ownerID uint64, cardBrand, usageType string, maxUses, expiryMonths int, limitStr string) (*model.Card, string, error)
-	setPinFn                 func(cardID uint64, pin string) error
+	setPinFn                 func(cardID uint64, pin, current string) error
+	getCardNumberFn          func(id uint64) (string, error)
 	verifyPinFn              func(cardID uint64, pin string) (bool, error)
 	temporaryBlockCardFn     func(ctx context.Context, cardID uint64, durationHours int, reason string) (*model.Card, error)
 	useCardFn                func(cardID uint64) error
@@ -73,7 +74,10 @@ func (s *stubCardService) GetAuthorizedPerson(id uint64) (*model.AuthorizedPerso
 func (s *stubCardService) CreateVirtualCard(ctx context.Context, accountNumber string, ownerID uint64, cardBrand, usageType string, maxUses, expiryMonths int, limitStr string) (*model.Card, string, error) {
 	return s.createVirtualCardFn(ctx, accountNumber, ownerID, cardBrand, usageType, maxUses, expiryMonths, limitStr)
 }
-func (s *stubCardService) SetPin(cardID uint64, pin string) error { return s.setPinFn(cardID, pin) }
+func (s *stubCardService) SetPin(cardID uint64, pin, current string) error {
+	return s.setPinFn(cardID, pin, current)
+}
+func (s *stubCardService) GetCardNumber(id uint64) (string, error) { return s.getCardNumberFn(id) }
 func (s *stubCardService) VerifyPin(cardID uint64, pin string) (bool, error) {
 	return s.verifyPinFn(cardID, pin)
 }

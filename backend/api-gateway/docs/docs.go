@@ -8532,6 +8532,61 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v3/me/cards/{id}/number": {
+            "get": {
+                "security": [
+                    {
+                        "ClientBearerAuth": []
+                    }
+                ],
+                "description": "Returns the full number of the caller's own card. Every other answer shows it masked.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "cards"
+                ],
+                "summary": "Full card number",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Card ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "card_number",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "card not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v3/me/cards/{id}/pin": {
             "post": {
                 "security": [
@@ -8539,7 +8594,7 @@ const docTemplate = `{
                         "ClientBearerAuth": []
                     }
                 ],
-                "description": "Sets the 4-digit PIN for a card",
+                "description": "Sets the first 4-digit PIN of a card, or replaces it with the current one in current_pin. A wrong current PIN counts towards the 3 attempts.",
                 "consumes": [
                     "application/json"
                 ],
@@ -16668,6 +16723,11 @@ const docTemplate = `{
                 "pin"
             ],
             "properties": {
+                "current_pin": {
+                    "description": "Needed when the card already has a PIN.",
+                    "type": "string",
+                    "example": "4321"
+                },
                 "pin": {
                     "type": "string",
                     "example": "1234"

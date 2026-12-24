@@ -17,6 +17,7 @@ create() { # path, bank code, bank name
   fi
   sed -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(secret 16)|" \
       -e "s|^PASSWORD_PEPPER=.*|PASSWORD_PEPPER=$(secret 32)|" \
+      -e "s|^CARD_ENCRYPTION_KEY=.*|CARD_ENCRYPTION_KEY=$(secret 32)|" \
       -e "s|^INFLUX_TOKEN=.*|INFLUX_TOKEN=$(secret 32)|" \
       -e "s|^INFLUX_ADMIN_PASSWORD=.*|INFLUX_ADMIN_PASSWORD=$(secret 16)|" \
       -e "s|^GRAFANA_ADMIN_PASSWORD=.*|GRAFANA_ADMIN_PASSWORD=$(secret 16)|" \

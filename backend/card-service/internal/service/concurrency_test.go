@@ -39,12 +39,6 @@ func seedCard(t *testing.T, db *gorm.DB, opts model.Card) *model.Card {
 	if opts.CardNumber == "" {
 		opts.CardNumber = "411111XXXXXX1111"
 	}
-	if opts.CardNumberFull == "" {
-		opts.CardNumberFull = "4111111111111111"
-	}
-	if opts.CVV == "" {
-		opts.CVV = "123"
-	}
 	if opts.CardBrand == "" {
 		opts.CardBrand = "visa"
 	}
@@ -88,7 +82,7 @@ func TestConcurrentPinVerificationLocksCard(t *testing.T) {
 	})
 
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
 	const workers = 6
 	var wg sync.WaitGroup
@@ -119,16 +113,15 @@ func TestConcurrentUseCardDecrementsCorrectly(t *testing.T) {
 
 	const initialUses = 5
 	card := seedCard(t, db, model.Card{
-		CardNumber:     "411222XXXXXX2222",
-		CardNumberFull: "4112222222222222",
-		IsVirtual:      true,
-		UsageType:      "multi_use",
-		UsesRemaining:  initialUses,
-		MaxUses:        initialUses,
+		CardNumber:    "411222XXXXXX2222",
+		IsVirtual:     true,
+		UsageType:     "multi_use",
+		UsesRemaining: initialUses,
+		MaxUses:       initialUses,
 	})
 
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
 	// Launch more goroutines than available uses.
 	const workers = 8
@@ -169,7 +162,7 @@ func TestOptimisticLockConflictCard(t *testing.T) {
 	card := seedCard(t, db, model.Card{})
 
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
 	// First block — succeeds, bumps Version to 2.
 	blocked, err := svc.BlockCard(card.ID, 0)

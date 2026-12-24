@@ -33,13 +33,19 @@ var (
 	ErrCardBlocked = svcerr.New(codes.FailedPrecondition, "card is blocked")
 
 	// ErrCardLocked — too many failed PIN attempts; card is locked.
-	ErrCardLocked = svcerr.New(codes.PermissionDenied, "card locked from too many failed PIN attempts")
+	ErrCardLocked = svcerr.New(codes.FailedPrecondition, "the card is locked after 3 wrong PINs; the bank has to unblock it")
 
 	// ErrInvalidPIN — PIN does not meet the 4-digit format requirement.
 	ErrInvalidPIN = svcerr.New(codes.InvalidArgument, "PIN must be 4 digits")
 
 	// ErrPINMismatch — supplied PIN does not match the stored hash.
-	ErrPINMismatch = svcerr.New(codes.Unauthenticated, "PIN mismatch")
+	ErrPINMismatch = svcerr.New(codes.InvalidArgument, "the current PIN is not right; the card is blocked after 3 wrong attempts")
+
+	// ErrCurrentPINRequired — a PIN is replaced only with the current one.
+	ErrCurrentPINRequired = svcerr.New(codes.InvalidArgument, "the current PIN is required")
+
+	// ErrNoPIN — there is no PIN to compare with.
+	ErrNoPIN = svcerr.New(codes.FailedPrecondition, "the card has no PIN yet")
 
 	// ErrSingleUseAlreadyUsed — a single-use virtual card has already been
 	// consumed.

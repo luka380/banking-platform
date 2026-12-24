@@ -37,6 +37,8 @@ type createVirtualCardBody struct {
 // setCardPinBody is the swagger body for setting a card PIN.
 type setCardPinBody struct {
 	Pin string `json:"pin" binding:"required" example:"1234"`
+	// Needed when the card already has a PIN.
+	CurrentPin string `json:"current_pin" example:"4321"`
 }
 
 // verifyCardPinBody is the swagger body for verifying a card PIN.
@@ -122,7 +124,7 @@ func (h *CardHandler) CreateCard(c *gin.Context) {
 		handleGRPCError(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, cardToJSON(resp))
+	c.JSON(http.StatusCreated, issuedCardToJSON(resp))
 }
 
 // @Summary      Get card by ID
@@ -385,12 +387,38 @@ func (h *CardHandler) CreateVirtualCard(c *gin.Context) {
 		handleGRPCError(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, resp)
+	c.JSON(http.StatusCreated, issuedCardToJSON(resp))
+}
+
+// GetMyCardNumber godoc
+// @Summary      Full card number
+// @Description  Returns the full number of the caller's own card. Every other answer shows it masked.
+// @Tags         cards
+// @Produce      json
+// @Param        id  path  int  true  "Card ID"
+// @Security     ClientBearerAuth
+// @Success      200  {object}  map[string]string  "card_number"
+// @Failure      401  {object}  map[string]string  "unauthorized"
+// @Failure      404  {object}  map[string]string  "card not found"
+// @Router       /api/v3/me/cards/{id}/number [get]
+func (h *CardHandler) GetMyCardNumber(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		apiError(c, 400, ErrValidation, "invalid card id")
+		return
+	}
+	resp, err := h.virtualCardClient.GetCardNumber(c.Request.Context(), &cardpb.GetCardNumberRequest{Id: id})
+	if err != nil {
+		handleGRPCError(c, err)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, gin.H{"card_number": resp.CardNumber})
 }
 
 // SetCardPin godoc
 // @Summary      Set card PIN
-// @Description  Sets the 4-digit PIN for a card
+// @Description  Sets the first 4-digit PIN of a card, or replaces it with the current one in current_pin. A wrong current PIN counts towards the 3 attempts.
 // @Tags         cards
 // @Accept       json
 // @Produce      json
@@ -418,8 +446,9 @@ func (h *CardHandler) SetCardPin(c *gin.Context) {
 		return
 	}
 	resp, err := h.virtualCardClient.SetCardPin(c.Request.Context(), &cardpb.SetCardPinRequest{
-		Id:  id,
-		Pin: body.Pin,
+		Id:         id,
+		Pin:        body.Pin,
+		CurrentPin: body.CurrentPin,
 	})
 	if err != nil {
 		handleGRPCError(c, err)
@@ -507,7 +536,7 @@ func (h *CardHandler) TemporaryBlockCard(c *gin.Context) {
 		handleGRPCError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, resp)
+	c.JSON(http.StatusOK, cardToJSON(resp))
 }
 
 // createCardRequestBody is the request body for creating a card request.
@@ -951,21 +980,31 @@ func (h *CardHandler) ListCardsByAccountPath(c *gin.Context) {
 
 func cardToJSON(card *cardpb.CardResponse) gin.H {
 	return gin.H{
-		"id":               card.Id,
-		"card_number":      card.CardNumber,
-		"card_number_full": card.CardNumberFull,
-		"card_type":        card.CardType,
-		"card_name":        card.CardName,
-		"card_brand":       card.CardBrand,
-		"created_at":       card.CreatedAt,
-		"expires_at":       card.ExpiresAt,
-		"account_number":   card.AccountNumber,
-		"cvv":              card.Cvv,
-		"card_limit":       card.CardLimit,
-		"status":           card.Status,
-		"owner_type":       card.OwnerType,
-		"owner_id":         card.OwnerId,
+		"id":             card.Id,
+		"card_number":    card.CardNumber,
+		"card_type":      card.CardType,
+		"card_name":      card.CardName,
+		"card_brand":     card.CardBrand,
+		"created_at":     card.CreatedAt,
+		"expires_at":     card.ExpiresAt,
+		"account_number": card.AccountNumber,
+		"card_limit":     card.CardLimit,
+		"status":         card.Status,
+		"owner_type":     card.OwnerType,
+		"owner_id":       card.OwnerId,
+		"is_virtual":     card.IsVirtual,
+		"usage_type":     card.UsageType,
+		"max_uses":       card.MaxUses,
+		"uses_remaining": card.UsesRemaining,
+		"has_pin":        card.HasPin,
 	}
+}
+
+// issuedCardToJSON is the answer to issuing a card. Only here is the CVV shown.
+func issuedCardToJSON(card *cardpb.CardResponse) gin.H {
+	answer := cardToJSON(card)
+	answer["cvv"] = card.Cvv
+	return answer
 }
 
 func cardRequestToJSON(r *cardpb.CardRequestResponse) gin.H {

@@ -26,7 +26,7 @@ func TestCardBlocks_OnlyATemporaryOneEnds(t *testing.T) {
 	unblock := func(s *CardService, id uint64) error { _, err := s.UnblockCard(id, 1); return err }
 	deactivate := func(s *CardService, id uint64) error { _, err := s.DeactivateCard(id, 1); return err }
 	wrongPins := func(s *CardService, id uint64) error {
-		if err := s.SetPin(id, "1234"); err != nil {
+		if err := s.SetPin(id, "1234", ""); err != nil {
 			return err
 		}
 		for i := 0; i < 3; i++ {
@@ -51,7 +51,7 @@ func TestCardBlocks_OnlyATemporaryOneEnds(t *testing.T) {
 		"ended early, then permanent":    {[]step{temporary, unblock, permanent}, nil, "blocked"},
 		"temporary, then deactivated":    {[]step{temporary, deactivate}, nil, "deactivated"},
 		"deactivated, then temporary":    {[]step{deactivate, temporary}, ErrCardDeactivated, "deactivated"},
-		"temporary, then three bad PINs": {[]step{temporary, wrongPins}, nil, "blocked"},
+		"temporary, then three bad PINs": {[]step{temporary, wrongPins}, ErrCardBlocked, "active"},
 		"three bad PINs, then temporary": {[]step{wrongPins, temporary}, ErrCardBlocked, "blocked"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -59,7 +59,7 @@ func TestCardBlocks_OnlyATemporaryOneEnds(t *testing.T) {
 			cards, blocks := repository.NewCardRepository(db), repository.NewCardBlockRepository(db)
 			producer := stubProducer()
 			t.Cleanup(func() { _ = producer.Close() })
-			svc := &CardService{cardRepo: cards, blockRepo: blocks, db: db, producer: producer}
+			svc := &CardService{cardRepo: cards, blockRepo: blocks, db: db, producer: producer, numbers: testVault}
 			card, _, err := svc.CreateCard(ctx, "265000000000000111", 7, "client", "visa")
 			require.NoError(t, err)
 			for i, step := range tc.steps {

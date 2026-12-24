@@ -15,6 +15,7 @@ import {
   createAuthorizedPerson,
   createCard,
   createVirtualCard,
+  getCardNumber,
   setCardPin,
   verifyCardPin,
 } from '@/lib/api/cards'
@@ -160,9 +161,27 @@ export function useCreateVirtualCard() {
 }
 
 export function useSetCardPin() {
+  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ cardId, pin }: { cardId: number; pin: string }) => setCardPin(cardId, pin),
+    mutationFn: ({
+      cardId,
+      pin,
+      currentPin,
+    }: {
+      cardId: number
+      pin: string
+      currentPin?: string
+    }) => setCardPin(cardId, pin, currentPin),
+    // A third wrong PIN blocks the card, so the list changes after an error as well.
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['cards'] })
+    },
   })
+}
+
+/** Loads the full number on request and does not keep it. */
+export function useCardNumber() {
+  return useMutation({ mutationFn: (cardId: number) => getCardNumber(cardId), gcTime: 0 })
 }
 
 export function useVerifyCardPin() {

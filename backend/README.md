@@ -77,6 +77,7 @@ any of them is missing. `.env` is ignored by git; keep it that way.
 |---|---|---|
 | `POSTGRES_PASSWORD` | yes | Password for the service databases |
 | `PASSWORD_PEPPER` | yes | Mixed into passwords before hashing |
+| `CARD_ENCRYPTION_KEY` | yes | Encrypts the card numbers: 64 hexadecimal digits (`openssl rand -hex 32`). Card numbers cannot be read with another key |
 | `INFLUX_TOKEN`, `INFLUX_ADMIN_PASSWORD` | yes | Price history database |
 | `GRAFANA_ADMIN_PASSWORD` | yes | Monitoring dashboard login |
 | `ADMIN_PASSWORD` | yes | First admin and seeded test users |

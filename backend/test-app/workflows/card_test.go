@@ -4,6 +4,7 @@ package workflows
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -418,19 +419,95 @@ func TestCard_ChangePin(t *testing.T) {
 		t.Fatalf("set PIN error: %v", err)
 	}
 
-	// Change PIN — endpoint may be PUT /api/me/cards/{id}/pin or POST with old_pin field
-	changeResp, err := clientC.PUT(fmt.Sprintf("/api/v3/me/cards/%d/pin", cardID), map[string]interface{}{
-		"old_pin": "2222",
-		"new_pin": "3333",
+	change := func(pin, current string) int {
+		t.Helper()
+		resp, err := clientC.POST(fmt.Sprintf("/api/v3/me/cards/%d/pin", cardID), map[string]interface{}{"pin": pin, "current_pin": current})
+		if err != nil {
+			t.Fatalf("change PIN error: %v", err)
+		}
+		return resp.StatusCode
+	}
+	if got := change("3333", ""); got != 400 {
+		t.Fatalf("a new PIN without the current one answers %d, want 400", got)
+	}
+	if got := change("3333", "2222"); got != 200 {
+		t.Fatalf("a new PIN with the current one answers %d, want 200", got)
+	}
+	for i := 0; i < 3; i++ {
+		if got := change("4444", "2222"); got != 400 {
+			t.Fatalf("a wrong current PIN answers %d, want 400", got)
+		}
+	}
+	if got := change("4444", "3333"); got != 409 {
+		t.Fatalf("a locked card answers %d, want 409", got)
+	}
+
+	// The bank opens the card again, and the client chooses a new PIN.
+	unblock, err := adminClient.POST(fmt.Sprintf("/api/v3/cards/%d/unblock", cardID), nil)
+	if err != nil {
+		t.Fatalf("unblock error: %v", err)
+	}
+	helpers.RequireStatus(t, unblock, 200)
+	if got := change("4444", ""); got != 200 {
+		t.Fatalf("a new PIN after the lock answers %d, want 200", got)
+	}
+}
+
+// The full number is shown to the owner only, and the CVV only when the card is issued.
+func TestCard_NumberOnlyForTheOwner(t *testing.T) {
+	t.Parallel()
+	admin := loginAsAdmin(t)
+	clientID, accountNumber, owner, _ := setupActivatedClient(t, admin)
+	_, _, other, _ := setupActivatedClient(t, admin)
+
+	issued, err := owner.POST("/api/v3/me/cards/virtual", map[string]interface{}{
+		"account_number": accountNumber, "owner_id": clientID, "card_brand": "visa",
+		"usage_type": "multi_use", "max_uses": 3, "expiry_months": 1, "card_limit": "1000",
 	})
 	if err != nil {
-		t.Fatalf("change PIN error: %v", err)
+		t.Fatal(err)
 	}
-	// Accept 200 (success) or 404/405 if endpoint not implemented
-	if changeResp.StatusCode >= 400 && changeResp.StatusCode != 404 && changeResp.StatusCode != 405 {
-		t.Fatalf("change PIN returned unexpected error: %d: %s", changeResp.StatusCode, string(changeResp.RawBody))
+	helpers.RequireStatus(t, issued, 201)
+	if cvv := helpers.GetStringField(t, issued, "cvv"); len(cvv) != 3 {
+		t.Fatalf("the answer that issues the card has the CVV %q", cvv)
 	}
-	t.Logf("change PIN status: %d", changeResp.StatusCode)
+	id := int(helpers.GetNumberField(t, issued, "id"))
+	number := fmt.Sprintf("/api/v3/me/cards/%d/number", id)
+
+	own, err := owner.GET(number)
+	if err != nil {
+		t.Fatal(err)
+	}
+	helpers.RequireStatus(t, own, 200)
+	full := helpers.GetStringField(t, own, "card_number")
+	if len(full) != 16 || strings.Contains(full, "X") {
+		t.Fatal("the owner does not get the full number")
+	}
+	for who, c := range map[string]*client.APIClient{"another client": other, "an employee": admin} {
+		resp, err := c.GET(number)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode < 400 || strings.Contains(string(resp.RawBody), full) {
+			t.Errorf("%s gets %d", who, resp.StatusCode)
+		}
+	}
+	for path, c := range map[string]*client.APIClient{
+		"/api/v3/me/cards":                                owner,
+		fmt.Sprintf("/api/v3/me/cards/%d", id):            owner,
+		fmt.Sprintf("/api/v3/cards/%d", id):               admin,
+		fmt.Sprintf("/api/v3/clients/%d/cards", clientID): admin,
+	} {
+		resp, err := c.GET(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		helpers.RequireStatus(t, resp, 200)
+		body := string(resp.RawBody)
+		if strings.Contains(body, full) || strings.Contains(body, "cvv") || !strings.Contains(body, `"is_virtual":true`) {
+			t.Errorf("%s: %s", path, body)
+		}
+	}
 }
 
 func TestCard_TemporaryBlockWithExpiry(t *testing.T) {

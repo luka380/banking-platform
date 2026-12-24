@@ -2,7 +2,9 @@ import SwiftUI
 
 struct CardDetailView: View {
     let card: Card
-    @State private var showPIN: Bool = false
+    /// The full number, loaded only when the owner asks for it.
+    @State private var fullNumber: String?
+    @State private var numberError: String?
 
     var body: some View {
         ZStack {
@@ -14,8 +16,28 @@ struct CardDetailView: View {
 
                     VStack(alignment: .leading, spacing: AppTheme.smallPadding) {
                         LabeledRow(label: "Card Name", value: card.cardName)
-                        LabeledRow(label: "Card Number", value: card.maskedNumber)
-                        LabeledRow(label: "Type", value: card.cardType)
+                        HStack {
+                            Text("Card Number")
+                                .font(.caption)
+                                .foregroundColor(.appMutedForeground)
+                            Spacer()
+                            Text(fullNumber ?? card.maskedNumber)
+                                .font(.caption)
+                                .fontWeight(.medium)
+                                .foregroundColor(.appForeground)
+                            Button(action: { Task { await toggleNumber() } }) {
+                                Image(systemName: fullNumber == nil ? "eye.fill" : "eye.slash.fill")
+                                    .font(.caption)
+                                    .foregroundColor(.appPrimary)
+                            }
+                            .accessibilityLabel(fullNumber == nil ? "Show card number" : "Hide card number")
+                        }
+                        if let numberError {
+                            Text(numberError)
+                                .font(.caption)
+                                .foregroundColor(.red)
+                        }
+                        LabeledRow(label: "Type", value: card.isVirtual == true ? "\(card.cardType), virtual" : card.cardType)
                         LabeledRow(label: "Brand", value: card.cardBrand)
                         LabeledRow(label: "Expires", value: card.expiryFormatted)
                         LabeledRow(label: "Account", value: card.accountNumber)
@@ -26,24 +48,6 @@ struct CardDetailView: View {
                             LabeledRow(label: "Limit", value: limit)
                         }
                         LabeledRow(label: "Status", value: card.status.capitalized)
-
-                        if let cvv = card.cvv {
-                            HStack {
-                                Text("CVV")
-                                    .font(.caption)
-                                    .foregroundColor(.appMutedForeground)
-                                Spacer()
-                                Text(showPIN ? cvv : "***")
-                                    .font(.caption)
-                                    .fontWeight(.medium)
-                                    .foregroundColor(.appForeground)
-                                Button(action: { showPIN.toggle() }) {
-                                    Image(systemName: showPIN ? "eye.slash.fill" : "eye.fill")
-                                        .font(.caption)
-                                        .foregroundColor(.appPrimary)
-                                }
-                            }
-                        }
                     }
                     .padding(AppTheme.padding)
                     .background(Color.appCard)
@@ -54,6 +58,26 @@ struct CardDetailView: View {
         }
         .navigationTitle(card.cardName)
         .navigationBarTitleDisplayMode(.inline)
+        .onDisappear { fullNumber = nil }
+    }
+
+    private func toggleNumber() async {
+        numberError = nil
+        guard fullNumber == nil else {
+            fullNumber = nil
+            return
+        }
+        guard let token = AppState.shared.accessToken else { return }
+        do {
+            let response: CardNumberResponse = try await APIClient.shared.request(
+                endpoint: .myCardNumber(id: card.id),
+                accessToken: token,
+                deviceId: AppState.shared.deviceId
+            )
+            fullNumber = response.cardNumber
+        } catch {
+            numberError = error.localizedDescription
+        }
     }
 }
 

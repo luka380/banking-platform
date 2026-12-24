@@ -15,6 +15,7 @@ type Config struct {
 	RedisAddr      string
 	ClientGRPCAddr string
 	MetricsPort    string
+	EncryptionKey  string // for the card numbers, 64 hexadecimal digits
 }
 
 func Load() *Config {
@@ -29,6 +30,7 @@ func Load() *Config {
 		RedisAddr:      getEnv("REDIS_ADDR", "localhost:6379"),
 		ClientGRPCAddr: getEnv("CLIENT_GRPC_ADDR", "localhost:50054"),
 		MetricsPort:    getEnv("METRICS_PORT", "9106"),
+		EncryptionKey:  os.Getenv("CARD_ENCRYPTION_KEY"),
 	}
 }
 

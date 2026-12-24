@@ -45,6 +45,18 @@ func NewCardGRPCHandler(cardService *service.CardService, producer *kafkaprod.Pr
 	}
 }
 
+// ownerEmail returns the address of the owner of a card, or "" if it is not known.
+func (h *CardGRPCHandler) ownerEmail(ctx context.Context, card *model.Card) string {
+	if card.OwnerType != "authorized_person" {
+		return h.resolveClientEmail(ctx, card.OwnerID)
+	}
+	person, err := h.cardService.GetAuthorizedPerson(card.OwnerID)
+	if err != nil {
+		return ""
+	}
+	return person.Email
+}
+
 // resolveClientEmail returns the client's email from the local replica, falling
 // back to a single synchronous GetClient on a miss and backfilling the replica
 // (SP-1 hybrid lazy fallback). Returns "" only if both sources fail.
@@ -113,7 +125,7 @@ func (h *CardGRPCHandler) GetCard(ctx context.Context, req *pb.GetCardRequest) (
 		return nil, err
 	}
 	// OWN-1: a client may only read its own card (others → 404, no leak).
-	if !ownsCard(ctx, card.OwnerID) {
+	if !ownsThisCard(ctx, card) {
 		return nil, service.ErrCardNotFound
 	}
 	return toCardResponse(card), nil
@@ -181,7 +193,7 @@ func (h *CardGRPCHandler) BlockCard(ctx context.Context, req *pb.BlockCardReques
 
 	// Send email notification to card owner
 	if h.producer != nil {
-		if email := h.resolveClientEmail(ctx, card.OwnerID); email != "" {
+		if email := h.ownerEmail(ctx, card); email != "" {
 			emailErr := h.producer.SendEmail(ctx, kafkamsg.SendEmailMessage{
 				To:        email,
 				EmailType: kafkamsg.EmailTypeCardStatusChanged,
@@ -195,7 +207,7 @@ func (h *CardGRPCHandler) BlockCard(ctx context.Context, req *pb.BlockCardReques
 				log.Printf("CardGRPCHandler: failed to send block card email for card %d: %v", card.ID, emailErr)
 			}
 		} else {
-			log.Printf("CardGRPCHandler: skipping card-status notification for card %d: client %d email unresolved", card.ID, card.OwnerID)
+			log.Printf("CardGRPCHandler: skipping card-status notification for card %d: %s %d has no known email", card.ID, card.OwnerType, card.OwnerID)
 		}
 	}
 
@@ -230,7 +242,7 @@ func (h *CardGRPCHandler) UnblockCard(ctx context.Context, req *pb.UnblockCardRe
 
 	// Send email notification to card owner
 	if h.producer != nil {
-		if email := h.resolveClientEmail(ctx, card.OwnerID); email != "" {
+		if email := h.ownerEmail(ctx, card); email != "" {
 			emailErr := h.producer.SendEmail(ctx, kafkamsg.SendEmailMessage{
 				To:        email,
 				EmailType: kafkamsg.EmailTypeCardStatusChanged,
@@ -244,7 +256,7 @@ func (h *CardGRPCHandler) UnblockCard(ctx context.Context, req *pb.UnblockCardRe
 				log.Printf("CardGRPCHandler: failed to send unblock card email for card %d: %v", card.ID, emailErr)
 			}
 		} else {
-			log.Printf("CardGRPCHandler: skipping card-status notification for card %d: client %d email unresolved", card.ID, card.OwnerID)
+			log.Printf("CardGRPCHandler: skipping card-status notification for card %d: %s %d has no known email", card.ID, card.OwnerType, card.OwnerID)
 		}
 	}
 
@@ -279,7 +291,7 @@ func (h *CardGRPCHandler) DeactivateCard(ctx context.Context, req *pb.Deactivate
 
 	// Send email notification to card owner
 	if h.producer != nil {
-		if email := h.resolveClientEmail(ctx, card.OwnerID); email != "" {
+		if email := h.ownerEmail(ctx, card); email != "" {
 			emailErr := h.producer.SendEmail(ctx, kafkamsg.SendEmailMessage{
 				To:        email,
 				EmailType: kafkamsg.EmailTypeCardStatusChanged,
@@ -293,7 +305,7 @@ func (h *CardGRPCHandler) DeactivateCard(ctx context.Context, req *pb.Deactivate
 				log.Printf("CardGRPCHandler: failed to send deactivate card email for card %d: %v", card.ID, emailErr)
 			}
 		} else {
-			log.Printf("CardGRPCHandler: skipping card-status notification for card %d: client %d email unresolved", card.ID, card.OwnerID)
+			log.Printf("CardGRPCHandler: skipping card-status notification for card %d: %s %d has no known email", card.ID, card.OwnerType, card.OwnerID)
 		}
 	}
 
@@ -400,19 +412,23 @@ func maskCardNumber(cardNumber string) string {
 
 func toCardResponse(c *model.Card) *pb.CardResponse {
 	return &pb.CardResponse{
-		Id:             c.ID,
-		CardNumber:     c.CardNumber,
-		CardNumberFull: c.CardNumberFull,
-		CardType:       c.CardType,
-		CardName:       c.CardName,
-		CardBrand:      c.CardBrand,
-		AccountNumber:  c.AccountNumber,
-		CardLimit:      c.CardLimit.StringFixed(4),
-		Status:         c.Status,
-		OwnerType:      c.OwnerType,
-		OwnerId:        c.OwnerID,
-		ExpiresAt:      c.ExpiresAt.Format("2006-01-02T15:04:05Z"),
-		CreatedAt:      c.CreatedAt.Format("2006-01-02T15:04:05Z"),
+		Id:            c.ID,
+		CardNumber:    c.CardNumber,
+		CardType:      c.CardType,
+		CardName:      c.CardName,
+		CardBrand:     c.CardBrand,
+		AccountNumber: c.AccountNumber,
+		CardLimit:     c.CardLimit.StringFixed(4),
+		Status:        c.Status,
+		OwnerType:     c.OwnerType,
+		OwnerId:       c.OwnerID,
+		ExpiresAt:     c.ExpiresAt.Format("2006-01-02T15:04:05Z"),
+		CreatedAt:     c.CreatedAt.Format("2006-01-02T15:04:05Z"),
+		IsVirtual:     c.IsVirtual,
+		UsageType:     c.UsageType,
+		MaxUses:       int32(c.MaxUses),
+		UsesRemaining: int32(c.UsesRemaining),
+		HasPin:        c.HasPin,
 	}
 }
 

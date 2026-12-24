@@ -1217,7 +1217,6 @@ Issue a new payment card linked to an account.
 {
   "id": 1,
   "card_number": "**** **** **** 4242",
-  "card_number_full": "4111111111114242",
   "card_type": "DEBIT",
   "card_name": "MARKO JOVANOVIC",
   "card_brand": "VISA",
@@ -1232,7 +1231,9 @@ Issue a new payment card linked to an account.
 }
 ```
 
-> **Note:** `card_number_full` and `cvv` are only returned at card creation time and in the card verification email. Subsequent reads return masked values.
+> **Note:** `cvv` is shown only in the answer that issues the card. The bank does not store it. The card number is always masked; the owner reads the full one with `GET /api/v3/me/cards/:id/number`.
+>
+> Every card also has `is_virtual`, `usage_type` (`unlimited`, `single_use`, `multi_use`), `max_uses`, `uses_remaining` and `has_pin`.
 
 ---
 
@@ -1450,7 +1451,6 @@ Create a virtual card for a client account. Virtual cards can be single-use or m
 {
   "id": 10,
   "card_number": "**** **** **** 9876",
-  "card_number_full": "4111111111119876",
   "card_type": "debit",
   "card_brand": "visa",
   "account_number": "265-0000000001-00",
@@ -1472,9 +1472,31 @@ Create a virtual card for a client account. Virtual cards can be single-use or m
 
 ---
 
+### GET /api/v3/me/cards/:id/number
+
+The full number of the caller's own card. The number is encrypted in the database.
+
+**Authentication:** Client JWT
+
+**Response 200:**
+```json
+{
+  "card_number": "4111111111119876"
+}
+```
+
+| Status | Description |
+|---|---|
+| 200 | Full card number, never cached (`Cache-Control: no-store`) |
+| 401 | Unauthorized |
+| 403 | The caller is an employee |
+| 404 | Card not found, or it belongs to someone else |
+
+---
+
 ### POST /api/v3/me/cards/:id/pin
 
-Set the 4-digit PIN for a card. Ownership is derived from the JWT — if the card does not belong to the caller, responds with `404 not_found`.
+Set the first 4-digit PIN of a card, or replace it. A new PIN needs the current one; a wrong one counts towards the 3 attempts, after which the card is blocked. When an employee unblocks such a card, the PIN is removed and the client sets a new one. Ownership is derived from the JWT — if the card does not belong to the caller, responds with `404 not_found`.
 
 **Authentication:** Any JWT (AnyAuthMiddleware)
 
@@ -1489,6 +1511,7 @@ Set the 4-digit PIN for a card. Ownership is derived from the JWT — if the car
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `pin` | string | Yes | Exactly 4 numeric digits |
+| `current_pin` | string | When the card has a PIN | The PIN to replace |
 
 **Example Request:**
 ```json
@@ -1508,9 +1531,9 @@ Set the 4-digit PIN for a card. Ownership is derived from the JWT — if the car
 | Status | Description |
 |---|---|
 | 200 | PIN set |
-| 400 | Invalid PIN format (must be exactly 4 digits) |
+| 400 | Not exactly 4 digits, or the current PIN is missing or wrong |
 | 401 | Unauthorized |
-| 500 | Internal error |
+| 409 | The card is blocked, locked after 3 wrong PINs, or deactivated |
 
 ---
 
@@ -1552,7 +1575,7 @@ Verify the 4-digit PIN for a card. The card is permanently blocked after 3 conse
 | 200 | Verification result (check `valid` field) |
 | 400 | Invalid input |
 | 401 | Unauthorized |
-| 500 | Internal error |
+| 409 | The card has no PIN, or is blocked, locked or deactivated |
 
 ---
 
@@ -9735,7 +9758,7 @@ Passwords for both employees and clients must satisfy:
 
 6. **Account numbers:** Account numbers follow the format `265-XXXXXXXXXXX-YY` (Serbian bank account format with control digits).
 
-7. **Card numbers:** The full card number and CVV are only returned in the create card response. Subsequent reads return a masked card number (e.g., `**** **** **** 4242`).
+7. **Card numbers:** The CVV is only returned in the create card response and is not stored. The full number is returned only by `GET /api/v3/me/cards/:id/number`, to the owner. Every other read returns a masked card number (e.g., `**** **** **** 4242`).
 
 8. **JMBG:** The 13-digit Serbian national ID. Validated server-side for exact length and uniqueness.
 

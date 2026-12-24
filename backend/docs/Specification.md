@@ -1293,6 +1293,7 @@ api-gateway:
 | GET | `/api/me/accounts/:id` | - | accountHandler.GetMyAccount | Get own account |
 | GET | `/api/me/cards` | - | cardHandler.ListMyCards | List own cards |
 | GET | `/api/me/cards/:id` | - | cardHandler.GetMyCard | Get own card |
+| GET | `/api/me/cards/:id/number` | RequireClientToken | cardHandler.GetMyCardNumber | Full number of an own card |
 | POST | `/api/me/cards/:id/pin` | RequireClientToken | cardHandler.SetCardPin | Set card PIN |
 | POST | `/api/me/cards/:id/verify-pin` | RequireClientToken | cardHandler.VerifyCardPin | Verify card PIN |
 | POST | `/api/me/cards/:id/temporary-block` | RequireClientToken | cardHandler.TemporaryBlockCard | Temp block card |
@@ -1846,7 +1847,7 @@ UpdatedAt
 
 **Card**
 ```
-ID(uint64), CardNumber(unique,masked), CardNumberFull, CVV,
+ID(uint64), CardNumber(masked), EncryptedNumber(AES-256-GCM), NumberFingerprint(unique),
 CardType(debit|credit), CardName, CardBrand(visa|mastercard|dinacard|amex),
 AccountNumber(indexed), OwnerID(uint64), OwnerType(client|authorized_person),
 CardLimit(numeric18,4,default:1000000), Status(active|blocked|deactivated),

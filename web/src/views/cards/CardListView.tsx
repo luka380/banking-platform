@@ -111,6 +111,7 @@ export function CardListView() {
           open
           onOpenChange={(o) => !o && setShowPinCard(null)}
           card={showPinCard}
+          holderName={holderName ?? ''}
         />
       )}
 

@@ -795,23 +795,27 @@ func (x *DeactivateCardRequest) GetId() uint64 {
 }
 
 type CardResponse struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Id             uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	CardNumber     string                 `protobuf:"bytes,2,opt,name=card_number,json=cardNumber,proto3" json:"card_number,omitempty"`
-	CardNumberFull string                 `protobuf:"bytes,3,opt,name=card_number_full,json=cardNumberFull,proto3" json:"card_number_full,omitempty"`
-	CardType       string                 `protobuf:"bytes,4,opt,name=card_type,json=cardType,proto3" json:"card_type,omitempty"`
-	CardName       string                 `protobuf:"bytes,5,opt,name=card_name,json=cardName,proto3" json:"card_name,omitempty"`
-	CardBrand      string                 `protobuf:"bytes,6,opt,name=card_brand,json=cardBrand,proto3" json:"card_brand,omitempty"`
-	CreatedAt      string                 `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	ExpiresAt      string                 `protobuf:"bytes,8,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	AccountNumber  string                 `protobuf:"bytes,9,opt,name=account_number,json=accountNumber,proto3" json:"account_number,omitempty"`
-	Cvv            string                 `protobuf:"bytes,10,opt,name=cvv,proto3" json:"cvv,omitempty"`
-	CardLimit      string                 `protobuf:"bytes,11,opt,name=card_limit,json=cardLimit,proto3" json:"card_limit,omitempty"`
-	Status         string                 `protobuf:"bytes,12,opt,name=status,proto3" json:"status,omitempty"`
-	OwnerType      string                 `protobuf:"bytes,13,opt,name=owner_type,json=ownerType,proto3" json:"owner_type,omitempty"`
-	OwnerId        uint64                 `protobuf:"varint,14,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	CardNumber    string                 `protobuf:"bytes,2,opt,name=card_number,json=cardNumber,proto3" json:"card_number,omitempty"`
+	CardType      string                 `protobuf:"bytes,4,opt,name=card_type,json=cardType,proto3" json:"card_type,omitempty"`
+	CardName      string                 `protobuf:"bytes,5,opt,name=card_name,json=cardName,proto3" json:"card_name,omitempty"`
+	CardBrand     string                 `protobuf:"bytes,6,opt,name=card_brand,json=cardBrand,proto3" json:"card_brand,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	ExpiresAt     string                 `protobuf:"bytes,8,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	AccountNumber string                 `protobuf:"bytes,9,opt,name=account_number,json=accountNumber,proto3" json:"account_number,omitempty"`
+	Cvv           string                 `protobuf:"bytes,10,opt,name=cvv,proto3" json:"cvv,omitempty"` // only in the answer that issues the card; it is not stored
+	CardLimit     string                 `protobuf:"bytes,11,opt,name=card_limit,json=cardLimit,proto3" json:"card_limit,omitempty"`
+	Status        string                 `protobuf:"bytes,12,opt,name=status,proto3" json:"status,omitempty"`
+	OwnerType     string                 `protobuf:"bytes,13,opt,name=owner_type,json=ownerType,proto3" json:"owner_type,omitempty"`
+	OwnerId       uint64                 `protobuf:"varint,14,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	IsVirtual     bool                   `protobuf:"varint,15,opt,name=is_virtual,json=isVirtual,proto3" json:"is_virtual,omitempty"`
+	UsageType     string                 `protobuf:"bytes,16,opt,name=usage_type,json=usageType,proto3" json:"usage_type,omitempty"` // unlimited, single_use or multi_use
+	MaxUses       int32                  `protobuf:"varint,17,opt,name=max_uses,json=maxUses,proto3" json:"max_uses,omitempty"`
+	UsesRemaining int32                  `protobuf:"varint,18,opt,name=uses_remaining,json=usesRemaining,proto3" json:"uses_remaining,omitempty"`
+	HasPin        bool                   `protobuf:"varint,19,opt,name=has_pin,json=hasPin,proto3" json:"has_pin,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CardResponse) Reset() {
@@ -854,13 +858,6 @@ func (x *CardResponse) GetId() uint64 {
 func (x *CardResponse) GetCardNumber() string {
 	if x != nil {
 		return x.CardNumber
-	}
-	return ""
-}
-
-func (x *CardResponse) GetCardNumberFull() string {
-	if x != nil {
-		return x.CardNumberFull
 	}
 	return ""
 }
@@ -940,6 +937,41 @@ func (x *CardResponse) GetOwnerId() uint64 {
 		return x.OwnerId
 	}
 	return 0
+}
+
+func (x *CardResponse) GetIsVirtual() bool {
+	if x != nil {
+		return x.IsVirtual
+	}
+	return false
+}
+
+func (x *CardResponse) GetUsageType() string {
+	if x != nil {
+		return x.UsageType
+	}
+	return ""
+}
+
+func (x *CardResponse) GetMaxUses() int32 {
+	if x != nil {
+		return x.MaxUses
+	}
+	return 0
+}
+
+func (x *CardResponse) GetUsesRemaining() int32 {
+	if x != nil {
+		return x.UsesRemaining
+	}
+	return 0
+}
+
+func (x *CardResponse) GetHasPin() bool {
+	if x != nil {
+		return x.HasPin
+	}
+	return false
 }
 
 type CreateAuthorizedPersonRequest struct {
@@ -1294,17 +1326,106 @@ func (x *CreateVirtualCardRequest) GetCardLimit() string {
 	return ""
 }
 
+type GetCardNumberRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCardNumberRequest) Reset() {
+	*x = GetCardNumberRequest{}
+	mi := &file_card_card_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCardNumberRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCardNumberRequest) ProtoMessage() {}
+
+func (x *GetCardNumberRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_card_card_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCardNumberRequest.ProtoReflect.Descriptor instead.
+func (*GetCardNumberRequest) Descriptor() ([]byte, []int) {
+	return file_card_card_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *GetCardNumberRequest) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+type GetCardNumberResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CardNumber    string                 `protobuf:"bytes,1,opt,name=card_number,json=cardNumber,proto3" json:"card_number,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCardNumberResponse) Reset() {
+	*x = GetCardNumberResponse{}
+	mi := &file_card_card_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCardNumberResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCardNumberResponse) ProtoMessage() {}
+
+func (x *GetCardNumberResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_card_card_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCardNumberResponse.ProtoReflect.Descriptor instead.
+func (*GetCardNumberResponse) Descriptor() ([]byte, []int) {
+	return file_card_card_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *GetCardNumberResponse) GetCardNumber() string {
+	if x != nil {
+		return x.CardNumber
+	}
+	return ""
+}
+
 type SetCardPinRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	Pin           string                 `protobuf:"bytes,2,opt,name=pin,proto3" json:"pin,omitempty"`
+	CurrentPin    string                 `protobuf:"bytes,3,opt,name=current_pin,json=currentPin,proto3" json:"current_pin,omitempty"` // needed when the card has a PIN
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SetCardPinRequest) Reset() {
 	*x = SetCardPinRequest{}
-	mi := &file_card_card_proto_msgTypes[18]
+	mi := &file_card_card_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1316,7 +1437,7 @@ func (x *SetCardPinRequest) String() string {
 func (*SetCardPinRequest) ProtoMessage() {}
 
 func (x *SetCardPinRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_card_card_proto_msgTypes[18]
+	mi := &file_card_card_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1329,7 +1450,7 @@ func (x *SetCardPinRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCardPinRequest.ProtoReflect.Descriptor instead.
 func (*SetCardPinRequest) Descriptor() ([]byte, []int) {
-	return file_card_card_proto_rawDescGZIP(), []int{18}
+	return file_card_card_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SetCardPinRequest) GetId() uint64 {
@@ -1346,6 +1467,13 @@ func (x *SetCardPinRequest) GetPin() string {
 	return ""
 }
 
+func (x *SetCardPinRequest) GetCurrentPin() string {
+	if x != nil {
+		return x.CurrentPin
+	}
+	return ""
+}
+
 type SetCardPinResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Success       bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
@@ -1356,7 +1484,7 @@ type SetCardPinResponse struct {
 
 func (x *SetCardPinResponse) Reset() {
 	*x = SetCardPinResponse{}
-	mi := &file_card_card_proto_msgTypes[19]
+	mi := &file_card_card_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1368,7 +1496,7 @@ func (x *SetCardPinResponse) String() string {
 func (*SetCardPinResponse) ProtoMessage() {}
 
 func (x *SetCardPinResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_card_card_proto_msgTypes[19]
+	mi := &file_card_card_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1381,7 +1509,7 @@ func (x *SetCardPinResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCardPinResponse.ProtoReflect.Descriptor instead.
 func (*SetCardPinResponse) Descriptor() ([]byte, []int) {
-	return file_card_card_proto_rawDescGZIP(), []int{19}
+	return file_card_card_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SetCardPinResponse) GetSuccess() bool {
@@ -1408,7 +1536,7 @@ type VerifyCardPinRequest struct {
 
 func (x *VerifyCardPinRequest) Reset() {
 	*x = VerifyCardPinRequest{}
-	mi := &file_card_card_proto_msgTypes[20]
+	mi := &file_card_card_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1420,7 +1548,7 @@ func (x *VerifyCardPinRequest) String() string {
 func (*VerifyCardPinRequest) ProtoMessage() {}
 
 func (x *VerifyCardPinRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_card_card_proto_msgTypes[20]
+	mi := &file_card_card_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1433,7 +1561,7 @@ func (x *VerifyCardPinRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyCardPinRequest.ProtoReflect.Descriptor instead.
 func (*VerifyCardPinRequest) Descriptor() ([]byte, []int) {
-	return file_card_card_proto_rawDescGZIP(), []int{20}
+	return file_card_card_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *VerifyCardPinRequest) GetId() uint64 {
@@ -1460,7 +1588,7 @@ type VerifyCardPinResponse struct {
 
 func (x *VerifyCardPinResponse) Reset() {
 	*x = VerifyCardPinResponse{}
-	mi := &file_card_card_proto_msgTypes[21]
+	mi := &file_card_card_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1472,7 +1600,7 @@ func (x *VerifyCardPinResponse) String() string {
 func (*VerifyCardPinResponse) ProtoMessage() {}
 
 func (x *VerifyCardPinResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_card_card_proto_msgTypes[21]
+	mi := &file_card_card_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1485,7 +1613,7 @@ func (x *VerifyCardPinResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyCardPinResponse.ProtoReflect.Descriptor instead.
 func (*VerifyCardPinResponse) Descriptor() ([]byte, []int) {
-	return file_card_card_proto_rawDescGZIP(), []int{21}
+	return file_card_card_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *VerifyCardPinResponse) GetValid() bool {
@@ -1513,7 +1641,7 @@ type TemporaryBlockCardRequest struct {
 
 func (x *TemporaryBlockCardRequest) Reset() {
 	*x = TemporaryBlockCardRequest{}
-	mi := &file_card_card_proto_msgTypes[22]
+	mi := &file_card_card_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1525,7 +1653,7 @@ func (x *TemporaryBlockCardRequest) String() string {
 func (*TemporaryBlockCardRequest) ProtoMessage() {}
 
 func (x *TemporaryBlockCardRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_card_card_proto_msgTypes[22]
+	mi := &file_card_card_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1538,7 +1666,7 @@ func (x *TemporaryBlockCardRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TemporaryBlockCardRequest.ProtoReflect.Descriptor instead.
 func (*TemporaryBlockCardRequest) Descriptor() ([]byte, []int) {
-	return file_card_card_proto_rawDescGZIP(), []int{22}
+	return file_card_card_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *TemporaryBlockCardRequest) GetId() uint64 {
@@ -1571,7 +1699,7 @@ type UseCardRequest struct {
 
 func (x *UseCardRequest) Reset() {
 	*x = UseCardRequest{}
-	mi := &file_card_card_proto_msgTypes[23]
+	mi := &file_card_card_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1583,7 +1711,7 @@ func (x *UseCardRequest) String() string {
 func (*UseCardRequest) ProtoMessage() {}
 
 func (x *UseCardRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_card_card_proto_msgTypes[23]
+	mi := &file_card_card_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1596,7 +1724,7 @@ func (x *UseCardRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UseCardRequest.ProtoReflect.Descriptor instead.
 func (*UseCardRequest) Descriptor() ([]byte, []int) {
-	return file_card_card_proto_rawDescGZIP(), []int{23}
+	return file_card_card_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *UseCardRequest) GetId() uint64 {
@@ -1615,7 +1743,7 @@ type UseCardResponse struct {
 
 func (x *UseCardResponse) Reset() {
 	*x = UseCardResponse{}
-	mi := &file_card_card_proto_msgTypes[24]
+	mi := &file_card_card_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1627,7 +1755,7 @@ func (x *UseCardResponse) String() string {
 func (*UseCardResponse) ProtoMessage() {}
 
 func (x *UseCardResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_card_card_proto_msgTypes[24]
+	mi := &file_card_card_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1640,7 +1768,7 @@ func (x *UseCardResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UseCardResponse.ProtoReflect.Descriptor instead.
 func (*UseCardResponse) Descriptor() ([]byte, []int) {
-	return file_card_card_proto_rawDescGZIP(), []int{24}
+	return file_card_card_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *UseCardResponse) GetSuccess() bool {
@@ -1663,7 +1791,7 @@ type CreateCardRequestRequest struct {
 
 func (x *CreateCardRequestRequest) Reset() {
 	*x = CreateCardRequestRequest{}
-	mi := &file_card_card_proto_msgTypes[25]
+	mi := &file_card_card_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1675,7 +1803,7 @@ func (x *CreateCardRequestRequest) String() string {
 func (*CreateCardRequestRequest) ProtoMessage() {}
 
 func (x *CreateCardRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_card_card_proto_msgTypes[25]
+	mi := &file_card_card_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1688,7 +1816,7 @@ func (x *CreateCardRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCardRequestRequest.ProtoReflect.Descriptor instead.
 func (*CreateCardRequestRequest) Descriptor() ([]byte, []int) {
-	return file_card_card_proto_rawDescGZIP(), []int{25}
+	return file_card_card_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *CreateCardRequestRequest) GetClientId() uint64 {
@@ -1745,7 +1873,7 @@ type CardRequestResponse struct {
 
 func (x *CardRequestResponse) Reset() {
 	*x = CardRequestResponse{}
-	mi := &file_card_card_proto_msgTypes[26]
+	mi := &file_card_card_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1757,7 +1885,7 @@ func (x *CardRequestResponse) String() string {
 func (*CardRequestResponse) ProtoMessage() {}
 
 func (x *CardRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_card_card_proto_msgTypes[26]
+	mi := &file_card_card_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1770,7 +1898,7 @@ func (x *CardRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CardRequestResponse.ProtoReflect.Descriptor instead.
 func (*CardRequestResponse) Descriptor() ([]byte, []int) {
-	return file_card_card_proto_rawDescGZIP(), []int{26}
+	return file_card_card_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *CardRequestResponse) GetId() uint64 {
@@ -1860,7 +1988,7 @@ type CardRequestApprovedResponse struct {
 
 func (x *CardRequestApprovedResponse) Reset() {
 	*x = CardRequestApprovedResponse{}
-	mi := &file_card_card_proto_msgTypes[27]
+	mi := &file_card_card_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1872,7 +2000,7 @@ func (x *CardRequestApprovedResponse) String() string {
 func (*CardRequestApprovedResponse) ProtoMessage() {}
 
 func (x *CardRequestApprovedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_card_card_proto_msgTypes[27]
+	mi := &file_card_card_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1885,7 +2013,7 @@ func (x *CardRequestApprovedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CardRequestApprovedResponse.ProtoReflect.Descriptor instead.
 func (*CardRequestApprovedResponse) Descriptor() ([]byte, []int) {
-	return file_card_card_proto_rawDescGZIP(), []int{27}
+	return file_card_card_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *CardRequestApprovedResponse) GetRequest() *CardRequestResponse {
@@ -1911,7 +2039,7 @@ type GetCardRequestRequest struct {
 
 func (x *GetCardRequestRequest) Reset() {
 	*x = GetCardRequestRequest{}
-	mi := &file_card_card_proto_msgTypes[28]
+	mi := &file_card_card_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1923,7 +2051,7 @@ func (x *GetCardRequestRequest) String() string {
 func (*GetCardRequestRequest) ProtoMessage() {}
 
 func (x *GetCardRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_card_card_proto_msgTypes[28]
+	mi := &file_card_card_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1936,7 +2064,7 @@ func (x *GetCardRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCardRequestRequest.ProtoReflect.Descriptor instead.
 func (*GetCardRequestRequest) Descriptor() ([]byte, []int) {
-	return file_card_card_proto_rawDescGZIP(), []int{28}
+	return file_card_card_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *GetCardRequestRequest) GetId() uint64 {
@@ -1957,7 +2085,7 @@ type ListCardRequestsRequest struct {
 
 func (x *ListCardRequestsRequest) Reset() {
 	*x = ListCardRequestsRequest{}
-	mi := &file_card_card_proto_msgTypes[29]
+	mi := &file_card_card_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1969,7 +2097,7 @@ func (x *ListCardRequestsRequest) String() string {
 func (*ListCardRequestsRequest) ProtoMessage() {}
 
 func (x *ListCardRequestsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_card_card_proto_msgTypes[29]
+	mi := &file_card_card_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1982,7 +2110,7 @@ func (x *ListCardRequestsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCardRequestsRequest.ProtoReflect.Descriptor instead.
 func (*ListCardRequestsRequest) Descriptor() ([]byte, []int) {
-	return file_card_card_proto_rawDescGZIP(), []int{29}
+	return file_card_card_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListCardRequestsRequest) GetStatus() string {
@@ -2016,7 +2144,7 @@ type ListCardRequestsResponse struct {
 
 func (x *ListCardRequestsResponse) Reset() {
 	*x = ListCardRequestsResponse{}
-	mi := &file_card_card_proto_msgTypes[30]
+	mi := &file_card_card_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2028,7 +2156,7 @@ func (x *ListCardRequestsResponse) String() string {
 func (*ListCardRequestsResponse) ProtoMessage() {}
 
 func (x *ListCardRequestsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_card_card_proto_msgTypes[30]
+	mi := &file_card_card_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2041,7 +2169,7 @@ func (x *ListCardRequestsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCardRequestsResponse.ProtoReflect.Descriptor instead.
 func (*ListCardRequestsResponse) Descriptor() ([]byte, []int) {
-	return file_card_card_proto_rawDescGZIP(), []int{30}
+	return file_card_card_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ListCardRequestsResponse) GetRequests() []*CardRequestResponse {
@@ -2069,7 +2197,7 @@ type ListCardRequestsByClientRequest struct {
 
 func (x *ListCardRequestsByClientRequest) Reset() {
 	*x = ListCardRequestsByClientRequest{}
-	mi := &file_card_card_proto_msgTypes[31]
+	mi := &file_card_card_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2081,7 +2209,7 @@ func (x *ListCardRequestsByClientRequest) String() string {
 func (*ListCardRequestsByClientRequest) ProtoMessage() {}
 
 func (x *ListCardRequestsByClientRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_card_card_proto_msgTypes[31]
+	mi := &file_card_card_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2094,7 +2222,7 @@ func (x *ListCardRequestsByClientRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCardRequestsByClientRequest.ProtoReflect.Descriptor instead.
 func (*ListCardRequestsByClientRequest) Descriptor() ([]byte, []int) {
-	return file_card_card_proto_rawDescGZIP(), []int{31}
+	return file_card_card_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListCardRequestsByClientRequest) GetClientId() uint64 {
@@ -2128,7 +2256,7 @@ type ApproveCardRequestRequest struct {
 
 func (x *ApproveCardRequestRequest) Reset() {
 	*x = ApproveCardRequestRequest{}
-	mi := &file_card_card_proto_msgTypes[32]
+	mi := &file_card_card_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2140,7 +2268,7 @@ func (x *ApproveCardRequestRequest) String() string {
 func (*ApproveCardRequestRequest) ProtoMessage() {}
 
 func (x *ApproveCardRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_card_card_proto_msgTypes[32]
+	mi := &file_card_card_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2153,7 +2281,7 @@ func (x *ApproveCardRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveCardRequestRequest.ProtoReflect.Descriptor instead.
 func (*ApproveCardRequestRequest) Descriptor() ([]byte, []int) {
-	return file_card_card_proto_rawDescGZIP(), []int{32}
+	return file_card_card_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ApproveCardRequestRequest) GetId() uint64 {
@@ -2181,7 +2309,7 @@ type RejectCardRequestRequest struct {
 
 func (x *RejectCardRequestRequest) Reset() {
 	*x = RejectCardRequestRequest{}
-	mi := &file_card_card_proto_msgTypes[33]
+	mi := &file_card_card_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2193,7 +2321,7 @@ func (x *RejectCardRequestRequest) String() string {
 func (*RejectCardRequestRequest) ProtoMessage() {}
 
 func (x *RejectCardRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_card_card_proto_msgTypes[33]
+	mi := &file_card_card_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2206,7 +2334,7 @@ func (x *RejectCardRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RejectCardRequestRequest.ProtoReflect.Descriptor instead.
 func (*RejectCardRequestRequest) Descriptor() ([]byte, []int) {
-	return file_card_card_proto_rawDescGZIP(), []int{33}
+	return file_card_card_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *RejectCardRequestRequest) GetId() uint64 {
@@ -2294,12 +2422,11 @@ const file_card_card_proto_rawDesc = "" +
 	"\x12UnblockCardRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\"'\n" +
 	"\x15DeactivateCardRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x04R\x02id\"\xaa\x03\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\"\x9f\x04\n" +
 	"\fCardResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1f\n" +
 	"\vcard_number\x18\x02 \x01(\tR\n" +
-	"cardNumber\x12(\n" +
-	"\x10card_number_full\x18\x03 \x01(\tR\x0ecardNumberFull\x12\x1b\n" +
+	"cardNumber\x12\x1b\n" +
 	"\tcard_type\x18\x04 \x01(\tR\bcardType\x12\x1b\n" +
 	"\tcard_name\x18\x05 \x01(\tR\bcardName\x12\x1d\n" +
 	"\n" +
@@ -2316,7 +2443,14 @@ const file_card_card_proto_rawDesc = "" +
 	"\x06status\x18\f \x01(\tR\x06status\x12\x1d\n" +
 	"\n" +
 	"owner_type\x18\r \x01(\tR\townerType\x12\x19\n" +
-	"\bowner_id\x18\x0e \x01(\x04R\aownerId\"\xfc\x01\n" +
+	"\bowner_id\x18\x0e \x01(\x04R\aownerId\x12\x1d\n" +
+	"\n" +
+	"is_virtual\x18\x0f \x01(\bR\tisVirtual\x12\x1d\n" +
+	"\n" +
+	"usage_type\x18\x10 \x01(\tR\tusageType\x12\x19\n" +
+	"\bmax_uses\x18\x11 \x01(\x05R\amaxUses\x12%\n" +
+	"\x0euses_remaining\x18\x12 \x01(\x05R\rusesRemaining\x12\x17\n" +
+	"\ahas_pin\x18\x13 \x01(\bR\x06hasPinJ\x04\b\x03\x10\x04\"\xfc\x01\n" +
 	"\x1dCreateAuthorizedPersonRequest\x12\x1d\n" +
 	"\n" +
 	"first_name\x18\x01 \x01(\tR\tfirstName\x12\x1b\n" +
@@ -2355,10 +2489,17 @@ const file_card_card_proto_rawDesc = "" +
 	"\bmax_uses\x18\x05 \x01(\x05R\amaxUses\x12#\n" +
 	"\rexpiry_months\x18\x06 \x01(\x05R\fexpiryMonths\x12\x1d\n" +
 	"\n" +
-	"card_limit\x18\a \x01(\tR\tcardLimit\"5\n" +
+	"card_limit\x18\a \x01(\tR\tcardLimit\"&\n" +
+	"\x14GetCardNumberRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\"8\n" +
+	"\x15GetCardNumberResponse\x12\x1f\n" +
+	"\vcard_number\x18\x01 \x01(\tR\n" +
+	"cardNumber\"V\n" +
 	"\x11SetCardPinRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x10\n" +
-	"\x03pin\x18\x02 \x01(\tR\x03pin\"H\n" +
+	"\x03pin\x18\x02 \x01(\tR\x03pin\x12\x1f\n" +
+	"\vcurrent_pin\x18\x03 \x01(\tR\n" +
+	"currentPin\"H\n" +
 	"\x12SetCardPinResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"8\n" +
@@ -2437,14 +2578,15 @@ const file_card_card_proto_rawDesc = "" +
 	"\x16CreateAuthorizedPerson\x12#.card.CreateAuthorizedPersonRequest\x1a\x1e.card.AuthorizedPersonResponse\x12W\n" +
 	"\x13GetAuthorizedPerson\x12 .card.GetAuthorizedPersonRequest\x1a\x1e.card.AuthorizedPersonResponse\x12H\n" +
 	"\rListChangelog\x12\x1a.card.ListChangelogRequest\x1a\x1b.card.ListChangelogResponse\x12T\n" +
-	"\x11ListAllChangelogs\x12\x1e.card.ListAllChangelogsRequest\x1a\x1f.card.ListAllChangelogsResponse2\xeb\x02\n" +
+	"\x11ListAllChangelogs\x12\x1e.card.ListAllChangelogsRequest\x1a\x1f.card.ListAllChangelogsResponse2\xb5\x03\n" +
 	"\x12VirtualCardService\x12G\n" +
 	"\x11CreateVirtualCard\x12\x1e.card.CreateVirtualCardRequest\x1a\x12.card.CardResponse\x12?\n" +
 	"\n" +
 	"SetCardPin\x12\x17.card.SetCardPinRequest\x1a\x18.card.SetCardPinResponse\x12H\n" +
 	"\rVerifyCardPin\x12\x1a.card.VerifyCardPinRequest\x1a\x1b.card.VerifyCardPinResponse\x12I\n" +
 	"\x12TemporaryBlockCard\x12\x1f.card.TemporaryBlockCardRequest\x1a\x12.card.CardResponse\x126\n" +
-	"\aUseCard\x12\x14.card.UseCardRequest\x1a\x15.card.UseCardResponse2\x8e\x04\n" +
+	"\aUseCard\x12\x14.card.UseCardRequest\x1a\x15.card.UseCardResponse\x12H\n" +
+	"\rGetCardNumber\x12\x1a.card.GetCardNumberRequest\x1a\x1b.card.GetCardNumberResponse2\x8e\x04\n" +
 	"\x12CardRequestService\x12N\n" +
 	"\x11CreateCardRequest\x12\x1e.card.CreateCardRequestRequest\x1a\x19.card.CardRequestResponse\x12H\n" +
 	"\x0eGetCardRequest\x12\x1b.card.GetCardRequestRequest\x1a\x19.card.CardRequestResponse\x12Q\n" +
@@ -2465,7 +2607,7 @@ func file_card_card_proto_rawDescGZIP() []byte {
 	return file_card_card_proto_rawDescData
 }
 
-var file_card_card_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
+var file_card_card_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_card_card_proto_goTypes = []any{
 	(*ListChangelogRequest)(nil),            // 0: card.ListChangelogRequest
 	(*ChangelogEntry)(nil),                  // 1: card.ChangelogEntry
@@ -2485,30 +2627,32 @@ var file_card_card_proto_goTypes = []any{
 	(*GetAuthorizedPersonRequest)(nil),      // 15: card.GetAuthorizedPersonRequest
 	(*AuthorizedPersonResponse)(nil),        // 16: card.AuthorizedPersonResponse
 	(*CreateVirtualCardRequest)(nil),        // 17: card.CreateVirtualCardRequest
-	(*SetCardPinRequest)(nil),               // 18: card.SetCardPinRequest
-	(*SetCardPinResponse)(nil),              // 19: card.SetCardPinResponse
-	(*VerifyCardPinRequest)(nil),            // 20: card.VerifyCardPinRequest
-	(*VerifyCardPinResponse)(nil),           // 21: card.VerifyCardPinResponse
-	(*TemporaryBlockCardRequest)(nil),       // 22: card.TemporaryBlockCardRequest
-	(*UseCardRequest)(nil),                  // 23: card.UseCardRequest
-	(*UseCardResponse)(nil),                 // 24: card.UseCardResponse
-	(*CreateCardRequestRequest)(nil),        // 25: card.CreateCardRequestRequest
-	(*CardRequestResponse)(nil),             // 26: card.CardRequestResponse
-	(*CardRequestApprovedResponse)(nil),     // 27: card.CardRequestApprovedResponse
-	(*GetCardRequestRequest)(nil),           // 28: card.GetCardRequestRequest
-	(*ListCardRequestsRequest)(nil),         // 29: card.ListCardRequestsRequest
-	(*ListCardRequestsResponse)(nil),        // 30: card.ListCardRequestsResponse
-	(*ListCardRequestsByClientRequest)(nil), // 31: card.ListCardRequestsByClientRequest
-	(*ApproveCardRequestRequest)(nil),       // 32: card.ApproveCardRequestRequest
-	(*RejectCardRequestRequest)(nil),        // 33: card.RejectCardRequestRequest
+	(*GetCardNumberRequest)(nil),            // 18: card.GetCardNumberRequest
+	(*GetCardNumberResponse)(nil),           // 19: card.GetCardNumberResponse
+	(*SetCardPinRequest)(nil),               // 20: card.SetCardPinRequest
+	(*SetCardPinResponse)(nil),              // 21: card.SetCardPinResponse
+	(*VerifyCardPinRequest)(nil),            // 22: card.VerifyCardPinRequest
+	(*VerifyCardPinResponse)(nil),           // 23: card.VerifyCardPinResponse
+	(*TemporaryBlockCardRequest)(nil),       // 24: card.TemporaryBlockCardRequest
+	(*UseCardRequest)(nil),                  // 25: card.UseCardRequest
+	(*UseCardResponse)(nil),                 // 26: card.UseCardResponse
+	(*CreateCardRequestRequest)(nil),        // 27: card.CreateCardRequestRequest
+	(*CardRequestResponse)(nil),             // 28: card.CardRequestResponse
+	(*CardRequestApprovedResponse)(nil),     // 29: card.CardRequestApprovedResponse
+	(*GetCardRequestRequest)(nil),           // 30: card.GetCardRequestRequest
+	(*ListCardRequestsRequest)(nil),         // 31: card.ListCardRequestsRequest
+	(*ListCardRequestsResponse)(nil),        // 32: card.ListCardRequestsResponse
+	(*ListCardRequestsByClientRequest)(nil), // 33: card.ListCardRequestsByClientRequest
+	(*ApproveCardRequestRequest)(nil),       // 34: card.ApproveCardRequestRequest
+	(*RejectCardRequestRequest)(nil),        // 35: card.RejectCardRequestRequest
 }
 var file_card_card_proto_depIdxs = []int32{
 	1,  // 0: card.ListChangelogResponse.entries:type_name -> card.ChangelogEntry
 	1,  // 1: card.ListAllChangelogsResponse.entries:type_name -> card.ChangelogEntry
 	13, // 2: card.ListCardsResponse.cards:type_name -> card.CardResponse
-	26, // 3: card.CardRequestApprovedResponse.request:type_name -> card.CardRequestResponse
+	28, // 3: card.CardRequestApprovedResponse.request:type_name -> card.CardRequestResponse
 	13, // 4: card.CardRequestApprovedResponse.card:type_name -> card.CardResponse
-	26, // 5: card.ListCardRequestsResponse.requests:type_name -> card.CardRequestResponse
+	28, // 5: card.ListCardRequestsResponse.requests:type_name -> card.CardRequestResponse
 	5,  // 6: card.CardService.CreateCard:input_type -> card.CreateCardRequest
 	6,  // 7: card.CardService.GetCard:input_type -> card.GetCardRequest
 	7,  // 8: card.CardService.ListCardsByAccount:input_type -> card.ListCardsByAccountRequest
@@ -2521,40 +2665,42 @@ var file_card_card_proto_depIdxs = []int32{
 	0,  // 15: card.CardService.ListChangelog:input_type -> card.ListChangelogRequest
 	3,  // 16: card.CardService.ListAllChangelogs:input_type -> card.ListAllChangelogsRequest
 	17, // 17: card.VirtualCardService.CreateVirtualCard:input_type -> card.CreateVirtualCardRequest
-	18, // 18: card.VirtualCardService.SetCardPin:input_type -> card.SetCardPinRequest
-	20, // 19: card.VirtualCardService.VerifyCardPin:input_type -> card.VerifyCardPinRequest
-	22, // 20: card.VirtualCardService.TemporaryBlockCard:input_type -> card.TemporaryBlockCardRequest
-	23, // 21: card.VirtualCardService.UseCard:input_type -> card.UseCardRequest
-	25, // 22: card.CardRequestService.CreateCardRequest:input_type -> card.CreateCardRequestRequest
-	28, // 23: card.CardRequestService.GetCardRequest:input_type -> card.GetCardRequestRequest
-	29, // 24: card.CardRequestService.ListCardRequests:input_type -> card.ListCardRequestsRequest
-	31, // 25: card.CardRequestService.ListCardRequestsByClient:input_type -> card.ListCardRequestsByClientRequest
-	32, // 26: card.CardRequestService.ApproveCardRequest:input_type -> card.ApproveCardRequestRequest
-	33, // 27: card.CardRequestService.RejectCardRequest:input_type -> card.RejectCardRequestRequest
-	13, // 28: card.CardService.CreateCard:output_type -> card.CardResponse
-	13, // 29: card.CardService.GetCard:output_type -> card.CardResponse
-	9,  // 30: card.CardService.ListCardsByAccount:output_type -> card.ListCardsResponse
-	9,  // 31: card.CardService.ListCardsByClient:output_type -> card.ListCardsResponse
-	13, // 32: card.CardService.BlockCard:output_type -> card.CardResponse
-	13, // 33: card.CardService.UnblockCard:output_type -> card.CardResponse
-	13, // 34: card.CardService.DeactivateCard:output_type -> card.CardResponse
-	16, // 35: card.CardService.CreateAuthorizedPerson:output_type -> card.AuthorizedPersonResponse
-	16, // 36: card.CardService.GetAuthorizedPerson:output_type -> card.AuthorizedPersonResponse
-	2,  // 37: card.CardService.ListChangelog:output_type -> card.ListChangelogResponse
-	4,  // 38: card.CardService.ListAllChangelogs:output_type -> card.ListAllChangelogsResponse
-	13, // 39: card.VirtualCardService.CreateVirtualCard:output_type -> card.CardResponse
-	19, // 40: card.VirtualCardService.SetCardPin:output_type -> card.SetCardPinResponse
-	21, // 41: card.VirtualCardService.VerifyCardPin:output_type -> card.VerifyCardPinResponse
-	13, // 42: card.VirtualCardService.TemporaryBlockCard:output_type -> card.CardResponse
-	24, // 43: card.VirtualCardService.UseCard:output_type -> card.UseCardResponse
-	26, // 44: card.CardRequestService.CreateCardRequest:output_type -> card.CardRequestResponse
-	26, // 45: card.CardRequestService.GetCardRequest:output_type -> card.CardRequestResponse
-	30, // 46: card.CardRequestService.ListCardRequests:output_type -> card.ListCardRequestsResponse
-	30, // 47: card.CardRequestService.ListCardRequestsByClient:output_type -> card.ListCardRequestsResponse
-	27, // 48: card.CardRequestService.ApproveCardRequest:output_type -> card.CardRequestApprovedResponse
-	26, // 49: card.CardRequestService.RejectCardRequest:output_type -> card.CardRequestResponse
-	28, // [28:50] is the sub-list for method output_type
-	6,  // [6:28] is the sub-list for method input_type
+	20, // 18: card.VirtualCardService.SetCardPin:input_type -> card.SetCardPinRequest
+	22, // 19: card.VirtualCardService.VerifyCardPin:input_type -> card.VerifyCardPinRequest
+	24, // 20: card.VirtualCardService.TemporaryBlockCard:input_type -> card.TemporaryBlockCardRequest
+	25, // 21: card.VirtualCardService.UseCard:input_type -> card.UseCardRequest
+	18, // 22: card.VirtualCardService.GetCardNumber:input_type -> card.GetCardNumberRequest
+	27, // 23: card.CardRequestService.CreateCardRequest:input_type -> card.CreateCardRequestRequest
+	30, // 24: card.CardRequestService.GetCardRequest:input_type -> card.GetCardRequestRequest
+	31, // 25: card.CardRequestService.ListCardRequests:input_type -> card.ListCardRequestsRequest
+	33, // 26: card.CardRequestService.ListCardRequestsByClient:input_type -> card.ListCardRequestsByClientRequest
+	34, // 27: card.CardRequestService.ApproveCardRequest:input_type -> card.ApproveCardRequestRequest
+	35, // 28: card.CardRequestService.RejectCardRequest:input_type -> card.RejectCardRequestRequest
+	13, // 29: card.CardService.CreateCard:output_type -> card.CardResponse
+	13, // 30: card.CardService.GetCard:output_type -> card.CardResponse
+	9,  // 31: card.CardService.ListCardsByAccount:output_type -> card.ListCardsResponse
+	9,  // 32: card.CardService.ListCardsByClient:output_type -> card.ListCardsResponse
+	13, // 33: card.CardService.BlockCard:output_type -> card.CardResponse
+	13, // 34: card.CardService.UnblockCard:output_type -> card.CardResponse
+	13, // 35: card.CardService.DeactivateCard:output_type -> card.CardResponse
+	16, // 36: card.CardService.CreateAuthorizedPerson:output_type -> card.AuthorizedPersonResponse
+	16, // 37: card.CardService.GetAuthorizedPerson:output_type -> card.AuthorizedPersonResponse
+	2,  // 38: card.CardService.ListChangelog:output_type -> card.ListChangelogResponse
+	4,  // 39: card.CardService.ListAllChangelogs:output_type -> card.ListAllChangelogsResponse
+	13, // 40: card.VirtualCardService.CreateVirtualCard:output_type -> card.CardResponse
+	21, // 41: card.VirtualCardService.SetCardPin:output_type -> card.SetCardPinResponse
+	23, // 42: card.VirtualCardService.VerifyCardPin:output_type -> card.VerifyCardPinResponse
+	13, // 43: card.VirtualCardService.TemporaryBlockCard:output_type -> card.CardResponse
+	26, // 44: card.VirtualCardService.UseCard:output_type -> card.UseCardResponse
+	19, // 45: card.VirtualCardService.GetCardNumber:output_type -> card.GetCardNumberResponse
+	28, // 46: card.CardRequestService.CreateCardRequest:output_type -> card.CardRequestResponse
+	28, // 47: card.CardRequestService.GetCardRequest:output_type -> card.CardRequestResponse
+	32, // 48: card.CardRequestService.ListCardRequests:output_type -> card.ListCardRequestsResponse
+	32, // 49: card.CardRequestService.ListCardRequestsByClient:output_type -> card.ListCardRequestsResponse
+	29, // 50: card.CardRequestService.ApproveCardRequest:output_type -> card.CardRequestApprovedResponse
+	28, // 51: card.CardRequestService.RejectCardRequest:output_type -> card.CardRequestResponse
+	29, // [29:52] is the sub-list for method output_type
+	6,  // [6:29] is the sub-list for method input_type
 	6,  // [6:6] is the sub-list for extension type_name
 	6,  // [6:6] is the sub-list for extension extendee
 	0,  // [0:6] is the sub-list for field type_name
@@ -2571,7 +2717,7 @@ func file_card_card_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_card_card_proto_rawDesc), len(file_card_card_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   34,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   3,
 		},

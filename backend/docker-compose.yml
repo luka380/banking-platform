@@ -468,6 +468,7 @@ services:
       CARD_DB_USER: postgres
       CARD_DB_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/init-env.sh to create .env}"
       CARD_DB_NAME: carddb
+      CARD_ENCRYPTION_KEY: "${CARD_ENCRYPTION_KEY:?run scripts/init-env.sh to create .env, or add the key described in .env.example}"
       CARD_GRPC_ADDR: ":50056"
       CLIENT_GRPC_ADDR: "client-service:50054"
       KAFKA_BROKERS: kafka:9092

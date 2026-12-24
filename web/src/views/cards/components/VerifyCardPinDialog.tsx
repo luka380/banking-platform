@@ -9,7 +9,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
-import { useVerifyCardPin } from '@/hooks/useCards'
+import { useCardNumber, useVerifyCardPin } from '@/hooks/useCards'
 import { notifyError } from '@/lib/errors'
 import { formatDate } from '@/lib/utils/format'
 import type { Card as CardModel } from '@/types/card'
@@ -18,14 +18,18 @@ interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
   card: CardModel
+  holderName: string
 }
 
 const PIN_RE = /^\d{4}$/
 
-export function VerifyCardPinDialog({ open, onOpenChange, card }: Props) {
+export function VerifyCardPinDialog({ open, onOpenChange, card, holderName }: Props) {
   const [pin, setPin] = useState('')
-  const [verified, setVerified] = useState(false)
+  const [number, setNumber] = useState('')
+  const verified = number !== ''
   const verifyMutation = useVerifyCardPin()
+  const numberMutation = useCardNumber()
+  const isPending = verifyMutation.isPending || numberMutation.isPending
 
   const handleSubmit = () => {
     if (!PIN_RE.test(pin)) return
@@ -34,7 +38,10 @@ export function VerifyCardPinDialog({ open, onOpenChange, card }: Props) {
       {
         onSuccess: (response) => {
           if (response.valid) {
-            setVerified(true)
+            numberMutation.mutate(card.id, {
+              onSuccess: setNumber,
+              onError: (err) => notifyError(err),
+            })
           } else {
             notifyError('Incorrect PIN. The card is blocked after 3 failed attempts.')
             setPin('')
@@ -48,7 +55,7 @@ export function VerifyCardPinDialog({ open, onOpenChange, card }: Props) {
   const handleClose = (next: boolean) => {
     if (!next) {
       setPin('')
-      setVerified(false)
+      setNumber('')
     }
     onOpenChange(next)
   }
@@ -82,21 +89,17 @@ export function VerifyCardPinDialog({ open, onOpenChange, card }: Props) {
               <Button variant="outline" onClick={() => handleClose(false)}>
                 Cancel
               </Button>
-              <Button
-                onClick={handleSubmit}
-                disabled={!PIN_RE.test(pin) || verifyMutation.isPending}
-              >
-                {verifyMutation.isPending ? 'Verifying...' : 'Verify'}
+              <Button onClick={handleSubmit} disabled={!PIN_RE.test(pin) || isPending}>
+                {isPending ? 'Verifying...' : 'Verify'}
               </Button>
             </DialogFooter>
           </>
         ) : (
           <>
             <div className="space-y-3 py-2">
-              <Detail label="Card number" value={card.card_number} />
-              <Detail label="Cardholder" value={card.owner_name} />
+              <Detail label="Card number" value={number.replace(/(.{4})(?=.)/g, '$1 ')} mono />
+              <Detail label="Cardholder" value={holderName} />
               <Detail label="Expires" value={formatDate(card.expires_at)} />
-              <Detail label="CVV" value={card.cvv} mono />
               <Detail label="PIN" value={pin} mono />
             </div>
             <DialogFooter>

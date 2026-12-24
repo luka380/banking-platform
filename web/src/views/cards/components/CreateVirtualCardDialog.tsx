@@ -31,6 +31,7 @@ export function CreateVirtualCardDialog({ open, onOpenChange, accounts, ownerId 
   const [maxUses, setMaxUses] = useState('5')
   const [expiryMonths, setExpiryMonths] = useState<1 | 2 | 3>(1)
   const [cardLimit, setCardLimit] = useState('5000')
+  const [cvv, setCvv] = useState('')
   const createMutation = useCreateVirtualCard()
 
   const limitOk = positiveAmountSchema.safeParse(cardLimit).success
@@ -51,12 +52,37 @@ export function CreateVirtualCardDialog({ open, onOpenChange, accounts, ownerId 
     }
     if (usageType === 'multi_use') payload.max_uses = Number(maxUses)
     createMutation.mutate(payload, {
-      onSuccess: () => {
+      onSuccess: (card) => {
         notifySuccess('Virtual card created.')
-        onOpenChange(false)
+        setCvv(card.cvv)
       },
       onError: (err) => notifyError(err),
     })
+  }
+
+  if (cvv) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Your virtual card is ready</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2 text-sm">
+            <p>
+              Security code (CVV):{' '}
+              <span className="font-mono font-medium tracking-wider">{cvv}</span>
+            </p>
+            <p className="text-muted-foreground">
+              Write it down now. It is not stored and cannot be shown again. The card number is
+              available in the card details.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => onOpenChange(false)}>Done</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    )
   }
 
   return (

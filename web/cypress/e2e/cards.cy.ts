@@ -107,7 +107,6 @@ describe('Celina 6: Kartice — Upravljanje bankarskim karticama', () => {
               created_at: '2026-01-20T10:00:00Z',
               expires_at: '2029-01-20T10:00:00Z',
               account_number: '265000000000000011',
-              cvv: '123',
               limit: 100000,
               status: 'BLOCKED',
               owner_name: 'MARKO JOVANOVIĆ',
@@ -121,7 +120,6 @@ describe('Celina 6: Kartice — Upravljanje bankarskim karticama', () => {
               created_at: '2026-02-15T10:00:00Z',
               expires_at: '2029-02-15T10:00:00Z',
               account_number: '265000000000000011',
-              cvv: '456',
               limit: 100000,
               status: 'BLOCKED',
               owner_name: 'MARKO JOVANOVIĆ',
@@ -135,7 +133,6 @@ describe('Celina 6: Kartice — Upravljanje bankarskim karticama', () => {
               created_at: '2026-01-10T10:00:00Z',
               expires_at: '2028-01-10T10:00:00Z',
               account_number: '265000000000000022',
-              cvv: '789',
               limit: 50000,
               status: 'DEACTIVATED',
               owner_name: 'MARKO JOVANOVIĆ',
@@ -158,9 +155,7 @@ describe('Celina 6: Kartice — Upravljanje bankarskim karticama', () => {
       cy.wait('@blockCard')
 
       // Verify request body
-      cy.get('@blockCard')
-        .its('request.body')
-        .should('have.property', 'duration_hours', 12)
+      cy.get('@blockCard').its('request.body').should('have.property', 'duration_hours', 12)
 
       // After block, card list refreshes
       cy.wait('@getCardsUpdated')
@@ -224,7 +219,9 @@ describe('Celina 6: Kartice — Upravljanje bankarskim karticama', () => {
 
     // Scenario 31: Odblokiranje kartice od strane zaposlenog
     it('should unblock a blocked card from admin panel (Scenario 31)', () => {
-      cy.intercept('GET', '**/api/v3/accounts/1', { fixture: 'admin-account.json' }).as('getAccount')
+      cy.intercept('GET', '**/api/v3/accounts/1', { fixture: 'admin-account.json' }).as(
+        'getAccount'
+      )
       cy.intercept('GET', '**/api/v3/accounts/1/cards', {
         fixture: 'admin-cards.json',
       }).as('getAccountCards')
@@ -250,7 +247,6 @@ describe('Celina 6: Kartice — Upravljanje bankarskim karticama', () => {
               created_at: '2026-01-20T10:00:00Z',
               expires_at: '2029-01-20T10:00:00Z',
               account_number: '265000000000000011',
-              cvv: '123',
               limit: 100000,
               status: 'ACTIVE',
               owner_name: 'MARKO JOVANOVIĆ',
@@ -264,7 +260,6 @@ describe('Celina 6: Kartice — Upravljanje bankarskim karticama', () => {
               created_at: '2026-02-15T10:00:00Z',
               expires_at: '2029-02-15T10:00:00Z',
               account_number: '265000000000000011',
-              cvv: '456',
               limit: 100000,
               status: 'ACTIVE',
               owner_name: 'MARKO JOVANOVIĆ',

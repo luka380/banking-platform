@@ -42,6 +42,13 @@ func main() {
 	if err := db.AutoMigrate(&model.Card{}, &model.AuthorizedPerson{}, &model.CardBlock{}, &model.CardRequest{}, &model.Changelog{}, &model.IdempotencyRecord{}, &cronreg.CronPauseState{}, &model.ClientReplica{}); err != nil {
 		log.Fatalf("failed to migrate: %v", err)
 	}
+	numbers, err := service.NewNumberVault(cfg.EncryptionKey)
+	if err != nil {
+		log.Fatalf("card numbers: %v", err)
+	}
+	if err := service.EncryptStoredNumbers(db, numbers); err != nil {
+		log.Fatalf("failed to migrate: %v", err)
+	}
 	cronRegistry := cronreg.NewRegistry("card-service", cronreg.NewGormPauseStore(db))
 
 	producer := kafkaprod.NewProducer(cfg.KafkaBrokers)
@@ -91,7 +98,7 @@ func main() {
 	cardRequestRepo := repository.NewCardRequestRepository(db)
 	changelogRepo := repository.NewChangelogRepository(db)
 	clientReplicaRepo := repository.NewClientReplicaRepository(db)
-	cardService := service.NewCardService(cardRepo, blockRepo, authRepo, producer, redisCache, db, changelogRepo)
+	cardService := service.NewCardService(cardRepo, blockRepo, authRepo, producer, redisCache, db, changelogRepo).WithNumberVault(numbers)
 	changelogSvc := service.NewChangelogService(changelogRepo)
 	cardRequestSvc := service.NewCardRequestService(cardRequestRepo, cardService, producer)
 	grpcHandler := handler.NewCardGRPCHandler(cardService, producer, clientClient, changelogSvc, clientReplicaRepo)

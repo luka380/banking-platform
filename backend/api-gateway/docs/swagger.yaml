@@ -746,6 +746,10 @@ definitions:
     type: object
   handler.setCardPinBody:
     properties:
+      current_pin:
+        description: Needed when the card already has a PIN.
+        example: "4321"
+        type: string
       pin:
         example: "1234"
         type: string
@@ -6543,11 +6547,48 @@ paths:
       summary: Get my card
       tags:
       - cards
+  /api/v3/me/cards/{id}/number:
+    get:
+      description: Returns the full number of the caller's own card. Every other answer
+        shows it masked.
+      parameters:
+      - description: Card ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: card_number
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: card not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - ClientBearerAuth: []
+      summary: Full card number
+      tags:
+      - cards
   /api/v3/me/cards/{id}/pin:
     post:
       consumes:
       - application/json
-      description: Sets the 4-digit PIN for a card
+      description: Sets the first 4-digit PIN of a card, or replaces it with the current
+        one in current_pin. A wrong current PIN counts towards the 3 attempts.
       parameters:
       - description: Card ID
         in: path

@@ -956,9 +956,7 @@
     "phone": "+381000000002",
     "position": "Customer Service Agent",
     "role": "EmployeeAgent",
-    "roles": [
-      "EmployeeAgent"
-    ],
+    "roles": ["EmployeeAgent"],
     "username": "testagent"
   },
   "/admin/audit/clients-changelog": {
@@ -1257,7 +1255,6 @@
         "card_number": "4946********0367",
         "card_type": "debit",
         "created_at": "2026-12-24T03:01:58Z",
-        "cvv": "",
         "expires_at": "2027-02-24T03:01:58Z",
         "id": 2,
         "owner_id": 1,
@@ -1656,7 +1653,6 @@
         "card_number": "4946********0367",
         "card_type": "debit",
         "created_at": "2026-12-24T03:01:58Z",
-        "cvv": "",
         "expires_at": "2027-02-24T03:01:58Z",
         "id": 2,
         "owner_id": 1,
@@ -2474,7 +2470,6 @@
     "card_number": "4946********0367",
     "card_type": "debit",
     "created_at": "2026-12-24T03:01:58Z",
-    "cvv": "",
     "expires_at": "2027-02-24T03:01:58Z",
     "id": 2,
     "owner_id": 1,

@@ -146,6 +146,7 @@ microservices:
       METRICS_PORT: "9106"
     secretEnv:
       CARD_DB_PASSWORD: POSTGRES_PASSWORD
+      CARD_ENCRYPTION_KEY: CARD_ENCRYPTION_KEY
 
   transaction-service:
     image: ghcr.io/luka380/banking-platform/transaction-service

@@ -23,7 +23,7 @@ func TestVerifyPin_LocksAfterThreeFailures(t *testing.T) {
 	card := seedCard(t, db, model.Card{
 		Status: "active", PinHash: string(hash), PinAttempts: 0,
 	})
-	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db}
+	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 
 	for i := 0; i < 3; i++ {
 		ok, err := svc.VerifyPin(card.ID, "9999")
@@ -44,7 +44,7 @@ func TestVerifyPin_LocksAfterThreeFailures(t *testing.T) {
 func TestUseCard_NonVirtualIsNoOp(t *testing.T) {
 	db := newCardTestDB(t)
 	card := seedCard(t, db, model.Card{Status: "active", IsVirtual: false})
-	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db}
+	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 
 	require.NoError(t, svc.UseCard(card.ID))
 
@@ -57,7 +57,7 @@ func TestUseCard_NonVirtualIsNoOp(t *testing.T) {
 func TestUseCard_UnlimitedIsNoOp(t *testing.T) {
 	db := newCardTestDB(t)
 	card := seedCard(t, db, model.Card{Status: "active", IsVirtual: true, UsageType: "unlimited"})
-	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db}
+	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 	require.NoError(t, svc.UseCard(card.ID))
 }
 
@@ -69,7 +69,7 @@ func TestUseCard_DecrementsAndDeactivatesAtZero(t *testing.T) {
 		Status: "active", IsVirtual: true, UsageType: "single_use",
 		MaxUses: 1, UsesRemaining: 1,
 	})
-	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db}
+	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 
 	require.NoError(t, svc.UseCard(card.ID))
 
@@ -86,7 +86,7 @@ func TestUseCard_AlreadyUsedReturnsError(t *testing.T) {
 		Status: "deactivated", IsVirtual: true, UsageType: "single_use",
 		MaxUses: 1, UsesRemaining: 0,
 	})
-	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db}
+	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 
 	err := svc.UseCard(card.ID)
 	require.Error(t, err)
@@ -125,7 +125,7 @@ func TestGetCard_WithCache(t *testing.T) {
 // translation branch in BlockCard.
 func TestBlockCard_NotFound(t *testing.T) {
 	db := newCardTestDB(t)
-	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db}
+	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 	_, err := svc.BlockCard(99999, 0)
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrCardNotFound)
@@ -133,7 +133,7 @@ func TestBlockCard_NotFound(t *testing.T) {
 
 func TestUnblockCard_NotFound(t *testing.T) {
 	db := newCardTestDB(t)
-	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db}
+	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 	_, err := svc.UnblockCard(99999, 0)
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrCardNotFound)
@@ -141,7 +141,7 @@ func TestUnblockCard_NotFound(t *testing.T) {
 
 func TestDeactivateCard_NotFound(t *testing.T) {
 	db := newCardTestDB(t)
-	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db}
+	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 	_, err := svc.DeactivateCard(99999, 0)
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrCardNotFound)
@@ -201,7 +201,7 @@ func TestNewCardRequestService_Constructs(t *testing.T) {
 	cardRepo := repository.NewCardRepository(db)
 	blockRepo := repository.NewCardBlockRepository(db)
 	authRepo := repository.NewAuthorizedPersonRepository(db)
-	cardSvc := &CardService{cardRepo: cardRepo, blockRepo: blockRepo, authRepo: authRepo, db: db}
+	cardSvc := &CardService{cardRepo: cardRepo, blockRepo: blockRepo, authRepo: authRepo, db: db, numbers: testVault}
 	svc := NewCardRequestService(reqRepo, cardSvc, stubProducer())
 	require.NotNil(t, svc)
 }
@@ -213,7 +213,7 @@ func TestUseCard_DecrementsButStaysActive(t *testing.T) {
 		Status: "active", IsVirtual: true, UsageType: "multi_use",
 		MaxUses: 5, UsesRemaining: 3,
 	})
-	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db}
+	svc := &CardService{cardRepo: repository.NewCardRepository(db), db: db, numbers: testVault}
 
 	require.NoError(t, svc.UseCard(card.ID))
 

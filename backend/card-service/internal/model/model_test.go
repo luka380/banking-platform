@@ -25,8 +25,8 @@ func TestCard_BeforeUpdate_BumpsVersion(t *testing.T) {
 	db := openMemDB(t)
 	require.NoError(t, db.AutoMigrate(&Card{}))
 	c := &Card{
-		CardNumber: "411111XXXXXX1111", CardNumberFull: "4111111111111111",
-		CVV: "123", CardBrand: "visa", AccountNumber: "ACC1",
+		CardNumber: "411111XXXXXX1111",
+		CardBrand:  "visa", AccountNumber: "ACC1",
 		OwnerID: 1, OwnerType: "client", Status: "active",
 	}
 	require.NoError(t, db.Create(c).Error)

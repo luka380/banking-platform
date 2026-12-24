@@ -85,6 +85,7 @@ file; keep it that way.
 | Variable | Required | Purpose |
 |---|---|---|
 | `POSTGRES_PASSWORD`, `PASSWORD_PEPPER` | yes | Databases and password hashing |
+| `CARD_ENCRYPTION_KEY` | yes | Encrypts the card numbers in the database |
 | `INFLUX_TOKEN`, `INFLUX_ADMIN_PASSWORD` | yes | Price history database |
 | `GRAFANA_ADMIN_PASSWORD` | yes | Monitoring at `http://localhost:3001` |
 | `ADMIN_PASSWORD` | yes | The users above |

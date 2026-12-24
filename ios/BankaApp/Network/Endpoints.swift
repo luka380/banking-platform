@@ -41,7 +41,7 @@ enum Endpoint {
     // Client read-only views
     case myAccountDetail(id: Int)
     case myCards
-    case myCardDetail(id: Int)
+    case myCardNumber(id: Int)
     case myPayments
     case myPaymentDetail(id: Int)
     case myTransfers
@@ -110,8 +110,8 @@ enum Endpoint {
             return "\(Endpoint.baseURL)/api/v3/me/accounts/\(id)"
         case .myCards:
             return "\(Endpoint.baseURL)/api/v3/me/cards"
-        case .myCardDetail(let id):
-            return "\(Endpoint.baseURL)/api/v3/me/cards/\(id)"
+        case .myCardNumber(let id):
+            return "\(Endpoint.baseURL)/api/v3/me/cards/\(id)/number"
         case .myPayments:
             return "\(Endpoint.baseURL)/api/v3/me/payments"
         case .myPaymentDetail(let id):
@@ -171,7 +171,7 @@ enum Endpoint {
         case .markAllNotificationsRead: return "/api/v3/me/notifications/read-all"
         case .myAccountDetail(let id): return "/api/v3/me/accounts/\(id)"
         case .myCards: return "/api/v3/me/cards"
-        case .myCardDetail(let id): return "/api/v3/me/cards/\(id)"
+        case .myCardNumber(let id): return "/api/v3/me/cards/\(id)/number"
         case .myPayments: return "/api/v3/me/payments"
         case .myPaymentDetail(let id): return "/api/v3/me/payments/\(id)"
         case .myTransfers: return "/api/v3/me/transfers"

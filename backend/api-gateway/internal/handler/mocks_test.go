@@ -640,6 +640,10 @@ func (s *stubCardClient) ListAllChangelogs(_ context.Context, _ *cardpb.ListAllC
 // VirtualCardServiceClient
 // ---------------------------------------------------------------------------
 
+func (s *stubVirtualCardClient) GetCardNumber(_ context.Context, in *cardpb.GetCardNumberRequest, _ ...grpc.CallOption) (*cardpb.GetCardNumberResponse, error) {
+	return &cardpb.GetCardNumberResponse{CardNumber: "4111111111111111"}, nil
+}
+
 type stubVirtualCardClient struct {
 	createFn    func(*cardpb.CreateVirtualCardRequest) (*cardpb.CardResponse, error)
 	setPinFn    func(*cardpb.SetCardPinRequest) (*cardpb.SetCardPinResponse, error)

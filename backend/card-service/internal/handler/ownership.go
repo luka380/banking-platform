@@ -6,6 +6,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/exbanka/card-service/internal/model"
 	"github.com/exbanka/card-service/internal/service"
 	"github.com/exbanka/contract/identity"
 )
@@ -19,6 +20,16 @@ func ownsCard(ctx context.Context, ownerID uint64) bool {
 	return identity.FromIncoming(ctx).OwnsResource(int64(ownerID))
 }
 
+// ownsThisCard also looks at the kind of owner: the numbers of clients and of authorized
+// persons overlap.
+func ownsThisCard(ctx context.Context, card *model.Card) bool {
+	caller := identity.FromIncoming(ctx)
+	if (caller.IsClient() || caller.OnBehalfClientID != 0) && card.OwnerType == "authorized_person" {
+		return false
+	}
+	return ownsCard(ctx, card.OwnerID)
+}
+
 // requireCardOwnerByID fetches the card and returns ErrCardNotFound unless the
 // caller owns it. Used by mutating RPCs (pin/block) that take only a card id.
 func requireCardOwnerByID(ctx context.Context, svc cardServiceFacade, id uint64) error {
@@ -29,7 +40,7 @@ func requireCardOwnerByID(ctx context.Context, svc cardServiceFacade, id uint64)
 		}
 		return err
 	}
-	if card == nil || !ownsCard(ctx, card.OwnerID) {
+	if card == nil || !ownsThisCard(ctx, card) {
 		return service.ErrCardNotFound
 	}
 	return nil

@@ -79,6 +79,15 @@ The monitoring chart needs `./scripts/create-secrets.sh monitoring`.
 > A database keeps the password it was first created with. If you deployed an earlier version of these
 > charts, change the password inside PostgreSQL to match the new Secret.
 
+A Secret from before card numbers were encrypted has no `CARD_ENCRYPTION_KEY`, and card-service does not
+start without it. Add it once and keep a copy, because card numbers cannot be read with another key. At
+the next start the service encrypts the numbers it has:
+
+```bash
+printf '{"stringData":{"CARD_ENCRYPTION_KEY":"%s"}}' "$(openssl rand -hex 32)" |
+  kubectl patch secret bank-secrets -n project-exbanka-instance1 --patch-file /dev/stdin
+```
+
 ---
 
 ## Architecture overview

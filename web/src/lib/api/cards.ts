@@ -126,8 +126,21 @@ export async function createVirtualCard(
   return response.data
 }
 
-export async function setCardPin(cardId: number, pin: string): Promise<SetCardPinResponse> {
-  const response = await apiClient.post<SetCardPinResponse>(`/me/cards/${cardId}/pin`, { pin })
+/** The full number. All other answers show it masked. */
+export async function getCardNumber(cardId: number): Promise<string> {
+  const response = await apiClient.get<{ card_number: string }>(`/me/cards/${cardId}/number`)
+  return response.data.card_number
+}
+
+export async function setCardPin(
+  cardId: number,
+  pin: string,
+  currentPin?: string
+): Promise<SetCardPinResponse> {
+  const response = await apiClient.post<SetCardPinResponse>(`/me/cards/${cardId}/pin`, {
+    pin,
+    ...(currentPin ? { current_pin: currentPin } : {}),
+  })
   return response.data
 }
 

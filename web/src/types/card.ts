@@ -11,7 +11,6 @@ export interface Card {
   created_at: string
   expires_at: string
   account_number: string
-  cvv: string
   limit: string
   status: CardStatus
   owner_name: string
@@ -19,12 +18,9 @@ export interface Card {
   is_virtual?: boolean
   usage_type?: VirtualCardUsageType
   max_uses?: number
-  /**
-   * When present (non-null/non-undefined), indicates the card already has a PIN set.
-   * Returned by `GET /me/cards` at runtime even though it's not in the v3 API docs.
-   * Used by the SetCardPinDialog to decide whether to require the current PIN.
-   */
-  pin?: string | null
+  uses_remaining?: number
+  /** Whether a PIN is set. A new PIN then needs the current one. */
+  has_pin?: boolean
 }
 
 export interface CreateCardPayload {
@@ -49,10 +45,10 @@ export interface CreateVirtualCardPayload {
 export interface VirtualCardResponse {
   id: number
   card_number: string
-  card_number_full: string
   card_type: string
   card_brand: string
   account_number: string
+  /** Shown only in this answer. The bank does not store it. */
   cvv: string
   card_limit: string
   status: string

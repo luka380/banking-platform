@@ -69,20 +69,18 @@ func TestCreateCard_Max2PerPersonalAccount_ThirdRejected(t *testing.T) {
 
 	// Seed two active cards on the same personal account.
 	seedCard(t, db, model.Card{
-		CardNumber:     "4111XXXXXXXX1001",
-		CardNumberFull: "4111111111111001",
-		AccountNumber:  acct,
-		OwnerID:        1,
-		OwnerType:      "client",
-		Status:         "active",
+		CardNumber:    "4111XXXXXXXX1001",
+		AccountNumber: acct,
+		OwnerID:       1,
+		OwnerType:     "client",
+		Status:        "active",
 	})
 	seedCard(t, db, model.Card{
-		CardNumber:     "4111XXXXXXXX1002",
-		CardNumberFull: "4111111111111002",
-		AccountNumber:  acct,
-		OwnerID:        1,
-		OwnerType:      "client",
-		Status:         "active",
+		CardNumber:    "4111XXXXXXXX1002",
+		AccountNumber: acct,
+		OwnerID:       1,
+		OwnerType:     "client",
+		Status:        "active",
 	})
 
 	// Verify count is 2 via repository.
@@ -93,12 +91,11 @@ func TestCreateCard_Max2PerPersonalAccount_ThirdRejected(t *testing.T) {
 
 	// Deactivated cards should NOT count toward the limit.
 	seedCard(t, db, model.Card{
-		CardNumber:     "4111XXXXXXXX1003",
-		CardNumberFull: "4111111111111003",
-		AccountNumber:  acct,
-		OwnerID:        1,
-		OwnerType:      "client",
-		Status:         "deactivated",
+		CardNumber:    "4111XXXXXXXX1003",
+		AccountNumber: acct,
+		OwnerID:       1,
+		OwnerType:     "client",
+		Status:        "deactivated",
 	})
 	count, err = cardRepo.CountByAccount(acct)
 	require.NoError(t, err)
@@ -112,25 +109,24 @@ func TestCreateCard_Max2PerPersonalAccount_ThirdRejected(t *testing.T) {
 func TestGetCard_Found(t *testing.T) {
 	db := newCardTestDB(t)
 	seeded := seedCard(t, db, model.Card{
-		CardNumber:     "5425XXXXXXXX9903",
-		CardNumberFull: "5425233430109903",
-		CardBrand:      "mastercard",
+		CardNumber: "5425XXXXXXXX9903",
+		CardBrand:  "mastercard",
 	})
 
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
 	got, err := svc.GetCard(seeded.ID)
 	require.NoError(t, err)
 	assert.Equal(t, seeded.ID, got.ID)
-	assert.Equal(t, "5425233430109903", got.CardNumberFull)
+	assert.Equal(t, "5425XXXXXXXX9903", got.CardNumber)
 	assert.Equal(t, "mastercard", got.CardBrand)
 }
 
 func TestGetCard_NotFound(t *testing.T) {
 	db := newCardTestDB(t)
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
 	_, err := svc.GetCard(999)
 	assert.Error(t, err, "GetCard for non-existent ID must return error")
@@ -145,23 +141,20 @@ func TestListCardsByAccount(t *testing.T) {
 	acct := "265000000000000001"
 
 	seedCard(t, db, model.Card{
-		CardNumber:     "4111XXXXXXXX2001",
-		CardNumberFull: "4111111111112001",
-		AccountNumber:  acct,
+		CardNumber:    "4111XXXXXXXX2001",
+		AccountNumber: acct,
 	})
 	seedCard(t, db, model.Card{
-		CardNumber:     "4111XXXXXXXX2002",
-		CardNumberFull: "4111111111112002",
-		AccountNumber:  acct,
+		CardNumber:    "4111XXXXXXXX2002",
+		AccountNumber: acct,
 	})
 	seedCard(t, db, model.Card{
-		CardNumber:     "4111XXXXXXXX2003",
-		CardNumberFull: "4111111111112003",
-		AccountNumber:  "265000000000000002", // different account
+		CardNumber:    "4111XXXXXXXX2003",
+		AccountNumber: "265000000000000002", // different account
 	})
 
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
 	cards, err := svc.ListCardsByAccount(acct)
 	require.NoError(t, err)
@@ -173,26 +166,23 @@ func TestListCardsByClient(t *testing.T) {
 	var clientID uint64 = 42
 
 	seedCard(t, db, model.Card{
-		CardNumber:     "4111XXXXXXXX3001",
-		CardNumberFull: "4111111111113001",
-		OwnerID:        clientID,
-		OwnerType:      "client",
+		CardNumber: "4111XXXXXXXX3001",
+		OwnerID:    clientID,
+		OwnerType:  "client",
 	})
 	seedCard(t, db, model.Card{
-		CardNumber:     "4111XXXXXXXX3002",
-		CardNumberFull: "4111111111113002",
-		OwnerID:        clientID,
-		OwnerType:      "client",
+		CardNumber: "4111XXXXXXXX3002",
+		OwnerID:    clientID,
+		OwnerType:  "client",
 	})
 	seedCard(t, db, model.Card{
-		CardNumber:     "4111XXXXXXXX3003",
-		CardNumberFull: "4111111111113003",
-		OwnerID:        99,
-		OwnerType:      "client",
+		CardNumber: "4111XXXXXXXX3003",
+		OwnerID:    99,
+		OwnerType:  "client",
 	})
 
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
 	cards, err := svc.ListCardsByClient(clientID)
 	require.NoError(t, err)
@@ -208,7 +198,7 @@ func TestBlockCard_StatusChanges(t *testing.T) {
 	card := seedCard(t, db, model.Card{Status: "active"})
 
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
 	blocked, err := svc.BlockCard(card.ID, 0)
 	require.NoError(t, err)
@@ -225,7 +215,7 @@ func TestBlockCard_AlreadyBlocked_Error(t *testing.T) {
 	card := seedCard(t, db, model.Card{Status: "blocked"})
 
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
 	_, err := svc.BlockCard(card.ID, 0)
 	assert.Error(t, err)
@@ -237,7 +227,7 @@ func TestBlockCard_Deactivated_Error(t *testing.T) {
 	card := seedCard(t, db, model.Card{Status: "deactivated"})
 
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
 	_, err := svc.BlockCard(card.ID, 0)
 	assert.Error(t, err)
@@ -253,7 +243,7 @@ func TestUnblockCard_StatusBackToActive(t *testing.T) {
 	card := seedCard(t, db, model.Card{Status: "active"})
 
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
 	// Block, then unblock.
 	blocked, err := svc.BlockCard(card.ID, 0)
@@ -274,7 +264,7 @@ func TestUnblockCard_NotBlocked_Error(t *testing.T) {
 	card := seedCard(t, db, model.Card{Status: "active"})
 
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
 	_, err := svc.UnblockCard(card.ID, 0)
 	assert.Error(t, err)
@@ -290,7 +280,7 @@ func TestDeactivateCard_Permanent(t *testing.T) {
 	card := seedCard(t, db, model.Card{Status: "active"})
 
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
 	deactivated, err := svc.DeactivateCard(card.ID, 0)
 	require.NoError(t, err)
@@ -306,7 +296,7 @@ func TestDeactivateCard_AlreadyDeactivated_Error(t *testing.T) {
 	card := seedCard(t, db, model.Card{Status: "deactivated"})
 
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
 	_, err := svc.DeactivateCard(card.ID, 0)
 	assert.Error(t, err)
@@ -318,7 +308,7 @@ func TestDeactivateCard_ThenUnblock_Error(t *testing.T) {
 	card := seedCard(t, db, model.Card{Status: "active"})
 
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
 	// Deactivate the card.
 	_, err := svc.DeactivateCard(card.ID, 0)
@@ -339,7 +329,7 @@ func TestBlockCard_AfterDeactivation_Error(t *testing.T) {
 	card := seedCard(t, db, model.Card{Status: "active"})
 
 	cardRepo := repository.NewCardRepository(db)
-	svc := &CardService{cardRepo: cardRepo, db: db}
+	svc := &CardService{cardRepo: cardRepo, db: db, numbers: testVault}
 
 	_, err := svc.DeactivateCard(card.ID, 0)
 	require.NoError(t, err)

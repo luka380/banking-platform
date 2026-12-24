@@ -134,7 +134,7 @@ func TestApproveRequest_AlreadyRejected_Error(t *testing.T) {
 	blockRepo := repository.NewCardBlockRepository(db)
 	authRepo := repository.NewAuthorizedPersonRepository(db)
 
-	cardSvc := &CardService{cardRepo: cardRepo, blockRepo: blockRepo, authRepo: authRepo, db: db}
+	cardSvc := &CardService{cardRepo: cardRepo, blockRepo: blockRepo, authRepo: authRepo, db: db, numbers: testVault}
 	svc := &CardRequestService{repo: reqRepo, cardSvc: cardSvc, producer: stubProducer()}
 
 	req := seedRequest(t, db, model.CardRequest{Status: "rejected"})
@@ -155,7 +155,7 @@ func TestApproveRequest_AlreadyApproved_Error(t *testing.T) {
 	blockRepo := repository.NewCardBlockRepository(db)
 	authRepo := repository.NewAuthorizedPersonRepository(db)
 
-	cardSvc := &CardService{cardRepo: cardRepo, blockRepo: blockRepo, authRepo: authRepo, db: db}
+	cardSvc := &CardService{cardRepo: cardRepo, blockRepo: blockRepo, authRepo: authRepo, db: db, numbers: testVault}
 	svc := &CardRequestService{repo: reqRepo, cardSvc: cardSvc, producer: stubProducer()}
 
 	req := seedRequest(t, db, model.CardRequest{Status: "approved"})
