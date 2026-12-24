@@ -2,9 +2,12 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/shopspring/decimal"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -331,4 +334,47 @@ func TestUnifiedPortfolio_ForeignListingsAreConvertedToRSD(t *testing.T) {
 	want("current value", stock.CurrentValueRSD, 40000)
 	want("profit", stock.PLRSD, 2000)
 	want("fund value", out.Funds.Positions[0].CurrentValueRSD, 21000) // 5 × 4000 + 1000 cash
+}
+
+type fixedTicker struct{}
+
+func (fixedTicker) GetSecurityTicker(securityType string, id uint64) (string, error) {
+	return fmt.Sprintf("%s-%d", securityType, id), nil
+}
+
+// The shares of a fund are not among the holdings of clients and the bank.
+func TestUnifiedPortfolio_OfAFund(t *testing.T) {
+	db := openUnifiedTestDB(t)
+	for _, row := range []any{
+		&model.InvestmentFund{ID: 5, Name: "Growth", ManagerEmployeeID: 1, RSDAccountID: 900},
+		// A stock and a futures contract with the same number.
+		&model.Listing{ID: 1, SecurityID: 20, SecurityType: "stock", ExchangeID: 1, Price: decimal.NewFromInt(50)},
+		&model.Listing{ID: 2, SecurityID: 20, SecurityType: "futures", ExchangeID: 1, Price: decimal.NewFromInt(7)},
+		&model.FundHolding{FundID: 5, SecurityType: "stock", SecurityID: 20, Quantity: 4, ReservedQuantity: 1, AveragePriceRSD: decimal.NewFromInt(40)},
+		&model.FundHolding{FundID: 5, SecurityType: "futures", SecurityID: 20, Quantity: 1, ContractSize: 100, AveragePriceRSD: decimal.NewFromInt(8)},
+	} {
+		if err := db.Create(row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc := newUnifiedService(db, nil).WithTickers(fixedTicker{})
+	id, missing := uint64(5), uint64(6)
+	out, err := svc.Get(context.Background(), "investment_fund", &id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !out.TotalValueRSD.Equal(decimal.NewFromInt(900)) || !out.TotalProfitRSD.Equal(decimal.NewFromInt(-60)) || out.OwnerName != "Growth" {
+		t.Errorf("%s is worth %s with a profit of %s, want Growth, 900 and -60", out.OwnerName, out.TotalValueRSD, out.TotalProfitRSD)
+	}
+	if len(out.Securities.Positions) != 2 {
+		t.Fatalf("%d positions, want 2", len(out.Securities.Positions))
+	}
+	for _, p := range out.Securities.Positions {
+		if p.AssetType == "stock" && (p.Symbol != "stock-20" || p.Quantity != 4 || p.AvailableQuantity != 3 || !p.CurrentValueRSD.Equal(decimal.NewFromInt(200))) {
+			t.Errorf("stock: %+v", p)
+		}
+	}
+	if _, err := svc.Get(context.Background(), "investment_fund", &missing); status.Code(err) != codes.NotFound {
+		t.Errorf("unknown fund: %v", err)
+	}
 }

@@ -9160,7 +9160,7 @@ Portfolios are identified by a URL-safe `portfolio_id` string:
 - Returns client's portfolio. Requires `portfolio.view_client`.
 
 **GET /api/v3/portfolio/investment-fund/:fund_id**
-- Returns fund's portfolio. Requires `portfolio.view_fund`.
+- Returns what the fund holds, with values in RSD; `securities.total_value_rsd` leaves out the money on the account of the fund. Requires `portfolio.view_fund`. An unknown fund answers `404`.
 
 All aliases use the same response shape as 48.1 and the same access enforcement as 48.2.
 

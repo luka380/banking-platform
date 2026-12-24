@@ -2,11 +2,15 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"time"
 
 	"github.com/shopspring/decimal"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"gorm.io/gorm"
 
 	accountpb "github.com/exbanka/contract/accountpb"
 	"github.com/exbanka/stock-service/internal/model"
@@ -32,6 +36,20 @@ type UnifiedPortfolioService struct {
 	dividendSvc *DividendService
 	// exchange converts listing prices to RSD. Nil leaves them unconverted.
 	exchange FundExchangeClient
+	// tickers names the securities of a fund.
+	tickers SecurityTickers
+}
+
+// SecurityTickers finds the ticker of a security.
+type SecurityTickers interface {
+	GetSecurityTicker(securityType string, securityID uint64) (string, error)
+}
+
+// WithTickers sets how the securities of a fund get their names.
+func (s *UnifiedPortfolioService) WithTickers(tickers SecurityTickers) *UnifiedPortfolioService {
+	cp := *s
+	cp.tickers = tickers
+	return &cp
 }
 
 // NewUnifiedPortfolioService constructs the service with all required repos.
@@ -140,6 +158,9 @@ func (s *UnifiedPortfolioService) Get(ctx context.Context, ownerType string, own
 		return nil, fmt.Errorf("owner_id required for %s", ownerType)
 	}
 
+	if ownerType == "investment_fund" {
+		return s.getFund(ctx, *ownerID)
+	}
 	ot := model.OwnerType(ownerType)
 
 	// ── Securities ───────────────────────────────────────────────────────────
@@ -201,6 +222,54 @@ func (s *UnifiedPortfolioService) Get(ctx context.Context, ownerType string, own
 	return out, nil
 }
 
+// getFund returns what a fund holds. Its shares are kept apart from the holdings of clients
+// and the bank, with an average price that is in RSD already.
+func (s *UnifiedPortfolioService) getFund(ctx context.Context, fundID uint64) (*UnifiedPortfolio, error) {
+	fund, err := s.fundRepo.GetByID(fundID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, status.Error(codes.NotFound, "fund not found")
+	} else if err != nil {
+		return nil, fmt.Errorf("get fund %d: %w", fundID, err)
+	}
+	holdings, err := s.fundHoldingRepo.ListByFundFIFO(fundID)
+	if err != nil {
+		return nil, fmt.Errorf("list fund holdings for fund %d: %w", fundID, err)
+	}
+	prices, err := s.fetchFundHoldingPrices(ctx, holdings)
+	if err != nil {
+		return nil, fmt.Errorf("fetch fund holding prices: %w", err)
+	}
+	out := &UnifiedPortfolio{OwnerType: "investment_fund", OwnerID: &fundID, OwnerName: fund.Name}
+	for _, h := range holdings {
+		price, ok := prices[securityKey{h.SecurityType, h.SecurityID}]
+		if !ok {
+			price = h.AveragePriceRSD
+		}
+		value, cost := price.Mul(h.Units()), h.AveragePriceRSD.Mul(h.Units())
+		pos := PortfolioPosition{
+			AssetType:         mapSecurityType(h.SecurityType),
+			Quantity:          h.Quantity,
+			ReservedQuantity:  h.ReservedQuantity,
+			AvailableQuantity: h.Quantity - h.ReservedQuantity,
+			AvgCostRSD:        h.AveragePriceRSD,
+			CurrentPriceRSD:   price,
+			CurrentValueRSD:   value,
+			PLRSD:             value.Sub(cost),
+			PLPct:             pctCalc(value.Sub(cost), cost),
+			LastUpdated:       h.UpdatedAt,
+		}
+		if s.tickers != nil {
+			pos.Symbol, _ = s.tickers.GetSecurityTicker(h.SecurityType, h.SecurityID)
+		}
+		out.Securities.Positions = append(out.Securities.Positions, pos)
+		out.Securities.TotalValueRSD = out.Securities.TotalValueRSD.Add(pos.CurrentValueRSD)
+		out.Securities.TotalProfitRSD = out.Securities.TotalProfitRSD.Add(pos.PLRSD)
+	}
+	out.Securities.TotalProfitPct = pctCalc(out.Securities.TotalProfitRSD, totalInvested(out.Securities, out.Funds))
+	out.TotalValueRSD, out.TotalProfitRSD, out.TotalProfitPct = out.Securities.TotalValueRSD, out.Securities.TotalProfitRSD, out.Securities.TotalProfitPct
+	return out, nil
+}
+
 // fetchListings resolves a map of listingID → listing for all unique listing
 // IDs appearing in the given holdings.
 func (s *UnifiedPortfolioService) fetchListings(holdings []model.Holding) (map[uint64]model.Listing, error) {
@@ -224,24 +293,30 @@ func (s *UnifiedPortfolioService) fetchListings(holdings []model.Holding) (map[u
 	return m, nil
 }
 
+// securityKey names a security: a stock and a futures contract can have the same number.
+type securityKey struct {
+	securityType string
+	id           uint64
+}
+
 // fetchFundHoldingPrices resolves a map of (securityType, securityID) → price in RSD
 // for the given fund holdings. Falls back to AveragePriceRSD when the listing
 // is not found (e.g. options, forex).
-func (s *UnifiedPortfolioService) fetchFundHoldingPrices(ctx context.Context, holdings []model.FundHolding) (map[uint64]decimal.Decimal, error) {
+func (s *UnifiedPortfolioService) fetchFundHoldingPrices(ctx context.Context, holdings []model.FundHolding) (map[securityKey]decimal.Decimal, error) {
 	// Group by security type to batch the queries.
 	byType := make(map[string][]uint64)
 	for _, h := range holdings {
 		byType[h.SecurityType] = append(byType[h.SecurityType], h.SecurityID)
 	}
 
-	priceBySecID := make(map[uint64]decimal.Decimal, len(holdings))
+	priceBySecID := make(map[securityKey]decimal.Decimal, len(holdings))
 	for secType, ids := range byType {
 		listings, err := s.listingRepo.ListBySecurityIDsAndType(ids, secType)
 		if err != nil {
 			return nil, err
 		}
 		for _, l := range listings {
-			priceBySecID[l.SecurityID] = toRSD(ctx, s.exchange, l.Price, l.Exchange.Currency)
+			priceBySecID[securityKey{secType, l.SecurityID}] = toRSD(ctx, s.exchange, l.Price, l.Exchange.Currency)
 		}
 	}
 	return priceBySecID, nil
@@ -265,7 +340,7 @@ func (s *UnifiedPortfolioService) computeFundValue(ctx context.Context, fund *mo
 			return decimal.Zero, fmt.Errorf("fetch fund holding prices: %w", err)
 		}
 		for _, h := range holdings {
-			price, ok := prices[h.SecurityID]
+			price, ok := prices[securityKey{h.SecurityType, h.SecurityID}]
 			if !ok {
 				price = h.AveragePriceRSD
 			}

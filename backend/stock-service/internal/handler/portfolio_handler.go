@@ -291,6 +291,9 @@ func (h *PortfolioHandler) GetUnifiedPortfolio(ctx context.Context, req *pb.GetU
 
 	out, err := h.unifiedSvc.Get(ctx, req.OwnerType, ownerID)
 	if err != nil {
+		if status.Code(err) != codes.Unknown {
+			return nil, err
+		}
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 
