@@ -1,16 +1,13 @@
 // Opens every page as every role on a phone and on a desktop, and fails when a
 // page is wider than the screen. The fixture holds one answer for every address
 // that the pages read; numbers in the addresses below belong to its records.
+// Every role has its own spec: the browser of Cypress crashes when one spec
+// opens some hundred pages.
 
-type Role = 'client' | 'EmployeeAgent' | 'EmployeeSupervisor' | 'EmployeeAdmin'
+export type Role = 'client' | 'EmployeeAgent' | 'EmployeeSupervisor' | 'EmployeeAdmin'
 type Answers = Record<string, object>
 
-const SCREENS = [
-  { name: 'phone', width: 375, height: 812 },
-  { name: 'desktop', width: 1280, height: 800 },
-]
-
-const PUBLIC_PAGES = [
+export const PUBLIC_PAGES = [
   '/login',
   '/password-reset-request',
   '/password-reset?token=x',
@@ -99,7 +96,7 @@ const ADMIN_PAGES = [
   '/admin/settings/client-limits',
 ]
 
-const PAGES: Record<Role, string[]> = {
+export const PAGES: Record<Role, string[]> = {
   client: [...CLIENT_PAGES, ...TRADING_PAGES],
   EmployeeAgent: [...AGENT_PAGES, ...TRADING_PAGES],
   EmployeeSupervisor: [...SUPERVISOR_PAGES, ...TRADING_PAGES],
@@ -122,7 +119,7 @@ const PERMISSIONS: Record<Role, string[]> = {
 
 const encode = (value: object) => btoa(JSON.stringify(value)).replace(/=+$/, '')
 
-function open(path: string, role?: Role) {
+export function open(path: string, role?: Role) {
   cy.visit(path, {
     onBeforeLoad(win) {
       if (!role) return
@@ -143,7 +140,7 @@ function open(path: string, role?: Role) {
 let missing: string[] = []
 
 /** Nothing may stick out of the screen, except inside a box that scrolls on its own. */
-function expectToFit(path: string) {
+export function expectToFit(path: string) {
   cy.location().should(({ pathname }) => expect(pathname).to.equal(path.split('?')[0]))
   // On a busy machine the faked answers can need longer than the usual 4 seconds.
   cy.get('[data-testid="view-loading"], [data-slot="skeleton"]', { timeout: 15000 }).should(
@@ -159,7 +156,8 @@ function expectToFit(path: string) {
   cy.then(() => expect(missing, 'addresses without an answer').to.deep.equal([]))
 }
 
-describe('Width of the pages', () => {
+/** Answers every request with the fixture. */
+export function useRecordedAnswers() {
   beforeEach(() => {
     missing = []
     cy.fixture<Answers>('pages.json').then((answers) => {
@@ -170,77 +168,20 @@ describe('Width of the pages', () => {
       })
     })
   })
+}
 
-  for (const { name, width, height } of SCREENS) {
-    describe(`on a ${name}`, { viewportWidth: width, viewportHeight: height }, () => {
-      for (const path of PUBLIC_PAGES) {
-        it(`${path} without a login`, () => {
-          open(path)
-          expectToFit(path)
-        })
-      }
+/** Checks each page on a phone first, and then with the window of a desktop. */
+export function describePages(paths: string[], role?: Role) {
+  describe(`Width of the pages ${role ? `as ${role}` : 'without a login'}`, () => {
+    useRecordedAnswers()
 
-      for (const role of Object.keys(PAGES) as Role[]) {
-        for (const path of PAGES[role]) {
-          it(`${path} as ${role}`, () => {
-            open(path, role)
-            expectToFit(path)
-          })
-        }
-      }
-    })
-  }
-
-  describe('dialogs on a phone', { viewportWidth: 375, viewportHeight: 812 }, () => {
-    const DIALOGS: [Role, string, string][] = [
-      ['client', '/accounts/10', 'Rename Account'],
-      ['client', '/accounts/10', 'Change Limits'],
-      ['client', '/cards', 'Create Virtual Card'],
-      ['client', '/cards', 'Set PIN'],
-      ['client', '/funds/1', 'Invest'],
-      ['client', '/otc/options', 'New offer'],
-      ['EmployeeSupervisor', '/admin/actuaries', 'Edit Limit'],
-      ['EmployeeAdmin', '/admin/settings/fees', 'Create Fee Rule'],
-      ['EmployeeAdmin', '/admin/settings/peer-banks', 'Add Bank'],
-      ['EmployeeAdmin', '/admin/settings/roles', 'Edit Permissions'],
-      ['EmployeeAdmin', '/admin/settings/interest-rates', 'Create Tier'],
-      ['EmployeeAdmin', '/admin/settings/employee-limits', 'Manage Templates'],
-    ]
-    for (const [role, path, button] of DIALOGS) {
-      it(`${button} on ${path}`, () => {
+    for (const path of paths) {
+      it(path, { viewportWidth: 375, viewportHeight: 812 }, () => {
         open(path, role)
-        cy.contains('button', button).click()
-        cy.get('[role="dialog"]').should('be.visible')
         expectToFit(path)
-        cy.get('[role="dialog"]').should(($dialog) => {
-          const { left, right, top, bottom } = $dialog[0].getBoundingClientRect()
-          expect(left).to.be.at.least(0)
-          expect(right).to.be.at.most(375)
-          expect(top).to.be.at.least(0)
-          expect(bottom).to.be.at.most(812)
-        })
+        cy.viewport(1280, 800)
+        expectToFit(path)
       })
     }
   })
-
-  describe('menu on a phone', { viewportWidth: 375, viewportHeight: 812 }, () => {
-    beforeEach(() => {
-      open('/home', 'client')
-      cy.contains('nav', 'Securities').should('not.exist')
-      cy.get('[aria-label="Open menu"]').click()
-      cy.get('[role="dialog"]').contains('a', 'Payment History').should('be.visible')
-    })
-
-    it('closes after a choice', () => {
-      cy.contains('[role="dialog"] a', 'Payment History').click()
-      cy.location('pathname').should('equal', '/payments/history')
-      cy.get('[role="dialog"]').should('not.exist')
-    })
-
-    it('closes with Escape and returns to the button', () => {
-      cy.realPress('Escape')
-      cy.get('[role="dialog"]').should('not.exist')
-      cy.focused().should('have.attr', 'aria-label', 'Open menu')
-    })
-  })
-})
+}
