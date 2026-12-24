@@ -14,7 +14,7 @@ type Option struct {
 	Ticker            string          `gorm:"uniqueIndex;size:30;not null" json:"ticker"`
 	Name              string          `gorm:"not null" json:"name"`
 	StockID           uint64          `gorm:"index;not null" json:"stock_id"`
-	Stock             Stock           `gorm:"foreignKey:StockID" json:"-"`
+	Stock             Stock           `gorm:"foreignKey:StockID" json:"stock"`
 	OptionType        string          `gorm:"size:4;not null" json:"option_type"` // "call" or "put"
 	StrikePrice       decimal.Decimal `gorm:"type:numeric(18,4);not null" json:"strike_price"`
 	ImpliedVolatility decimal.Decimal `gorm:"type:numeric(10,6);not null;default:1" json:"implied_volatility"`

@@ -19,7 +19,7 @@ type ForexPair struct {
 	ExchangeRate  decimal.Decimal `gorm:"type:numeric(18,8);not null;default:0" json:"exchange_rate"`
 	Liquidity     string          `gorm:"size:10;not null;default:'medium'" json:"liquidity"`
 	ExchangeID    uint64          `gorm:"index;not null" json:"exchange_id"`
-	Exchange      StockExchange   `gorm:"foreignKey:ExchangeID" json:"-"`
+	Exchange      StockExchange   `gorm:"foreignKey:ExchangeID" json:"exchange"`
 	// Price data (for listing — price = exchange_rate in quote currency)
 	High        decimal.Decimal `gorm:"type:numeric(18,8);not null;default:0" json:"high"`
 	Low         decimal.Decimal `gorm:"type:numeric(18,8);not null;default:0" json:"low"`

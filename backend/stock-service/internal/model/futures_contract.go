@@ -17,7 +17,7 @@ type FuturesContract struct {
 	ContractUnit   string        `gorm:"size:20;not null" json:"contract_unit"`
 	SettlementDate time.Time     `gorm:"not null;index" json:"settlement_date"`
 	ExchangeID     uint64        `gorm:"index;not null" json:"exchange_id"`
-	Exchange       StockExchange `gorm:"foreignKey:ExchangeID" json:"-"`
+	Exchange       StockExchange `gorm:"foreignKey:ExchangeID" json:"exchange"`
 	// Current price data
 	Price       decimal.Decimal `gorm:"type:numeric(18,4);not null;default:0" json:"price"`
 	High        decimal.Decimal `gorm:"type:numeric(18,4);not null;default:0" json:"high"`
