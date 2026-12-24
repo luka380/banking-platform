@@ -223,7 +223,19 @@ func offerShares(t *testing.T, seller *trader, other *bank) *offer {
 		"direction": "sell_initiated", "ticker": ticker, "quantity": "5", "account_id": seller.accountID,
 	}, 201)
 	o := &offer{seller: seller, ticker: ticker, id: jsonInt(created["offer"].(map[string]interface{})["id"])}
-	t.Cleanup(func() { _, _ = seller.DELETE(fmt.Sprintf("/api/v3/me/otc/options/%d", o.id)) })
+	t.Cleanup(func() {
+		// What an accepted bid leaves over is a new offer.
+		resp, err := seller.GET("/api/v3/me/otc/options/posted?statuses=open&page_size=100")
+		if err != nil || resp.StatusCode != 200 {
+			t.Errorf("list the offers left: %v %v", resp, err)
+			return
+		}
+		for _, left := range objects(resp.Body["offers"]) {
+			if left["ticker"] == ticker || left["stock_ticker"] == ticker {
+				_, _ = seller.DELETE(fmt.Sprintf("/api/v3/me/otc/options/%d", jsonInt(left["id"])))
+			}
+		}
+	})
 	eventually(t, 60*time.Second, func() string {
 		item := o.shownAt(t, &trader{APIClient: other.admin})
 		if item == nil {
