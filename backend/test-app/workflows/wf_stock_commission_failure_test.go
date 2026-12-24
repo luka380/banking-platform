@@ -2,33 +2,50 @@
 
 package workflows
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
-// TestWF_StockFill_CommissionFailure_TradeStillCompletes is a Phase-2 regression
-// guard: if the commission-credit step of the fill saga fails (e.g., bank
-// account unavailable), the user's trade must still complete — the commission
-// is non-critical and must not block settlement. Instead it should remain in
-// saga_logs as a pending step for the recovery reconciler to retry later.
-//
-// This test is SKIPPED today because, like wf_stock_fill_failure_test, it
-// requires fault injection — specifically forcing the commission-credit call
-// to account-service to fail while letting the rest of the fill saga proceed
-// normally.
-//
-// The existing recovery design (Task 17) handles this: commission-credit is
-// its own saga step, and failure is logged, not fatal. But we cannot exercise
-// that path from the outside without a fault injection hook.
-//
-// TODO(phase-3): add a per-saga-step fault injection flag (e.g., via a new
-// admin RPC on stock-service: ForceNextSagaStepFail(step="credit_commission"))
-// and wire this test to it. Then assert:
-//  1. order reaches is_done=true
-//  2. holding is credited, user account debited correctly
-//  3. bank RSD balance did NOT rise by commission yet
-//  4. saga_logs contains an entry with status=pending/compensating for
-//     credit_commission
-//  5. after waiting for the recovery reconciler's interval, bank RSD
-//     balance DOES rise, and the saga_log entry is status=completed.
+// The bank cannot book its commission for a fill, because account-service dies at that
+// moment or refuses. The trade completes for the client, and the bank gets the commission
+// later, once.
 func TestWF_StockFill_CommissionFailure_TradeStillCompletes(t *testing.T) {
-	t.Skip("fault-injection infrastructure missing: need a per-step fault flag on stock-service saga — see TODO above")
+	needsContainers(t)
+	b := ownBank(t)
+	bankAccount, _ := getBankRSDAccount(t, b.admin)
+
+	t.Run("account-service dies", func(t *testing.T) {
+		tr := b.client(t)
+		release := lockAccount(t, bankAccount)
+		f := tr.order(t, "buy", 1)
+		waitForBlocked(t, "account-db", "accountdb")
+		killService(t, "account-service")
+		release()
+		startService(t, "account-service")
+		if n := f.waitUntilSettled(t); n != 1 {
+			t.Errorf("%d shares, want 1", n)
+		}
+	})
+	t.Run("the booking is refused", func(t *testing.T) {
+		tr := b.client(t)
+		dbQuery(t, "account-db", "accountdb", `
+CREATE OR REPLACE FUNCTION test_refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused by the test'; END $$;
+DROP TRIGGER IF EXISTS test_refuse ON ledger_entries;
+CREATE TRIGGER test_refuse BEFORE INSERT ON ledger_entries FOR EACH ROW
+WHEN (NEW.description LIKE 'Commission for order%') EXECUTE FUNCTION test_refuse()`)
+		drop := func() {
+			dbQuery(t, "account-db", "accountdb", "DROP TRIGGER IF EXISTS test_refuse ON ledger_entries; DROP FUNCTION IF EXISTS test_refuse()")
+		}
+		t.Cleanup(drop)
+		f := tr.order(t, "buy", 1)
+		waitForOrderFill(t, tr.APIClient, f.order, 60*time.Second)
+		if got := tr.holding(t, f.ticker); got != 1 {
+			t.Errorf("the client has %d shares although only the commission failed", got)
+		}
+		drop()
+		if n := f.waitUntilSettled(t); n != 1 {
+			t.Errorf("%d shares, want 1", n)
+		}
+	})
 }

@@ -1,41 +1,36 @@
 //go:build integration
-// +build integration
 
 package workflows
 
-import (
-	"testing"
-)
+import "testing"
 
-// TestOnBehalfClient_EmployeePlacesOrderForClient is a regression
-// scaffold for the on-behalf-of-client trading flow.
-//
-// Flow
-//
-//	Employee calls POST /api/v3/clients/:id/orders. The api-gateway
-//	middleware OwnerFromURLParam("client_id") resolves owner=client,
-//	owner_id=<client_id>, acting_employee_id=<employee>. Stock-service
-//	creates the order with owner_type=client/owner_id=<client>. The
-//	resulting holding (on fill) is owned by the client. The actuary
-//	limit (if any) is enforced against acting_employee_id, NOT
-//	owner_id.
-//
-// Expected behaviour
-//
-//   - POST returns 201; the order is owner_type=client.
-//   - The client's account is debited (not the bank's).
-//   - The fill produces a holding owned by the client.
-//   - Side-effect rows (orders, capital_gains, ledger entries) carry
-//     acting_employee_id=<employee>.
-//
-// Status
-//
-//	Scaffold only — exercising the full /clients/:id/orders flow needs
-//	a setupActivatedClient helper that pre-funds the client's account,
-//	plus assertions on the resulting holding ownership. Both pieces
-//	exist in helpers_test.go individually; threading them together
-//	is a follow-up.
+// An agent buys for a client. The client pays and gets the shares, and the order names the
+// agent. The bank, for which agents trade otherwise, gets only its commission.
 func TestOnBehalfClient_EmployeePlacesOrderForClient(t *testing.T) {
-	t.Parallel()
-	t.Skip("requires test setup for on-behalf-of-client flow with pre-funded client account + holding-ownership assertion — implement when the funded-client helper lands in helpers_test.go")
+	needsContainers(t)
+	b := ownBank(t)
+	agentID, agent, _ := setupAgentEmployee(t, b.admin)
+	skipOrderApproval(t, b.admin, agentID)
+	tr := b.client(t)
+
+	f := tr.follow(t, "buy")
+	before := bankShares(t, f.ticker)
+	order := (&trader{APIClient: agent}).call(t, "POST", "/api/v3/orders", map[string]interface{}{
+		"client_id": tr.clientID(t), "account_id": tr.accountID, "listing_id": f.listing, "direction": "buy", "order_type": "market", "quantity": 2,
+	}, 201)
+	f.order = jsonInt(order["id"])
+	if jsonInt(order["acting_employee_id"]) != agentID {
+		t.Errorf("the order names employee %v, want %d", order["acting_employee_id"], agentID)
+	}
+	if n := f.waitUntilSettled(t); n != 2 {
+		t.Errorf("%d shares, want 2", n)
+	}
+	if after := bankShares(t, f.ticker); after != before {
+		t.Errorf("the bank had %s shares and has %s", before, after)
+	}
+}
+
+func bankShares(t *testing.T, ticker string) string {
+	t.Helper()
+	return dbQuery(t, "stock-db", "stockdb", "SELECT coalesce(sum(quantity), 0) FROM holdings WHERE owner_type = 'bank' AND ticker = '"+ticker+"'")
 }

@@ -111,6 +111,42 @@ func TestInvestmentFunds_SortedByName(t *testing.T) {
 	}
 }
 
+// The list is sorted by the value and by the profit of the funds. The profit does not
+// follow the value here: the smallest fund earned the most. Pages keep the order.
+func TestInvestmentFunds_SortedByValueAndProfit(t *testing.T) {
+	needsContainers(t)
+	b := ownBank(t)
+	investor := b.client(t)
+	prefix := fmt.Sprintf("Worth-%d-", time.Now().UnixNano())
+	for _, f := range []struct{ name, invested, earned string }{{"b", "5000", "-100"}, {"c", "9000", "50"}, {"a", "1000", "700"}} {
+		fund := (&trader{APIClient: b.admin}).call(t, "POST", "/api/v3/investment-funds", map[string]interface{}{"name": prefix + f.name, "minimum_contribution_rsd": "0"}, 201)["fund"].(map[string]interface{})
+		investor.call(t, "POST", fmt.Sprintf("/api/v3/investment-funds/%d/invest", jsonInt(fund["id"])), map[string]interface{}{
+			"source_account_id": investor.accountID, "amount": f.invested, "currency": "RSD",
+		}, 201)
+		dbQuery(t, "account-db", "accountdb", fmt.Sprintf(
+			"UPDATE accounts SET balance = balance + (%s), available_balance = available_balance + (%[1]s) WHERE id = %[2]d", f.earned, jsonInt(fund["rsd_account_id"])))
+	}
+	list := func(query string) (names string, funds []map[string]interface{}) {
+		funds = objects(investor.call(t, "GET", "/api/v3/investment-funds?search="+prefix+"&"+query, nil, 200)["funds"])
+		for _, f := range funds {
+			names += strings.TrimPrefix(f["name"].(string), prefix)
+		}
+		return names, funds
+	}
+	for query, want := range map[string]string{
+		"sort_by=value&sort_order=asc": "abc", "sort_by=value&sort_order=desc": "cba", "sort_by=value": "cba",
+		"sort_by=profit&sort_order=asc": "bca", "sort_by=profit&sort_order=desc": "acb",
+		"sort_by=profit&sort_order=desc&page=2&page_size=1": "c",
+	} {
+		if got, funds := list(query); got != want {
+			t.Errorf("%s: got %q, want %q: %v", query, got, want, funds)
+		}
+	}
+	if _, funds := list("sort_by=name&sort_order=asc"); funds[0]["fund_value_rsd"] != "1700.00" || funds[0]["profit_rsd"] != "700.00" {
+		t.Errorf("value and profit of the smallest fund: %v", funds[0])
+	}
+}
+
 // TestInvestmentFunds_DuplicateNameRejected asserts the name-uniqueness
 // rule on FundRepository.assertNameAvailable surfaces as 409 conflict at
 // the gateway.

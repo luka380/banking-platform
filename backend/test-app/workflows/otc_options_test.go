@@ -12,7 +12,7 @@ import (
 
 // TestOTCOptions_ClientCannotUseForeignAccount asserts the resource-ownership
 // gate: a client creating an OTC offer with an account_id that belongs to a
-// different client is rejected with 403, before any offer is created.
+// different client is answered like one that does not exist, before any offer is created.
 func TestOTCOptions_ClientCannotUseForeignAccount(t *testing.T) {
 	t.Parallel()
 	adminC := loginAsAdmin(t)
@@ -30,11 +30,12 @@ func TestOTCOptions_ClientCannotUseForeignAccount(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create offer: %v", err)
 	}
-	if resp.StatusCode == 404 {
-		t.Skip("v3 OTC endpoints not deployed")
+	if resp.StatusCode != 404 {
+		t.Errorf("expected 404 using a foreign account, got %d body=%v", resp.StatusCode, resp.Body)
 	}
-	if resp.StatusCode != 403 {
-		t.Errorf("expected 403 using a foreign account, got %d body=%v", resp.StatusCode, resp.Body)
+	offers := (&trader{APIClient: attackerC}).call(t, "GET", "/api/v3/me/otc/options", nil, 200)
+	if len(objects(offers["offers"])) != 0 {
+		t.Errorf("an offer was created: %v", offers)
 	}
 }
 

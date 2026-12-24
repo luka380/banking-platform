@@ -2,31 +2,45 @@
 
 package workflows
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+	"time"
+)
 
-// TestIdempotency_DuplicateDebitDoesNotDoubleSpend — same idempotency key
-// on two debit calls produces one ledger entry + one cached response.
-//
-// Spec: §21.2 — every saga-callee gRPC method accepts a string
-// idempotency_key. Callees enforce the contract via a per-service
-// idempotency_records table + repository.Run[T] wrapper. Retried saga
-// steps return the cached response without re-executing.
-//
-// What this test should verify (when implemented):
-//  1. Activate a client with a known account.
-//  2. Call account-service.UpdateBalance directly (gRPC) twice with
-//     identical (idempotency_key, payload).
-//  3. Assert the ledger contains exactly ONE entry for that key.
-//  4. Assert both responses match byte-for-byte.
-//  5. (Bonus) Call a third time with the same key but DIFFERENT amount;
-//     assert it returns the cached response, NOT a re-execution.
-//
-// This is currently a t.Skip placeholder because direct gRPC calls from
-// test-app require new client wiring (test-app communicates via the
-// REST gateway today, not directly with backend services). Filling
-// this in is tracked in the future-ideas backlog under "test-app
-// gRPC client harness".
+// A completed payment is executed again as if nothing had been written down about it. The
+// service asks for every balance change a second time, with the same idempotency keys, and
+// account-service answers without making it: nobody pays twice.
 func TestIdempotency_DuplicateDebitDoesNotDoubleSpend(t *testing.T) {
-	t.Parallel()
-	t.Skip("requires direct gRPC call to account-service from test-app — implement when test infra supports it")
+	needsContainers(t)
+	b := ownBank(t)
+	payer, recipient := b.client(t), b.client(t)
+	i := &interrupted{kind: "payment", from: payer.account, to: recipient.account}
+	i.id = jsonInt(payer.call(t, "POST", "/api/v3/me/payments", map[string]interface{}{
+		"from_account_number": i.from, "to_account_number": i.to, "amount": 1000, "payment_purpose": "twice",
+	}, 201)["id"])
+	challenge := createAndVerifyChallenge(t, payer.APIClient, "payment", i.id)
+	payer.call(t, "POST", fmt.Sprintf("/api/v3/me/payments/%d/execute", i.id), map[string]interface{}{"challenge_id": challenge}, 200)
+
+	booked := func() string {
+		return dbQuery(t, "account-db", "accountdb", fmt.Sprintf(
+			"SELECT string_agg(idempotency_key || ' ' || amount, ', ' ORDER BY id) FROM ledger_entries WHERE idempotency_key LIKE 'payment-%d:%%'", i.id))
+	}
+	before, balances := booked(), moneyNow(t, payer, recipient)
+	dbQuery(t, "transaction-db", "transactiondb", fmt.Sprintf(
+		"DELETE FROM saga_logs WHERE transaction_type = 'payment' AND transaction_id = %d; UPDATE payments SET status = 'processing', started_at = NULL WHERE id = %[1]d", i.id))
+	eventually(t, 2*time.Minute, func() string {
+		if s := i.status(t); s != "completed" {
+			return "the payment is " + s
+		}
+		return ""
+	})
+	if steps := dbQuery(t, "transaction-db", "transactiondb", fmt.Sprintf(
+		"SELECT count(*) FROM saga_logs WHERE transaction_type = 'payment' AND transaction_id = %d AND status = 'completed'", i.id)); steps != "3" {
+		t.Fatalf("%s steps ran again, want 3", steps)
+	}
+	if after := booked(); after != before || before == "" {
+		t.Errorf("bookings before %q and after %q", before, after)
+	}
+	waitForMoney(t, balances, []float64{0, 0}, payer, recipient)
 }

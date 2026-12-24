@@ -1,40 +1,44 @@
 //go:build integration
-// +build integration
 
 package workflows
 
 import (
+	"fmt"
 	"testing"
+
+	"github.com/exbanka/test-app/internal/helpers"
 )
 
-// TestActuaryLimit_EmployeeMeOrder_OwnerType is a regression scaffold
-// for the Phase-3 actuary-limit bug.
-//
-// Bug shape
-//
-//	An employee with a low actuary single-trade limit (say 100 RSD) calls
-//	POST /api/v3/me/orders. The api-gateway middleware OwnerIsBankIfEmployee
-//	resolves owner=bank, acting_employee_id=<employee>. Stock-service must
-//	enforce the actuary single-trade limit on acting_employee_id, NOT on
-//	owner_id. Pre-fix behaviour rejected on owner_id (which is NIL for the
-//	bank) and let oversized trades through; post-fix it consults the user-
-//	service's employee_limits table via acting_employee_id.
-//
-// Expected behaviour
-//
-//	Employee places /me/orders with amount > MaxSingleTransaction → 403
-//	with body.error.code == "forbidden" and "actuary" or "limit" in message.
-//
-// Status
-//
-//	Scaffold only — wiring an integration that creates an employee with
-//	specific actuary limits requires an admin route to set
-//	employee_limits.MaxSingleTransaction directly. The current admin
-//	limits API surfaces single-transaction limits via PUT
-//	/api/v3/employees/:id/limits, but the test plumbing for that flow
-//	(setupAgentEmployee + a helper to PATCH limits) is not yet in the
-//	shared helpers. Filed as a follow-up so the slot is reserved.
+// Agents trade for the bank, so all their orders belong to one owner. The daily limit is
+// that of the agent who places the order: above it the order waits for a supervisor.
 func TestActuaryLimit_EmployeeMeOrder_OwnerType(t *testing.T) {
-	t.Parallel()
-	t.Skip("requires test infrastructure for setting up actuary limits via PUT /api/v3/employees/:id/limits — implement when the limits-helper lands in helpers_test.go")
+	b := ownBank(t)
+	_, _, listingID := firstStock(t, b.admin)
+	account := getBankRSDAccountID(t, b.admin)
+	place := func(limit string) map[string]interface{} {
+		id, agent, _ := setupAgentEmployee(t, b.admin)
+		skipOrderApproval(t, b.admin, id)
+		resp, err := b.admin.PUT(fmt.Sprintf("/api/v3/actuaries/%d/limit", id), map[string]interface{}{"limit": limit})
+		if err != nil {
+			t.Fatal(err)
+		}
+		helpers.RequireStatus(t, resp, 200)
+		order, err := agent.POST("/api/v3/me/orders", map[string]interface{}{
+			"listing_id": listingID, "order_type": "market", "direction": "buy", "quantity": 1, "account_id": account,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		helpers.RequireStatus(t, order, 201)
+		if got := jsonInt(order.Body["acting_employee_id"]); got != id {
+			t.Errorf("the order names employee %d, want %d", got, id)
+		}
+		return order.Body
+	}
+	if o := place("1.00"); o["status"] != "pending" {
+		t.Errorf("an order above the limit of the agent is %v, want pending", o["status"])
+	}
+	if o := place("100000000.00"); o["status"] != "approved" {
+		t.Errorf("an order below the limit of the agent is %v, want approved", o["status"])
+	}
 }
