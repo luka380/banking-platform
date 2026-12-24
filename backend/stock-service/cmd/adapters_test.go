@@ -3,8 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
-	"time"
 
 	"github.com/shopspring/decimal"
 	"google.golang.org/grpc"
@@ -13,56 +13,43 @@ import (
 	exchangepb "github.com/exbanka/contract/exchangepb"
 )
 
-// stubBankAccountClient implements accountpb.BankAccountServiceClient just
-// enough to drive bankCommissionAccountAdapter tests. Embeds the
-// Unimplemented client so missing methods don't break compilation as the
-// proto evolves.
 type stubBankAccountClient struct {
 	accountpb.BankAccountServiceClient
-	getResp *accountpb.AccountResponse
-	getErr  error
-	calls   int
+	accounts []*accountpb.AccountResponse
+	err      error
+	calls    int
 }
 
-func (s *stubBankAccountClient) GetBankRSDAccount(_ context.Context, _ *accountpb.GetBankRSDAccountRequest, _ ...grpc.CallOption) (*accountpb.AccountResponse, error) {
+func (s *stubBankAccountClient) ListBankAccounts(context.Context, *accountpb.ListBankAccountsRequest, ...grpc.CallOption) (*accountpb.ListBankAccountsResponse, error) {
 	s.calls++
-	return s.getResp, s.getErr
+	return &accountpb.ListBankAccountsResponse{Accounts: s.accounts}, s.err
 }
 
-// TestBankCommissionAccountAdapter_HappyPathAndCache exercises the cached
-// happy path: first call hits the upstream client, the second uses the cache.
-func TestBankCommissionAccountAdapter_HappyPathAndCache(t *testing.T) {
-	stub := &stubBankAccountClient{
-		getResp: &accountpb.AccountResponse{AccountNumber: "BANK-RSD-1"},
+func TestBankAccountsAdapter(t *testing.T) {
+	stub := &stubBankAccountClient{err: errors.New("away")}
+	a := newBankAccountsAdapter(stub)
+	if _, err := a.BankAccountNumber(context.Background(), "RSD"); err == nil {
+		t.Error("the error of account-service is lost")
 	}
-	a := &bankCommissionAccountAdapter{
-		bankClient: stub,
-		cacheTTL:   5 * time.Minute,
+
+	stub.err = nil
+	stub.accounts = []*accountpb.AccountResponse{
+		{AccountNumber: "old", CurrencyCode: "RSD", Status: "inactive"},
+		{AccountNumber: "fund", CurrencyCode: "RSD", Status: "active", AccountCategory: "investment_fund"},
+		{AccountNumber: "rsd", CurrencyCode: "RSD", Status: "active"},
+		{AccountNumber: "usd", CurrencyCode: "USD", Status: "active"},
 	}
-	got, err := a.BankCommissionAccountNumber(context.Background())
-	if err != nil {
-		t.Fatalf("err: %v", err)
+	stub.calls = 0
+	for _, want := range []string{"rsd", "usd", "rsd"} {
+		if got, err := a.BankAccountNumber(context.Background(), strings.ToUpper(want)); got != want || err != nil {
+			t.Errorf("%s: %q, %v", want, got, err)
+		}
 	}
-	if got != "BANK-RSD-1" {
-		t.Errorf("got %q", got)
-	}
-	// Second call should hit cache.
-	_, _ = a.BankCommissionAccountNumber(context.Background())
 	if stub.calls != 1 {
-		t.Errorf("expected 1 client call, got %d", stub.calls)
+		t.Errorf("%d calls, want 1", stub.calls)
 	}
-}
-
-// TestBankCommissionAccountAdapter_Error surfaces an upstream error.
-func TestBankCommissionAccountAdapter_Error(t *testing.T) {
-	stub := &stubBankAccountClient{getErr: errors.New("boom")}
-	a := &bankCommissionAccountAdapter{
-		bankClient: stub,
-		cacheTTL:   5 * time.Minute,
-	}
-	_, err := a.BankCommissionAccountNumber(context.Background())
-	if err == nil {
-		t.Fatal("expected error")
+	if got, err := a.BankAccountNumber(context.Background(), "GBP"); err == nil {
+		t.Errorf("GBP: %q, want an error", got)
 	}
 }
 
@@ -128,16 +115,6 @@ func TestOutboxKafkaAdapter_PublishRoutesThrough(t *testing.T) {
 		_ = recover()
 	}()
 	_ = a.Publish(context.Background(), "topic", []byte("payload"))
-}
-
-// Ensure adapter constructor returns a non-nil instance.
-func TestNewBankCommissionAccountAdapter_Smoke(t *testing.T) {
-	// Using a nil ClientConn is unsafe but we never invoke the underlying
-	// client in this test. Skip by checking only the cacheTTL default.
-	a := &bankCommissionAccountAdapter{cacheTTL: 5 * time.Minute}
-	if a.cacheTTL != 5*time.Minute {
-		t.Error("cacheTTL not set")
-	}
 }
 
 // Decimal types pulled in to keep the import set stable.

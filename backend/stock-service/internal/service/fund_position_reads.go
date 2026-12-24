@@ -83,7 +83,7 @@ func (s *FundService) fundValueRSD(ctx context.Context, fund *model.InvestmentFu
 			continue
 		}
 		px := s.PriceRSD(ctx, listing)
-		total = total.Add(decimal.NewFromInt(h.Quantity).Mul(px))
+		total = total.Add(h.Units().Mul(px))
 	}
 	return total, nil
 }

@@ -36,19 +36,12 @@ const (
 	// a market/stop order's native amount. 5% is a common industry default
 	// for pre-trade margin on volatile securities.
 	defaultMarketSlippagePct = 0.05
-	// defaultCommissionRate is the commission-buffer percentage included in
-	// the reserved amount. 0.25% covers the capped commissions used by
-	// calculateCommission (14%/24% of notional capped at $7/$12) for typical
-	// consumer order sizes.
-	defaultCommissionRate = 0.0025
 )
 
 // OrderSettings exposes the knobs CreateOrder needs when computing a
 // placement reservation. Implementations may back this with
 // system_settings rows, config env vars, or hard-coded values in tests.
 type OrderSettings interface {
-	// CommissionRate returns the commission fraction (e.g. 0.0025 for 0.25%).
-	CommissionRate() decimal.Decimal
 	// MarketSlippagePct returns the market-order slippage buffer (e.g. 0.05
 	// for 5%). Limit/stop-limit orders do not use this.
 	MarketSlippagePct() decimal.Decimal
@@ -153,6 +146,8 @@ type SecurityLookupRepo interface {
 	// treat an empty string as "unknown — leave the order's ticker blank"
 	// rather than failing.
 	GetSecurityTicker(securityType string, securityID uint64) (string, error)
+	// ContractSize returns how many units one contract of a security covers.
+	ContractSize(securityType string, securityID uint64) (int64, error)
 }
 
 // NewOrderService constructs an OrderService with all placement-saga
@@ -335,10 +330,15 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 	}
 
 	// --- compute_reservation_amount + currency validation/conversion ---
-	// For buys: native price × qty × contract size × (1+slippage if market) × (1+commission).
+	// For buys: native price × qty × contract size × (1+slippage if market) + commission.
 	// For sells: no funds reserved (sells produce funds on fill). Skip this step's
 	// account-lookup side-effect and keep reserveAmount = 0.
-	contractSize := contractSizeForSecurity(listing.SecurityType)
+	contractSize := int64(1)
+	if s.securityRepo != nil {
+		if contractSize, err = s.securityRepo.ContractSize(listing.SecurityType, listing.SecurityID); err != nil {
+			return nil, status.Errorf(codes.Internal, "contract size: %v", err)
+		}
+	}
 	pricePerUnit := listing.Price
 	if req.OrderType == "limit" || req.OrderType == "stop_limit" {
 		if req.LimitValue != nil {
@@ -350,13 +350,19 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 		}
 	}
 
+	approximatePrice := decimal.NewFromInt(contractSize).Mul(pricePerUnit).Mul(decimal.NewFromInt(req.Quantity))
+	commission, err := s.commission(ctx, req.OrderType, approximatePrice, listing)
+	if err != nil {
+		return nil, err
+	}
+
 	if req.Direction == "buy" {
 		// compute_reservation_amount runs as a pre-saga step (pure read +
 		// validation) so the resulting reserveAmount is captured before
 		// any side-effecting steps run. Errors short-circuit before the
 		// saga starts.
 		if err := func() error {
-			native, err := s.computeNativeReservation(req, listing, contractSize)
+			native, err := s.computeNativeReservation(req, listing, contractSize, commission)
 			if err != nil {
 				return err
 			}
@@ -441,8 +447,6 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 	}
 
 	// --- assemble the order struct (not yet persisted) ---
-	commission := calculateCommission(req.OrderType, decimal.NewFromInt(contractSize).Mul(pricePerUnit).Mul(decimal.NewFromInt(req.Quantity)))
-
 	afterHours := false
 	if !s.isTestingMode() {
 		afterHours = s.isAfterHours(listing)
@@ -489,7 +493,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, req CreateOrderRequest) 
 		Quantity:          req.Quantity,
 		ContractSize:      contractSize,
 		PricePerUnit:      pricePerUnit,
-		ApproximatePrice:  decimal.NewFromInt(contractSize).Mul(pricePerUnit).Mul(decimal.NewFromInt(req.Quantity)),
+		ApproximatePrice:  approximatePrice,
 		Commission:        commission,
 		LimitValue:        req.LimitValue,
 		StopValue:         req.StopValue,
@@ -979,8 +983,8 @@ func (s *OrderService) ListAllOrders(filter repository.OrderFilter) ([]model.Ord
 // --- Helpers ---
 
 // computeNativeReservation returns the native-currency amount to reserve,
-// including slippage buffer (market/stop only) and commission estimate.
-func (s *OrderService) computeNativeReservation(req CreateOrderRequest, listing *model.Listing, contractSize int64) (decimal.Decimal, error) {
+// including the slippage buffer (market/stop only) and the commission.
+func (s *OrderService) computeNativeReservation(req CreateOrderRequest, listing *model.Listing, contractSize int64, commission decimal.Decimal) (decimal.Decimal, error) {
 	qty := decimal.NewFromInt(req.Quantity)
 	cs := decimal.NewFromInt(contractSize)
 	var unit decimal.Decimal
@@ -1005,7 +1009,7 @@ func (s *OrderService) computeNativeReservation(req CreateOrderRequest, listing 
 	if req.OrderType == "market" || req.OrderType == "stop" {
 		base = base.Mul(decimal.NewFromInt(1).Add(s.settings.MarketSlippagePct()))
 	}
-	return base.Mul(decimal.NewFromInt(1).Add(s.settings.CommissionRate())), nil
+	return base.Add(commission), nil
 }
 
 // accountCurrency resolves an account's currency_code via account-service.
@@ -1036,18 +1040,6 @@ func (s *OrderService) lookupForexPair(listing *model.Listing) (*model.ForexPair
 		return nil, status.Errorf(codes.Internal, "forex pair lookup failed: %v", err)
 	}
 	return fp, nil
-}
-
-// contractSizeForSecurity returns the default contract size for a security
-// type. Callers with access to the futures model (for per-contract sizes)
-// override this at the handler layer.
-func contractSizeForSecurity(securityType string) int64 {
-	switch securityType {
-	case "forex":
-		return 1000
-	default:
-		return 1
-	}
 }
 
 // decideNeedsApproval implements the Celina 3 agent-approval rule. An agent's
@@ -1082,33 +1074,41 @@ func approvalActor(systemType string) string {
 // settings provider. The constants are tuned in the file preamble.
 type defaultOrderSettings struct{}
 
-func (defaultOrderSettings) CommissionRate() decimal.Decimal {
-	return decimal.NewFromFloat(defaultCommissionRate)
-}
 func (defaultOrderSettings) MarketSlippagePct() decimal.Decimal {
 	return decimal.NewFromFloat(defaultMarketSlippagePct)
 }
 
-// calculateCommission computes the order commission.
-// Market/Stop: min(14% × price, $7)
-// Limit/Stop-Limit: min(24% × price, $12)
-func calculateCommission(orderType string, approxPrice decimal.Decimal) decimal.Decimal {
-	switch orderType {
-	case "limit", "stop_limit":
-		pct := approxPrice.Mul(decimal.NewFromFloat(0.24))
-		cap := decimal.NewFromFloat(12)
-		if pct.LessThan(cap) {
-			return pct.Round(2)
-		}
-		return cap
-	default: // "market", "stop"
-		pct := approxPrice.Mul(decimal.NewFromFloat(0.14))
-		cap := decimal.NewFromFloat(7)
-		if pct.LessThan(cap) {
-			return pct.Round(2)
-		}
-		return cap
+// commission returns the commission of an order in the currency of the listing: 14% of
+// the price but at most 7 dollars, and for limit orders 24% but at most 12 dollars. The
+// client pays it in parts, with each fill.
+func (s *OrderService) commission(ctx context.Context, orderType string, approximatePrice decimal.Decimal, listing *model.Listing) (decimal.Decimal, error) {
+	percent, most := decimal.RequireFromString("0.14"), decimal.NewFromInt(7)
+	if orderType == "limit" || orderType == "stop_limit" {
+		percent, most = decimal.RequireFromString("0.24"), decimal.NewFromInt(12)
 	}
+	commission := approximatePrice.Mul(percent)
+	if !commission.IsPositive() {
+		return decimal.Zero, nil
+	}
+
+	currency := listing.Exchange.Currency
+	if listing.SecurityType == "forex" {
+		if fp, err := s.lookupForexPair(listing); err == nil {
+			currency = fp.QuoteCurrency
+		}
+	}
+	if currency != "" && currency != "USD" && s.exchangeClient != nil {
+		resp, err := s.exchangeClient.Convert(ctx, &exchangepb.ConvertRequest{
+			FromCurrency: "USD", ToCurrency: currency, Amount: most.String(), ClientBuys: true,
+		})
+		if err != nil {
+			return decimal.Zero, status.Errorf(codes.Unavailable, "convert the highest commission: %v", err)
+		}
+		if most, err = decimal.NewFromString(resp.GetConvertedAmount()); err != nil {
+			return decimal.Zero, status.Errorf(codes.Internal, "invalid converted amount: %v", err)
+		}
+	}
+	return decimal.Min(commission, most).Round(2), nil
 }
 
 func (s *OrderService) isTestingMode() bool {

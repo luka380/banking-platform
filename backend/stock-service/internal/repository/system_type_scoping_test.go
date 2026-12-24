@@ -459,7 +459,7 @@ func TestTaxCollectionRepo_SumByOwner_FiltersOnOwnerType(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	clientTotal, err := repo.SumByOwnerMonth(model.OwnerClient, &uid, 2026, 4)
+	clientTotal, err := repo.SumByOwnerYear(model.OwnerClient, &uid, 2026)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -467,7 +467,7 @@ func TestTaxCollectionRepo_SumByOwner_FiltersOnOwnerType(t *testing.T) {
 		t.Errorf("expected client sum 150, got %s", clientTotal)
 	}
 
-	bankTotal, err := repo.SumByOwnerMonth(model.OwnerBank, nil, 2026, 4)
+	bankTotal, err := repo.SumByOwnerYear(model.OwnerBank, nil, 2026)
 	if err != nil {
 		t.Fatal(err)
 	}

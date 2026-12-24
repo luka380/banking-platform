@@ -137,9 +137,9 @@ func newFillWorld(t *testing.T, name, kind string, o *outage) *fillWorld {
 	sagas := repository.NewSagaLogRepository(db)
 	bank := bankAccountName("bank")
 	w.svc = NewPortfolioService(holdings, repository.NewCapitalGainRepository(db), listings, nil, nil, w.ledger.Stub(), nil, "").
-		WithFillSaga(sagas, w.txns, exchange, w.ledger, reservations, nil).
-		WithBankCommissionRecipient(bank).
-		WithForexFillService(NewForexFillService(sagas, w.ledger, w.txns, nil, bank))
+		WithFillSaga(sagas, w.txns, exchange, w.ledger, reservations).
+		WithBankAccounts(bank).
+		WithForexFillService(NewForexFillService(sagas, w.ledger, w.txns, bank))
 
 	switch kind {
 	case "sell":
@@ -175,7 +175,7 @@ func newFillWorld(t *testing.T, name, kind string, o *outage) *fillWorld {
 
 type bankAccountName string
 
-func (b bankAccountName) BankCommissionAccountNumber(context.Context) (string, error) {
+func (b bankAccountName) BankAccountNumber(context.Context, string) (string, error) {
 	return string(b), nil
 }
 
@@ -185,7 +185,7 @@ func (w *fillWorld) fill(t *testing.T) error {
 	t.Helper()
 	txn := &model.OrderTransaction{
 		OrderID: w.order.ID, Quantity: 5, PricePerUnit: decimal.NewFromInt(100),
-		TotalPrice: decimal.NewFromInt(500), ExecutedAt: time.Now(), Pending: true, SagaID: "fill-saga",
+		TotalPrice: decimal.NewFromInt(500), Commission: decimal.NewFromInt(7), ExecutedAt: time.Now(), Pending: true, SagaID: "fill-saga",
 	}
 	for w.txns.Create(txn) != nil {
 		txn.ID = 0
@@ -231,6 +231,13 @@ func TestFill_InterruptedAtEveryStep(t *testing.T) {
 		if wantShares == 0 && kind == "buy" || wantShares != 0 && kind == "sell" || expected.ledger.balance["client"].IsZero() {
 			t.Fatalf("%s: the fill did nothing", kind)
 		}
+		// The bank gets exactly the commission that the client pays: 7 of 500, in the
+		// currency of the client.
+		price := map[string]int64{"buy": -55770, "sell": 54230, "forex": -507}[kind]
+		commission := map[string]int64{"buy": 770, "sell": 770, "forex": 7}[kind]
+		if got := expected.ledger.balance; !got["client"].Equal(decimal.NewFromInt(price)) || !got["bank"].Equal(decimal.NewFromInt(commission)) {
+			t.Fatalf("%s: client %s, want %d; bank %s, want %d", kind, got["client"], price, got["bank"], commission)
+		}
 		calls := o.calls
 
 		for at := 1; at <= calls; at++ {
@@ -274,7 +281,7 @@ func TestFill_InterruptedAtEveryStep(t *testing.T) {
 							t.Fatal(err)
 						}
 						r := NewSagaRecovery(repository.NewSagaLogRepository(w.db), w.ledger, w.orders, "state", nil, cronreg.NewRegistry("test", nil)).
-							WithBankCommissionRecipient(bankAccountName("bank")).WithFillRecoverer(w.svc, w.txns)
+							WithBankAccounts(bankAccountName("bank")).WithFillRecoverer(w.svc, w.txns)
 						if err := r.reconcileStep(context.Background(), rows[0]); err != nil {
 							t.Fatal(err)
 						}

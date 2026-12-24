@@ -17,14 +17,14 @@ import (
 // (mockFillAccountClient, mockSagaRepo, mockOrderTxRepo, mockAccountClient).
 // ---------------------------------------------------------------------------
 
-// fakeBankRecipient is a minimal BankCommissionRecipient stub for the
+// fakeBankRecipient is a minimal BankAccounts stub for the
 // forex fill tests. Returns a fixed bank account number and never fails.
 type fakeBankRecipient struct {
 	accountNo string
 	err       error
 }
 
-func (f fakeBankRecipient) BankCommissionAccountNumber(context.Context) (string, error) {
+func (f fakeBankRecipient) BankAccountNumber(context.Context, string) (string, error) {
 	return f.accountNo, f.err
 }
 
@@ -58,7 +58,7 @@ func buildForexFillService() (*ForexFillService, *forexFillMocks) {
 	txRepo := newMockOrderTxRepo()
 	bankRecipient := fakeBankRecipient{accountNo: "STATE-ACCT-001"}
 
-	svc := NewForexFillService(sagaRepo, fillClient, txRepo, nil, bankRecipient)
+	svc := NewForexFillService(sagaRepo, fillClient, txRepo, bankRecipient)
 
 	return svc, &forexFillMocks{
 		sagaRepo:      sagaRepo,
@@ -103,6 +103,7 @@ func forexTxn(txnID, orderID uint64, qty int64, ratePerUnit float64, contractSiz
 		Quantity:     qty,
 		PricePerUnit: per,
 		TotalPrice:   total,
+		Commission:   decimal.NewFromInt(7),
 	}
 }
 
@@ -134,8 +135,9 @@ func TestProcessForexBuy_DebitsQuoteCreditsBase_NoHolding(t *testing.T) {
 	if ps.OrderID != 1 || ps.OrderTransactionID != 900 {
 		t.Errorf("settle IDs: got order=%d txn=%d want 1/900", ps.OrderID, ps.OrderTransactionID)
 	}
-	if !ps.Amount.Equal(decimal.NewFromInt(105_000)) {
-		t.Errorf("settle amount: got %s want 105000", ps.Amount)
+	// The client pays the commission too.
+	if !ps.Amount.Equal(decimal.NewFromInt(105_007)) {
+		t.Errorf("settle amount: got %s want 105007", ps.Amount)
 	}
 
 	// --- credit_base: CreditAccount on the base (EUR) account with 100000 ---
@@ -158,8 +160,7 @@ func TestProcessForexBuy_DebitsQuoteCreditsBase_NoHolding(t *testing.T) {
 	if mocks.fillClient.commissionCalls[0].AccountNumber != "STATE-ACCT-001" {
 		t.Errorf("commission account: got %s want STATE-ACCT-001", mocks.fillClient.commissionCalls[0].AccountNumber)
 	}
-	// Commission on quote: 105000 × 0.0025 = 262.5
-	wantCommission := decimal.NewFromInt(105_000).Mul(decimal.NewFromFloat(defaultCommissionRate))
+	wantCommission := decimal.NewFromInt(7)
 	if !mocks.fillClient.commissionCalls[0].Amount.Equal(wantCommission) {
 		t.Errorf("commission amount: got %s want %s",
 			mocks.fillClient.commissionCalls[0].Amount, wantCommission)
@@ -387,7 +388,7 @@ func TestProcessBuyFill_RoutesForexToForexService(t *testing.T) {
 	mocks.accountClient.accounts[88].CurrencyCode = "EUR"
 
 	forexSvc := NewForexFillService(
-		mocks.sagaRepo, mocks.fillClient, mocks.txRepo, nil,
+		mocks.sagaRepo, mocks.fillClient, mocks.txRepo,
 		fakeBankRecipient{accountNo: "STATE-ACCT-001"},
 	)
 	svc = svc.WithForexFillService(forexSvc)

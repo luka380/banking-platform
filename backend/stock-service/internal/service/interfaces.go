@@ -184,18 +184,17 @@ type CapitalGainRepo interface {
 	SumByOwnerYear(ownerType model.OwnerType, ownerID *uint64, year int) ([]AccountGainSummary, error)
 	SumByOwnerAllTime(ownerType model.OwnerType, ownerID *uint64) ([]AccountGainSummary, error)
 	CountByOwnerYear(ownerType model.OwnerType, ownerID *uint64, year int) (int64, error)
-	MarkCollected(ownerType model.OwnerType, ownerID *uint64, year, month int, accountID uint64, currency string, taxCollectionID uint64) error
+	SumUncollectedByOwner(ownerType model.OwnerType, ownerID *uint64) ([]AccountGainSummary, error) // grouped by month, account_id, currency
 }
 
 type TaxCollectionRepo interface {
-	Create(collection *model.TaxCollection) error
+	Claim(c *model.TaxCollection, price func(*model.TaxCollection) error) (bool, error)
+	Finish(id uint64) error
+	Release(id uint64) error
+	ListPending() ([]model.TaxCollection, error)
 	SumByOwnerYear(ownerType model.OwnerType, ownerID *uint64, year int) (decimal.Decimal, error) // total RSD collected
-	SumByOwnerMonth(ownerType model.OwnerType, ownerID *uint64, year, month int) (decimal.Decimal, error)
-	SumByOwnerAllTime(ownerType model.OwnerType, ownerID *uint64) (decimal.Decimal, error)
-	CountByKey(ownerType model.OwnerType, ownerID *uint64, year, month int, accountID uint64, currency string) (int64, error)
-	GetLastCollection(ownerType model.OwnerType, ownerID *uint64) (*model.TaxCollection, error)
 	ListByOwner(ownerType model.OwnerType, ownerID *uint64, page, pageSize int) ([]model.TaxCollection, int64, error)
-	ListOwnersWithGains(year, month int, filter TaxFilter) ([]TaxUserSummary, int64, error)
+	ListOwnersWithGains(year, month int) ([]TaxUserSummary, error)
 }
 
 // --- Fill Handler (for order execution integration) ---

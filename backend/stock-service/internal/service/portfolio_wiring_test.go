@@ -16,10 +16,10 @@ func (stubFundHoldingUpserter) UpsertIdempotent(_ *model.FundHolding, _ string) 
 	return nil
 }
 
-// stubBankCommissionRecipient returns a fixed account number.
-type stubBankCommissionRecipient struct{}
+// stubBankAccounts returns a fixed account number.
+type stubBankAccounts struct{}
 
-func (stubBankCommissionRecipient) BankCommissionAccountNumber(_ context.Context) (string, error) {
+func (stubBankAccounts) BankAccountNumber(_ context.Context, _ string) (string, error) {
 	return "BANK-COMM", nil
 }
 
@@ -31,16 +31,16 @@ func (stubHoldingTxRepo) ListByHolding(_ model.OwnerType, _ *uint64, _ string, _
 }
 
 // TestPortfolioService_WiringMethods covers WithFundHoldings,
-// WithBankCommissionRecipient, WithHoldingTxRepo wiring helpers.
+// WithBankAccounts, WithHoldingTxRepo wiring helpers.
 func TestPortfolioService_WiringMethods(t *testing.T) {
 	svc := NewPortfolioService(nil, nil, nil, nil, nil, nil, nil, "S")
 	withFH := svc.WithFundHoldings(stubFundHoldingUpserter{})
 	if withFH.fundHoldingRepo == nil {
 		t.Errorf("WithFundHoldings did not wire repo")
 	}
-	withBR := svc.WithBankCommissionRecipient(stubBankCommissionRecipient{})
-	if withBR.bankCommissionRecipient == nil {
-		t.Errorf("WithBankCommissionRecipient did not wire recipient")
+	withBR := svc.WithBankAccounts(stubBankAccounts{})
+	if withBR.bankAccounts == nil {
+		t.Errorf("WithBankAccounts did not wire recipient")
 	}
 	withTx := svc.WithHoldingTxRepo(stubHoldingTxRepo{})
 	if withTx.holdingTxRepo == nil {

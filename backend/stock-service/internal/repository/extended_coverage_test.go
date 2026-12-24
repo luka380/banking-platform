@@ -1,5 +1,5 @@
 // Tests for miscellaneous previously-uncovered repository methods:
-//   - CapitalGainRepository.DeleteByIdempotencyKey, MarkCollected
+//   - CapitalGainRepository.DeleteByIdempotencyKey
 //   - ClientFundPositionRepository.DecrementContribution, ListByFund
 //   - FundContributionRepository.GetBySagaID
 //   - FundHoldingRepository.ListBySecurityID
@@ -23,7 +23,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// CapitalGainRepository — DeleteByIdempotencyKey, MarkCollected
+// CapitalGainRepository — DeleteByIdempotencyKey
 // ---------------------------------------------------------------------------
 
 func TestCapitalGainRepository_DeleteByIdempotencyKey(t *testing.T) {
@@ -59,42 +59,6 @@ func TestCapitalGainRepository_DeleteByIdempotencyKey(t *testing.T) {
 	// delete non-existent should be no-op
 	if err := r.DeleteByIdempotencyKey("no-such-key"); err != nil {
 		t.Fatalf("delete missing: %v", err)
-	}
-}
-
-func TestCapitalGainRepository_MarkCollected(t *testing.T) {
-	db := newTestDB(t)
-	if err := db.AutoMigrate(&model.CapitalGain{}); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-	r := NewCapitalGainRepository(db)
-
-	uid := uint64(2)
-	now := time.Now()
-	_ = r.Create(&model.CapitalGain{
-		OwnerType:        model.OwnerClient,
-		OwnerID:          &uid,
-		SecurityType:     "stock",
-		Ticker:           "GOOG",
-		Quantity:         2,
-		BuyPricePerUnit:  decimal.NewFromInt(100),
-		SellPricePerUnit: decimal.NewFromInt(200),
-		TotalGain:        decimal.NewFromInt(200),
-		Currency:         "RSD",
-		AccountID:        10,
-		TaxYear:          now.Year(),
-		TaxMonth:         int(now.Month()),
-	})
-
-	if err := r.MarkCollected(model.OwnerClient, &uid, now.Year(), int(now.Month()), 10, "RSD", 99); err != nil {
-		t.Fatalf("mark collected: %v", err)
-	}
-
-	// verify tax_collection_id is set
-	var rows []model.CapitalGain
-	db.Where("owner_id = ? AND account_id = ?", uid, 10).Find(&rows)
-	if len(rows) == 0 || rows[0].TaxCollectionID == nil {
-		t.Error("expected tax_collection_id to be set")
 	}
 }
 

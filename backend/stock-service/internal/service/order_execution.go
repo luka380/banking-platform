@@ -461,11 +461,23 @@ func (e *OrderExecutionEngine) nextFill(ctx context.Context, order *model.Order)
 		Quantity:     portionSize,
 		PricePerUnit: execPrice,
 		TotalPrice:   execPrice.Mul(decimal.NewFromInt(portionSize)).Mul(decimal.NewFromInt(order.ContractSize)),
+		Commission:   commissionPart(order, portionSize),
 		ExecutedAt:   time.Now(),
 		Pending:      true,
 		SagaID:       uuid.NewString(),
 	}
 }
+
+// commissionPart returns what the next quantity of an order pays of its commission. All
+// parts together are exactly the commission.
+func commissionPart(order *model.Order, quantity int64) decimal.Decimal {
+	upTo := func(filled int64) decimal.Decimal {
+		return order.Commission.Mul(decimal.NewFromInt(filled)).DivRound(decimal.NewFromInt(order.Quantity), 4)
+	}
+	filled := order.Quantity - order.RemainingPortions
+	return upTo(filled + quantity).Sub(upTo(filled))
+}
+
 func (e *OrderExecutionEngine) isOrderTriggered(order *model.Order) bool {
 	switch order.OrderType {
 	case "market":

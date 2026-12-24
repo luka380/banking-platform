@@ -290,6 +290,13 @@ func toOrderDetailProto(o *model.Order, txns []model.OrderTransaction) *pb.Order
 			PricePerUnit: t.PricePerUnit.StringFixed(4),
 			TotalPrice:   t.TotalPrice.StringFixed(4),
 			ExecutedAt:   t.ExecutedAt.Format("2006-01-02T15:04:05Z"),
+			Commission:   t.Commission.StringFixed(4),
+
+			NativeAmount:    optionalAmount(t.NativeAmount, 4),
+			NativeCurrency:  t.NativeCurrency,
+			ConvertedAmount: optionalAmount(t.ConvertedAmount, 4),
+			AccountCurrency: t.AccountCurrency,
+			FxRate:          optionalAmount(t.FxRate, 8),
 		}
 	}
 	return &pb.OrderDetail{Order: orderProto, Transactions: txnProtos}
@@ -335,4 +342,11 @@ func resolveOrderOwner(reqUserID uint64, reqSystemType string, actingEmployeeID,
 		return 0, "", status.Error(codes.InvalidArgument, "on_behalf_of_client_id required when acting_employee_id is set (or system_type must be bank for employee-as-bank trades)")
 	}
 	return reqUserID, reqSystemType, nil
+}
+
+func optionalAmount(d *decimal.Decimal, places int32) string {
+	if d == nil {
+		return ""
+	}
+	return d.StringFixed(places)
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/exbanka/stock-service/internal/model"
 	"github.com/shopspring/decimal"
 )
 
@@ -117,4 +118,24 @@ func (a *SecurityLookupAdapter) InitialMarginCost(securityType string, securityI
 		return o.InitialMarginCost(s.Price), nil
 	}
 	return decimal.Zero, fmt.Errorf("unknown security type %q", securityType)
+}
+
+// ContractSize returns how many units one contract of a security covers. It is an error
+// when the futures contract is not found: with a wrong size an order would cost a
+// fraction of its price.
+func (a *SecurityLookupAdapter) ContractSize(securityType string, securityID uint64) (int64, error) {
+	switch securityType {
+	case "option":
+		return (&model.Option{}).ContractSizeValue(), nil
+	case "forex":
+		return (&model.ForexPair{}).ContractSizeValue(), nil
+	case "futures":
+		f, err := a.futuresRepo.GetByID(securityID)
+		if err != nil {
+			return 0, err
+		}
+		return f.ContractSize, nil
+	default:
+		return 1, nil
+	}
 }

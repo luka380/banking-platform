@@ -20,7 +20,9 @@ import (
 
 	"github.com/shopspring/decimal"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
@@ -168,6 +170,10 @@ func main() {
 	// leaves behind on every table that previously carried them. Idempotent —
 	// safe to remove after one or two deploy cycles.
 	dropLegacyOwnerColumns(db)
+
+	if err := repository.SetContractSizes(db); err != nil {
+		log.Printf("WARN: contract sizes of old holdings: %v", err)
+	}
 
 	// Backfill the explicit `local` discriminator on the three unified OTC
 	// tables for rows created before the column existed (live + deployed DBs
@@ -615,10 +621,11 @@ func main() {
 		accountClient, nameResolver, cfg.StateAccountNo,
 	)
 
+	bankAccounts := newBankAccountsAdapter(accountpb.NewBankAccountServiceClient(accountConn))
 	taxSvc := service.NewTaxService(
 		capitalGainRepo, taxCollectionRepo, holdingRepo,
 		accountClient, exchangeClient, cfg.StateAccountNo,
-	).WithDB(db)
+	).WithDB(db).WithBankAccounts(bankAccounts).WithNames(nameResolver)
 
 	taxCronSvc := service.NewTaxCronService(taxSvc, cronRegistry)
 
@@ -677,7 +684,7 @@ func main() {
 	orderSvc := service.NewOrderService(
 		orderRepo, orderTxRepo, listingRepo, settingRepo, securityLookup, producer,
 		sagaLogRepo, stockAccountClient, exchangeClient, holdingReservationSvc,
-		forexRepo, nil, // nil settings → uses defaults (5% slippage, 0.25% commission)
+		forexRepo, nil, // nil settings → 5% slippage
 	).WithActuaryClient(stockActuaryClient).WithFundSupport(fundRepo).
 		WithMarginChecks(securityLookup, creditpb.NewCreditServiceClient(creditConn)).
 		WithExchangeChecker(exchangeSvc)
@@ -690,29 +697,19 @@ func main() {
 	//   record_transaction → convert_amount → credit_proceeds →
 	//   decrement_holding → credit_commission.
 	// The legacy constructor path is retained in-struct and falls back if
-	// any dep is nil. Settings = nil uses the default OrderSettings
-	// (0.25% commission).
+	// any dep is nil.
 	portfolioSvc = portfolioSvc.WithFillSaga(
-		sagaLogRepo, orderTxRepo, exchangeClient, stockAccountClient, holdingReservationSvc, nil,
+		sagaLogRepo, orderTxRepo, exchangeClient, stockAccountClient, holdingReservationSvc,
 	)
 
 	// Wire the forex-specific fill path (Task 15). Forex fills don't go
 	// through the stock saga: they debit the user's quote account and
-	// credit their base account with no holding row. The bank-commission
-	// recipient adapter exposes the pre-seeded state account to the forex
-	// saga without pulling the full PortfolioService lookup logic in.
-	// Commissions go to the bank's RSD account (discovered dynamically via
-	// account-service.GetBankRSDAccount and cached for 5 minutes).
-	// cfg.StateAccountNo is reserved for capital-gains tax in tax_service.
-	bankCommissionRecipient := newBankCommissionAccountAdapter(accountConn)
+	// credit their base account with no holding row.
 	forexFillSvc := service.NewForexFillService(
-		sagaLogRepo, stockAccountClient, orderTxRepo, nil, bankCommissionRecipient,
+		sagaLogRepo, stockAccountClient, orderTxRepo, bankAccounts,
 	)
 	portfolioSvc = portfolioSvc.WithForexFillService(forexFillSvc)
-	// Route stock/futures/options commission credits through the same bank-RSD
-	// recipient as forex. stateAccountNo is NOT used for commissions anymore —
-	// it's reserved for capital-gains tax in tax_service.
-	portfolioSvc = portfolioSvc.WithBankCommissionRecipient(bankCommissionRecipient)
+	portfolioSvc = portfolioSvc.WithBankAccounts(bankAccounts)
 	// Part B: wire the per-holding transaction history repo so
 	// ListHoldingTransactions returns real data.
 	portfolioSvc = portfolioSvc.WithHoldingTxRepo(orderTxRepo)
@@ -774,6 +771,14 @@ func main() {
 		RunOnStart: true,
 	})
 
+	// Continue the tax collections that a failure has stopped
+	shared.RunScheduled(ctx, shared.ScheduledJob{
+		Name:       "tax-collection-unfinished",
+		Interval:   time.Minute,
+		OnTick:     func(context.Context) error { return taxSvc.FinishPending() },
+		RunOnStart: true,
+	})
+
 	// Start the saga recovery reconciler. Runs once at boot (to pick up rows
 	// stuck from a prior crash) and then every 60 seconds until ctx is
 	// cancelled. Must use the long-lived main ctx so the ticker lives for the
@@ -820,7 +825,8 @@ func main() {
 		dividendPaymentRepo, dividendPayoutRepo, fundDividendPaymentRepo,
 		holdingRepo, fundHoldingRepo, fundRepo, fundPositionRepo,
 		fundAccountAdapter,
-	).WithReinvest(orderSvc, listingRepo, fundExchangeAdapter) // SP4: dividend_mode=reinvest DRIP
+	).WithReinvest(orderSvc, listingRepo, fundExchangeAdapter). // SP4: dividend_mode=reinvest DRIP
+									WithBankAccounts(bankAccounts, cfg.StateAccountNo)
 
 	fundHandler := handler.NewInvestmentFundHandler(fundService, fundRepo, fundPositionRepo).
 		WithActuaryDeps(capitalGainRepo, userClient, exchangeClient).
@@ -903,7 +909,7 @@ func main() {
 	// start it. RecoverExerciseSaga re-drives a crash-stranded exercise saga to
 	// a terminal state with no human intervention. Done here (not at
 	// construction) because otcOfferSvc only exists now.
-	sagaRecovery.WithBankCommissionRecipient(bankCommissionRecipient)
+	sagaRecovery.WithBankAccounts(bankAccounts)
 	sagaRecovery.WithExerciseRecoverer(otcOfferSvc)
 	sagaRecovery.WithAcceptRecoverer(otcOfferSvc)
 	sagaRecovery.WithFundRecoverer(fundService)
@@ -1302,48 +1308,41 @@ func (a *outboxKafkaAdapter) Publish(ctx context.Context, topic string, payload 
 	return a.prod.PublishRaw(ctx, topic, payload)
 }
 
-// bankCommissionAccountAdapter satisfies service.BankCommissionRecipient by
-// resolving the bank's RSD account number dynamically via account-service's
-// BankAccountService.GetBankRSDAccount RPC. "Dynamically" because the seed
-// assigns a different account_number on every reseed — hardcoding it would
-// break after a docker compose down -v. Caches the result for 5 minutes to
-// avoid hitting account-service on every fill.
-//
-// Used for every fee/commission credit in stock-service (securities trade
-// commission, forex trade commission, OTC commission). Separate from
-// cfg.StateAccountNo which is reserved for capital-gains tax collection.
-type bankCommissionAccountAdapter struct {
-	bankClient accountpb.BankAccountServiceClient
-	mu         sync.Mutex
-	cached     string
-	cachedAt   time.Time
-	cacheTTL   time.Duration
+// bankAccountsAdapter satisfies service.BankAccounts with the accounts of the bank in
+// account-service. It remembers them for a while, because every fill asks.
+type bankAccountsAdapter struct {
+	client   accountpb.BankAccountServiceClient
+	cacheTTL time.Duration
+
+	mu       sync.Mutex
+	numbers  map[string]string // by currency
+	cachedAt time.Time
 }
 
-func newBankCommissionAccountAdapter(conn *grpc.ClientConn) *bankCommissionAccountAdapter {
-	return &bankCommissionAccountAdapter{
-		bankClient: accountpb.NewBankAccountServiceClient(conn),
-		cacheTTL:   5 * time.Minute,
-	}
+func newBankAccountsAdapter(client accountpb.BankAccountServiceClient) *bankAccountsAdapter {
+	return &bankAccountsAdapter{client: client, cacheTTL: 5 * time.Minute}
 }
 
-func (a *bankCommissionAccountAdapter) BankCommissionAccountNumber(ctx context.Context) (string, error) {
+func (a *bankAccountsAdapter) BankAccountNumber(ctx context.Context, currency string) (string, error) {
 	a.mu.Lock()
-	if a.cached != "" && time.Since(a.cachedAt) < a.cacheTTL {
-		defer a.mu.Unlock()
-		return a.cached, nil
+	defer a.mu.Unlock()
+	if a.numbers[currency] == "" || time.Since(a.cachedAt) >= a.cacheTTL {
+		resp, err := a.client.ListBankAccounts(ctx, &accountpb.ListBankAccountsRequest{})
+		if err != nil {
+			return "", err
+		}
+		a.numbers, a.cachedAt = map[string]string{}, time.Now()
+		for _, acct := range resp.GetAccounts() {
+			// The accounts of the funds belong to the bank too, but hold the money of investors.
+			if acct.GetStatus() == "active" && acct.GetAccountCategory() != "investment_fund" && a.numbers[acct.GetCurrencyCode()] == "" {
+				a.numbers[acct.GetCurrencyCode()] = acct.GetAccountNumber()
+			}
+		}
 	}
-	a.mu.Unlock()
-
-	resp, err := a.bankClient.GetBankRSDAccount(ctx, &accountpb.GetBankRSDAccountRequest{})
-	if err != nil {
-		return "", err
+	if a.numbers[currency] == "" {
+		return "", status.Errorf(codes.FailedPrecondition, "the bank has no active account in %s", currency)
 	}
-	a.mu.Lock()
-	a.cached = resp.AccountNumber
-	a.cachedAt = time.Now()
-	a.mu.Unlock()
-	return resp.AccountNumber, nil
+	return a.numbers[currency], nil
 }
 
 // fundBankAccountAdapter adapts the gRPC BankAccountServiceClient (which has

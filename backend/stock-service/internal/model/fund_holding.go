@@ -18,10 +18,14 @@ type FundHolding struct {
 	Quantity         int64           `gorm:"not null;default:0" json:"quantity"`
 	ReservedQuantity int64           `gorm:"not null;default:0" json:"reserved_quantity"`
 	AveragePriceRSD  decimal.Decimal `gorm:"type:numeric(20,4);not null;default:0" json:"average_price_rsd"`
+	ContractSize     int64           `gorm:"not null;default:1" json:"contract_size"` // see Holding.ContractSize
 	CreatedAt        time.Time       `gorm:"index" json:"created_at"`
 	UpdatedAt        time.Time       `json:"updated_at"`
 	Version          int64           `gorm:"not null;default:0" json:"-"`
 }
+
+// Units returns how many units the holding covers. Its value is Units times the price.
+func (h *FundHolding) Units() decimal.Decimal { return units(h.Quantity, h.ContractSize) }
 
 func (h *FundHolding) BeforeUpdate(tx *gorm.DB) error {
 	if tx != nil {

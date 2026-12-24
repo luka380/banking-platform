@@ -269,7 +269,7 @@ func (s *UnifiedPortfolioService) computeFundValue(ctx context.Context, fund *mo
 			if !ok {
 				price = h.AveragePriceRSD
 			}
-			holdingsValue = holdingsValue.Add(price.Mul(decimal.NewFromInt(h.Quantity)))
+			holdingsValue = holdingsValue.Add(price.Mul(h.Units()))
 		}
 	}
 
@@ -361,9 +361,9 @@ func (s *UnifiedPortfolioService) composeHoldingPosition(ctx context.Context, h 
 	currency := listing.Exchange.Currency
 	currentPrice := toRSD(ctx, s.exchange, listing.Price, currency)
 	avgCost := toRSD(ctx, s.exchange, h.AveragePrice, currency)
-	qty := decimal.NewFromInt(h.Quantity)
-	currentValue := currentPrice.Mul(qty)
-	totalCost := avgCost.Mul(qty)
+	units := h.Units()
+	currentValue := currentPrice.Mul(units)
+	totalCost := avgCost.Mul(units)
 	pl := currentValue.Sub(totalCost)
 
 	return PortfolioPosition{
@@ -405,7 +405,7 @@ func pctCalc(numerator, denominator decimal.Decimal) decimal.Decimal {
 func totalInvested(s PortfolioGroup, f PortfolioGroup) decimal.Decimal {
 	sum := decimal.Zero
 	for _, p := range s.Positions {
-		sum = sum.Add(p.AvgCostRSD.Mul(decimal.NewFromInt(p.Quantity)))
+		sum = sum.Add(p.CurrentValueRSD.Sub(p.PLRSD))
 	}
 	for _, p := range f.Positions {
 		sum = sum.Add(p.AmountInvestedRSD)

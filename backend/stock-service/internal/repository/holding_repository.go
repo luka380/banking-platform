@@ -99,6 +99,9 @@ func (r *HoldingRepository) Upsert(ctx context.Context, holding *model.Holding) 
 		if holding.AccountID != 0 {
 			existing.AccountID = holding.AccountID
 		}
+		if holding.ContractSize != 0 {
+			existing.ContractSize = holding.ContractSize
+		}
 		// Re-stamp saga context on update so the row reflects the most
 		// recent saga that touched it (older sagas remain queryable via
 		// ledger_entries cross-reference).
@@ -315,11 +318,11 @@ func (r *HoldingRepository) FindOldestLongOptionHolding(ownerType model.OwnerTyp
 	return &h, nil
 }
 
-// ListBySecurityID returns all holdings with quantity > 0 for a given security.
+// ListBySecurityID returns all holdings with quantity > 0 of a stock.
 // Used by DividendService.Payout to fan out dividend credits to every holder.
 func (r *HoldingRepository) ListBySecurityID(securityID uint64) ([]model.Holding, error) {
 	var rows []model.Holding
-	if err := r.db.Where("security_id = ? AND quantity > 0", securityID).Find(&rows).Error; err != nil {
+	if err := r.db.Where("security_type = 'stock' AND security_id = ? AND quantity > 0", securityID).Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	return rows, nil

@@ -115,13 +115,13 @@ type SagaRecovery struct {
 	txnGetter     OrderTransactionGetter
 	// commissionRecipient names the account a repeated commission goes to. Without it
 	// (tests) stateAccountNo is used.
-	commissionRecipient BankCommissionRecipient
-	entry               *cronreg.Entry
+	bankAccounts BankAccounts
+	entry        *cronreg.Entry
 }
 
-// WithBankCommissionRecipient sets the account of the bank for repeated commissions.
-func (r *SagaRecovery) WithBankCommissionRecipient(rec BankCommissionRecipient) *SagaRecovery {
-	r.commissionRecipient = rec
+// WithBankAccounts sets the accounts of the bank for repeated commissions.
+func (r *SagaRecovery) WithBankAccounts(accounts BankAccounts) *SagaRecovery {
+	r.bankAccounts = accounts
 	return r
 }
 
@@ -743,8 +743,8 @@ func (r *SagaRecovery) reconcileCreditDebit(ctx context.Context, step model.Saga
 	var accountNumber string
 	switch step.StepName {
 	case "credit_commission":
-		if r.commissionRecipient != nil {
-			accountNumber, err = r.commissionRecipient.BankCommissionAccountNumber(ctx)
+		if r.bankAccounts != nil {
+			accountNumber, err = r.bankAccounts.BankAccountNumber(ctx, step.CurrencyCode)
 			if err != nil {
 				return fmt.Errorf("recovery: bank account for the commission: %w", err)
 			}

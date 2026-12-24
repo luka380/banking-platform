@@ -5440,7 +5440,7 @@ Get a specific order.
 | `placement_rate` | string (decimal, nullable) | FX rate snapshot at placement for cross-currency orders |
 | `saga_id` | string (UUID) | Links the order to its saga_logs rows |
 
-Nested `order_transactions` (when returned) include cross-currency audit fields: `native_amount`, `native_currency`, `converted_amount`, `account_currency`, `fx_rate` (all nullable; populated for cross-currency fills).
+Nested `order_transactions` (when returned) include `commission` (the part of the order's commission that is paid with this transaction, in the currency of the listing; all parts together are the `commission` of the order) and cross-currency audit fields: `native_amount`, `native_currency`, `converted_amount`, `account_currency`, `fx_rate` (filled when the transaction has been settled). The account of a buyer pays `converted_amount` and the commission at the same rate, a seller gets `converted_amount` less the commission.
 
 **Response 404:** `{"error": {"code": "not_found", "message": "order not found"}}`
 
@@ -6340,7 +6340,7 @@ Remove the supervisor approval requirement for this actuary (orders go straight 
 
 ### GET /api/v3/tax
 
-List all tax records.
+Lists the clients with taxable gains in the current month and what they still owe, in RSD. A client whose tax has been collected has the debt 0 and the date in `last_collection`.
 
 **Authentication:** Employee JWT + `tax.manage` permission
 
@@ -6356,7 +6356,16 @@ List all tax records.
 **Response 200:**
 ```json
 {
-  "tax_records": [ ],
+  "tax_records": [
+    {
+      "user_id": 5,
+      "user_type": "client",
+      "first_name": "Ana",
+      "last_name": "Anić",
+      "total_debt_rsd": "12500.00",
+      "last_collection": "2026-06-30"
+    }
+  ],
   "total_count": 30
 }
 ```
@@ -6365,7 +6374,7 @@ List all tax records.
 
 ### POST /api/v3/tax/collect
 
-Collect/process taxes for all users.
+Collects 15% of the gains of all clients that have not been taxed yet. It can be called again in the same month and then takes only the tax on new gains. The tax is taken in the currency of the account and reaches the state in RSD; the bank converts it through its own accounts. A client without enough money still owes the tax (`failed_count`).
 
 **Authentication:** Employee JWT + `tax.manage` permission
 
@@ -9560,7 +9569,7 @@ Declares a dividend for a security. Idempotent on `(security_id, payment_date)` 
 **Authentication:** Employee JWT — requires `securities.manage.catalog` permission.
 
 Triggers the fan-out payout for a declared dividend. Walks every holding of the security:
-- Client direct holdings: 15% tax withheld; net credited to holder's account.
+- Client direct holdings: 15% tax withheld for the state; the rest is credited to the holder's account. An account in another currency gets it converted at the bank's rate.
 - Bank direct holdings: no tax; full gross credited to bank's RSD account.
 - Investment fund holdings: no tax at this stage (deferred); full gross credited to fund's RSD account; a per-investor snapshot is recorded.
 
@@ -9580,7 +9589,9 @@ Triggers the fan-out payout for a declared dividend. Walks every holding of the 
 **Error responses:**
 - `400 validation_error` — invalid id.
 - `403 forbidden` — insufficient permission.
-- `500 internal_error` — payment already paid_out or cancelled.
+- `404 not_found` — no such dividend.
+- `409` — already paid out or cancelled.
+- `503` — some dividends could not be paid. The dividend stays `declared`, and the next call pays only the rest.
 
 ---
 

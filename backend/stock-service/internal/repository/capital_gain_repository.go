@@ -103,19 +103,16 @@ func (r *CapitalGainRepository) SumByActingEmployee() ([]ActuaryGainRow, error) 
 	return out, err
 }
 
-// MarkCollected stamps every uncollected capital_gain row matching the tuple
-// with the given TaxCollection ID so the next CollectTax run ignores them.
-// Scoped to rows where tax_collection_id IS NULL so a crashed+retried run
-// doesn't clobber a prior collection's marking.
-func (r *CapitalGainRepository) MarkCollected(ownerType model.OwnerType, ownerID *uint64, year, month int, accountID uint64, currency string, taxCollectionID uint64) error {
-	// SkipHooks: BeforeSave validates OwnerType on the zero-value model struct
-	// passed to Model(); a column-targeted Update must skip hooks to avoid that
-	// check (same pattern as FundContributionRepository.UpdateStatus).
-	q := r.db.Session(&gorm.Session{SkipHooks: true}).Model(&model.CapitalGain{}).
-		Where("tax_year = ? AND tax_month = ? AND account_id = ? AND currency = ? AND tax_collection_id IS NULL",
-			year, month, accountID, currency)
+// SumUncollectedByOwner returns the untaxed gains of an owner per month, account and
+// currency, as they are taxed.
+func (r *CapitalGainRepository) SumUncollectedByOwner(ownerType model.OwnerType, ownerID *uint64) ([]AccountGainSummary, error) {
+	var results []AccountGainSummary
+	q := r.db.Model(&model.CapitalGain{}).
+		Select("account_id, currency, SUM(total_gain) as total_gain").
+		Where("tax_collection_id IS NULL")
 	q = scopeOwner(q, "owner_type", "owner_id", ownerType, ownerID)
-	return q.Update("tax_collection_id", taxCollectionID).Error
+	err := q.Group("tax_year, tax_month, account_id, currency").Find(&results).Error
+	return results, err
 }
 
 // SumByOwnerYear returns capital gains grouped by (account_id, currency) for a year.

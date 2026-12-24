@@ -309,7 +309,7 @@ func (h *InvestmentFundHandler) GetFund(ctx context.Context, in *stockpb.GetFund
 						price := h.fundSvc.PriceRSD(ctx, listing)
 						item.CurrentPriceRsd = price.String()
 						// current_value_rsd = quantity × current_price (E1 new field)
-						curVal := price.Mul(decimal.NewFromInt(h2.Quantity))
+						curVal := price.Mul(h2.Units())
 						item.CurrentValueRsd = curVal.String()
 					}
 				}
@@ -554,7 +554,7 @@ func (h *InvestmentFundHandler) PayoutDividend(ctx context.Context, in *stockpb.
 	}
 	summary, err := h.dividendSvc.Payout(ctx, in.DividendPaymentId)
 	if err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
+		return nil, err
 	}
 	return &stockpb.PayoutDividendResponse{
 		PayoutsCreated: int32(summary.PayoutsCreated),

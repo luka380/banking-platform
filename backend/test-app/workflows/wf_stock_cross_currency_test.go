@@ -112,23 +112,17 @@ func TestWF_StockBuy_CrossCurrency_ConvertedDebit(t *testing.T) {
 		if !ok {
 			continue
 		}
-		// converted_amount is the account-currency debit per fill slice. For
-		// same-currency fills it equals total_price.
-		if v := m["converted_amount"]; v != nil {
-			sumConverted += parseAmountAny(v)
-		} else if v := m["total_price"]; v != nil {
-			sumConverted += parseAmountAny(v)
+		// converted_amount is the price in the currency of the account. The commission
+		// is in the currency of the listing and is converted at the same rate.
+		converted, native := parseAmountAny(m["converted_amount"]), parseAmountAny(m["native_amount"])
+		if converted <= 0 || native <= 0 {
+			t.Fatalf("the transaction does not say what was paid: %v", m)
 		}
+		sumConverted += converted + parseAmountAny(m["commission"])*converted/native
 	}
 
-	// Allow 1% rounding slack (fee rounding, spread, per-slice rounding).
-	tolerance := debit * 0.01
-	if tolerance < 0.01 {
-		tolerance = 0.01
-	}
-	if fDiff(sumConverted, debit) > tolerance {
-		t.Errorf("debit %.4f does not match summed converted_amount %.4f (tolerance %.4f) — bug #4 ledger-divergence regression",
-			debit, sumConverted, tolerance)
+	if fDiff(sumConverted, debit) > 0.001 {
+		t.Errorf("debit %.4f does not match the converted price and commission %.4f — bug #4 ledger-divergence regression", debit, sumConverted)
 	}
 }
 

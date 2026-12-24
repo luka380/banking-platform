@@ -158,7 +158,7 @@ func (r *OrderTransactionRepository) ListByHolding(
 		        order_transactions.account_currency AS account_currency,
 		        order_transactions.fx_rate       AS fx_rate,
 		        orders.direction                 AS direction,
-		        orders.commission                AS commission,
+		        order_transactions.commission    AS commission,
 		        orders.account_id                AS account_id,
 		        orders.ticker                    AS ticker`).
 		Order("order_transactions.executed_at DESC").
