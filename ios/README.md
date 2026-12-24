@@ -4,7 +4,8 @@ SwiftUI client for a bank: accounts, cards, loans, exchange, portfolio, and appr
 started on the web. Built as part of a university team project.
 
 After activation, the phone holds a device secret in the Keychain and signs its requests with
-HMAC-SHA256. Transactions are approved by code, QR scan or number matching.
+HMAC-SHA256. A transaction started on the web is approved with the code that the app shows, or directly in the app with
+Face ID or Touch ID.
 
 ## Run it
 
