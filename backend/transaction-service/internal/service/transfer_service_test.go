@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -22,6 +23,7 @@ import (
 // ---- mockTransferRepo -------------------------------------------------------
 
 type mockTransferRepo struct {
+	mu        sync.Mutex
 	transfers map[uint64]*model.Transfer
 	nextID    uint64
 }
@@ -30,6 +32,8 @@ func newMockTransferRepo() *mockTransferRepo {
 	return &mockTransferRepo{transfers: make(map[uint64]*model.Transfer), nextID: 1}
 }
 func (r *mockTransferRepo) Create(t *model.Transfer) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	t.ID = r.nextID
 	r.nextID++
 	cp := *t
@@ -37,6 +41,8 @@ func (r *mockTransferRepo) Create(t *model.Transfer) error {
 	return nil
 }
 func (r *mockTransferRepo) GetByID(id uint64) (*model.Transfer, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	if t, ok := r.transfers[id]; ok {
 		cp := *t
 		return &cp, nil
@@ -44,6 +50,8 @@ func (r *mockTransferRepo) GetByID(id uint64) (*model.Transfer, error) {
 	return nil, errNotFound
 }
 func (r *mockTransferRepo) GetByIdempotencyKey(key string) (*model.Transfer, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	for _, t := range r.transfers {
 		if t.IdempotencyKey == key {
 			cp := *t
@@ -53,6 +61,8 @@ func (r *mockTransferRepo) GetByIdempotencyKey(key string) (*model.Transfer, err
 	return nil, errNotFound
 }
 func (r *mockTransferRepo) Transition(id uint64, from, to, reason string) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	t, ok := r.transfers[id]
 	if !ok || t.Status != from {
 		return false, nil

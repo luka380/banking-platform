@@ -403,11 +403,6 @@ func (m *mockSecurityLookupRepo) GetSecurityTicker(_ string, _ uint64) (string, 
 // detached goroutines notifyOrder spawns, so its access is mutex-guarded;
 // tests must read it via snapshotNotifs.
 type mockProducer struct {
-	created   int
-	approved  int
-	declined  int
-	cancelled int
-
 	mu     sync.Mutex
 	notifs []contract.GeneralNotificationMessage
 }
@@ -423,22 +418,18 @@ func (m *mockProducer) snapshotNotifs() []contract.GeneralNotificationMessage {
 }
 
 func (m *mockProducer) PublishOrderCreated(ctx context.Context, msg interface{}) error {
-	m.created++
 	return nil
 }
 
 func (m *mockProducer) PublishOrderApproved(ctx context.Context, msg interface{}) error {
-	m.approved++
 	return nil
 }
 
 func (m *mockProducer) PublishOrderDeclined(ctx context.Context, msg interface{}) error {
-	m.declined++
 	return nil
 }
 
 func (m *mockProducer) PublishOrderCancelled(ctx context.Context, msg interface{}) error {
-	m.cancelled++
 	return nil
 }
 
