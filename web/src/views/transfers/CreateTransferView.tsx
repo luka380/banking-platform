@@ -36,7 +36,7 @@ export function CreateTransferView() {
     codeRequested,
     verificationError,
   } = useAppSelector((s) => s.transfer)
-  const { data: accountsData, isLoading } = useClientAccounts()
+  const { data: accountsData, isFetched } = useClientAccounts()
   const accounts = accountsData?.accounts ?? []
 
   const fromAcc = accounts.find((a) => a.account_number === formData?.from_account_number)
@@ -88,7 +88,8 @@ export function CreateTransferView() {
     )
   }, [transactionId, challengeId, executeTransfer, dispatch])
 
-  if (isLoading) {
+  // Only before the first answer. Later the form would lose what is typed there.
+  if (!isFetched) {
     return (
       <ViewShell>
         <LoadingState />

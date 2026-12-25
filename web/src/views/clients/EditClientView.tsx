@@ -49,6 +49,7 @@ export function EditClientView() {
       <Card className="max-w-lg">
         <CardContent className="pt-6">
           <EditClientForm
+            key={client.id}
             client={client}
             onSubmit={handleSubmit}
             submitting={updateClient.isPending}

@@ -34,14 +34,18 @@ export function EditClientForm({
   })
 
   useEffect(() => {
-    reset({
-      first_name: client.first_name,
-      last_name: client.last_name,
-      email: client.email,
-      phone: client.phone ?? '',
-      address: client.address ?? '',
-      gender: client.gender ?? '',
-    })
+    // The record is read again every few seconds. A newer one does not replace what was typed.
+    reset(
+      {
+        first_name: client.first_name,
+        last_name: client.last_name,
+        email: client.email,
+        phone: client.phone ?? '',
+        address: client.address ?? '',
+        gender: client.gender ?? '',
+      },
+      { keepDirtyValues: true }
+    )
   }, [client, reset])
 
   useEffect(() => {

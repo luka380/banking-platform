@@ -12,7 +12,7 @@ describe('CardRequestView', () => {
     jest.clearAllMocks()
     jest.mocked(useAccountsHook.useClientAccounts).mockReturnValue({
       data: { accounts: [], total: 0 },
-      isLoading: false,
+      isFetched: true,
     } as any)
     jest
       .mocked(useCardsHook.useRequestCard)

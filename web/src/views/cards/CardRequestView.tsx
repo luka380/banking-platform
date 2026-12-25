@@ -14,7 +14,7 @@ type Step = 'select' | 'business-choice' | 'authorized-person' | 'success'
 
 export function CardRequestView() {
   const navigate = useNavigate()
-  const { data: accountsData, isLoading } = useClientAccounts()
+  const { data: accountsData, isFetched } = useClientAccounts()
   const accounts = accountsData?.accounts ?? []
   const [emailDuplicate, setEmailDuplicate] = useState<string | undefined>()
   const requestCard = useRequestCard()
@@ -30,7 +30,8 @@ export function CardRequestView() {
   const [selectedBrand, setSelectedBrand] = useState<CardBrand | undefined>()
   const [error, setError] = useState<string | null>(null)
 
-  if (isLoading) {
+  // Only before the first answer. Later the form would lose what is typed there.
+  if (!isFetched) {
     return (
       <ViewShell>
         <LoadingState />

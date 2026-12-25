@@ -27,6 +27,21 @@ describe('EditClientForm', () => {
     )
   })
 
+  // The record is read again every few seconds, and somebody else may have changed it.
+  it('keeps what was typed when a newer record arrives', async () => {
+    const client = createMockClient()
+    const form = (c: typeof client) => (
+      <EditClientForm client={c} onSubmit={jest.fn()} submitting={false} />
+    )
+    const { rerender } = renderWithProviders(form(client))
+    const firstName = screen.getByLabelText('First Name')
+    await userEvent.clear(firstName)
+    await userEvent.type(firstName, 'Nikola')
+    rerender(form({ ...client, address: 'New Street 5' }))
+    expect(await screen.findByDisplayValue('New Street 5')).toBeInTheDocument()
+    expect(firstName).toHaveValue('Nikola')
+  })
+
   it('shows loading state when submitting=true', () => {
     const client = createMockClient()
     renderWithProviders(<EditClientForm client={client} onSubmit={jest.fn()} submitting={true} />)
