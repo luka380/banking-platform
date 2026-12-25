@@ -52,6 +52,8 @@ func (r *AccountRepository) GetByNumber(accountNumber string) (*model.Account, e
 	return &account, nil
 }
 
+// ListByClient returns the accounts of a client, the oldest first. The order matters: money
+// that arrives without an account number goes to the first one that fits.
 func (r *AccountRepository) ListByClient(clientID uint64, page, pageSize int) ([]model.Account, int64, error) {
 	var accounts []model.Account
 	var total int64
@@ -62,7 +64,7 @@ func (r *AccountRepository) ListByClient(clientID uint64, page, pageSize int) ([
 	}
 
 	offset := (page - 1) * pageSize
-	if err := query.Offset(offset).Limit(pageSize).Find(&accounts).Error; err != nil {
+	if err := query.Order("id").Offset(offset).Limit(pageSize).Find(&accounts).Error; err != nil {
 		return nil, 0, err
 	}
 	return accounts, total, nil
@@ -88,7 +90,7 @@ func (r *AccountRepository) ListAll(nameFilter, numberFilter, typeFilter string,
 	}
 
 	offset := (page - 1) * pageSize
-	if err := query.Offset(offset).Limit(pageSize).Find(&accounts).Error; err != nil {
+	if err := query.Order("id").Offset(offset).Limit(pageSize).Find(&accounts).Error; err != nil {
 		return nil, 0, err
 	}
 	return accounts, total, nil
