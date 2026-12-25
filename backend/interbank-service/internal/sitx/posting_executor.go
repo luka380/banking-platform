@@ -140,6 +140,8 @@ type SellerHoldingChecker interface {
 	// different bank owns it and the executor SKIPS the pseudo-account leg
 	// (ownership-by-contract, not routing-prefix — design §3.3.1).
 	LookupPeerOptionContract(ctx context.Context, in *stockpb.LookupPeerOptionContractRequest, opts ...grpc.CallOption) (*stockpb.LookupPeerOptionContractResponse, error)
+	// ClaimPeerOptionExercise keeps the contract and its shares until the exercise has ended.
+	ClaimPeerOptionExercise(ctx context.Context, in *stockpb.ClaimPeerOptionExerciseRequest, opts ...grpc.CallOption) (*stockpb.ClaimPeerOptionExerciseResponse, error)
 }
 
 // optionDescriptionForCheck mirrors the fields of contract.sitx.OptionDescription
@@ -843,6 +845,19 @@ func (e *PostingExecutor) Reserve(ctx context.Context, postings []contractsitx.I
 			return noVote(reason, i)
 		}
 		debits = append(debits, item)
+	}
+	// Last, so that no other refusal leaves the contract claimed.
+	for _, item := range options {
+		if item.Kind != OptionKindExerciseSeller {
+			continue
+		}
+		negID, _ := findExerciseNegotiationID(postings)
+		claim, err := e.holdingChecker.ClaimPeerOptionExercise(ctx, &stockpb.ClaimPeerOptionExerciseRequest{
+			NegotiationRoutingNumber: negID.RoutingNumber, NegotiationId: negID.ID, CrossbankTxId: peerBankCode + ":" + locallyGeneratedKey,
+		})
+		if err != nil || !claim.GetOk() {
+			return noVote(contractsitx.NoVoteReasonOptionUsedOrExpired, item.PostingIndex)
+		}
 	}
 	return ReserveResult{
 		Vote:            Vote{Type: contractsitx.VoteYes},

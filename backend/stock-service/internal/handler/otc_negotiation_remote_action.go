@@ -585,6 +585,9 @@ func (h *OTCOptionsHandler) cascadeCancelRemoteSiblings(
 func (h *OTCOptionsHandler) cancelRemoteNegotiation(
 	ctx context.Context, rc *remoteNegContext, recordReject bool,
 ) (*stockpb.OTCNegotiationResponse, error) {
+	if rc.row.Status == "accepted" {
+		return nil, status.Error(codes.FailedPrecondition, "the negotiation is accepted and cannot be cancelled")
+	}
 	resp, code, err := h.peerDispatch.Proxy(ctx, rc.counterpartyCode, rc.rid, rc.foreignID, "DELETE", "", nil)
 	if err != nil {
 		return nil, status.Errorf(codes.FailedPrecondition, "cross-bank cancel dispatch failed: %v", err)
@@ -610,7 +613,7 @@ func (h *OTCOptionsHandler) cancelRemoteNegotiation(
 		if _, serr := h.remoteNegOps.SetRemoteNegStatusWithRevision(rc.row.RoutingNumber, rc.foreignID, "cancelled", rejectRev); serr != nil {
 			return nil, status.Errorf(codes.Internal, "mirror cancel status: %v", serr)
 		}
-	} else if err := h.remoteNegOps.UpdateRemoteNegStatus(rc.row.RoutingNumber, rc.foreignID, "cancelled"); err != nil {
+	} else if _, err := h.remoteNegOps.CompareAndSetRemoteNegStatus(rc.row.RoutingNumber, rc.foreignID, "ongoing", "cancelled"); err != nil {
 		return nil, status.Errorf(codes.Internal, "mirror cancel status: %v", err)
 	}
 	updated, gerr := h.remoteNegOps.GetRemoteNegByID(rc.row.ID)

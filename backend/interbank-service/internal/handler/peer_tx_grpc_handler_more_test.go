@@ -68,6 +68,9 @@ func (handlerHoldingChecker) ReleaseSellerSharesForNewTx(ctx context.Context, in
 func (handlerHoldingChecker) ValidatePeerOptionMoneyLeg(ctx context.Context, in *stockpb.ValidatePeerOptionMoneyLegRequest, opts ...grpc.CallOption) (*stockpb.ValidatePeerOptionMoneyLegResponse, error) {
 	return &stockpb.ValidatePeerOptionMoneyLegResponse{Ok: true}, nil
 }
+func (handlerHoldingChecker) ClaimPeerOptionExercise(context.Context, *stockpb.ClaimPeerOptionExerciseRequest, ...grpc.CallOption) (*stockpb.ClaimPeerOptionExerciseResponse, error) {
+	return &stockpb.ClaimPeerOptionExerciseResponse{Ok: true}, nil
+}
 func (handlerHoldingChecker) LookupPeerOptionContract(ctx context.Context, in *stockpb.LookupPeerOptionContractRequest, opts ...grpc.CallOption) (*stockpb.LookupPeerOptionContractResponse, error) {
 	return &stockpb.LookupPeerOptionContractResponse{Found: false}, nil
 }
@@ -535,6 +538,42 @@ func TestHandleRollbackTx_ReleasesSellerShareHold(t *testing.T) {
 	}
 	if rec.releaseCalls[0] != "222:rb-shares" {
 		t.Errorf("release keyed on %q, want 222:rb-shares", rec.releaseCalls[0])
+	}
+}
+
+// The seller's bank has voted for an exercise, and the bank of the buyer rolls it back. The
+// contract is free for another try.
+func TestHandleRollbackTx_ReleasesTheExercise(t *testing.T) {
+	db, _ := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err := db.AutoMigrate(&model.PeerIdempotenceRecord{}); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	stub := &stubAccountForHandler{}
+	exec := sitx.NewPostingExecutor(stub, 222)
+	exec.SetHoldingChecker(exerciseHoldingChecker{lookup: &stockpb.LookupPeerOptionContractResponse{
+		Found: true, SellerId: "client-3", SellerAccountNumber: "222000000000000111", Ticker: "WMT", StrikePrice: "50",
+		Quantity: 10, Currency: "RSD", SettlementDate: "2999-12-31T00:00:00+02:00", Status: "active",
+	}})
+	h := handler.NewPeerTxGRPCHandler(repository.NewPeerIdempotenceRepository(db), exec, stub, nil, nil, nil, 222, 5*time.Second)
+	rec := &stubOptionRecorder{}
+	h.SetOptionRecorder(rec)
+	key := &transactionpb.SiTxIdempotenceKey{RoutingNumber: 111, LocallyGeneratedKey: "ex-rb"}
+	id := &transactionpb.SiTxForeignBankId{RoutingNumber: 111, Id: "ex-rb"}
+	vote, err := h.HandleNewTx(context.Background(), &transactionpb.SiTxNewTxRequest{IdempotenceKey: key, PeerBankCode: "111", TransactionId: id,
+		Postings: []*transactionpb.SiTxPosting{
+			{RoutingNumber: 111, AccountType: "ACCOUNT", AccountId: "111000117810858011", AssetType: "MONAS", AssetId: "RSD", Amount: "500", Direction: "DEBIT"},
+			{RoutingNumber: 111, AccountType: "OPTION", AccountId: "neg-1", AssetType: "MONAS", AssetId: "RSD", Amount: "500", Direction: "CREDIT"},
+			{RoutingNumber: 111, AccountType: "OPTION", AccountId: "neg-1", AssetType: "STOCK", AssetId: "WMT", Amount: "10", Direction: "DEBIT"},
+			{RoutingNumber: 111, AccountType: "PERSON", AccountId: "client-1", AssetType: "STOCK", AssetId: "WMT", Amount: "10", Direction: "CREDIT"},
+		}})
+	if err != nil || vote.GetType() != contractsitx.VoteYes {
+		t.Fatalf("vote %v, %v", vote, err)
+	}
+	if _, err := h.HandleRollbackTx(context.Background(), &transactionpb.SiTxRollbackRequest{IdempotenceKey: key, TransactionId: id, PeerBankCode: "111"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.releaseCalls) != 1 || rec.releaseCalls[0] != "111:ex-rb" {
+		t.Errorf("released %v, want 111:ex-rb", rec.releaseCalls)
 	}
 }
 

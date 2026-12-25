@@ -353,3 +353,80 @@ func TestSP1_PeerCancelReconciler(t *testing.T) {
 	}
 	c.waitForEnd(t)
 }
+
+// The seller's bank has lost the shares of a contract. It refuses the exercise, and the buyer
+// pays nothing.
+func TestTwoBanks_ExerciseWithoutSharesIsRefused(t *testing.T) {
+	needsContainers(t)
+	here, there := twoBanks(t)
+	seller, buyer := here.client(t), there.client(t)
+	o := offerShares(t, seller, there)
+	d := o.bid(t, buyer, "100", "500").accept(t, false)
+	waitForMoney(t, []float64{1_000_000}, []float64{-500}, buyer)
+	before := moneyNow(t, buyer, seller)
+	dbQuery(t, "stock-db", "stockdb", fmt.Sprintf("DELETE FROM holding_reservations WHERE peer_option_contract_id = %d", d.atSeller))
+
+	d.exerciseIsRefused(t)
+	waitForMoney(t, before, []float64{0, 0}, buyer, seller)
+}
+
+// exerciseIsRefused checks that the buyer gets a clear no and no shares, and that nothing is left open.
+func (d *deal) exerciseIsRefused(t *testing.T) {
+	t.Helper()
+	path := fmt.Sprintf("/api/v3/otc/contracts/%d", d.atBuyer)
+	if code := d.buyer.status(t, path+"/exercise", map[string]interface{}{"buyer_account_number": d.buyer.account}); code != 409 {
+		t.Errorf("exercise: %d, want 409", code)
+	}
+	d.buyer.bank.at(func() {
+		if s := dbQuery(t, "interbank-db", "interbankdb", "SELECT status FROM outbound_peer_txes WHERE tx_kind = 'otc-exercise' ORDER BY id DESC LIMIT 1"); s != "rolled_back" {
+			t.Errorf("the exchange between the banks is %s, want rolled_back", s)
+		}
+	})
+	if n := d.buyer.holding(t, d.ticker); n != 0 {
+		t.Errorf("the buyer has %d shares", n)
+	}
+	if s := d.buyer.call(t, "GET", path, nil, 200)["status"]; s != "active" {
+		t.Errorf("the contract of the buyer is %v, want active", s)
+	}
+}
+
+// The seller accepts while the two banks cannot talk to each other. The negotiation does not
+// end differently at them: a contract is formed, or both can go on with it.
+func TestTwoBanks_InterruptedAcceptEndsTheSameAtBoth(t *testing.T) {
+	needsContainers(t)
+	for _, away := range []struct {
+		service  string
+		atSeller bool
+	}{{"interbank-service", true}, {"api-gateway", false}, {"stock-service", false}} {
+		t.Run(fmt.Sprintf("%s at the seller %v", away.service, away.atSeller), func(t *testing.T) {
+			here, there := twoBanks(t)
+			seller, buyer := here.client(t), there.client(t)
+			c := offerShares(t, seller, there).bid(t, buyer, "100", "500")
+			before := moneyNow(t, buyer, seller)
+			b := there
+			if away.atSeller {
+				b = here
+			}
+			b.at(func() { killService(t, away.service) })
+			_ = seller.status(t, c.path(false, "/accept"), map[string]interface{}{"acceptor_account_id": seller.accountID})
+			time.Sleep(6 * time.Second)
+			b.at(func() { startService(t, away.service) })
+			b.waitUntilUp(t)
+
+			formed := false
+			eventually(t, 6*time.Minute, func() string {
+				atBuyer, atSeller := c.view(t, true)["status"], c.view(t, false)["status"]
+				formed = buyer.newestContract(t, c.ticker) != nil && seller.newestContract(t, c.ticker) != nil
+				if (formed && atBuyer == "accepted" && atSeller == "accepted") || (!formed && atBuyer == "ongoing" && atSeller == "ongoing") {
+					return ""
+				}
+				return fmt.Sprintf("the negotiation is %v at the buyer's bank and %v at the seller's, contract %v", atBuyer, atSeller, formed)
+			})
+			if !formed {
+				waitForMoney(t, before, []float64{0, 0}, buyer, seller)
+				c.accept(t, false)
+			}
+			waitForMoney(t, before, []float64{-500, 500}, buyer, seller)
+		})
+	}
+}

@@ -404,7 +404,8 @@ func (h *PeerTxGRPCHandler) HandleCommitTx(ctx context.Context, req *transaction
 // No-op when optionRecorder is nil or list is empty/`[]`.
 // optionsJSONHasDebitLeg reports whether the persisted NEW_TX OptionsJSON
 // contains a DEBIT option leg — i.e. this bank held the seller and placed a
-// vote-time share hold that ROLLBACK_TX must release.
+// vote-time share hold, or claimed the contract for an exercise, which
+// ROLLBACK_TX must release.
 func optionsJSONHasDebitLeg(optionsJSON string) bool {
 	if optionsJSON == "" || optionsJSON == "[]" {
 		return false
@@ -414,15 +415,7 @@ func optionsJSONHasDebitLeg(optionsJSON string) bool {
 		return false
 	}
 	for _, it := range items {
-		// Only an ACCEPT debit leg placed a vote-time seller-share HOLD that
-		// ROLLBACK_TX must release. Exercise items never place a vote-time share
-		// hold (the shares were reserved at ACCEPT and are only CONSUMED at the
-		// exercise COMMIT), so an exercise_seller DEBIT item must NOT trigger an
-		// accept-style share release — its MONAS reservation is released via the
-		// normal ReservationKeys/ReleaseIncoming path. Empty Kind == accept
-		// (back-compat with items persisted before the discriminator).
-		if it.Direction == contractsitx.DirectionDebit &&
-			(it.Kind == "" || it.Kind == sitx.OptionKindAccept) {
+		if it.Direction == contractsitx.DirectionDebit {
 			return true
 		}
 	}

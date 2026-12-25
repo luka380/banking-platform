@@ -40,7 +40,7 @@ func newGuardTestDB(t *testing.T) *gorm.DB {
 	if err := db.AutoMigrate(
 		&model.OTCOffer{},
 		&model.OTCNegotiation{},
-		&model.OptionContract{},
+		&model.OptionContract{}, &model.Holding{}, &model.HoldingReservation{},
 	); err != nil {
 		t.Fatalf("guard test: migrate: %v", err)
 	}

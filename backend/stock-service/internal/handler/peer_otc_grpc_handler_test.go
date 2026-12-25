@@ -48,10 +48,11 @@ func (f *fakeHoldingReader) GetByOwnerAndTicker(ownerType model.OwnerType, owner
 }
 
 type fakePeerTxClient struct {
-	gotReq *transactionpb.SiTxInitiateWithPostingsRequest
-	resp   *transactionpb.SiTxInitiateResponse
-	err    error
-	state  string // of every transaction
+	gotStatus *transactionpb.GetTxStatusRequest
+	gotReq    *transactionpb.SiTxInitiateWithPostingsRequest
+	resp      *transactionpb.SiTxInitiateResponse
+	err       error
+	state     string // of every transaction
 }
 
 func (f *fakePeerTxClient) HandleNewTx(ctx context.Context, in *transactionpb.SiTxNewTxRequest, opts ...grpc.CallOption) (*transactionpb.SiTxVoteResponse, error) {
@@ -67,6 +68,7 @@ func (f *fakePeerTxClient) InitiateOutboundTx(ctx context.Context, in *transacti
 	return nil, status.Error(codes.Unimplemented, "not used")
 }
 func (f *fakePeerTxClient) GetTxStatus(ctx context.Context, in *transactionpb.GetTxStatusRequest, opts ...grpc.CallOption) (*transactionpb.GetTxStatusResponse, error) {
+	f.gotStatus = in
 	if f.state != "" {
 		return &transactionpb.GetTxStatusResponse{State: f.state}, nil
 	}
@@ -95,7 +97,7 @@ func newPeerOtcHandler(t *testing.T) (*handler.PeerOTCGRPCHandler, *gorm.DB, *fa
 	// unified otc_negotiations / option_contracts tables. otc_offers backs
 	// GetPublicStocks (Task C1 — peer /public-stock serves our option offers).
 	model.SetOwnRouting("111")
-	if err := db.AutoMigrate(&model.OTCNegotiation{}, &model.OTCNegotiationRevision{}, &model.OptionContract{}, &model.OTCOffer{}); err != nil {
+	if err := db.AutoMigrate(&model.OTCNegotiation{}, &model.OTCNegotiationRevision{}, &model.OptionContract{}, &model.Holding{}, &model.HoldingReservation{}, &model.OTCOffer{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	repo := repository.NewOTCNegotiationRepository(db)

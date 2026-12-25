@@ -3376,6 +3376,7 @@ const (
 	PeerOTCService_ReleaseSellerSharesForNewTx_FullMethodName = "/stock.PeerOTCService/ReleaseSellerSharesForNewTx"
 	PeerOTCService_ValidatePeerOptionMoneyLeg_FullMethodName  = "/stock.PeerOTCService/ValidatePeerOptionMoneyLeg"
 	PeerOTCService_LookupPeerOptionContract_FullMethodName    = "/stock.PeerOTCService/LookupPeerOptionContract"
+	PeerOTCService_ClaimPeerOptionExercise_FullMethodName     = "/stock.PeerOTCService/ClaimPeerOptionExercise"
 	PeerOTCService_InitiateOptionExercise_FullMethodName      = "/stock.PeerOTCService/InitiateOptionExercise"
 )
 
@@ -3436,6 +3437,11 @@ type PeerOTCServiceClient interface {
 	// executor then SKIPS the pseudo-account leg. See the option wire-conformance
 	// design §3.3.1 (ownership-by-contract, not routing-prefix). Read-only.
 	LookupPeerOptionContract(ctx context.Context, in *LookupPeerOptionContractRequest, opts ...grpc.CallOption) (*LookupPeerOptionContractResponse, error)
+	// ClaimPeerOptionExercise is called at NEW_TX (vote) time by the seller's bank. It answers
+	// ok only when the shares of the contract are still reserved, and marks the contract as
+	// exercising: until COMMIT_TX or ROLLBACK_TX nothing else can end it. Idempotent on
+	// crossbank_tx_id; ReleaseSellerSharesForNewTx undoes it.
+	ClaimPeerOptionExercise(ctx context.Context, in *ClaimPeerOptionExerciseRequest, opts ...grpc.CallOption) (*ClaimPeerOptionExerciseResponse, error)
 	InitiateOptionExercise(ctx context.Context, in *InitiateOptionExerciseRequest, opts ...grpc.CallOption) (*InitiateOptionExerciseResponse, error)
 }
 
@@ -3567,6 +3573,16 @@ func (c *peerOTCServiceClient) LookupPeerOptionContract(ctx context.Context, in 
 	return out, nil
 }
 
+func (c *peerOTCServiceClient) ClaimPeerOptionExercise(ctx context.Context, in *ClaimPeerOptionExerciseRequest, opts ...grpc.CallOption) (*ClaimPeerOptionExerciseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ClaimPeerOptionExerciseResponse)
+	err := c.cc.Invoke(ctx, PeerOTCService_ClaimPeerOptionExercise_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *peerOTCServiceClient) InitiateOptionExercise(ctx context.Context, in *InitiateOptionExerciseRequest, opts ...grpc.CallOption) (*InitiateOptionExerciseResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(InitiateOptionExerciseResponse)
@@ -3634,6 +3650,11 @@ type PeerOTCServiceServer interface {
 	// executor then SKIPS the pseudo-account leg. See the option wire-conformance
 	// design §3.3.1 (ownership-by-contract, not routing-prefix). Read-only.
 	LookupPeerOptionContract(context.Context, *LookupPeerOptionContractRequest) (*LookupPeerOptionContractResponse, error)
+	// ClaimPeerOptionExercise is called at NEW_TX (vote) time by the seller's bank. It answers
+	// ok only when the shares of the contract are still reserved, and marks the contract as
+	// exercising: until COMMIT_TX or ROLLBACK_TX nothing else can end it. Idempotent on
+	// crossbank_tx_id; ReleaseSellerSharesForNewTx undoes it.
+	ClaimPeerOptionExercise(context.Context, *ClaimPeerOptionExerciseRequest) (*ClaimPeerOptionExerciseResponse, error)
 	InitiateOptionExercise(context.Context, *InitiateOptionExerciseRequest) (*InitiateOptionExerciseResponse, error)
 	mustEmbedUnimplementedPeerOTCServiceServer()
 }
@@ -3680,6 +3701,9 @@ func (UnimplementedPeerOTCServiceServer) ValidatePeerOptionMoneyLeg(context.Cont
 }
 func (UnimplementedPeerOTCServiceServer) LookupPeerOptionContract(context.Context, *LookupPeerOptionContractRequest) (*LookupPeerOptionContractResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method LookupPeerOptionContract not implemented")
+}
+func (UnimplementedPeerOTCServiceServer) ClaimPeerOptionExercise(context.Context, *ClaimPeerOptionExerciseRequest) (*ClaimPeerOptionExerciseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ClaimPeerOptionExercise not implemented")
 }
 func (UnimplementedPeerOTCServiceServer) InitiateOptionExercise(context.Context, *InitiateOptionExerciseRequest) (*InitiateOptionExerciseResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method InitiateOptionExercise not implemented")
@@ -3921,6 +3945,24 @@ func _PeerOTCService_LookupPeerOptionContract_Handler(srv interface{}, ctx conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PeerOTCService_ClaimPeerOptionExercise_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ClaimPeerOptionExerciseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PeerOTCServiceServer).ClaimPeerOptionExercise(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PeerOTCService_ClaimPeerOptionExercise_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PeerOTCServiceServer).ClaimPeerOptionExercise(ctx, req.(*ClaimPeerOptionExerciseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _PeerOTCService_InitiateOptionExercise_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(InitiateOptionExerciseRequest)
 	if err := dec(in); err != nil {
@@ -3993,6 +4035,10 @@ var PeerOTCService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "LookupPeerOptionContract",
 			Handler:    _PeerOTCService_LookupPeerOptionContract_Handler,
+		},
+		{
+			MethodName: "ClaimPeerOptionExercise",
+			Handler:    _PeerOTCService_ClaimPeerOptionExercise_Handler,
 		},
 		{
 			MethodName: "InitiateOptionExercise",

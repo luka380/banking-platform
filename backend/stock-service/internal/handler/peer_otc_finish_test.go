@@ -86,6 +86,69 @@ func TestFinishExercises(t *testing.T) {
 	}
 }
 
+// The seller's bank keeps the contract and its shares for one exercise. When the other bank does
+// not finish it, the contract is free again.
+func TestFinishExercises_AtTheSeller(t *testing.T) {
+	ctx := context.Background()
+	h, db, peerTx, _ := newPeerOtcHandler(t)
+	if err := db.AutoMigrate(&model.HoldingReservation{}); err != nil {
+		t.Fatal(err)
+	}
+	row := seedRemoteContractRow(222, "222:k-1", 2, "DEBIT", 111, "neg-1", 222, "client-7", 111, "client-3",
+		"WMT", 10, decimal.NewFromInt(50), "RSD", futureSettlementDate(), "active")
+	if err := db.Create(row).Error; err != nil {
+		t.Fatal(err)
+	}
+	claim := func(tx string, want bool) {
+		t.Helper()
+		out, err := h.ClaimPeerOptionExercise(ctx, &stockpb.ClaimPeerOptionExerciseRequest{NegotiationRoutingNumber: 111, NegotiationId: "neg-1", CrossbankTxId: tx})
+		if err != nil || out.GetOk() != want {
+			t.Fatalf("claim for %s: %v, %v; want %v", tx, out, err, want)
+		}
+	}
+	is := func(want string) {
+		t.Helper()
+		if c, err := repository.NewOptionContractRepository(db).GetRemoteContractByID(row.ID); err != nil || c.Status != want {
+			t.Fatalf("the contract is %s (%v), want %s", c.Status, err, want)
+		}
+	}
+	claim("222:a", false) // the shares are gone
+	is("active")
+	hold := &model.HoldingReservation{HoldingID: 1, PeerOptionContractID: &row.ID, Quantity: 10, Status: model.HoldingReservationStatusActive}
+	if err := db.Create(hold).Error; err != nil {
+		t.Fatal(err)
+	}
+	claim("222:a", true)
+	claim("222:a", true)
+	claim("222:b", false)
+	is("exercising")
+
+	release := func(tx string) {
+		t.Helper()
+		if _, err := h.ReleaseSellerSharesForNewTx(ctx, &stockpb.ReleaseSellerSharesRequest{CrossbankTxId: tx}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	release("222:b")
+	is("exercising")
+	release("222:a")
+	is("active")
+
+	for state, want := range map[string]string{"prepared": "exercising", "committed": "exercising", "rolled_back": "active", "unknown": "active"} {
+		claim("222:"+state, true)
+		age(t, db)
+		peerTx.state = state
+		if err := newFinisher(h, db, &answeringBank{}).FinishExercises(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := peerTx.gotStatus; got.GetTransactionId() != state || got.GetCallerPeerBankCode() != "222" {
+			t.Errorf("asked for %v", got)
+		}
+		is(want)
+		release("222:" + state)
+	}
+}
+
 func seedListingOf30(t *testing.T, db *gorm.DB) {
 	t.Helper()
 	seller := uint64(9)
@@ -176,6 +239,71 @@ func TestFinishAccepts_TheySend(t *testing.T) {
 				t.Errorf("the chain is %s, want %s", got, tc.want)
 			}
 		})
+	}
+}
+
+// We have accepted and the other bank has not: it may still see the chain as open, because it does
+// not end it before it knows that no contract follows. Its party cannot withdraw meanwhile.
+func TestUnansweredAccept_IsOpenForTheOtherBank(t *testing.T) {
+	ctx := context.Background()
+	id := &stockpb.PeerForeignBankId{RoutingNumber: 111, Id: "neg"}
+	shown := func(t *testing.T, h *handler.PeerOTCGRPCHandler, want string) {
+		t.Helper()
+		if out, err := h.GetNegotiation(ctx, &stockpb.GetNegotiationRequest{PeerBankCode: "222", NegotiationId: id}); err != nil || out.GetStatus() != want {
+			t.Errorf("the other bank is told %v, %v; want %s", out.GetStatus(), err, want)
+		}
+	}
+	for name, tc := range map[string]struct {
+		lastOfferBy int64
+		contract    bool
+		want        string
+		withdraw    codes.Code
+	}{
+		"they have to send the transaction": {222, false, "ongoing", codes.FailedPrecondition},
+		"we have to send it":                {111, false, "accepted", codes.FailedPrecondition},
+		"the contract exists":               {222, true, "accepted", codes.OK},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, db, _, _ := newPeerOtcHandler(t)
+			seedChain(t, db, 10, tc.lastOfferBy)
+			if won, err := repository.NewOTCNegotiationRepository(db).CompareAndSetRemoteNegStatus(222, "neg", "ongoing", "accepted"); err != nil || !won {
+				t.Fatal(won, err)
+			}
+			if tc.contract {
+				if err := db.Create(seedRemoteContractRow(222, "222:k-1", 2, "DEBIT", 111, "neg", 222, "client-7", 111, "client-9",
+					"AAPL", 10, decimal.NewFromInt(1), "USD", futureSettlementDate(), "active")).Error; err != nil {
+					t.Fatal(err)
+				}
+			}
+			shown(t, h, tc.want)
+			_, err := h.DeleteNegotiation(ctx, &stockpb.DeleteNegotiationRequest{PeerBankCode: "222", NegotiationId: id})
+			if status.Code(err) != tc.withdraw {
+				t.Errorf("withdraw: %v, want %s", err, tc.withdraw)
+			}
+			if got := chainStatus(t, db); got != "accepted" {
+				t.Errorf("the chain is %s", got)
+			}
+		})
+	}
+}
+
+// The other bank has ended a chain that we have accepted, and nothing follows any more.
+func TestFinishAccepts_TheyHaveEndedIt(t *testing.T) {
+	h, db, _, _ := newPeerOtcHandler(t)
+	seedChain(t, db, 10, 222)
+	if won, err := repository.NewOTCNegotiationRepository(db).CompareAndSetRemoteNegStatus(222, "neg", "ongoing", "accepted"); err != nil || !won {
+		t.Fatal(won, err)
+	}
+	for _, step := range []struct{ after, want string }{{"-50 minutes", "accepted"}, {"-2 hours", "ongoing"}} {
+		if err := db.Exec("UPDATE otc_negotiations SET updated_at = datetime('now', ?)", step.after).Error; err != nil {
+			t.Fatal(err)
+		}
+		if err := newFinisher(h, db, &answeringBank{body: `{"isOngoing":false}`}).FinishAccepts(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if got := chainStatus(t, db); got != step.want { // the reconciler ends an open one that they have ended
+			t.Errorf("after %s the chain is %s, want %s", step.after, got, step.want)
+		}
 	}
 }
 

@@ -2,6 +2,7 @@ package sitx_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	accountpb "github.com/exbanka/contract/accountpb"
@@ -417,5 +418,47 @@ func TestReserve_OptionPseudoAccount_RoutingMatchesButBuyerSide_Skips(t *testing
 	// Only the buyer-stock exercise item, no seller item.
 	if len(res.OptionItems) != 1 || res.OptionItems[0].Kind != sitx.OptionKindExerciseBuyer {
 		t.Errorf("expected exactly 1 exercise_buyer item, got %+v", res.OptionItems)
+	}
+}
+
+// The seller's bank votes for an exercise only when the contract still has its shares, and it
+// keeps them for this transaction. A refusal for another reason claims nothing.
+func TestReserve_ExerciseClaimsTheContract(t *testing.T) {
+	account := func(status string) *stubAccountClient {
+		return &stubAccountClient{getAccountFn: func(_ context.Context, in *accountpb.GetAccountByNumberRequest, _ ...grpc.CallOption) (*accountpb.AccountResponse, error) {
+			return &accountpb.AccountResponse{AccountNumber: in.AccountNumber, CurrencyCode: "RSD", Status: status}, nil
+		}, reserveFn: func(_ context.Context, in *accountpb.ReserveIncomingRequest, _ ...grpc.CallOption) (*accountpb.ReserveIncomingResponse, error) {
+			return &accountpb.ReserveIncomingResponse{ReservationKey: in.ReservationKey}, nil
+		}}
+	}
+	for name, tc := range map[string]struct {
+		account string
+		deny    bool
+		err     error
+		vote    string
+		claims  int
+	}{
+		"the shares are there":        {"active", false, nil, contractsitx.VoteYes, 1},
+		"the shares are gone":         {"active", true, nil, contractsitx.VoteNo, 1},
+		"nobody knows":                {"active", false, errors.New("no answer"), contractsitx.VoteNo, 1},
+		"the seller's account is not": {"inactive", false, nil, contractsitx.VoteNo, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			look := sellerLookupResp("client-3", "WMT", "50", 10, "RSD", "2999-12-31T00:00:00+02:00", "active")
+			look.SellerAccountNumber = "222000000000000111"
+			hc := &stubHoldingChecker{lookupResp: look, claimDeny: tc.deny, claimErr: tc.err}
+			exec := sitx.NewPostingExecutor(account(tc.account), 222)
+			exec.SetHoldingChecker(hc)
+			res := exec.Reserve(context.Background(), exerciseSellerPostings(), "111", "ex-1")
+			if res.Vote.Type != tc.vote || len(hc.claims) != tc.claims {
+				t.Fatalf("vote %+v, claims %v", res.Vote, hc.claims)
+			}
+			if tc.claims == 1 && hc.claims[0] != "111 neg-1 111:ex-1" {
+				t.Errorf("claimed %q", hc.claims[0])
+			}
+			if tc.claims == 1 && tc.vote == contractsitx.VoteNo && res.Vote.NoVotes[0].Reason != contractsitx.NoVoteReasonOptionUsedOrExpired {
+				t.Errorf("reason %q", res.Vote.NoVotes[0].Reason)
+			}
+		})
 	}
 }

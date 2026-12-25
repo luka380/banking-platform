@@ -747,7 +747,7 @@ func TestOTCOfferRepository_OutstandingCommittedQuantityTx(t *testing.T) {
 
 func TestOTCOfferRepository_SumActiveQuantityForSellerExcludingOfferTx(t *testing.T) {
 	db := newOTCOfferTestDB(t)
-	if err := db.AutoMigrate(&model.OptionContract{}); err != nil {
+	if err := db.AutoMigrate(&model.OptionContract{}, &model.Holding{}, &model.HoldingReservation{}); err != nil {
 		t.Fatalf("migrate option_contracts: %v", err)
 	}
 	r := NewOTCOfferRepository(db)

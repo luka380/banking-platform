@@ -3,6 +3,7 @@ package sitx_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	accountpb "github.com/exbanka/contract/accountpb"
@@ -51,6 +52,15 @@ type stubHoldingChecker struct {
 	lastLookup  *stockpb.LookupPeerOptionContractRequest
 	lookupResp  *stockpb.LookupPeerOptionContractResponse
 	lookupErr   error
+	// The claim of a contract before the vote; allowed unless claimDeny or claimErr is set.
+	claims    []string
+	claimDeny bool
+	claimErr  error
+}
+
+func (s *stubHoldingChecker) ClaimPeerOptionExercise(_ context.Context, in *stockpb.ClaimPeerOptionExerciseRequest, _ ...grpc.CallOption) (*stockpb.ClaimPeerOptionExerciseResponse, error) {
+	s.claims = append(s.claims, fmt.Sprintf("%d %s %s", in.GetNegotiationRoutingNumber(), in.GetNegotiationId(), in.GetCrossbankTxId()))
+	return &stockpb.ClaimPeerOptionExerciseResponse{Ok: !s.claimDeny}, s.claimErr
 }
 
 func (s *stubHoldingChecker) LookupPeerOptionContract(ctx context.Context, in *stockpb.LookupPeerOptionContractRequest, opts ...grpc.CallOption) (*stockpb.LookupPeerOptionContractResponse, error) {

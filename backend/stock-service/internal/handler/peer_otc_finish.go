@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	contractsitx "github.com/exbanka/contract/sitx"
@@ -17,6 +18,10 @@ import (
 // peerUnfinishedAfter is how long a request may work on a transaction with another bank
 // before the recovery looks at it.
 const peerUnfinishedAfter = time.Minute
+
+// peerGaveUpAfter is how long we wait for a contract from a bank that has ended the chain. The
+// contract usually follows within seconds of its answer.
+const peerGaveUpAfter = time.Hour
 
 // RemoteAcceptUndoer opens a chain again. Implemented by *service.OTCNegotiationService.
 type RemoteAcceptUndoer interface {
@@ -71,7 +76,13 @@ func (f *PeerOTCFinisher) FinishExercises(ctx context.Context) error {
 }
 
 func (f *PeerOTCFinisher) finishExercise(ctx context.Context, c *model.OptionContract) error {
-	ended, done, known, err := f.ended(ctx, *c.CrossbankExerciseTxID, "")
+	// The bank of the buyer sends the transaction. The one of the seller stores it with the code
+	// of that bank in front.
+	peerCode, txID := "", *c.CrossbankExerciseTxID
+	if remoteContractDirection(c) == contractsitx.DirectionDebit {
+		peerCode, txID, _ = strings.Cut(txID, ":")
+	}
+	ended, done, known, err := f.ended(ctx, txID, peerCode)
 	if err != nil || done || (known && !ended) {
 		return err
 	}
@@ -172,5 +183,6 @@ func (f *PeerOTCFinisher) acceptFailed(ctx context.Context, neg *model.OTCNegoti
 	if code < 200 || code >= 300 || json.Unmarshal(body, &peer) != nil || peer.IsOngoing == nil {
 		return false, fmt.Errorf("bank %s answered %d", peerCode, code)
 	}
-	return *peer.IsOngoing, nil
+	// They have accepted it too and the contract follows, or they have cancelled it.
+	return *peer.IsOngoing || time.Since(neg.UpdatedAt) > peerGaveUpAfter, nil
 }

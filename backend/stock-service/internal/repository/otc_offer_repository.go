@@ -617,7 +617,8 @@ func (r *OTCOfferRepository) OutstandingCommittedQuantityTx(tx *gorm.DB, offerID
 // SumActiveQuantityForSeller returns Σ over (a) active option contracts
 // where the seller matches, plus (b) PENDING/COUNTERED sell-initiated
 // offers where the initiator is the seller, plus (c) PENDING/COUNTERED
-// buy-initiated offers where the counterparty is the seller. Used by the
+// buy-initiated offers where the counterparty is the seller, plus (d) the shares
+// held for contracts with another bank. Used by the
 // seller-invariant check (§4.6 of spec). owner_id may be nil for bank
 // owners; predicates emit IS NULL in that case.
 func (r *OTCOfferRepository) SumActiveQuantityForSeller(sellerOwnerType model.OwnerType, sellerOwnerID *uint64, stockID uint64) (decimal.Decimal, error) {
@@ -715,7 +716,19 @@ func (r *OTCOfferRepository) sumActiveQuantityForSeller(db *gorm.DB, sellerOwner
 	if err != nil || len(rows) == 0 {
 		return decimal.Zero, err
 	}
-	return rows[0].Sum, nil
+
+	// A contract with another bank names its seller in the words of that bank, so it is counted by
+	// the shares that it holds.
+	var elsewhere struct{ Sum decimal.Decimal }
+	owner := db.Table("holdings").Select("id").Where("owner_type = ? AND security_type = 'stock' AND security_id = ?", sellerOwnerType, stockID)
+	if sellerOwnerID == nil {
+		owner = owner.Where("owner_id IS NULL")
+	} else {
+		owner = owner.Where("owner_id = ?", *sellerOwnerID)
+	}
+	err = db.Table("holding_reservations").Select("COALESCE(SUM(quantity), 0) AS sum").
+		Where("status = ? AND peer_option_contract_id IS NOT NULL AND holding_id IN (?)", model.HoldingReservationStatusActive, owner).Scan(&elsewhere).Error
+	return rows[0].Sum.Add(elsewhere.Sum), err
 }
 
 // storedStatuses returns the statuses to look for when a caller names them in lower case.

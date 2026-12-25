@@ -42,7 +42,7 @@ func newOTCOptionsHandlerFixture(t *testing.T) *otcOptionsHandlerFixture {
 		&model.Holding{},
 		&model.OTCOffer{},
 		&model.OTCOfferRevision{},
-		&model.OptionContract{},
+		&model.OptionContract{}, &model.HoldingReservation{},
 		&model.OTCOfferReadReceipt{},
 		&model.Listing{},
 		&model.Stock{},

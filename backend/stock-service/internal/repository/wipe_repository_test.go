@@ -1,6 +1,7 @@
 package repository_test
 
 import (
+	"strconv"
 	"testing"
 	"time"
 
@@ -273,5 +274,92 @@ func TestWipeAll_DeletesAllStockAndTradingState(t *testing.T) {
 		var n int64
 		require.NoError(t, db.Table(tbl).Count(&n).Error)
 		require.Equal(t, int64(0), n, "table %s should be empty after wipe", tbl)
+	}
+}
+
+// Contracts and negotiations with another bank have their own words for the same states.
+func TestWipeAll_ContractsWithAnotherBank(t *testing.T) {
+	model.SetOwnRouting("111")
+	debit, credit, native := "DEBIT", "CREDIT", 0
+	next := func() *string { native++; id := strconv.Itoa(native); return &id }
+	contract := func(t *testing.T, db *gorm.DB, status string, direction *string, reserved bool) *model.OptionContract {
+		t.Helper()
+		c := &model.OptionContract{RoutingNumber: 222, NativeID: next(), BuyerOwnerType: model.OwnerBank, SellerOwnerType: model.OwnerBank, Quantity: decimal.NewFromInt(1),
+			Status: status, SettlementDate: time.Now().AddDate(0, 1, 0), RemoteDirection: direction}
+		require.NoError(t, db.Create(c).Error)
+		if reserved {
+			require.NoError(t, db.Create(&model.HoldingReservation{HoldingID: 1, PeerOptionContractID: &c.ID, Quantity: 1, Status: model.HoldingReservationStatusActive}).Error)
+		}
+		return c
+	}
+	status := func(t *testing.T, db *gorm.DB, row any, id uint64) (s string) {
+		t.Helper()
+		require.NoError(t, db.Model(row).Where("id = ?", id).Pluck("status", &s).Error)
+		return s
+	}
+
+	t.Run("an active one ends with the shares, one with shares of the other bank stays", func(t *testing.T) {
+		db := setupWipeTestDB(t)
+		sold, bought := contract(t, db, "active", &debit, true), contract(t, db, "active", &credit, false)
+		require.NoError(t, repository.NewWipeRepository(db).WipeAll())
+		require.Equal(t, "expired", status(t, db, &model.OptionContract{}, sold.ID))
+		require.Equal(t, "active", status(t, db, &model.OptionContract{}, bought.ID))
+	})
+	for _, direction := range []*string{&debit, &credit} {
+		t.Run("an exercise under way stops the switch: "+*direction, func(t *testing.T) {
+			db := setupWipeTestDB(t)
+			c := contract(t, db, "exercising", direction, direction == &debit)
+			wipe := repository.NewWipeRepository(db)
+			require.ErrorIs(t, wipe.CanWipe(), repository.ErrTradesUnfinished)
+			require.ErrorIs(t, wipe.WipeAll(), repository.ErrTradesUnfinished)
+			require.Equal(t, "exercising", status(t, db, &model.OptionContract{}, c.ID))
+		})
+	}
+
+	chain := func(t *testing.T, db *gorm.DB, state string, seller int64, accepting bool) *model.OTCNegotiation {
+		t.Helper()
+		id := *next()
+		n := &model.OTCNegotiation{RoutingNumber: 222, NativeID: &id, BidderOwnerType: model.OwnerBank, Status: state, RemoteSellerRouting: &seller, RemoteAcceptOpen: accepting}
+		require.NoError(t, db.Create(n).Error)
+		return n
+	}
+	t.Run("a bid on our shares ends", func(t *testing.T) {
+		db := setupWipeTestDB(t)
+		ours, theirs := chain(t, db, "ongoing", 111, false), chain(t, db, "ongoing", 222, false)
+		require.NoError(t, repository.NewWipeRepository(db).WipeAll())
+		require.Equal(t, "cancelled", status(t, db, &model.OTCNegotiation{}, ours.ID))
+		require.Equal(t, "ongoing", status(t, db, &model.OTCNegotiation{}, theirs.ID))
+	})
+	t.Run("an accept without its contract stops the switch", func(t *testing.T) {
+		db := setupWipeTestDB(t)
+		n := chain(t, db, "accepted", 111, true)
+		wipe := repository.NewWipeRepository(db)
+		require.ErrorIs(t, wipe.CanWipe(), repository.ErrTradesUnfinished)
+		c := contract(t, db, "active", &debit, true)
+		require.NoError(t, db.Model(c).UpdateColumns(map[string]any{"remote_negotiation_native_id": *n.NativeID, "remote_negotiation_routing": 111}).Error)
+		require.NoError(t, wipe.CanWipe())
+	})
+}
+
+// Shares that a seller has sold in a contract with another bank cannot be offered again.
+func TestSumActiveQuantityForSeller_ContractsWithAnotherBank(t *testing.T) {
+	db := setupWipeTestDB(t)
+	offers, client := repository.NewOTCOfferRepository(db), uint64(5)
+	for i, owner := range []*uint64{&client, nil} {
+		ownerType := model.OwnerClient
+		if owner == nil {
+			ownerType = model.OwnerBank
+		}
+		holding := model.Holding{OwnerType: ownerType, OwnerID: owner, SecurityType: "stock", SecurityID: 7, Ticker: "TSTK", Quantity: 10, AccountID: 1}
+		require.NoError(t, db.Create(&holding).Error)
+		ended, sold := uint64(10*i+1), uint64(10*i+2)
+		require.NoError(t, db.Create(&model.HoldingReservation{HoldingID: holding.ID, PeerOptionContractID: &ended, Quantity: 5, Status: model.HoldingReservationStatusSettled}).Error)
+		require.NoError(t, db.Create(&model.HoldingReservation{HoldingID: holding.ID, PeerOptionContractID: &sold, Quantity: 3, Status: model.HoldingReservationStatusActive}).Error)
+		sum, err := offers.SumActiveQuantityForSeller(ownerType, owner, 7)
+		require.NoError(t, err)
+		require.Equal(t, "3", sum.String())
+		sum, err = offers.SumActiveQuantityForSeller(ownerType, owner, 8)
+		require.NoError(t, err)
+		require.True(t, sum.IsZero())
 	}
 }

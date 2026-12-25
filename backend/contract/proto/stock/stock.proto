@@ -1885,6 +1885,11 @@ service PeerOTCService {
   // executor then SKIPS the pseudo-account leg. See the option wire-conformance
   // design §3.3.1 (ownership-by-contract, not routing-prefix). Read-only.
   rpc LookupPeerOptionContract(LookupPeerOptionContractRequest) returns (LookupPeerOptionContractResponse);
+  // ClaimPeerOptionExercise is called at NEW_TX (vote) time by the seller's bank. It answers
+  // ok only when the shares of the contract are still reserved, and marks the contract as
+  // exercising: until COMMIT_TX or ROLLBACK_TX nothing else can end it. Idempotent on
+  // crossbank_tx_id; ReleaseSellerSharesForNewTx undoes it.
+  rpc ClaimPeerOptionExercise(ClaimPeerOptionExerciseRequest) returns (ClaimPeerOptionExerciseResponse);
   rpc InitiateOptionExercise(InitiateOptionExerciseRequest) returns (InitiateOptionExerciseResponse);
 }
 
@@ -2100,6 +2105,16 @@ message ReleaseSellerSharesResponse {
 message LookupPeerOptionContractRequest {
   int64 negotiation_routing_number = 1;
   string negotiation_id = 2;
+}
+
+message ClaimPeerOptionExerciseRequest {
+  int64 negotiation_routing_number = 1;
+  string negotiation_id = 2;
+  string crossbank_tx_id = 3;
+}
+
+message ClaimPeerOptionExerciseResponse {
+  bool ok = 1;
 }
 
 // LookupPeerOptionContractResponse carries the stored SELLER-side terms.

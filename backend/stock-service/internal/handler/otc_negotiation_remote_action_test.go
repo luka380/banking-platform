@@ -637,6 +637,29 @@ func TestCancelNegotiation_RemoteChain_DeletesAndMirrors(t *testing.T) {
 	}
 }
 
+// An accepted chain has a contract, or gets one. Nobody can end it at one of the banks only.
+func TestAcceptedRemoteChain_CannotBeCancelled(t *testing.T) {
+	dispatcher := &fakePeerDispatcher{proxyStatus: 204}
+	h, db := newRemoteBidFixture(t, dispatcher, &fakeOTCAccountClient{acct: usdAccount(9)})
+	nid := seedRemoteNeg(t, db, "neg-a", "client-9", "client-77", "")
+	negs := repository.NewOTCNegotiationRepository(db)
+	if won, err := negs.CompareAndSetRemoteNegStatus(222, "neg-a", "ongoing", "accepted"); err != nil || !won {
+		t.Fatal(won, err)
+	}
+	_, cancel := h.CancelNegotiation(context.Background(), &stockpb.CancelNegotiationRequest{NegotiationId: nid,
+		CallerOwnerType: "client", CallerOwnerId: 9, ActingPrincipalType: "client", ActingPrincipalId: 9})
+	_, reject := h.RejectNegotiation(context.Background(), &stockpb.RejectNegotiationRequest{NegotiationId: nid,
+		CallerOwnerType: "client", CallerOwnerId: 9, ActingPrincipalType: "client", ActingPrincipalId: 9})
+	for name, err := range map[string]error{"cancel": cancel, "reject": reject} {
+		if status.Code(err) != codes.FailedPrecondition {
+			t.Errorf("%s: %v, want FailedPrecondition", name, err)
+		}
+	}
+	if m, err := negs.GetRemoteNegByRoutingAndNative(222, "neg-a"); err != nil || m.Status != "accepted" || len(dispatcher.proxyCalls) != 0 {
+		t.Errorf("the chain is %v (%v), the other bank was told %v", m.Status, err, dispatcher.proxyCalls)
+	}
+}
+
 func assertSingleDelete(t *testing.T, d *fakePeerDispatcher, foreignID string) {
 	t.Helper()
 	if len(d.proxyCalls) != 1 {

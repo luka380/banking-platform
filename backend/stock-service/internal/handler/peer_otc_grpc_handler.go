@@ -781,14 +781,37 @@ func (h *PeerOTCGRPCHandler) GetNegotiation(ctx context.Context, req *stockpb.Ge
 	_ = json.Unmarshal([]byte(remoteOfferJSONOf(row)), &offer)
 	buyerRouting, buyerID := remoteBuyer(row)
 	sellerRouting, sellerID := remoteSeller(row)
+	state := row.Status
+	if offer.LastModifiedBy.RoutingNumber != h.ownRouting {
+		// We have accepted their offer, so their bank forms the contract. Until it has done that the
+		// chain is not over: a bank that hears the opposite, and has no contract, cancels it.
+		if waiting, err := h.acceptUnderWay(row); err != nil {
+			return nil, err
+		} else if waiting {
+			state = "ongoing"
+		}
+	}
 	return &stockpb.GetNegotiationResponse{
 		Id:        &stockpb.PeerForeignBankId{RoutingNumber: h.ownRouting, Id: remoteNativeIDOf(row)},
 		BuyerId:   &stockpb.PeerForeignBankId{RoutingNumber: buyerRouting, Id: buyerID},
 		SellerId:  &stockpb.PeerForeignBankId{RoutingNumber: sellerRouting, Id: sellerID},
 		Offer:     offerToProto(offer),
-		Status:    row.Status,
+		Status:    state,
 		UpdatedAt: row.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
 	}, nil
+}
+
+// acceptUnderWay reports whether a chain is accepted and its contract is not formed yet.
+func (h *PeerOTCGRPCHandler) acceptUnderWay(row *model.OTCNegotiation) (bool, error) {
+	if row.Status != "accepted" || !row.RemoteAcceptOpen {
+		return false, nil
+	}
+	sellerRouting, _ := remoteSeller(row)
+	formed, err := h.peerOptionRepo.HasRemoteContractForNegotiation(sellerRouting, remoteNativeIDOf(row))
+	if err != nil {
+		return false, status.Errorf(codes.Internal, "look for the contract: %v", err)
+	}
+	return !formed, nil
 }
 
 func (h *PeerOTCGRPCHandler) DeleteNegotiation(ctx context.Context, req *stockpb.DeleteNegotiationRequest) (*stockpb.DeleteNegotiationResponse, error) {
@@ -809,6 +832,11 @@ func (h *PeerOTCGRPCHandler) DeleteNegotiation(ctx context.Context, req *stockpb
 			return &stockpb.DeleteNegotiationResponse{}, nil
 		}
 		return nil, rerr
+	}
+	if waiting, err := h.acceptUnderWay(row); err != nil {
+		return nil, err
+	} else if waiting {
+		return nil, status.Error(codes.FailedPrecondition, "the negotiation has just been accepted; try again in a few minutes")
 	}
 
 	// Record the inbound terminal as a REJECT revision (full-history parity); the
@@ -1997,6 +2025,19 @@ func (h *PeerOTCGRPCHandler) LookupPeerOptionContract(_ context.Context, req *st
 	}, nil
 }
 
+// ClaimPeerOptionExercise is asked before this bank votes for an exercise. A contract whose shares
+// are gone could never be settled, although the buyer would have paid.
+func (h *PeerOTCGRPCHandler) ClaimPeerOptionExercise(_ context.Context, req *stockpb.ClaimPeerOptionExerciseRequest) (*stockpb.ClaimPeerOptionExerciseResponse, error) {
+	if req.GetNegotiationId() == "" || req.GetCrossbankTxId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "negotiation_id and crossbank_tx_id are required")
+	}
+	ok, err := h.peerOptionRepo.ClaimSellerExercise(req.GetNegotiationRoutingNumber(), req.GetNegotiationId(), req.GetCrossbankTxId())
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "claim contract: %v", err)
+	}
+	return &stockpb.ClaimPeerOptionExerciseResponse{Ok: ok}, nil
+}
+
 // ReserveSellerSharesForNewTx places a real HOLD on the seller's shares at
 // SI-TX NEW_TX (vote) time, keyed on crossbank_tx_id. Unlike
 // CheckSellerCanDeliver this increments reserved_quantity so the shares cannot
@@ -2041,10 +2082,13 @@ func (h *PeerOTCGRPCHandler) ReserveSellerSharesForNewTx(ctx context.Context, re
 
 // ReleaseSellerSharesForNewTx releases a vote-time share hold by crossbank_tx_id
 // on ROLLBACK_TX (or a partial NO mid-NEW_TX). Idempotent: missing/non-active
-// reservation → released_quantity=0.
+// reservation → released_quantity=0. An exercise claimed under the id is given back too.
 func (h *PeerOTCGRPCHandler) ReleaseSellerSharesForNewTx(ctx context.Context, req *stockpb.ReleaseSellerSharesRequest) (*stockpb.ReleaseSellerSharesResponse, error) {
 	if req.GetCrossbankTxId() == "" {
 		return nil, status.Error(codes.InvalidArgument, "crossbank_tx_id is required")
+	}
+	if err := h.peerOptionRepo.GiveBackSellerExercise(req.GetCrossbankTxId()); err != nil {
+		return nil, status.Errorf(codes.Internal, "give back the exercise: %v", err)
 	}
 	if h.holdingReserver == nil {
 		return &stockpb.ReleaseSellerSharesResponse{ReleasedQuantity: 0}, nil

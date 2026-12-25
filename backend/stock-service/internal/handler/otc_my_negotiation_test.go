@@ -424,7 +424,7 @@ func newGetOfferDBFixture(t *testing.T) (*OTCOptionsHandler, *gorm.DB, uint64) {
 	require.NoError(t, err)
 	require.NoError(t, db.AutoMigrate(
 		&model.Holding{}, &model.OTCOffer{}, &model.OTCOfferRevision{},
-		&model.OptionContract{}, &model.OTCOfferReadReceipt{}, &model.Listing{}, &model.Stock{},
+		&model.OptionContract{}, &model.HoldingReservation{}, &model.OTCOfferReadReceipt{}, &model.Listing{}, &model.Stock{},
 		&model.OTCNegotiation{},
 	))
 	fx := newOTCOptionsHandlerFixtureFromDB(t, db)
@@ -500,7 +500,7 @@ func TestGetOffer_StampsMyNegotiation_Remote(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, db.AutoMigrate(
 		&model.Holding{}, &model.OTCOffer{}, &model.OTCOfferRevision{},
-		&model.OptionContract{}, &model.OTCOfferReadReceipt{}, &model.Listing{}, &model.Stock{}, &model.OTCNegotiation{},
+		&model.OptionContract{}, &model.HoldingReservation{}, &model.OTCOfferReadReceipt{}, &model.Listing{}, &model.Stock{}, &model.OTCNegotiation{},
 	))
 	fx := newOTCOptionsHandlerFixtureFromDB(t, db)
 

@@ -16,7 +16,7 @@ func TestUpdateOTCOfferQuantity_Success(t *testing.T) {
 	// so that table must exist alongside the standard fixture tables.
 	db := testutil.SetupTestDB(t,
 		&model.Holding{}, &model.OTCOffer{}, &model.OTCOfferRevision{},
-		&model.OptionContract{}, &model.OTCOfferReadReceipt{},
+		&model.OptionContract{}, &model.HoldingReservation{}, &model.OTCOfferReadReceipt{},
 		&model.Listing{}, &model.Stock{}, &model.OTCNegotiation{},
 	)
 	fx := newOTCOptionsHandlerFixtureFromDB(t, db)

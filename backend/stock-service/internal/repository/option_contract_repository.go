@@ -361,6 +361,46 @@ func (r *OptionContractRepository) ClaimRemoteExercise(id uint64, txID string) (
 	return res.RowsAffected == 1, res.Error
 }
 
+// ClaimSellerExercise binds the contract of our seller to the exercise with this transaction, and
+// reports whether its shares are still there. Until the exercise ends nothing else ends the contract.
+func (r *OptionContractRepository) ClaimSellerExercise(negRouting int64, negNative, txID string) (bool, error) {
+	claimed := false
+	err := r.db.Transaction(func(tx *gorm.DB) error {
+		var c model.OptionContract
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where(
+			"remote_negotiation_routing = ? AND remote_negotiation_native_id = ? AND remote_direction = ? AND local = ?",
+			negRouting, negNative, "DEBIT", false).First(&c).Error; err != nil {
+			return err
+		}
+		if c.Status == "exercising" && c.CrossbankExerciseTxID != nil && *c.CrossbankExerciseTxID == txID {
+			claimed = true // the other bank repeats itself
+			return nil
+		}
+		var reserved int64
+		if err := tx.Model(&model.HoldingReservation{}).
+			Where("peer_option_contract_id = ? AND status = ? AND quantity >= ?", c.ID, model.HoldingReservationStatusActive, c.Quantity).
+			Count(&reserved).Error; err != nil || reserved == 0 {
+			return err
+		}
+		res := tx.Session(&gorm.Session{SkipHooks: true}).Model(&model.OptionContract{}).Where("id = ? AND status = ?", c.ID, "active").
+			Updates(map[string]any{"status": "exercising", "crossbank_exercise_tx_id": txID, "updated_at": time.Now().UTC()})
+		claimed = res.RowsAffected == 1
+		return res.Error
+	})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return false, nil
+	}
+	return claimed, err
+}
+
+// GiveBackSellerExercise makes the contract of our seller active again after the other bank
+// has rolled the exercise back. Without such an exercise it does nothing.
+func (r *OptionContractRepository) GiveBackSellerExercise(txID string) error {
+	return r.db.Session(&gorm.Session{SkipHooks: true}).Model(&model.OptionContract{}).
+		Where("crossbank_exercise_tx_id = ? AND status = ? AND remote_direction = ? AND local = ?", txID, "exercising", "DEBIT", false).
+		Updates(map[string]any{"status": "active", "crossbank_exercise_tx_id": nil, "updated_at": time.Now().UTC()}).Error
+}
+
 // GiveBackRemoteExercise makes the contract active again after the exercise with this
 // transaction has failed. It reports false when that exercise is not under way any more.
 func (r *OptionContractRepository) GiveBackRemoteExercise(id uint64, txID string) (bool, error) {

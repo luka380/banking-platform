@@ -54,7 +54,9 @@ type unfinished struct{ table, where, what string }
 var unfinishedWork = []unfinished{
 	{"tax_collections", "status = '" + model.TaxPending + "'", "collections of tax"},
 	{"option_exercises", "status = '" + model.OptionExercisePending + "'", "exercises of options"},
-	{"option_contracts", "status IN ('" + model.OptionContractStatusPending + "', '" + model.OptionContractStatusExercising + "')", "OTC contracts"},
+	// Contracts with another bank are stored in small letters.
+	{"option_contracts", "status IN ('" + model.OptionContractStatusPending + "', '" + model.OptionContractStatusExercising + "', 'exercising')", "OTC contracts"},
+	{"otc_negotiations", "status = 'accepted' AND remote_accept_open AND NOT EXISTS (SELECT 1 FROM option_contracts c WHERE NOT c.local AND c.remote_negotiation_routing = otc_negotiations.remote_seller_routing AND c.remote_negotiation_native_id = otc_negotiations.native_id)", "OTC contracts with another bank"},
 	{"holding_reservations", "status = '" + model.HoldingReservationStatusActive + "' AND crossbank_tx_id IS NOT NULL AND peer_option_contract_id IS NULL", "OTC contracts with another bank"},
 	{"fund_contributions", "status = '" + model.FundContributionStatusPending + "'", "payments of funds"},
 }
@@ -103,10 +105,15 @@ func (r *WipeRepository) WipeAll() error {
 			set          map[string]any
 		}{
 			// The shares of these contracts are ours, so nobody can get them any more.
-			{"option_contracts", "status = 'ACTIVE' AND (local OR id IN (SELECT peer_option_contract_id FROM holding_reservations WHERE status = 'active' AND peer_option_contract_id IS NOT NULL))",
+			{"option_contracts", "local AND status = 'ACTIVE'",
 				map[string]any{"status": model.OptionContractStatusExpired, "expired_at": now, "updated_at": now}},
+			{"option_contracts", "NOT local AND status = 'active' AND id IN (SELECT peer_option_contract_id FROM holding_reservations WHERE status = 'active' AND peer_option_contract_id IS NOT NULL)",
+				map[string]any{"status": "expired", "expired_at": now, "updated_at": now}},
 			{"otc_negotiations", "status IN ('open', 'countered') AND (local OR parent_offer_id IN (SELECT id FROM otc_offers WHERE local))",
 				map[string]any{"status": model.OTCNegotiationStatusCancelled, "updated_at": now}},
+			// The other bank asks us about its open bids and ends them too.
+			{"otc_negotiations", fmt.Sprintf("NOT local AND status = 'ongoing' AND remote_seller_routing = %d", model.OwnRouting()),
+				map[string]any{"status": "cancelled", "updated_at": now}},
 			{"otc_offers", "local AND status IN ('open', 'PENDING', 'COUNTERED')",
 				map[string]any{"status": model.OTCOfferStatusCancelled, "updated_at": now}},
 			{"recurring_orders", "status IN ('active', 'paused')",

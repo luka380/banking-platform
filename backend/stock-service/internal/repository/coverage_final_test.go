@@ -232,7 +232,7 @@ func TestRecurringFundInvestmentRepository_Save_OptimisticLock(t *testing.T) {
 
 func TestOTCOfferRepository_SumActiveQuantity_BankSeller(t *testing.T) {
 	db := newTestDB(t)
-	if err := db.AutoMigrate(&model.OTCOffer{}, &model.OTCOfferRevision{}, &model.OTCOfferReadReceipt{}, &model.OptionContract{}); err != nil {
+	if err := db.AutoMigrate(&model.OTCOffer{}, &model.OTCOfferRevision{}, &model.OTCOfferReadReceipt{}, &model.OptionContract{}, &model.Holding{}, &model.HoldingReservation{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	r := NewOTCOfferRepository(db)
@@ -269,7 +269,7 @@ func TestOTCOfferRepository_SumActiveQuantity_BankSeller(t *testing.T) {
 
 func TestOTCOfferRepository_UpsertRemote_InsertAndUpdate(t *testing.T) {
 	db := newTestDB(t)
-	if err := db.AutoMigrate(&model.OTCOffer{}, &model.OTCOfferRevision{}, &model.OTCOfferReadReceipt{}, &model.OptionContract{}); err != nil {
+	if err := db.AutoMigrate(&model.OTCOffer{}, &model.OTCOfferRevision{}, &model.OTCOfferReadReceipt{}, &model.OptionContract{}, &model.Holding{}, &model.HoldingReservation{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	r := NewOTCOfferRepository(db)

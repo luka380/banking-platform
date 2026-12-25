@@ -14564,6 +14564,110 @@ func (x *LookupPeerOptionContractRequest) GetNegotiationId() string {
 	return ""
 }
 
+type ClaimPeerOptionExerciseRequest struct {
+	state                    protoimpl.MessageState `protogen:"open.v1"`
+	NegotiationRoutingNumber int64                  `protobuf:"varint,1,opt,name=negotiation_routing_number,json=negotiationRoutingNumber,proto3" json:"negotiation_routing_number,omitempty"`
+	NegotiationId            string                 `protobuf:"bytes,2,opt,name=negotiation_id,json=negotiationId,proto3" json:"negotiation_id,omitempty"`
+	CrossbankTxId            string                 `protobuf:"bytes,3,opt,name=crossbank_tx_id,json=crossbankTxId,proto3" json:"crossbank_tx_id,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
+}
+
+func (x *ClaimPeerOptionExerciseRequest) Reset() {
+	*x = ClaimPeerOptionExerciseRequest{}
+	mi := &file_stock_stock_proto_msgTypes[171]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimPeerOptionExerciseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimPeerOptionExerciseRequest) ProtoMessage() {}
+
+func (x *ClaimPeerOptionExerciseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_stock_stock_proto_msgTypes[171]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimPeerOptionExerciseRequest.ProtoReflect.Descriptor instead.
+func (*ClaimPeerOptionExerciseRequest) Descriptor() ([]byte, []int) {
+	return file_stock_stock_proto_rawDescGZIP(), []int{171}
+}
+
+func (x *ClaimPeerOptionExerciseRequest) GetNegotiationRoutingNumber() int64 {
+	if x != nil {
+		return x.NegotiationRoutingNumber
+	}
+	return 0
+}
+
+func (x *ClaimPeerOptionExerciseRequest) GetNegotiationId() string {
+	if x != nil {
+		return x.NegotiationId
+	}
+	return ""
+}
+
+func (x *ClaimPeerOptionExerciseRequest) GetCrossbankTxId() string {
+	if x != nil {
+		return x.CrossbankTxId
+	}
+	return ""
+}
+
+type ClaimPeerOptionExerciseResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ok            bool                   `protobuf:"varint,1,opt,name=ok,proto3" json:"ok,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClaimPeerOptionExerciseResponse) Reset() {
+	*x = ClaimPeerOptionExerciseResponse{}
+	mi := &file_stock_stock_proto_msgTypes[172]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimPeerOptionExerciseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimPeerOptionExerciseResponse) ProtoMessage() {}
+
+func (x *ClaimPeerOptionExerciseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_stock_stock_proto_msgTypes[172]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimPeerOptionExerciseResponse.ProtoReflect.Descriptor instead.
+func (*ClaimPeerOptionExerciseResponse) Descriptor() ([]byte, []int) {
+	return file_stock_stock_proto_rawDescGZIP(), []int{172}
+}
+
+func (x *ClaimPeerOptionExerciseResponse) GetOk() bool {
+	if x != nil {
+		return x.Ok
+	}
+	return false
+}
+
 // LookupPeerOptionContractResponse carries the stored SELLER-side terms.
 // found=false ⇒ this bank does not hold the seller side (skip the leg).
 type LookupPeerOptionContractResponse struct {
@@ -14589,7 +14693,7 @@ type LookupPeerOptionContractResponse struct {
 
 func (x *LookupPeerOptionContractResponse) Reset() {
 	*x = LookupPeerOptionContractResponse{}
-	mi := &file_stock_stock_proto_msgTypes[171]
+	mi := &file_stock_stock_proto_msgTypes[173]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14601,7 +14705,7 @@ func (x *LookupPeerOptionContractResponse) String() string {
 func (*LookupPeerOptionContractResponse) ProtoMessage() {}
 
 func (x *LookupPeerOptionContractResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[171]
+	mi := &file_stock_stock_proto_msgTypes[173]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14614,7 +14718,7 @@ func (x *LookupPeerOptionContractResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookupPeerOptionContractResponse.ProtoReflect.Descriptor instead.
 func (*LookupPeerOptionContractResponse) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{171}
+	return file_stock_stock_proto_rawDescGZIP(), []int{173}
 }
 
 func (x *LookupPeerOptionContractResponse) GetFound() bool {
@@ -14693,7 +14797,7 @@ type CreateRecurringFundRequest struct {
 
 func (x *CreateRecurringFundRequest) Reset() {
 	*x = CreateRecurringFundRequest{}
-	mi := &file_stock_stock_proto_msgTypes[172]
+	mi := &file_stock_stock_proto_msgTypes[174]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14705,7 +14809,7 @@ func (x *CreateRecurringFundRequest) String() string {
 func (*CreateRecurringFundRequest) ProtoMessage() {}
 
 func (x *CreateRecurringFundRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[172]
+	mi := &file_stock_stock_proto_msgTypes[174]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14718,7 +14822,7 @@ func (x *CreateRecurringFundRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRecurringFundRequest.ProtoReflect.Descriptor instead.
 func (*CreateRecurringFundRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{172}
+	return file_stock_stock_proto_rawDescGZIP(), []int{174}
 }
 
 func (x *CreateRecurringFundRequest) GetClientId() uint64 {
@@ -14766,7 +14870,7 @@ type GetRecurringFundRequest struct {
 
 func (x *GetRecurringFundRequest) Reset() {
 	*x = GetRecurringFundRequest{}
-	mi := &file_stock_stock_proto_msgTypes[173]
+	mi := &file_stock_stock_proto_msgTypes[175]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14778,7 +14882,7 @@ func (x *GetRecurringFundRequest) String() string {
 func (*GetRecurringFundRequest) ProtoMessage() {}
 
 func (x *GetRecurringFundRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[173]
+	mi := &file_stock_stock_proto_msgTypes[175]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14791,7 +14895,7 @@ func (x *GetRecurringFundRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRecurringFundRequest.ProtoReflect.Descriptor instead.
 func (*GetRecurringFundRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{173}
+	return file_stock_stock_proto_rawDescGZIP(), []int{175}
 }
 
 func (x *GetRecurringFundRequest) GetId() uint64 {
@@ -14817,7 +14921,7 @@ type CancelRecurringFundResponse struct {
 
 func (x *CancelRecurringFundResponse) Reset() {
 	*x = CancelRecurringFundResponse{}
-	mi := &file_stock_stock_proto_msgTypes[174]
+	mi := &file_stock_stock_proto_msgTypes[176]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14829,7 +14933,7 @@ func (x *CancelRecurringFundResponse) String() string {
 func (*CancelRecurringFundResponse) ProtoMessage() {}
 
 func (x *CancelRecurringFundResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[174]
+	mi := &file_stock_stock_proto_msgTypes[176]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14842,7 +14946,7 @@ func (x *CancelRecurringFundResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelRecurringFundResponse.ProtoReflect.Descriptor instead.
 func (*CancelRecurringFundResponse) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{174}
+	return file_stock_stock_proto_rawDescGZIP(), []int{176}
 }
 
 func (x *CancelRecurringFundResponse) GetCancelled() bool {
@@ -14861,7 +14965,7 @@ type ListMyRecurringFundsRequest struct {
 
 func (x *ListMyRecurringFundsRequest) Reset() {
 	*x = ListMyRecurringFundsRequest{}
-	mi := &file_stock_stock_proto_msgTypes[175]
+	mi := &file_stock_stock_proto_msgTypes[177]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14873,7 +14977,7 @@ func (x *ListMyRecurringFundsRequest) String() string {
 func (*ListMyRecurringFundsRequest) ProtoMessage() {}
 
 func (x *ListMyRecurringFundsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[175]
+	mi := &file_stock_stock_proto_msgTypes[177]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14886,7 +14990,7 @@ func (x *ListMyRecurringFundsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyRecurringFundsRequest.ProtoReflect.Descriptor instead.
 func (*ListMyRecurringFundsRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{175}
+	return file_stock_stock_proto_rawDescGZIP(), []int{177}
 }
 
 func (x *ListMyRecurringFundsRequest) GetClientId() uint64 {
@@ -14913,7 +15017,7 @@ type RecurringFundResponse struct {
 
 func (x *RecurringFundResponse) Reset() {
 	*x = RecurringFundResponse{}
-	mi := &file_stock_stock_proto_msgTypes[176]
+	mi := &file_stock_stock_proto_msgTypes[178]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14925,7 +15029,7 @@ func (x *RecurringFundResponse) String() string {
 func (*RecurringFundResponse) ProtoMessage() {}
 
 func (x *RecurringFundResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[176]
+	mi := &file_stock_stock_proto_msgTypes[178]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14938,7 +15042,7 @@ func (x *RecurringFundResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecurringFundResponse.ProtoReflect.Descriptor instead.
 func (*RecurringFundResponse) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{176}
+	return file_stock_stock_proto_rawDescGZIP(), []int{178}
 }
 
 func (x *RecurringFundResponse) GetId() uint64 {
@@ -15013,7 +15117,7 @@ type ListMyRecurringFundsResponse struct {
 
 func (x *ListMyRecurringFundsResponse) Reset() {
 	*x = ListMyRecurringFundsResponse{}
-	mi := &file_stock_stock_proto_msgTypes[177]
+	mi := &file_stock_stock_proto_msgTypes[179]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15025,7 +15129,7 @@ func (x *ListMyRecurringFundsResponse) String() string {
 func (*ListMyRecurringFundsResponse) ProtoMessage() {}
 
 func (x *ListMyRecurringFundsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[177]
+	mi := &file_stock_stock_proto_msgTypes[179]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15038,7 +15142,7 @@ func (x *ListMyRecurringFundsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyRecurringFundsResponse.ProtoReflect.Descriptor instead.
 func (*ListMyRecurringFundsResponse) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{177}
+	return file_stock_stock_proto_rawDescGZIP(), []int{179}
 }
 
 func (x *ListMyRecurringFundsResponse) GetItems() []*RecurringFundResponse {
@@ -15067,7 +15171,7 @@ type CreateRecurringOrderRequest struct {
 
 func (x *CreateRecurringOrderRequest) Reset() {
 	*x = CreateRecurringOrderRequest{}
-	mi := &file_stock_stock_proto_msgTypes[178]
+	mi := &file_stock_stock_proto_msgTypes[180]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15079,7 +15183,7 @@ func (x *CreateRecurringOrderRequest) String() string {
 func (*CreateRecurringOrderRequest) ProtoMessage() {}
 
 func (x *CreateRecurringOrderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[178]
+	mi := &file_stock_stock_proto_msgTypes[180]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15092,7 +15196,7 @@ func (x *CreateRecurringOrderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRecurringOrderRequest.ProtoReflect.Descriptor instead.
 func (*CreateRecurringOrderRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{178}
+	return file_stock_stock_proto_rawDescGZIP(), []int{180}
 }
 
 func (x *CreateRecurringOrderRequest) GetOwnerType() string {
@@ -15183,7 +15287,7 @@ type GetRecurringOrderRequest struct {
 
 func (x *GetRecurringOrderRequest) Reset() {
 	*x = GetRecurringOrderRequest{}
-	mi := &file_stock_stock_proto_msgTypes[179]
+	mi := &file_stock_stock_proto_msgTypes[181]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15195,7 +15299,7 @@ func (x *GetRecurringOrderRequest) String() string {
 func (*GetRecurringOrderRequest) ProtoMessage() {}
 
 func (x *GetRecurringOrderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[179]
+	mi := &file_stock_stock_proto_msgTypes[181]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15208,7 +15312,7 @@ func (x *GetRecurringOrderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRecurringOrderRequest.ProtoReflect.Descriptor instead.
 func (*GetRecurringOrderRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{179}
+	return file_stock_stock_proto_rawDescGZIP(), []int{181}
 }
 
 func (x *GetRecurringOrderRequest) GetId() uint64 {
@@ -15242,7 +15346,7 @@ type ListMyRecurringOrdersRequest struct {
 
 func (x *ListMyRecurringOrdersRequest) Reset() {
 	*x = ListMyRecurringOrdersRequest{}
-	mi := &file_stock_stock_proto_msgTypes[180]
+	mi := &file_stock_stock_proto_msgTypes[182]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15254,7 +15358,7 @@ func (x *ListMyRecurringOrdersRequest) String() string {
 func (*ListMyRecurringOrdersRequest) ProtoMessage() {}
 
 func (x *ListMyRecurringOrdersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[180]
+	mi := &file_stock_stock_proto_msgTypes[182]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15267,7 +15371,7 @@ func (x *ListMyRecurringOrdersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyRecurringOrdersRequest.ProtoReflect.Descriptor instead.
 func (*ListMyRecurringOrdersRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{180}
+	return file_stock_stock_proto_rawDescGZIP(), []int{182}
 }
 
 func (x *ListMyRecurringOrdersRequest) GetOwnerType() string {
@@ -15306,7 +15410,7 @@ type RecurringOrderResponse struct {
 
 func (x *RecurringOrderResponse) Reset() {
 	*x = RecurringOrderResponse{}
-	mi := &file_stock_stock_proto_msgTypes[181]
+	mi := &file_stock_stock_proto_msgTypes[183]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15318,7 +15422,7 @@ func (x *RecurringOrderResponse) String() string {
 func (*RecurringOrderResponse) ProtoMessage() {}
 
 func (x *RecurringOrderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[181]
+	mi := &file_stock_stock_proto_msgTypes[183]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15331,7 +15435,7 @@ func (x *RecurringOrderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecurringOrderResponse.ProtoReflect.Descriptor instead.
 func (*RecurringOrderResponse) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{181}
+	return file_stock_stock_proto_rawDescGZIP(), []int{183}
 }
 
 func (x *RecurringOrderResponse) GetId() uint64 {
@@ -15441,7 +15545,7 @@ type ListMyRecurringOrdersResponse struct {
 
 func (x *ListMyRecurringOrdersResponse) Reset() {
 	*x = ListMyRecurringOrdersResponse{}
-	mi := &file_stock_stock_proto_msgTypes[182]
+	mi := &file_stock_stock_proto_msgTypes[184]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15453,7 +15557,7 @@ func (x *ListMyRecurringOrdersResponse) String() string {
 func (*ListMyRecurringOrdersResponse) ProtoMessage() {}
 
 func (x *ListMyRecurringOrdersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[182]
+	mi := &file_stock_stock_proto_msgTypes[184]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15466,7 +15570,7 @@ func (x *ListMyRecurringOrdersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyRecurringOrdersResponse.ProtoReflect.Descriptor instead.
 func (*ListMyRecurringOrdersResponse) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{182}
+	return file_stock_stock_proto_rawDescGZIP(), []int{184}
 }
 
 func (x *ListMyRecurringOrdersResponse) GetItems() []*RecurringOrderResponse {
@@ -15492,7 +15596,7 @@ type CreatePriceAlertRequest struct {
 
 func (x *CreatePriceAlertRequest) Reset() {
 	*x = CreatePriceAlertRequest{}
-	mi := &file_stock_stock_proto_msgTypes[183]
+	mi := &file_stock_stock_proto_msgTypes[185]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15504,7 +15608,7 @@ func (x *CreatePriceAlertRequest) String() string {
 func (*CreatePriceAlertRequest) ProtoMessage() {}
 
 func (x *CreatePriceAlertRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[183]
+	mi := &file_stock_stock_proto_msgTypes[185]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15517,7 +15621,7 @@ func (x *CreatePriceAlertRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePriceAlertRequest.ProtoReflect.Descriptor instead.
 func (*CreatePriceAlertRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{183}
+	return file_stock_stock_proto_rawDescGZIP(), []int{185}
 }
 
 func (x *CreatePriceAlertRequest) GetOwnerType() string {
@@ -15593,7 +15697,7 @@ type UpdatePriceAlertRequest struct {
 
 func (x *UpdatePriceAlertRequest) Reset() {
 	*x = UpdatePriceAlertRequest{}
-	mi := &file_stock_stock_proto_msgTypes[184]
+	mi := &file_stock_stock_proto_msgTypes[186]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15605,7 +15709,7 @@ func (x *UpdatePriceAlertRequest) String() string {
 func (*UpdatePriceAlertRequest) ProtoMessage() {}
 
 func (x *UpdatePriceAlertRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[184]
+	mi := &file_stock_stock_proto_msgTypes[186]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15618,7 +15722,7 @@ func (x *UpdatePriceAlertRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePriceAlertRequest.ProtoReflect.Descriptor instead.
 func (*UpdatePriceAlertRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{184}
+	return file_stock_stock_proto_rawDescGZIP(), []int{186}
 }
 
 func (x *UpdatePriceAlertRequest) GetId() uint64 {
@@ -15695,7 +15799,7 @@ type GetPriceAlertRequest struct {
 
 func (x *GetPriceAlertRequest) Reset() {
 	*x = GetPriceAlertRequest{}
-	mi := &file_stock_stock_proto_msgTypes[185]
+	mi := &file_stock_stock_proto_msgTypes[187]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15707,7 +15811,7 @@ func (x *GetPriceAlertRequest) String() string {
 func (*GetPriceAlertRequest) ProtoMessage() {}
 
 func (x *GetPriceAlertRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[185]
+	mi := &file_stock_stock_proto_msgTypes[187]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15720,7 +15824,7 @@ func (x *GetPriceAlertRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPriceAlertRequest.ProtoReflect.Descriptor instead.
 func (*GetPriceAlertRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{185}
+	return file_stock_stock_proto_rawDescGZIP(), []int{187}
 }
 
 func (x *GetPriceAlertRequest) GetId() uint64 {
@@ -15755,7 +15859,7 @@ type DeletePriceAlertRequest struct {
 
 func (x *DeletePriceAlertRequest) Reset() {
 	*x = DeletePriceAlertRequest{}
-	mi := &file_stock_stock_proto_msgTypes[186]
+	mi := &file_stock_stock_proto_msgTypes[188]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15767,7 +15871,7 @@ func (x *DeletePriceAlertRequest) String() string {
 func (*DeletePriceAlertRequest) ProtoMessage() {}
 
 func (x *DeletePriceAlertRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[186]
+	mi := &file_stock_stock_proto_msgTypes[188]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15780,7 +15884,7 @@ func (x *DeletePriceAlertRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePriceAlertRequest.ProtoReflect.Descriptor instead.
 func (*DeletePriceAlertRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{186}
+	return file_stock_stock_proto_rawDescGZIP(), []int{188}
 }
 
 func (x *DeletePriceAlertRequest) GetId() uint64 {
@@ -15813,7 +15917,7 @@ type DeletePriceAlertResponse struct {
 
 func (x *DeletePriceAlertResponse) Reset() {
 	*x = DeletePriceAlertResponse{}
-	mi := &file_stock_stock_proto_msgTypes[187]
+	mi := &file_stock_stock_proto_msgTypes[189]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15825,7 +15929,7 @@ func (x *DeletePriceAlertResponse) String() string {
 func (*DeletePriceAlertResponse) ProtoMessage() {}
 
 func (x *DeletePriceAlertResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[187]
+	mi := &file_stock_stock_proto_msgTypes[189]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15838,7 +15942,7 @@ func (x *DeletePriceAlertResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePriceAlertResponse.ProtoReflect.Descriptor instead.
 func (*DeletePriceAlertResponse) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{187}
+	return file_stock_stock_proto_rawDescGZIP(), []int{189}
 }
 
 func (x *DeletePriceAlertResponse) GetDeleted() bool {
@@ -15858,7 +15962,7 @@ type ListMyPriceAlertsRequest struct {
 
 func (x *ListMyPriceAlertsRequest) Reset() {
 	*x = ListMyPriceAlertsRequest{}
-	mi := &file_stock_stock_proto_msgTypes[188]
+	mi := &file_stock_stock_proto_msgTypes[190]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15870,7 +15974,7 @@ func (x *ListMyPriceAlertsRequest) String() string {
 func (*ListMyPriceAlertsRequest) ProtoMessage() {}
 
 func (x *ListMyPriceAlertsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[188]
+	mi := &file_stock_stock_proto_msgTypes[190]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15883,7 +15987,7 @@ func (x *ListMyPriceAlertsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyPriceAlertsRequest.ProtoReflect.Descriptor instead.
 func (*ListMyPriceAlertsRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{188}
+	return file_stock_stock_proto_rawDescGZIP(), []int{190}
 }
 
 func (x *ListMyPriceAlertsRequest) GetOwnerType() string {
@@ -15918,7 +16022,7 @@ type PriceAlertResponse struct {
 
 func (x *PriceAlertResponse) Reset() {
 	*x = PriceAlertResponse{}
-	mi := &file_stock_stock_proto_msgTypes[189]
+	mi := &file_stock_stock_proto_msgTypes[191]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15930,7 +16034,7 @@ func (x *PriceAlertResponse) String() string {
 func (*PriceAlertResponse) ProtoMessage() {}
 
 func (x *PriceAlertResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[189]
+	mi := &file_stock_stock_proto_msgTypes[191]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15943,7 +16047,7 @@ func (x *PriceAlertResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PriceAlertResponse.ProtoReflect.Descriptor instead.
 func (*PriceAlertResponse) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{189}
+	return file_stock_stock_proto_rawDescGZIP(), []int{191}
 }
 
 func (x *PriceAlertResponse) GetId() uint64 {
@@ -16025,7 +16129,7 @@ type ListMyPriceAlertsResponse struct {
 
 func (x *ListMyPriceAlertsResponse) Reset() {
 	*x = ListMyPriceAlertsResponse{}
-	mi := &file_stock_stock_proto_msgTypes[190]
+	mi := &file_stock_stock_proto_msgTypes[192]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16037,7 +16141,7 @@ func (x *ListMyPriceAlertsResponse) String() string {
 func (*ListMyPriceAlertsResponse) ProtoMessage() {}
 
 func (x *ListMyPriceAlertsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[190]
+	mi := &file_stock_stock_proto_msgTypes[192]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16050,7 +16154,7 @@ func (x *ListMyPriceAlertsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyPriceAlertsResponse.ProtoReflect.Descriptor instead.
 func (*ListMyPriceAlertsResponse) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{190}
+	return file_stock_stock_proto_rawDescGZIP(), []int{192}
 }
 
 func (x *ListMyPriceAlertsResponse) GetAlerts() []*PriceAlertResponse {
@@ -16072,7 +16176,7 @@ type AddWatchlistItemRequest struct {
 
 func (x *AddWatchlistItemRequest) Reset() {
 	*x = AddWatchlistItemRequest{}
-	mi := &file_stock_stock_proto_msgTypes[191]
+	mi := &file_stock_stock_proto_msgTypes[193]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16084,7 +16188,7 @@ func (x *AddWatchlistItemRequest) String() string {
 func (*AddWatchlistItemRequest) ProtoMessage() {}
 
 func (x *AddWatchlistItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[191]
+	mi := &file_stock_stock_proto_msgTypes[193]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16097,7 +16201,7 @@ func (x *AddWatchlistItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddWatchlistItemRequest.ProtoReflect.Descriptor instead.
 func (*AddWatchlistItemRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{191}
+	return file_stock_stock_proto_rawDescGZIP(), []int{193}
 }
 
 func (x *AddWatchlistItemRequest) GetOwnerType() string {
@@ -16140,7 +16244,7 @@ type RemoveWatchlistItemRequest struct {
 
 func (x *RemoveWatchlistItemRequest) Reset() {
 	*x = RemoveWatchlistItemRequest{}
-	mi := &file_stock_stock_proto_msgTypes[192]
+	mi := &file_stock_stock_proto_msgTypes[194]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16152,7 +16256,7 @@ func (x *RemoveWatchlistItemRequest) String() string {
 func (*RemoveWatchlistItemRequest) ProtoMessage() {}
 
 func (x *RemoveWatchlistItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[192]
+	mi := &file_stock_stock_proto_msgTypes[194]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16165,7 +16269,7 @@ func (x *RemoveWatchlistItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveWatchlistItemRequest.ProtoReflect.Descriptor instead.
 func (*RemoveWatchlistItemRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{192}
+	return file_stock_stock_proto_rawDescGZIP(), []int{194}
 }
 
 func (x *RemoveWatchlistItemRequest) GetOwnerType() string {
@@ -16208,7 +16312,7 @@ type CreateWatchlistRequest struct {
 
 func (x *CreateWatchlistRequest) Reset() {
 	*x = CreateWatchlistRequest{}
-	mi := &file_stock_stock_proto_msgTypes[193]
+	mi := &file_stock_stock_proto_msgTypes[195]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16220,7 +16324,7 @@ func (x *CreateWatchlistRequest) String() string {
 func (*CreateWatchlistRequest) ProtoMessage() {}
 
 func (x *CreateWatchlistRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[193]
+	mi := &file_stock_stock_proto_msgTypes[195]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16233,7 +16337,7 @@ func (x *CreateWatchlistRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateWatchlistRequest.ProtoReflect.Descriptor instead.
 func (*CreateWatchlistRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{193}
+	return file_stock_stock_proto_rawDescGZIP(), []int{195}
 }
 
 func (x *CreateWatchlistRequest) GetOwnerType() string {
@@ -16269,7 +16373,7 @@ type WatchlistResponse struct {
 
 func (x *WatchlistResponse) Reset() {
 	*x = WatchlistResponse{}
-	mi := &file_stock_stock_proto_msgTypes[194]
+	mi := &file_stock_stock_proto_msgTypes[196]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16281,7 +16385,7 @@ func (x *WatchlistResponse) String() string {
 func (*WatchlistResponse) ProtoMessage() {}
 
 func (x *WatchlistResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[194]
+	mi := &file_stock_stock_proto_msgTypes[196]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16294,7 +16398,7 @@ func (x *WatchlistResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchlistResponse.ProtoReflect.Descriptor instead.
 func (*WatchlistResponse) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{194}
+	return file_stock_stock_proto_rawDescGZIP(), []int{196}
 }
 
 func (x *WatchlistResponse) GetId() uint64 {
@@ -16335,7 +16439,7 @@ type ListWatchlistsRequest struct {
 
 func (x *ListWatchlistsRequest) Reset() {
 	*x = ListWatchlistsRequest{}
-	mi := &file_stock_stock_proto_msgTypes[195]
+	mi := &file_stock_stock_proto_msgTypes[197]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16347,7 +16451,7 @@ func (x *ListWatchlistsRequest) String() string {
 func (*ListWatchlistsRequest) ProtoMessage() {}
 
 func (x *ListWatchlistsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[195]
+	mi := &file_stock_stock_proto_msgTypes[197]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16360,7 +16464,7 @@ func (x *ListWatchlistsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWatchlistsRequest.ProtoReflect.Descriptor instead.
 func (*ListWatchlistsRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{195}
+	return file_stock_stock_proto_rawDescGZIP(), []int{197}
 }
 
 func (x *ListWatchlistsRequest) GetOwnerType() string {
@@ -16386,7 +16490,7 @@ type ListWatchlistsResponse struct {
 
 func (x *ListWatchlistsResponse) Reset() {
 	*x = ListWatchlistsResponse{}
-	mi := &file_stock_stock_proto_msgTypes[196]
+	mi := &file_stock_stock_proto_msgTypes[198]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16398,7 +16502,7 @@ func (x *ListWatchlistsResponse) String() string {
 func (*ListWatchlistsResponse) ProtoMessage() {}
 
 func (x *ListWatchlistsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[196]
+	mi := &file_stock_stock_proto_msgTypes[198]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16411,7 +16515,7 @@ func (x *ListWatchlistsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWatchlistsResponse.ProtoReflect.Descriptor instead.
 func (*ListWatchlistsResponse) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{196}
+	return file_stock_stock_proto_rawDescGZIP(), []int{198}
 }
 
 func (x *ListWatchlistsResponse) GetWatchlists() []*WatchlistResponse {
@@ -16432,7 +16536,7 @@ type DeleteWatchlistRequest struct {
 
 func (x *DeleteWatchlistRequest) Reset() {
 	*x = DeleteWatchlistRequest{}
-	mi := &file_stock_stock_proto_msgTypes[197]
+	mi := &file_stock_stock_proto_msgTypes[199]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16444,7 +16548,7 @@ func (x *DeleteWatchlistRequest) String() string {
 func (*DeleteWatchlistRequest) ProtoMessage() {}
 
 func (x *DeleteWatchlistRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[197]
+	mi := &file_stock_stock_proto_msgTypes[199]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16457,7 +16561,7 @@ func (x *DeleteWatchlistRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWatchlistRequest.ProtoReflect.Descriptor instead.
 func (*DeleteWatchlistRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{197}
+	return file_stock_stock_proto_rawDescGZIP(), []int{199}
 }
 
 func (x *DeleteWatchlistRequest) GetOwnerType() string {
@@ -16490,7 +16594,7 @@ type DeleteWatchlistResponse struct {
 
 func (x *DeleteWatchlistResponse) Reset() {
 	*x = DeleteWatchlistResponse{}
-	mi := &file_stock_stock_proto_msgTypes[198]
+	mi := &file_stock_stock_proto_msgTypes[200]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16502,7 +16606,7 @@ func (x *DeleteWatchlistResponse) String() string {
 func (*DeleteWatchlistResponse) ProtoMessage() {}
 
 func (x *DeleteWatchlistResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[198]
+	mi := &file_stock_stock_proto_msgTypes[200]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16515,7 +16619,7 @@ func (x *DeleteWatchlistResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWatchlistResponse.ProtoReflect.Descriptor instead.
 func (*DeleteWatchlistResponse) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{198}
+	return file_stock_stock_proto_rawDescGZIP(), []int{200}
 }
 
 func (x *DeleteWatchlistResponse) GetRemoved() bool {
@@ -16534,7 +16638,7 @@ type RemoveWatchlistItemResponse struct {
 
 func (x *RemoveWatchlistItemResponse) Reset() {
 	*x = RemoveWatchlistItemResponse{}
-	mi := &file_stock_stock_proto_msgTypes[199]
+	mi := &file_stock_stock_proto_msgTypes[201]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16546,7 +16650,7 @@ func (x *RemoveWatchlistItemResponse) String() string {
 func (*RemoveWatchlistItemResponse) ProtoMessage() {}
 
 func (x *RemoveWatchlistItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[199]
+	mi := &file_stock_stock_proto_msgTypes[201]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16559,7 +16663,7 @@ func (x *RemoveWatchlistItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveWatchlistItemResponse.ProtoReflect.Descriptor instead.
 func (*RemoveWatchlistItemResponse) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{199}
+	return file_stock_stock_proto_rawDescGZIP(), []int{201}
 }
 
 func (x *RemoveWatchlistItemResponse) GetRemoved() bool {
@@ -16581,7 +16685,7 @@ type ListMyWatchlistRequest struct {
 
 func (x *ListMyWatchlistRequest) Reset() {
 	*x = ListMyWatchlistRequest{}
-	mi := &file_stock_stock_proto_msgTypes[200]
+	mi := &file_stock_stock_proto_msgTypes[202]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16593,7 +16697,7 @@ func (x *ListMyWatchlistRequest) String() string {
 func (*ListMyWatchlistRequest) ProtoMessage() {}
 
 func (x *ListMyWatchlistRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[200]
+	mi := &file_stock_stock_proto_msgTypes[202]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16606,7 +16710,7 @@ func (x *ListMyWatchlistRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyWatchlistRequest.ProtoReflect.Descriptor instead.
 func (*ListMyWatchlistRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{200}
+	return file_stock_stock_proto_rawDescGZIP(), []int{202}
 }
 
 func (x *ListMyWatchlistRequest) GetOwnerType() string {
@@ -16653,7 +16757,7 @@ type WatchlistItemResponse struct {
 
 func (x *WatchlistItemResponse) Reset() {
 	*x = WatchlistItemResponse{}
-	mi := &file_stock_stock_proto_msgTypes[201]
+	mi := &file_stock_stock_proto_msgTypes[203]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16665,7 +16769,7 @@ func (x *WatchlistItemResponse) String() string {
 func (*WatchlistItemResponse) ProtoMessage() {}
 
 func (x *WatchlistItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[201]
+	mi := &file_stock_stock_proto_msgTypes[203]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16678,7 +16782,7 @@ func (x *WatchlistItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchlistItemResponse.ProtoReflect.Descriptor instead.
 func (*WatchlistItemResponse) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{201}
+	return file_stock_stock_proto_rawDescGZIP(), []int{203}
 }
 
 func (x *WatchlistItemResponse) GetId() uint64 {
@@ -16746,7 +16850,7 @@ type ListMyWatchlistResponse struct {
 
 func (x *ListMyWatchlistResponse) Reset() {
 	*x = ListMyWatchlistResponse{}
-	mi := &file_stock_stock_proto_msgTypes[202]
+	mi := &file_stock_stock_proto_msgTypes[204]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16758,7 +16862,7 @@ func (x *ListMyWatchlistResponse) String() string {
 func (*ListMyWatchlistResponse) ProtoMessage() {}
 
 func (x *ListMyWatchlistResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[202]
+	mi := &file_stock_stock_proto_msgTypes[204]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16771,7 +16875,7 @@ func (x *ListMyWatchlistResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyWatchlistResponse.ProtoReflect.Descriptor instead.
 func (*ListMyWatchlistResponse) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{202}
+	return file_stock_stock_proto_rawDescGZIP(), []int{204}
 }
 
 func (x *ListMyWatchlistResponse) GetItems() []*WatchlistItemResponse {
@@ -16794,7 +16898,7 @@ type DeclareDividendRequest struct {
 
 func (x *DeclareDividendRequest) Reset() {
 	*x = DeclareDividendRequest{}
-	mi := &file_stock_stock_proto_msgTypes[203]
+	mi := &file_stock_stock_proto_msgTypes[205]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16806,7 +16910,7 @@ func (x *DeclareDividendRequest) String() string {
 func (*DeclareDividendRequest) ProtoMessage() {}
 
 func (x *DeclareDividendRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[203]
+	mi := &file_stock_stock_proto_msgTypes[205]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16819,7 +16923,7 @@ func (x *DeclareDividendRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeclareDividendRequest.ProtoReflect.Descriptor instead.
 func (*DeclareDividendRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{203}
+	return file_stock_stock_proto_rawDescGZIP(), []int{205}
 }
 
 func (x *DeclareDividendRequest) GetDeclaredByEmployeeId() int64 {
@@ -16874,7 +16978,7 @@ type DividendPaymentResponse struct {
 
 func (x *DividendPaymentResponse) Reset() {
 	*x = DividendPaymentResponse{}
-	mi := &file_stock_stock_proto_msgTypes[204]
+	mi := &file_stock_stock_proto_msgTypes[206]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16886,7 +16990,7 @@ func (x *DividendPaymentResponse) String() string {
 func (*DividendPaymentResponse) ProtoMessage() {}
 
 func (x *DividendPaymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[204]
+	mi := &file_stock_stock_proto_msgTypes[206]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16899,7 +17003,7 @@ func (x *DividendPaymentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DividendPaymentResponse.ProtoReflect.Descriptor instead.
 func (*DividendPaymentResponse) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{204}
+	return file_stock_stock_proto_rawDescGZIP(), []int{206}
 }
 
 func (x *DividendPaymentResponse) GetId() uint64 {
@@ -16974,7 +17078,7 @@ type PayoutDividendRequest struct {
 
 func (x *PayoutDividendRequest) Reset() {
 	*x = PayoutDividendRequest{}
-	mi := &file_stock_stock_proto_msgTypes[205]
+	mi := &file_stock_stock_proto_msgTypes[207]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16986,7 +17090,7 @@ func (x *PayoutDividendRequest) String() string {
 func (*PayoutDividendRequest) ProtoMessage() {}
 
 func (x *PayoutDividendRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[205]
+	mi := &file_stock_stock_proto_msgTypes[207]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16999,7 +17103,7 @@ func (x *PayoutDividendRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PayoutDividendRequest.ProtoReflect.Descriptor instead.
 func (*PayoutDividendRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{205}
+	return file_stock_stock_proto_rawDescGZIP(), []int{207}
 }
 
 func (x *PayoutDividendRequest) GetDividendPaymentId() uint64 {
@@ -17020,7 +17124,7 @@ type PayoutDividendResponse struct {
 
 func (x *PayoutDividendResponse) Reset() {
 	*x = PayoutDividendResponse{}
-	mi := &file_stock_stock_proto_msgTypes[206]
+	mi := &file_stock_stock_proto_msgTypes[208]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17032,7 +17136,7 @@ func (x *PayoutDividendResponse) String() string {
 func (*PayoutDividendResponse) ProtoMessage() {}
 
 func (x *PayoutDividendResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[206]
+	mi := &file_stock_stock_proto_msgTypes[208]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17045,7 +17149,7 @@ func (x *PayoutDividendResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PayoutDividendResponse.ProtoReflect.Descriptor instead.
 func (*PayoutDividendResponse) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{206}
+	return file_stock_stock_proto_rawDescGZIP(), []int{208}
 }
 
 func (x *PayoutDividendResponse) GetPayoutsCreated() int32 {
@@ -17081,7 +17185,7 @@ type ListMyDividendsRequest struct {
 
 func (x *ListMyDividendsRequest) Reset() {
 	*x = ListMyDividendsRequest{}
-	mi := &file_stock_stock_proto_msgTypes[207]
+	mi := &file_stock_stock_proto_msgTypes[209]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17093,7 +17197,7 @@ func (x *ListMyDividendsRequest) String() string {
 func (*ListMyDividendsRequest) ProtoMessage() {}
 
 func (x *ListMyDividendsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[207]
+	mi := &file_stock_stock_proto_msgTypes[209]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17106,7 +17210,7 @@ func (x *ListMyDividendsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyDividendsRequest.ProtoReflect.Descriptor instead.
 func (*ListMyDividendsRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{207}
+	return file_stock_stock_proto_rawDescGZIP(), []int{209}
 }
 
 func (x *ListMyDividendsRequest) GetOwnerType() string {
@@ -17156,7 +17260,7 @@ type DividendPayoutItem struct {
 
 func (x *DividendPayoutItem) Reset() {
 	*x = DividendPayoutItem{}
-	mi := &file_stock_stock_proto_msgTypes[208]
+	mi := &file_stock_stock_proto_msgTypes[210]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17168,7 +17272,7 @@ func (x *DividendPayoutItem) String() string {
 func (*DividendPayoutItem) ProtoMessage() {}
 
 func (x *DividendPayoutItem) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[208]
+	mi := &file_stock_stock_proto_msgTypes[210]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17181,7 +17285,7 @@ func (x *DividendPayoutItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DividendPayoutItem.ProtoReflect.Descriptor instead.
 func (*DividendPayoutItem) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{208}
+	return file_stock_stock_proto_rawDescGZIP(), []int{210}
 }
 
 func (x *DividendPayoutItem) GetId() uint64 {
@@ -17271,7 +17375,7 @@ type ListDividendPayoutsResponse struct {
 
 func (x *ListDividendPayoutsResponse) Reset() {
 	*x = ListDividendPayoutsResponse{}
-	mi := &file_stock_stock_proto_msgTypes[209]
+	mi := &file_stock_stock_proto_msgTypes[211]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17283,7 +17387,7 @@ func (x *ListDividendPayoutsResponse) String() string {
 func (*ListDividendPayoutsResponse) ProtoMessage() {}
 
 func (x *ListDividendPayoutsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[209]
+	mi := &file_stock_stock_proto_msgTypes[211]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17296,7 +17400,7 @@ func (x *ListDividendPayoutsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDividendPayoutsResponse.ProtoReflect.Descriptor instead.
 func (*ListDividendPayoutsResponse) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{209}
+	return file_stock_stock_proto_rawDescGZIP(), []int{211}
 }
 
 func (x *ListDividendPayoutsResponse) GetPayouts() []*DividendPayoutItem {
@@ -17324,7 +17428,7 @@ type ListFundDividendsRequest struct {
 
 func (x *ListFundDividendsRequest) Reset() {
 	*x = ListFundDividendsRequest{}
-	mi := &file_stock_stock_proto_msgTypes[210]
+	mi := &file_stock_stock_proto_msgTypes[212]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17336,7 +17440,7 @@ func (x *ListFundDividendsRequest) String() string {
 func (*ListFundDividendsRequest) ProtoMessage() {}
 
 func (x *ListFundDividendsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[210]
+	mi := &file_stock_stock_proto_msgTypes[212]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17349,7 +17453,7 @@ func (x *ListFundDividendsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFundDividendsRequest.ProtoReflect.Descriptor instead.
 func (*ListFundDividendsRequest) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{210}
+	return file_stock_stock_proto_rawDescGZIP(), []int{212}
 }
 
 func (x *ListFundDividendsRequest) GetFundId() uint64 {
@@ -17387,7 +17491,7 @@ type FundDividendPaymentItem struct {
 
 func (x *FundDividendPaymentItem) Reset() {
 	*x = FundDividendPaymentItem{}
-	mi := &file_stock_stock_proto_msgTypes[211]
+	mi := &file_stock_stock_proto_msgTypes[213]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17399,7 +17503,7 @@ func (x *FundDividendPaymentItem) String() string {
 func (*FundDividendPaymentItem) ProtoMessage() {}
 
 func (x *FundDividendPaymentItem) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[211]
+	mi := &file_stock_stock_proto_msgTypes[213]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17412,7 +17516,7 @@ func (x *FundDividendPaymentItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FundDividendPaymentItem.ProtoReflect.Descriptor instead.
 func (*FundDividendPaymentItem) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{211}
+	return file_stock_stock_proto_rawDescGZIP(), []int{213}
 }
 
 func (x *FundDividendPaymentItem) GetId() uint64 {
@@ -17467,7 +17571,7 @@ type ListFundDividendPaymentsResponse struct {
 
 func (x *ListFundDividendPaymentsResponse) Reset() {
 	*x = ListFundDividendPaymentsResponse{}
-	mi := &file_stock_stock_proto_msgTypes[212]
+	mi := &file_stock_stock_proto_msgTypes[214]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17479,7 +17583,7 @@ func (x *ListFundDividendPaymentsResponse) String() string {
 func (*ListFundDividendPaymentsResponse) ProtoMessage() {}
 
 func (x *ListFundDividendPaymentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_stock_stock_proto_msgTypes[212]
+	mi := &file_stock_stock_proto_msgTypes[214]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17492,7 +17596,7 @@ func (x *ListFundDividendPaymentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFundDividendPaymentsResponse.ProtoReflect.Descriptor instead.
 func (*ListFundDividendPaymentsResponse) Descriptor() ([]byte, []int) {
-	return file_stock_stock_proto_rawDescGZIP(), []int{212}
+	return file_stock_stock_proto_rawDescGZIP(), []int{214}
 }
 
 func (x *ListFundDividendPaymentsResponse) GetPayments() []*FundDividendPaymentItem {
@@ -18884,7 +18988,13 @@ const file_stock_stock_proto_rawDesc = "" +
 	"\x11released_quantity\x18\x01 \x01(\x03R\x10releasedQuantity\"\x86\x01\n" +
 	"\x1fLookupPeerOptionContractRequest\x12<\n" +
 	"\x1anegotiation_routing_number\x18\x01 \x01(\x03R\x18negotiationRoutingNumber\x12%\n" +
-	"\x0enegotiation_id\x18\x02 \x01(\tR\rnegotiationId\"\xbd\x02\n" +
+	"\x0enegotiation_id\x18\x02 \x01(\tR\rnegotiationId\"\xad\x01\n" +
+	"\x1eClaimPeerOptionExerciseRequest\x12<\n" +
+	"\x1anegotiation_routing_number\x18\x01 \x01(\x03R\x18negotiationRoutingNumber\x12%\n" +
+	"\x0enegotiation_id\x18\x02 \x01(\tR\rnegotiationId\x12&\n" +
+	"\x0fcrossbank_tx_id\x18\x03 \x01(\tR\rcrossbankTxId\"1\n" +
+	"\x1fClaimPeerOptionExerciseResponse\x12\x0e\n" +
+	"\x02ok\x18\x01 \x01(\bR\x02ok\"\xbd\x02\n" +
 	" LookupPeerOptionContractResponse\x12\x14\n" +
 	"\x05found\x18\x01 \x01(\bR\x05found\x12\x1b\n" +
 	"\tseller_id\x18\x02 \x01(\tR\bsellerId\x12\x16\n" +
@@ -19241,7 +19351,8 @@ const file_stock_stock_proto_rawDesc = "" +
 	"\x12ListMyNegotiations\x12 .stock.ListMyNegotiationsRequest\x1a\x1f.stock.ListNegotiationsResponse\x12e\n" +
 	"\x19ListNegotiationsByListing\x12'.stock.ListNegotiationsByListingRequest\x1a\x1f.stock.ListNegotiationsResponse\x12k\n" +
 	"\x18ListNegotiationRevisions\x12&.stock.ListNegotiationRevisionsRequest\x1a'.stock.ListNegotiationRevisionsResponse\x12S\n" +
-	"\x10GetOfferTimeline\x12\x1e.stock.GetOfferTimelineRequest\x1a\x1f.stock.GetOfferTimelineResponse2\xe9\t\n" +
+	"\x10GetOfferTimeline\x12\x1e.stock.GetOfferTimelineRequest\x1a\x1f.stock.GetOfferTimelineResponse2\xd3\n" +
+	"\n" +
 	"\x0ePeerOTCService\x12P\n" +
 	"\x0fGetPublicStocks\x12\x1d.stock.GetPublicStocksRequest\x1a\x1e.stock.GetPublicStocksResponse\x12V\n" +
 	"\x11CreateNegotiation\x12\x1f.stock.CreateNegotiationRequest\x1a .stock.CreateNegotiationResponse\x12V\n" +
@@ -19254,7 +19365,8 @@ const file_stock_stock_proto_rawDesc = "" +
 	"\x1bReserveSellerSharesForNewTx\x12!.stock.ReserveSellerSharesRequest\x1a\".stock.ReserveSellerSharesResponse\x12d\n" +
 	"\x1bReleaseSellerSharesForNewTx\x12!.stock.ReleaseSellerSharesRequest\x1a\".stock.ReleaseSellerSharesResponse\x12q\n" +
 	"\x1aValidatePeerOptionMoneyLeg\x12(.stock.ValidatePeerOptionMoneyLegRequest\x1a).stock.ValidatePeerOptionMoneyLegResponse\x12k\n" +
-	"\x18LookupPeerOptionContract\x12&.stock.LookupPeerOptionContractRequest\x1a'.stock.LookupPeerOptionContractResponse\x12e\n" +
+	"\x18LookupPeerOptionContract\x12&.stock.LookupPeerOptionContractRequest\x1a'.stock.LookupPeerOptionContractResponse\x12h\n" +
+	"\x17ClaimPeerOptionExercise\x12%.stock.ClaimPeerOptionExerciseRequest\x1a&.stock.ClaimPeerOptionExerciseResponse\x12e\n" +
 	"\x16InitiateOptionExercise\x12$.stock.InitiateOptionExerciseRequest\x1a%.stock.InitiateOptionExerciseResponse2\xd6\x03\n" +
 	"\x14RecurringFundService\x12I\n" +
 	"\x06Create\x12!.stock.CreateRecurringFundRequest\x1a\x1c.stock.RecurringFundResponse\x12C\n" +
@@ -19299,7 +19411,7 @@ func file_stock_stock_proto_rawDescGZIP() []byte {
 }
 
 var file_stock_stock_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_stock_stock_proto_msgTypes = make([]protoimpl.MessageInfo, 213)
+var file_stock_stock_proto_msgTypes = make([]protoimpl.MessageInfo, 215)
 var file_stock_stock_proto_goTypes = []any{
 	(OwnerType)(0),                             // 0: stock.OwnerType
 	(*Exchange)(nil),                           // 1: stock.Exchange
@@ -19473,48 +19585,50 @@ var file_stock_stock_proto_goTypes = []any{
 	(*ReleaseSellerSharesRequest)(nil),         // 169: stock.ReleaseSellerSharesRequest
 	(*ReleaseSellerSharesResponse)(nil),        // 170: stock.ReleaseSellerSharesResponse
 	(*LookupPeerOptionContractRequest)(nil),    // 171: stock.LookupPeerOptionContractRequest
-	(*LookupPeerOptionContractResponse)(nil),   // 172: stock.LookupPeerOptionContractResponse
-	(*CreateRecurringFundRequest)(nil),         // 173: stock.CreateRecurringFundRequest
-	(*GetRecurringFundRequest)(nil),            // 174: stock.GetRecurringFundRequest
-	(*CancelRecurringFundResponse)(nil),        // 175: stock.CancelRecurringFundResponse
-	(*ListMyRecurringFundsRequest)(nil),        // 176: stock.ListMyRecurringFundsRequest
-	(*RecurringFundResponse)(nil),              // 177: stock.RecurringFundResponse
-	(*ListMyRecurringFundsResponse)(nil),       // 178: stock.ListMyRecurringFundsResponse
-	(*CreateRecurringOrderRequest)(nil),        // 179: stock.CreateRecurringOrderRequest
-	(*GetRecurringOrderRequest)(nil),           // 180: stock.GetRecurringOrderRequest
-	(*ListMyRecurringOrdersRequest)(nil),       // 181: stock.ListMyRecurringOrdersRequest
-	(*RecurringOrderResponse)(nil),             // 182: stock.RecurringOrderResponse
-	(*ListMyRecurringOrdersResponse)(nil),      // 183: stock.ListMyRecurringOrdersResponse
-	(*CreatePriceAlertRequest)(nil),            // 184: stock.CreatePriceAlertRequest
-	(*UpdatePriceAlertRequest)(nil),            // 185: stock.UpdatePriceAlertRequest
-	(*GetPriceAlertRequest)(nil),               // 186: stock.GetPriceAlertRequest
-	(*DeletePriceAlertRequest)(nil),            // 187: stock.DeletePriceAlertRequest
-	(*DeletePriceAlertResponse)(nil),           // 188: stock.DeletePriceAlertResponse
-	(*ListMyPriceAlertsRequest)(nil),           // 189: stock.ListMyPriceAlertsRequest
-	(*PriceAlertResponse)(nil),                 // 190: stock.PriceAlertResponse
-	(*ListMyPriceAlertsResponse)(nil),          // 191: stock.ListMyPriceAlertsResponse
-	(*AddWatchlistItemRequest)(nil),            // 192: stock.AddWatchlistItemRequest
-	(*RemoveWatchlistItemRequest)(nil),         // 193: stock.RemoveWatchlistItemRequest
-	(*CreateWatchlistRequest)(nil),             // 194: stock.CreateWatchlistRequest
-	(*WatchlistResponse)(nil),                  // 195: stock.WatchlistResponse
-	(*ListWatchlistsRequest)(nil),              // 196: stock.ListWatchlistsRequest
-	(*ListWatchlistsResponse)(nil),             // 197: stock.ListWatchlistsResponse
-	(*DeleteWatchlistRequest)(nil),             // 198: stock.DeleteWatchlistRequest
-	(*DeleteWatchlistResponse)(nil),            // 199: stock.DeleteWatchlistResponse
-	(*RemoveWatchlistItemResponse)(nil),        // 200: stock.RemoveWatchlistItemResponse
-	(*ListMyWatchlistRequest)(nil),             // 201: stock.ListMyWatchlistRequest
-	(*WatchlistItemResponse)(nil),              // 202: stock.WatchlistItemResponse
-	(*ListMyWatchlistResponse)(nil),            // 203: stock.ListMyWatchlistResponse
-	(*DeclareDividendRequest)(nil),             // 204: stock.DeclareDividendRequest
-	(*DividendPaymentResponse)(nil),            // 205: stock.DividendPaymentResponse
-	(*PayoutDividendRequest)(nil),              // 206: stock.PayoutDividendRequest
-	(*PayoutDividendResponse)(nil),             // 207: stock.PayoutDividendResponse
-	(*ListMyDividendsRequest)(nil),             // 208: stock.ListMyDividendsRequest
-	(*DividendPayoutItem)(nil),                 // 209: stock.DividendPayoutItem
-	(*ListDividendPayoutsResponse)(nil),        // 210: stock.ListDividendPayoutsResponse
-	(*ListFundDividendsRequest)(nil),           // 211: stock.ListFundDividendsRequest
-	(*FundDividendPaymentItem)(nil),            // 212: stock.FundDividendPaymentItem
-	(*ListFundDividendPaymentsResponse)(nil),   // 213: stock.ListFundDividendPaymentsResponse
+	(*ClaimPeerOptionExerciseRequest)(nil),     // 172: stock.ClaimPeerOptionExerciseRequest
+	(*ClaimPeerOptionExerciseResponse)(nil),    // 173: stock.ClaimPeerOptionExerciseResponse
+	(*LookupPeerOptionContractResponse)(nil),   // 174: stock.LookupPeerOptionContractResponse
+	(*CreateRecurringFundRequest)(nil),         // 175: stock.CreateRecurringFundRequest
+	(*GetRecurringFundRequest)(nil),            // 176: stock.GetRecurringFundRequest
+	(*CancelRecurringFundResponse)(nil),        // 177: stock.CancelRecurringFundResponse
+	(*ListMyRecurringFundsRequest)(nil),        // 178: stock.ListMyRecurringFundsRequest
+	(*RecurringFundResponse)(nil),              // 179: stock.RecurringFundResponse
+	(*ListMyRecurringFundsResponse)(nil),       // 180: stock.ListMyRecurringFundsResponse
+	(*CreateRecurringOrderRequest)(nil),        // 181: stock.CreateRecurringOrderRequest
+	(*GetRecurringOrderRequest)(nil),           // 182: stock.GetRecurringOrderRequest
+	(*ListMyRecurringOrdersRequest)(nil),       // 183: stock.ListMyRecurringOrdersRequest
+	(*RecurringOrderResponse)(nil),             // 184: stock.RecurringOrderResponse
+	(*ListMyRecurringOrdersResponse)(nil),      // 185: stock.ListMyRecurringOrdersResponse
+	(*CreatePriceAlertRequest)(nil),            // 186: stock.CreatePriceAlertRequest
+	(*UpdatePriceAlertRequest)(nil),            // 187: stock.UpdatePriceAlertRequest
+	(*GetPriceAlertRequest)(nil),               // 188: stock.GetPriceAlertRequest
+	(*DeletePriceAlertRequest)(nil),            // 189: stock.DeletePriceAlertRequest
+	(*DeletePriceAlertResponse)(nil),           // 190: stock.DeletePriceAlertResponse
+	(*ListMyPriceAlertsRequest)(nil),           // 191: stock.ListMyPriceAlertsRequest
+	(*PriceAlertResponse)(nil),                 // 192: stock.PriceAlertResponse
+	(*ListMyPriceAlertsResponse)(nil),          // 193: stock.ListMyPriceAlertsResponse
+	(*AddWatchlistItemRequest)(nil),            // 194: stock.AddWatchlistItemRequest
+	(*RemoveWatchlistItemRequest)(nil),         // 195: stock.RemoveWatchlistItemRequest
+	(*CreateWatchlistRequest)(nil),             // 196: stock.CreateWatchlistRequest
+	(*WatchlistResponse)(nil),                  // 197: stock.WatchlistResponse
+	(*ListWatchlistsRequest)(nil),              // 198: stock.ListWatchlistsRequest
+	(*ListWatchlistsResponse)(nil),             // 199: stock.ListWatchlistsResponse
+	(*DeleteWatchlistRequest)(nil),             // 200: stock.DeleteWatchlistRequest
+	(*DeleteWatchlistResponse)(nil),            // 201: stock.DeleteWatchlistResponse
+	(*RemoveWatchlistItemResponse)(nil),        // 202: stock.RemoveWatchlistItemResponse
+	(*ListMyWatchlistRequest)(nil),             // 203: stock.ListMyWatchlistRequest
+	(*WatchlistItemResponse)(nil),              // 204: stock.WatchlistItemResponse
+	(*ListMyWatchlistResponse)(nil),            // 205: stock.ListMyWatchlistResponse
+	(*DeclareDividendRequest)(nil),             // 206: stock.DeclareDividendRequest
+	(*DividendPaymentResponse)(nil),            // 207: stock.DividendPaymentResponse
+	(*PayoutDividendRequest)(nil),              // 208: stock.PayoutDividendRequest
+	(*PayoutDividendResponse)(nil),             // 209: stock.PayoutDividendResponse
+	(*ListMyDividendsRequest)(nil),             // 210: stock.ListMyDividendsRequest
+	(*DividendPayoutItem)(nil),                 // 211: stock.DividendPayoutItem
+	(*ListDividendPayoutsResponse)(nil),        // 212: stock.ListDividendPayoutsResponse
+	(*ListFundDividendsRequest)(nil),           // 213: stock.ListFundDividendsRequest
+	(*FundDividendPaymentItem)(nil),            // 214: stock.FundDividendPaymentItem
+	(*ListFundDividendPaymentsResponse)(nil),   // 215: stock.ListFundDividendPaymentsResponse
 }
 var file_stock_stock_proto_depIdxs = []int32{
 	1,   // 0: stock.ListExchangesResponse.exchanges:type_name -> stock.Exchange
@@ -19598,13 +19712,13 @@ var file_stock_stock_proto_depIdxs = []int32{
 	144, // 78: stock.RecordOptionContractRequest.seller_id:type_name -> stock.PeerForeignBankId
 	144, // 79: stock.CheckSellerCanDeliverRequest.seller_id:type_name -> stock.PeerForeignBankId
 	144, // 80: stock.ReserveSellerSharesRequest.seller_id:type_name -> stock.PeerForeignBankId
-	177, // 81: stock.ListMyRecurringFundsResponse.items:type_name -> stock.RecurringFundResponse
-	182, // 82: stock.ListMyRecurringOrdersResponse.items:type_name -> stock.RecurringOrderResponse
-	190, // 83: stock.ListMyPriceAlertsResponse.alerts:type_name -> stock.PriceAlertResponse
-	195, // 84: stock.ListWatchlistsResponse.watchlists:type_name -> stock.WatchlistResponse
-	202, // 85: stock.ListMyWatchlistResponse.items:type_name -> stock.WatchlistItemResponse
-	209, // 86: stock.ListDividendPayoutsResponse.payouts:type_name -> stock.DividendPayoutItem
-	212, // 87: stock.ListFundDividendPaymentsResponse.payments:type_name -> stock.FundDividendPaymentItem
+	179, // 81: stock.ListMyRecurringFundsResponse.items:type_name -> stock.RecurringFundResponse
+	184, // 82: stock.ListMyRecurringOrdersResponse.items:type_name -> stock.RecurringOrderResponse
+	192, // 83: stock.ListMyPriceAlertsResponse.alerts:type_name -> stock.PriceAlertResponse
+	197, // 84: stock.ListWatchlistsResponse.watchlists:type_name -> stock.WatchlistResponse
+	204, // 85: stock.ListMyWatchlistResponse.items:type_name -> stock.WatchlistItemResponse
+	211, // 86: stock.ListDividendPayoutsResponse.payouts:type_name -> stock.DividendPayoutItem
+	214, // 87: stock.ListFundDividendPaymentsResponse.payments:type_name -> stock.FundDividendPaymentItem
 	2,   // 88: stock.StockExchangeGRPCService.ListExchanges:input_type -> stock.ListExchangesRequest
 	4,   // 89: stock.StockExchangeGRPCService.GetExchange:input_type -> stock.GetExchangeRequest
 	5,   // 90: stock.StockExchangeGRPCService.SetTestingMode:input_type -> stock.SetTestingModeRequest
@@ -19651,10 +19765,10 @@ var file_stock_stock_proto_depIdxs = []int32{
 	95,  // 131: stock.InvestmentFundService.ListMyPositions:input_type -> stock.ListMyPositionsRequest
 	96,  // 132: stock.InvestmentFundService.ListBankPositions:input_type -> stock.ListBankPositionsRequest
 	99,  // 133: stock.InvestmentFundService.GetActuaryPerformance:input_type -> stock.GetActuaryPerformanceRequest
-	204, // 134: stock.InvestmentFundService.DeclareDividend:input_type -> stock.DeclareDividendRequest
-	206, // 135: stock.InvestmentFundService.PayoutDividend:input_type -> stock.PayoutDividendRequest
-	208, // 136: stock.InvestmentFundService.ListMyDividends:input_type -> stock.ListMyDividendsRequest
-	211, // 137: stock.InvestmentFundService.ListFundDividends:input_type -> stock.ListFundDividendsRequest
+	206, // 134: stock.InvestmentFundService.DeclareDividend:input_type -> stock.DeclareDividendRequest
+	208, // 135: stock.InvestmentFundService.PayoutDividend:input_type -> stock.PayoutDividendRequest
+	210, // 136: stock.InvestmentFundService.ListMyDividends:input_type -> stock.ListMyDividendsRequest
+	213, // 137: stock.InvestmentFundService.ListFundDividends:input_type -> stock.ListFundDividendsRequest
 	129, // 138: stock.OTCOptionsService.CreateOffer:input_type -> stock.CreateOTCOfferRequest
 	134, // 139: stock.OTCOptionsService.ListMyOffers:input_type -> stock.ListMyOTCOffersRequest
 	136, // 140: stock.OTCOptionsService.GetOffer:input_type -> stock.GetOTCOfferRequest
@@ -19688,139 +19802,141 @@ var file_stock_stock_proto_depIdxs = []int32{
 	169, // 168: stock.PeerOTCService.ReleaseSellerSharesForNewTx:input_type -> stock.ReleaseSellerSharesRequest
 	167, // 169: stock.PeerOTCService.ValidatePeerOptionMoneyLeg:input_type -> stock.ValidatePeerOptionMoneyLegRequest
 	171, // 170: stock.PeerOTCService.LookupPeerOptionContract:input_type -> stock.LookupPeerOptionContractRequest
-	161, // 171: stock.PeerOTCService.InitiateOptionExercise:input_type -> stock.InitiateOptionExerciseRequest
-	173, // 172: stock.RecurringFundService.Create:input_type -> stock.CreateRecurringFundRequest
-	174, // 173: stock.RecurringFundService.Get:input_type -> stock.GetRecurringFundRequest
-	174, // 174: stock.RecurringFundService.Pause:input_type -> stock.GetRecurringFundRequest
-	174, // 175: stock.RecurringFundService.Resume:input_type -> stock.GetRecurringFundRequest
-	174, // 176: stock.RecurringFundService.Cancel:input_type -> stock.GetRecurringFundRequest
-	176, // 177: stock.RecurringFundService.ListMy:input_type -> stock.ListMyRecurringFundsRequest
-	179, // 178: stock.RecurringOrderService.CreateOrder:input_type -> stock.CreateRecurringOrderRequest
-	180, // 179: stock.RecurringOrderService.GetOrder:input_type -> stock.GetRecurringOrderRequest
-	180, // 180: stock.RecurringOrderService.PauseOrder:input_type -> stock.GetRecurringOrderRequest
-	180, // 181: stock.RecurringOrderService.ResumeOrder:input_type -> stock.GetRecurringOrderRequest
-	180, // 182: stock.RecurringOrderService.CancelOrder:input_type -> stock.GetRecurringOrderRequest
-	181, // 183: stock.RecurringOrderService.ListMy:input_type -> stock.ListMyRecurringOrdersRequest
-	184, // 184: stock.PriceAlertService.CreateAlert:input_type -> stock.CreatePriceAlertRequest
-	185, // 185: stock.PriceAlertService.UpdateAlert:input_type -> stock.UpdatePriceAlertRequest
-	186, // 186: stock.PriceAlertService.GetAlert:input_type -> stock.GetPriceAlertRequest
-	187, // 187: stock.PriceAlertService.DeleteAlert:input_type -> stock.DeletePriceAlertRequest
-	189, // 188: stock.PriceAlertService.ListMy:input_type -> stock.ListMyPriceAlertsRequest
-	192, // 189: stock.WatchlistService.AddItem:input_type -> stock.AddWatchlistItemRequest
-	193, // 190: stock.WatchlistService.RemoveItem:input_type -> stock.RemoveWatchlistItemRequest
-	201, // 191: stock.WatchlistService.ListMy:input_type -> stock.ListMyWatchlistRequest
-	194, // 192: stock.WatchlistService.CreateWatchlist:input_type -> stock.CreateWatchlistRequest
-	196, // 193: stock.WatchlistService.ListWatchlists:input_type -> stock.ListWatchlistsRequest
-	198, // 194: stock.WatchlistService.DeleteWatchlist:input_type -> stock.DeleteWatchlistRequest
-	3,   // 195: stock.StockExchangeGRPCService.ListExchanges:output_type -> stock.ListExchangesResponse
-	1,   // 196: stock.StockExchangeGRPCService.GetExchange:output_type -> stock.Exchange
-	6,   // 197: stock.StockExchangeGRPCService.SetTestingMode:output_type -> stock.SetTestingModeResponse
-	8,   // 198: stock.StockExchangeGRPCService.GetTestingMode:output_type -> stock.GetTestingModeResponse
-	17,  // 199: stock.SecurityGRPCService.ListStocks:output_type -> stock.ListStocksResponse
-	15,  // 200: stock.SecurityGRPCService.GetStock:output_type -> stock.StockDetail
-	15,  // 201: stock.SecurityGRPCService.GetStockByTicker:output_type -> stock.StockDetail
-	13,  // 202: stock.SecurityGRPCService.GetStockHistory:output_type -> stock.PriceHistoryResponse
-	23,  // 203: stock.SecurityGRPCService.ListFutures:output_type -> stock.ListFuturesResponse
-	21,  // 204: stock.SecurityGRPCService.GetFutures:output_type -> stock.FuturesDetail
-	13,  // 205: stock.SecurityGRPCService.GetFuturesHistory:output_type -> stock.PriceHistoryResponse
-	28,  // 206: stock.SecurityGRPCService.ListForexPairs:output_type -> stock.ListForexPairsResponse
-	26,  // 207: stock.SecurityGRPCService.GetForexPair:output_type -> stock.ForexPairDetail
-	13,  // 208: stock.SecurityGRPCService.GetForexPairHistory:output_type -> stock.PriceHistoryResponse
-	33,  // 209: stock.SecurityGRPCService.ListOptions:output_type -> stock.ListOptionsResponse
-	31,  // 210: stock.SecurityGRPCService.GetOption:output_type -> stock.OptionDetail
-	37,  // 211: stock.SecurityGRPCService.GetCandles:output_type -> stock.GetCandlesResponse
-	38,  // 212: stock.OrderGRPCService.CreateOrder:output_type -> stock.Order
-	40,  // 213: stock.OrderGRPCService.GetOrder:output_type -> stock.OrderDetail
-	45,  // 214: stock.OrderGRPCService.ListMyOrders:output_type -> stock.ListOrdersResponse
-	38,  // 215: stock.OrderGRPCService.CancelOrder:output_type -> stock.Order
-	45,  // 216: stock.OrderGRPCService.ListOrders:output_type -> stock.ListOrdersResponse
-	38,  // 217: stock.OrderGRPCService.ApproveOrder:output_type -> stock.Order
-	38,  // 218: stock.OrderGRPCService.DeclineOrder:output_type -> stock.Order
-	55,  // 219: stock.PortfolioGRPCService.ListHoldings:output_type -> stock.ListHoldingsResponse
-	59,  // 220: stock.PortfolioGRPCService.GetPortfolioSummary:output_type -> stock.PortfolioSummary
-	62,  // 221: stock.PortfolioGRPCService.ExerciseOption:output_type -> stock.ExerciseResult
-	62,  // 222: stock.PortfolioGRPCService.ExerciseOptionByOptionID:output_type -> stock.ExerciseResult
-	57,  // 223: stock.PortfolioGRPCService.GetHolding:output_type -> stock.HoldingWithOwner
-	65,  // 224: stock.PortfolioGRPCService.ListHoldingTransactions:output_type -> stock.ListHoldingTransactionsResponse
-	52,  // 225: stock.PortfolioGRPCService.GetUnifiedPortfolio:output_type -> stock.UnifiedPortfolioResponse
-	68,  // 226: stock.OTCGRPCService.ListUnifiedOptionOffers:output_type -> stock.ListUnifiedOptionOffersResponse
-	71,  // 227: stock.TaxGRPCService.ListTaxRecords:output_type -> stock.ListTaxRecordsResponse
-	73,  // 228: stock.TaxGRPCService.CollectTax:output_type -> stock.CollectTaxResponse
-	76,  // 229: stock.TaxGRPCService.ListUserTaxRecords:output_type -> stock.ListUserTaxRecordsResponse
-	79,  // 230: stock.SourceAdminService.SwitchSource:output_type -> stock.SwitchSourceResponse
-	81,  // 231: stock.SourceAdminService.GetSourceStatus:output_type -> stock.SourceStatus
-	84,  // 232: stock.InvestmentFundService.CreateFund:output_type -> stock.FundResponse
-	86,  // 233: stock.InvestmentFundService.ListFunds:output_type -> stock.ListFundsResponse
-	88,  // 234: stock.InvestmentFundService.GetFund:output_type -> stock.FundDetailResponse
-	84,  // 235: stock.InvestmentFundService.UpdateFund:output_type -> stock.FundResponse
-	94,  // 236: stock.InvestmentFundService.InvestInFund:output_type -> stock.ContributionResponse
-	94,  // 237: stock.InvestmentFundService.RedeemFromFund:output_type -> stock.ContributionResponse
-	97,  // 238: stock.InvestmentFundService.ListMyPositions:output_type -> stock.ListPositionsResponse
-	97,  // 239: stock.InvestmentFundService.ListBankPositions:output_type -> stock.ListPositionsResponse
-	100, // 240: stock.InvestmentFundService.GetActuaryPerformance:output_type -> stock.GetActuaryPerformanceResponse
-	205, // 241: stock.InvestmentFundService.DeclareDividend:output_type -> stock.DividendPaymentResponse
-	207, // 242: stock.InvestmentFundService.PayoutDividend:output_type -> stock.PayoutDividendResponse
-	210, // 243: stock.InvestmentFundService.ListMyDividends:output_type -> stock.ListDividendPayoutsResponse
-	213, // 244: stock.InvestmentFundService.ListFundDividends:output_type -> stock.ListFundDividendPaymentsResponse
-	130, // 245: stock.OTCOptionsService.CreateOffer:output_type -> stock.OTCOfferResponse
-	135, // 246: stock.OTCOptionsService.ListMyOffers:output_type -> stock.ListMyOTCOffersResponse
-	133, // 247: stock.OTCOptionsService.GetOffer:output_type -> stock.OTCOfferDetailResponse
-	130, // 248: stock.OTCOptionsService.UpdateOTCOfferQuantity:output_type -> stock.OTCOfferResponse
-	139, // 249: stock.OTCOptionsService.ListMyContracts:output_type -> stock.ListContractsResponse
-	137, // 250: stock.OTCOptionsService.GetContract:output_type -> stock.OptionContractResponse
-	143, // 251: stock.OTCOptionsService.ExerciseContract:output_type -> stock.ExerciseResponse
-	135, // 252: stock.OTCOptionsService.ListNegotiationHistory:output_type -> stock.ListMyOTCOffersResponse
-	122, // 253: stock.OTCOptionsService.SubmitRating:output_type -> stock.OTCRatingResponse
-	124, // 254: stock.OTCOptionsService.GetTraderProfile:output_type -> stock.TraderProfileResponse
-	126, // 255: stock.OTCOptionsService.ListReceivedRatings:output_type -> stock.ListOTCRatingsResponse
-	102, // 256: stock.OTCOptionsService.OpenNegotiation:output_type -> stock.OTCNegotiationResponse
-	102, // 257: stock.OTCOptionsService.CounterNegotiation:output_type -> stock.OTCNegotiationResponse
-	109, // 258: stock.OTCOptionsService.AcceptNegotiationChain:output_type -> stock.OTCAcceptNegotiationResponse
-	102, // 259: stock.OTCOptionsService.RejectNegotiation:output_type -> stock.OTCNegotiationResponse
-	102, // 260: stock.OTCOptionsService.CancelNegotiation:output_type -> stock.OTCNegotiationResponse
-	114, // 261: stock.OTCOptionsService.CancelListing:output_type -> stock.CancelListingResponse
-	120, // 262: stock.OTCOptionsService.ListMyNegotiations:output_type -> stock.ListNegotiationsResponse
-	120, // 263: stock.OTCOptionsService.ListNegotiationsByListing:output_type -> stock.ListNegotiationsResponse
-	105, // 264: stock.OTCOptionsService.ListNegotiationRevisions:output_type -> stock.ListNegotiationRevisionsResponse
-	119, // 265: stock.OTCOptionsService.GetOfferTimeline:output_type -> stock.GetOfferTimelineResponse
-	148, // 266: stock.PeerOTCService.GetPublicStocks:output_type -> stock.GetPublicStocksResponse
-	150, // 267: stock.PeerOTCService.CreateNegotiation:output_type -> stock.CreateNegotiationResponse
-	152, // 268: stock.PeerOTCService.UpdateNegotiation:output_type -> stock.UpdateNegotiationResponse
-	154, // 269: stock.PeerOTCService.GetNegotiation:output_type -> stock.GetNegotiationResponse
-	156, // 270: stock.PeerOTCService.DeleteNegotiation:output_type -> stock.DeleteNegotiationResponse
-	158, // 271: stock.PeerOTCService.AcceptNegotiation:output_type -> stock.AcceptNegotiationResponse
-	160, // 272: stock.PeerOTCService.RecordOptionContract:output_type -> stock.RecordOptionContractResponse
-	164, // 273: stock.PeerOTCService.CheckSellerCanDeliver:output_type -> stock.CheckSellerCanDeliverResponse
-	166, // 274: stock.PeerOTCService.ReserveSellerSharesForNewTx:output_type -> stock.ReserveSellerSharesResponse
-	170, // 275: stock.PeerOTCService.ReleaseSellerSharesForNewTx:output_type -> stock.ReleaseSellerSharesResponse
-	168, // 276: stock.PeerOTCService.ValidatePeerOptionMoneyLeg:output_type -> stock.ValidatePeerOptionMoneyLegResponse
-	172, // 277: stock.PeerOTCService.LookupPeerOptionContract:output_type -> stock.LookupPeerOptionContractResponse
-	162, // 278: stock.PeerOTCService.InitiateOptionExercise:output_type -> stock.InitiateOptionExerciseResponse
-	177, // 279: stock.RecurringFundService.Create:output_type -> stock.RecurringFundResponse
-	177, // 280: stock.RecurringFundService.Get:output_type -> stock.RecurringFundResponse
-	177, // 281: stock.RecurringFundService.Pause:output_type -> stock.RecurringFundResponse
-	177, // 282: stock.RecurringFundService.Resume:output_type -> stock.RecurringFundResponse
-	175, // 283: stock.RecurringFundService.Cancel:output_type -> stock.CancelRecurringFundResponse
-	178, // 284: stock.RecurringFundService.ListMy:output_type -> stock.ListMyRecurringFundsResponse
-	182, // 285: stock.RecurringOrderService.CreateOrder:output_type -> stock.RecurringOrderResponse
-	182, // 286: stock.RecurringOrderService.GetOrder:output_type -> stock.RecurringOrderResponse
-	182, // 287: stock.RecurringOrderService.PauseOrder:output_type -> stock.RecurringOrderResponse
-	182, // 288: stock.RecurringOrderService.ResumeOrder:output_type -> stock.RecurringOrderResponse
-	182, // 289: stock.RecurringOrderService.CancelOrder:output_type -> stock.RecurringOrderResponse
-	183, // 290: stock.RecurringOrderService.ListMy:output_type -> stock.ListMyRecurringOrdersResponse
-	190, // 291: stock.PriceAlertService.CreateAlert:output_type -> stock.PriceAlertResponse
-	190, // 292: stock.PriceAlertService.UpdateAlert:output_type -> stock.PriceAlertResponse
-	190, // 293: stock.PriceAlertService.GetAlert:output_type -> stock.PriceAlertResponse
-	188, // 294: stock.PriceAlertService.DeleteAlert:output_type -> stock.DeletePriceAlertResponse
-	191, // 295: stock.PriceAlertService.ListMy:output_type -> stock.ListMyPriceAlertsResponse
-	202, // 296: stock.WatchlistService.AddItem:output_type -> stock.WatchlistItemResponse
-	200, // 297: stock.WatchlistService.RemoveItem:output_type -> stock.RemoveWatchlistItemResponse
-	203, // 298: stock.WatchlistService.ListMy:output_type -> stock.ListMyWatchlistResponse
-	195, // 299: stock.WatchlistService.CreateWatchlist:output_type -> stock.WatchlistResponse
-	197, // 300: stock.WatchlistService.ListWatchlists:output_type -> stock.ListWatchlistsResponse
-	199, // 301: stock.WatchlistService.DeleteWatchlist:output_type -> stock.DeleteWatchlistResponse
-	195, // [195:302] is the sub-list for method output_type
-	88,  // [88:195] is the sub-list for method input_type
+	172, // 171: stock.PeerOTCService.ClaimPeerOptionExercise:input_type -> stock.ClaimPeerOptionExerciseRequest
+	161, // 172: stock.PeerOTCService.InitiateOptionExercise:input_type -> stock.InitiateOptionExerciseRequest
+	175, // 173: stock.RecurringFundService.Create:input_type -> stock.CreateRecurringFundRequest
+	176, // 174: stock.RecurringFundService.Get:input_type -> stock.GetRecurringFundRequest
+	176, // 175: stock.RecurringFundService.Pause:input_type -> stock.GetRecurringFundRequest
+	176, // 176: stock.RecurringFundService.Resume:input_type -> stock.GetRecurringFundRequest
+	176, // 177: stock.RecurringFundService.Cancel:input_type -> stock.GetRecurringFundRequest
+	178, // 178: stock.RecurringFundService.ListMy:input_type -> stock.ListMyRecurringFundsRequest
+	181, // 179: stock.RecurringOrderService.CreateOrder:input_type -> stock.CreateRecurringOrderRequest
+	182, // 180: stock.RecurringOrderService.GetOrder:input_type -> stock.GetRecurringOrderRequest
+	182, // 181: stock.RecurringOrderService.PauseOrder:input_type -> stock.GetRecurringOrderRequest
+	182, // 182: stock.RecurringOrderService.ResumeOrder:input_type -> stock.GetRecurringOrderRequest
+	182, // 183: stock.RecurringOrderService.CancelOrder:input_type -> stock.GetRecurringOrderRequest
+	183, // 184: stock.RecurringOrderService.ListMy:input_type -> stock.ListMyRecurringOrdersRequest
+	186, // 185: stock.PriceAlertService.CreateAlert:input_type -> stock.CreatePriceAlertRequest
+	187, // 186: stock.PriceAlertService.UpdateAlert:input_type -> stock.UpdatePriceAlertRequest
+	188, // 187: stock.PriceAlertService.GetAlert:input_type -> stock.GetPriceAlertRequest
+	189, // 188: stock.PriceAlertService.DeleteAlert:input_type -> stock.DeletePriceAlertRequest
+	191, // 189: stock.PriceAlertService.ListMy:input_type -> stock.ListMyPriceAlertsRequest
+	194, // 190: stock.WatchlistService.AddItem:input_type -> stock.AddWatchlistItemRequest
+	195, // 191: stock.WatchlistService.RemoveItem:input_type -> stock.RemoveWatchlistItemRequest
+	203, // 192: stock.WatchlistService.ListMy:input_type -> stock.ListMyWatchlistRequest
+	196, // 193: stock.WatchlistService.CreateWatchlist:input_type -> stock.CreateWatchlistRequest
+	198, // 194: stock.WatchlistService.ListWatchlists:input_type -> stock.ListWatchlistsRequest
+	200, // 195: stock.WatchlistService.DeleteWatchlist:input_type -> stock.DeleteWatchlistRequest
+	3,   // 196: stock.StockExchangeGRPCService.ListExchanges:output_type -> stock.ListExchangesResponse
+	1,   // 197: stock.StockExchangeGRPCService.GetExchange:output_type -> stock.Exchange
+	6,   // 198: stock.StockExchangeGRPCService.SetTestingMode:output_type -> stock.SetTestingModeResponse
+	8,   // 199: stock.StockExchangeGRPCService.GetTestingMode:output_type -> stock.GetTestingModeResponse
+	17,  // 200: stock.SecurityGRPCService.ListStocks:output_type -> stock.ListStocksResponse
+	15,  // 201: stock.SecurityGRPCService.GetStock:output_type -> stock.StockDetail
+	15,  // 202: stock.SecurityGRPCService.GetStockByTicker:output_type -> stock.StockDetail
+	13,  // 203: stock.SecurityGRPCService.GetStockHistory:output_type -> stock.PriceHistoryResponse
+	23,  // 204: stock.SecurityGRPCService.ListFutures:output_type -> stock.ListFuturesResponse
+	21,  // 205: stock.SecurityGRPCService.GetFutures:output_type -> stock.FuturesDetail
+	13,  // 206: stock.SecurityGRPCService.GetFuturesHistory:output_type -> stock.PriceHistoryResponse
+	28,  // 207: stock.SecurityGRPCService.ListForexPairs:output_type -> stock.ListForexPairsResponse
+	26,  // 208: stock.SecurityGRPCService.GetForexPair:output_type -> stock.ForexPairDetail
+	13,  // 209: stock.SecurityGRPCService.GetForexPairHistory:output_type -> stock.PriceHistoryResponse
+	33,  // 210: stock.SecurityGRPCService.ListOptions:output_type -> stock.ListOptionsResponse
+	31,  // 211: stock.SecurityGRPCService.GetOption:output_type -> stock.OptionDetail
+	37,  // 212: stock.SecurityGRPCService.GetCandles:output_type -> stock.GetCandlesResponse
+	38,  // 213: stock.OrderGRPCService.CreateOrder:output_type -> stock.Order
+	40,  // 214: stock.OrderGRPCService.GetOrder:output_type -> stock.OrderDetail
+	45,  // 215: stock.OrderGRPCService.ListMyOrders:output_type -> stock.ListOrdersResponse
+	38,  // 216: stock.OrderGRPCService.CancelOrder:output_type -> stock.Order
+	45,  // 217: stock.OrderGRPCService.ListOrders:output_type -> stock.ListOrdersResponse
+	38,  // 218: stock.OrderGRPCService.ApproveOrder:output_type -> stock.Order
+	38,  // 219: stock.OrderGRPCService.DeclineOrder:output_type -> stock.Order
+	55,  // 220: stock.PortfolioGRPCService.ListHoldings:output_type -> stock.ListHoldingsResponse
+	59,  // 221: stock.PortfolioGRPCService.GetPortfolioSummary:output_type -> stock.PortfolioSummary
+	62,  // 222: stock.PortfolioGRPCService.ExerciseOption:output_type -> stock.ExerciseResult
+	62,  // 223: stock.PortfolioGRPCService.ExerciseOptionByOptionID:output_type -> stock.ExerciseResult
+	57,  // 224: stock.PortfolioGRPCService.GetHolding:output_type -> stock.HoldingWithOwner
+	65,  // 225: stock.PortfolioGRPCService.ListHoldingTransactions:output_type -> stock.ListHoldingTransactionsResponse
+	52,  // 226: stock.PortfolioGRPCService.GetUnifiedPortfolio:output_type -> stock.UnifiedPortfolioResponse
+	68,  // 227: stock.OTCGRPCService.ListUnifiedOptionOffers:output_type -> stock.ListUnifiedOptionOffersResponse
+	71,  // 228: stock.TaxGRPCService.ListTaxRecords:output_type -> stock.ListTaxRecordsResponse
+	73,  // 229: stock.TaxGRPCService.CollectTax:output_type -> stock.CollectTaxResponse
+	76,  // 230: stock.TaxGRPCService.ListUserTaxRecords:output_type -> stock.ListUserTaxRecordsResponse
+	79,  // 231: stock.SourceAdminService.SwitchSource:output_type -> stock.SwitchSourceResponse
+	81,  // 232: stock.SourceAdminService.GetSourceStatus:output_type -> stock.SourceStatus
+	84,  // 233: stock.InvestmentFundService.CreateFund:output_type -> stock.FundResponse
+	86,  // 234: stock.InvestmentFundService.ListFunds:output_type -> stock.ListFundsResponse
+	88,  // 235: stock.InvestmentFundService.GetFund:output_type -> stock.FundDetailResponse
+	84,  // 236: stock.InvestmentFundService.UpdateFund:output_type -> stock.FundResponse
+	94,  // 237: stock.InvestmentFundService.InvestInFund:output_type -> stock.ContributionResponse
+	94,  // 238: stock.InvestmentFundService.RedeemFromFund:output_type -> stock.ContributionResponse
+	97,  // 239: stock.InvestmentFundService.ListMyPositions:output_type -> stock.ListPositionsResponse
+	97,  // 240: stock.InvestmentFundService.ListBankPositions:output_type -> stock.ListPositionsResponse
+	100, // 241: stock.InvestmentFundService.GetActuaryPerformance:output_type -> stock.GetActuaryPerformanceResponse
+	207, // 242: stock.InvestmentFundService.DeclareDividend:output_type -> stock.DividendPaymentResponse
+	209, // 243: stock.InvestmentFundService.PayoutDividend:output_type -> stock.PayoutDividendResponse
+	212, // 244: stock.InvestmentFundService.ListMyDividends:output_type -> stock.ListDividendPayoutsResponse
+	215, // 245: stock.InvestmentFundService.ListFundDividends:output_type -> stock.ListFundDividendPaymentsResponse
+	130, // 246: stock.OTCOptionsService.CreateOffer:output_type -> stock.OTCOfferResponse
+	135, // 247: stock.OTCOptionsService.ListMyOffers:output_type -> stock.ListMyOTCOffersResponse
+	133, // 248: stock.OTCOptionsService.GetOffer:output_type -> stock.OTCOfferDetailResponse
+	130, // 249: stock.OTCOptionsService.UpdateOTCOfferQuantity:output_type -> stock.OTCOfferResponse
+	139, // 250: stock.OTCOptionsService.ListMyContracts:output_type -> stock.ListContractsResponse
+	137, // 251: stock.OTCOptionsService.GetContract:output_type -> stock.OptionContractResponse
+	143, // 252: stock.OTCOptionsService.ExerciseContract:output_type -> stock.ExerciseResponse
+	135, // 253: stock.OTCOptionsService.ListNegotiationHistory:output_type -> stock.ListMyOTCOffersResponse
+	122, // 254: stock.OTCOptionsService.SubmitRating:output_type -> stock.OTCRatingResponse
+	124, // 255: stock.OTCOptionsService.GetTraderProfile:output_type -> stock.TraderProfileResponse
+	126, // 256: stock.OTCOptionsService.ListReceivedRatings:output_type -> stock.ListOTCRatingsResponse
+	102, // 257: stock.OTCOptionsService.OpenNegotiation:output_type -> stock.OTCNegotiationResponse
+	102, // 258: stock.OTCOptionsService.CounterNegotiation:output_type -> stock.OTCNegotiationResponse
+	109, // 259: stock.OTCOptionsService.AcceptNegotiationChain:output_type -> stock.OTCAcceptNegotiationResponse
+	102, // 260: stock.OTCOptionsService.RejectNegotiation:output_type -> stock.OTCNegotiationResponse
+	102, // 261: stock.OTCOptionsService.CancelNegotiation:output_type -> stock.OTCNegotiationResponse
+	114, // 262: stock.OTCOptionsService.CancelListing:output_type -> stock.CancelListingResponse
+	120, // 263: stock.OTCOptionsService.ListMyNegotiations:output_type -> stock.ListNegotiationsResponse
+	120, // 264: stock.OTCOptionsService.ListNegotiationsByListing:output_type -> stock.ListNegotiationsResponse
+	105, // 265: stock.OTCOptionsService.ListNegotiationRevisions:output_type -> stock.ListNegotiationRevisionsResponse
+	119, // 266: stock.OTCOptionsService.GetOfferTimeline:output_type -> stock.GetOfferTimelineResponse
+	148, // 267: stock.PeerOTCService.GetPublicStocks:output_type -> stock.GetPublicStocksResponse
+	150, // 268: stock.PeerOTCService.CreateNegotiation:output_type -> stock.CreateNegotiationResponse
+	152, // 269: stock.PeerOTCService.UpdateNegotiation:output_type -> stock.UpdateNegotiationResponse
+	154, // 270: stock.PeerOTCService.GetNegotiation:output_type -> stock.GetNegotiationResponse
+	156, // 271: stock.PeerOTCService.DeleteNegotiation:output_type -> stock.DeleteNegotiationResponse
+	158, // 272: stock.PeerOTCService.AcceptNegotiation:output_type -> stock.AcceptNegotiationResponse
+	160, // 273: stock.PeerOTCService.RecordOptionContract:output_type -> stock.RecordOptionContractResponse
+	164, // 274: stock.PeerOTCService.CheckSellerCanDeliver:output_type -> stock.CheckSellerCanDeliverResponse
+	166, // 275: stock.PeerOTCService.ReserveSellerSharesForNewTx:output_type -> stock.ReserveSellerSharesResponse
+	170, // 276: stock.PeerOTCService.ReleaseSellerSharesForNewTx:output_type -> stock.ReleaseSellerSharesResponse
+	168, // 277: stock.PeerOTCService.ValidatePeerOptionMoneyLeg:output_type -> stock.ValidatePeerOptionMoneyLegResponse
+	174, // 278: stock.PeerOTCService.LookupPeerOptionContract:output_type -> stock.LookupPeerOptionContractResponse
+	173, // 279: stock.PeerOTCService.ClaimPeerOptionExercise:output_type -> stock.ClaimPeerOptionExerciseResponse
+	162, // 280: stock.PeerOTCService.InitiateOptionExercise:output_type -> stock.InitiateOptionExerciseResponse
+	179, // 281: stock.RecurringFundService.Create:output_type -> stock.RecurringFundResponse
+	179, // 282: stock.RecurringFundService.Get:output_type -> stock.RecurringFundResponse
+	179, // 283: stock.RecurringFundService.Pause:output_type -> stock.RecurringFundResponse
+	179, // 284: stock.RecurringFundService.Resume:output_type -> stock.RecurringFundResponse
+	177, // 285: stock.RecurringFundService.Cancel:output_type -> stock.CancelRecurringFundResponse
+	180, // 286: stock.RecurringFundService.ListMy:output_type -> stock.ListMyRecurringFundsResponse
+	184, // 287: stock.RecurringOrderService.CreateOrder:output_type -> stock.RecurringOrderResponse
+	184, // 288: stock.RecurringOrderService.GetOrder:output_type -> stock.RecurringOrderResponse
+	184, // 289: stock.RecurringOrderService.PauseOrder:output_type -> stock.RecurringOrderResponse
+	184, // 290: stock.RecurringOrderService.ResumeOrder:output_type -> stock.RecurringOrderResponse
+	184, // 291: stock.RecurringOrderService.CancelOrder:output_type -> stock.RecurringOrderResponse
+	185, // 292: stock.RecurringOrderService.ListMy:output_type -> stock.ListMyRecurringOrdersResponse
+	192, // 293: stock.PriceAlertService.CreateAlert:output_type -> stock.PriceAlertResponse
+	192, // 294: stock.PriceAlertService.UpdateAlert:output_type -> stock.PriceAlertResponse
+	192, // 295: stock.PriceAlertService.GetAlert:output_type -> stock.PriceAlertResponse
+	190, // 296: stock.PriceAlertService.DeleteAlert:output_type -> stock.DeletePriceAlertResponse
+	193, // 297: stock.PriceAlertService.ListMy:output_type -> stock.ListMyPriceAlertsResponse
+	204, // 298: stock.WatchlistService.AddItem:output_type -> stock.WatchlistItemResponse
+	202, // 299: stock.WatchlistService.RemoveItem:output_type -> stock.RemoveWatchlistItemResponse
+	205, // 300: stock.WatchlistService.ListMy:output_type -> stock.ListMyWatchlistResponse
+	197, // 301: stock.WatchlistService.CreateWatchlist:output_type -> stock.WatchlistResponse
+	199, // 302: stock.WatchlistService.ListWatchlists:output_type -> stock.ListWatchlistsResponse
+	201, // 303: stock.WatchlistService.DeleteWatchlist:output_type -> stock.DeleteWatchlistResponse
+	196, // [196:304] is the sub-list for method output_type
+	88,  // [88:196] is the sub-list for method input_type
 	88,  // [88:88] is the sub-list for extension type_name
 	88,  // [88:88] is the sub-list for extension extendee
 	0,   // [0:88] is the sub-list for field type_name
@@ -19841,7 +19957,7 @@ func file_stock_stock_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_stock_stock_proto_rawDesc), len(file_stock_stock_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   213,
+			NumMessages:   215,
 			NumExtensions: 0,
 			NumServices:   14,
 		},

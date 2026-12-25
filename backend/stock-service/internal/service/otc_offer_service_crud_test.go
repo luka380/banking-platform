@@ -53,7 +53,7 @@ func newOTCCRUDFixture(t *testing.T) *otcCRUDFixture {
 		&model.OTCOffer{},
 		&model.OTCOfferRevision{},
 		&model.OTCNegotiation{},
-		&model.OptionContract{},
+		&model.OptionContract{}, &model.HoldingReservation{},
 		&model.OTCOfferReadReceipt{},
 	); err != nil {
 		t.Fatalf("migrate: %v", err)
