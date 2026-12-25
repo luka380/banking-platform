@@ -198,7 +198,7 @@ func TestStockSource_SwitchReleasesOrdersAndFunds(t *testing.T) {
 }
 
 // Shares that are sold to the other bank in a contract disappear with the switch. The contract
-// ends, and the buyer cannot pay for them any more. An open bid of the other bank ends too.
+// ends, and the buyer cannot pay for them any more and learns why. An open bid of the other bank ends too.
 func TestStockSource_SwitchEndsContractsWithTheOtherBank(t *testing.T) {
 	needsContainers(t)
 	here, there := twoBanks(t)
@@ -213,7 +213,7 @@ func TestStockSource_SwitchEndsContractsWithTheOtherBank(t *testing.T) {
 	if s := seller.call(t, "GET", fmt.Sprintf("/api/v3/otc/contracts/%d", d.atSeller), nil, 200)["status"]; s != "expired" {
 		t.Errorf("the contract of the seller is %v, want expired", s)
 	}
-	d.exerciseIsRefused(t)
+	d.exerciseIsRefused(t, "expired", "has ended at the bank of the seller")
 	waitForMoney(t, before, []float64{0, 0}, buyer, seller)
 	if s := dbQuery(t, "stock-db", "stockdb", fmt.Sprintf("SELECT status FROM otc_negotiations WHERE id = %d", open.atSeller)); s != "cancelled" {
 		t.Errorf("the open bid is %s at the seller's bank, want cancelled", s)

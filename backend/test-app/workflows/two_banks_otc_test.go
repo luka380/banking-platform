@@ -4,6 +4,7 @@ package workflows
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -366,16 +367,21 @@ func TestTwoBanks_ExerciseWithoutSharesIsRefused(t *testing.T) {
 	before := moneyNow(t, buyer, seller)
 	dbQuery(t, "stock-db", "stockdb", fmt.Sprintf("DELETE FROM holding_reservations WHERE peer_option_contract_id = %d", d.atSeller))
 
-	d.exerciseIsRefused(t)
+	d.exerciseIsRefused(t, "active", "still active")
 	waitForMoney(t, before, []float64{0, 0}, buyer, seller)
 }
 
-// exerciseIsRefused checks that the buyer gets a clear no and no shares, and that nothing is left open.
-func (d *deal) exerciseIsRefused(t *testing.T) {
+// exerciseIsRefused checks that the buyer gets a clear no and no shares, and that nothing is left
+// open. status is that of the contract at the buyer's bank afterwards.
+func (d *deal) exerciseIsRefused(t *testing.T, status, reason string) {
 	t.Helper()
 	path := fmt.Sprintf("/api/v3/otc/contracts/%d", d.atBuyer)
-	if code := d.buyer.status(t, path+"/exercise", map[string]interface{}{"buyer_account_number": d.buyer.account}); code != 409 {
-		t.Errorf("exercise: %d, want 409", code)
+	resp, err := d.buyer.POST(path+"/exercise", map[string]interface{}{"buyer_account_number": d.buyer.account})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != 409 || !strings.Contains(string(resp.RawBody), reason) {
+		t.Errorf("exercise: %d %s, want 409 with %q", resp.StatusCode, resp.RawBody, reason)
 	}
 	d.buyer.bank.at(func() {
 		if s := dbQuery(t, "interbank-db", "interbankdb", "SELECT status FROM outbound_peer_txes WHERE tx_kind = 'otc-exercise' ORDER BY id DESC LIMIT 1"); s != "rolled_back" {
@@ -385,8 +391,8 @@ func (d *deal) exerciseIsRefused(t *testing.T) {
 	if n := d.buyer.holding(t, d.ticker); n != 0 {
 		t.Errorf("the buyer has %d shares", n)
 	}
-	if s := d.buyer.call(t, "GET", path, nil, 200)["status"]; s != "active" {
-		t.Errorf("the contract of the buyer is %v, want active", s)
+	if s := d.buyer.call(t, "GET", path, nil, 200)["status"]; s != status {
+		t.Errorf("the contract of the buyer is %v, want %s", s, status)
 	}
 }
 
@@ -413,20 +419,74 @@ func TestTwoBanks_InterruptedAcceptEndsTheSameAtBoth(t *testing.T) {
 			b.at(func() { startService(t, away.service) })
 			b.waitUntilUp(t)
 
-			formed := false
-			eventually(t, 6*time.Minute, func() string {
-				atBuyer, atSeller := c.view(t, true)["status"], c.view(t, false)["status"]
-				formed = buyer.newestContract(t, c.ticker) != nil && seller.newestContract(t, c.ticker) != nil
-				if (formed && atBuyer == "accepted" && atSeller == "accepted") || (!formed && atBuyer == "ongoing" && atSeller == "ongoing") {
-					return ""
-				}
-				return fmt.Sprintf("the negotiation is %v at the buyer's bank and %v at the seller's, contract %v", atBuyer, atSeller, formed)
-			})
-			if !formed {
-				waitForMoney(t, before, []float64{0, 0}, buyer, seller)
-				c.accept(t, false)
+			c.endsTheSame(t, before)
+		})
+	}
+}
+
+// endsTheSame waits until an interrupted accept has formed the contract at both banks, or has
+// opened the negotiation again at both and cost nothing. Then the seller can accept again. In
+// the end the seller has the premium on the chosen account.
+func (c *chain) endsTheSame(t *testing.T, before []float64) {
+	t.Helper()
+	formed := false
+	eventually(t, 6*time.Minute, func() string {
+		atBuyer, atSeller := c.view(t, true)["status"], c.view(t, false)["status"]
+		formed = c.buyer.newestContract(t, c.ticker) != nil && c.seller.newestContract(t, c.ticker) != nil
+		if (formed && atBuyer == "accepted" && atSeller == "accepted") || (!formed && atBuyer == "ongoing" && atSeller == "ongoing") {
+			return ""
+		}
+		return fmt.Sprintf("the negotiation is %v at the buyer's bank and %v at the seller's, contract %v", atBuyer, atSeller, formed)
+	})
+	if !formed {
+		waitForMoney(t, before, []float64{0, 0}, c.buyer, c.seller)
+		c.accept(t, c.view(t, true)["can_accept"] == true)
+	}
+	waitForMoney(t, before, []float64{-500, 500}, c.buyer, c.seller)
+}
+
+// The account-service of the seller is away while the contract is formed, and comes back before
+// the premium is booked. The seller has several accounts. The premium goes to the chosen one, or
+// nowhere: that nobody could be asked does not mean that no account was chosen.
+func TestTwoBanks_PremiumGoesToTheChosenAccount(t *testing.T) {
+	needsContainers(t)
+	for _, buyerAccepts := range []bool{false, true} {
+		t.Run(fmt.Sprintf("the buyer accepts %v", buyerAccepts), func(t *testing.T) {
+			here, there := twoBanks(t)
+			seller, buyer := here.client(t), there.client(t)
+			// Older and newer accounts than the chosen one, whichever comes first in a list.
+			here.at(func() { createClientAccount(t, here.admin, seller.clientID(t), "RSD", 1000) })
+			c := offerShares(t, seller, there).bid(t, buyer, "100", "500")
+			if buyerAccepts {
+				c.counter(t, false, "100", "500")
 			}
-			waitForMoney(t, before, []float64{-500, 500}, buyer, seller)
+			before := moneyNow(t, buyer, seller)
+			p := c.party(buyerAccepts)
+			// The accept waits at the bank of the buyer until the account-service is away.
+			var goOn func()
+			there.at(func() {
+				goOn = holdRows(t, "stock-db", "stockdb", fmt.Sprintf("SELECT 1 FROM otc_negotiations WHERE id = %d FOR UPDATE", c.atBuyer))
+			})
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				_, _ = p.POST(c.path(buyerAccepts, "/accept"), map[string]interface{}{"acceptor_account_id": p.accountID})
+			}()
+			there.at(func() {
+				eventually(t, 20*time.Second, func() string {
+					if dbQuery(t, "stock-db", "stockdb", "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'") == "0" {
+						return "the accept has not reached the bank of the buyer"
+					}
+					return ""
+				})
+			})
+			killService(t, "account-service")
+			goOn()
+			time.Sleep(4 * time.Second) // stock-service has given up by now, interbank-service has not
+			startService(t, "account-service")
+			<-done
+			here.waitUntilUp(t)
+			c.endsTheSame(t, before)
 		})
 	}
 }
