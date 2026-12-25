@@ -4,6 +4,7 @@ package workflows
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -194,4 +195,33 @@ func TestStockSource_SwitchReleasesOrdersAndFunds(t *testing.T) {
 	}
 	investor.call(t, "POST", path+"/redeem", map[string]interface{}{"target_account_id": investor.accountID, "amount_rsd": "1000"}, 201)
 	investor.call(t, "POST", path+"/invest", map[string]interface{}{"source_account_id": investor.accountID, "amount": "1000", "currency": "RSD"}, 201)
+}
+
+// Shares that are sold to the other bank in a contract disappear with the switch. The contract
+// ends, and the buyer cannot pay for them any more. An open bid of the other bank ends too.
+func TestStockSource_SwitchEndsContractsWithTheOtherBank(t *testing.T) {
+	needsContainers(t)
+	here, there := twoBanks(t)
+	seller, buyer, bidder := here.client(t), there.client(t), there.client(t)
+	d := offerShares(t, seller, there).bid(t, buyer, "100", "500").accept(t, false)
+	waitForMoney(t, []float64{1_000_000}, []float64{-500}, buyer)
+	open := offerShares(t, here.client(t), there).bid(t, bidder, "100", "500")
+	before := moneyNow(t, buyer, seller)
+
+	switchToGenerated(t, here.admin)
+	activeSource(t, here.admin)
+	if s := seller.call(t, "GET", fmt.Sprintf("/api/v3/otc/contracts/%d", d.atSeller), nil, 200)["status"]; s != "expired" {
+		t.Errorf("the contract of the seller is %v, want expired", s)
+	}
+	d.exerciseIsRefused(t)
+	waitForMoney(t, before, []float64{0, 0}, buyer, seller)
+	if s := dbQuery(t, "stock-db", "stockdb", fmt.Sprintf("SELECT status FROM otc_negotiations WHERE id = %d", open.atSeller)); s != "cancelled" {
+		t.Errorf("the open bid is %s at the seller's bank, want cancelled", s)
+	}
+	eventually(t, 5*time.Minute, func() string {
+		if s := open.view(t, true)["status"]; s != "cancelled" {
+			return fmt.Sprintf("the open bid is %v at the bidder's bank", s)
+		}
+		return ""
+	})
 }
