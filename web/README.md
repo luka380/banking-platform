@@ -10,7 +10,7 @@ the banking platform backend.
 
 `docker compose up` in the root of the repository already serves the built app at
 `http://localhost:5173` ([main README](../README.md#run-it)). To work on it, stop that container with
-`docker compose stop web`. You need Node 24.
+`docker compose stop web`. You need Node 26.
 
 ```bash
 npm ci
