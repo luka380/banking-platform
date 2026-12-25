@@ -747,7 +747,7 @@ func (s *OTCNegotiationService) undoAccept(ctx context.Context, negID uint64) er
 				return err
 			}
 		}
-		neg.Status = "failed"
+		neg.Status = model.OTCNegotiationStatusFailed
 		neg.LastActionAt = time.Now().UTC()
 		neg.AcceptUndo = nil
 		return s.negRepo.SaveTx(tx, neg)

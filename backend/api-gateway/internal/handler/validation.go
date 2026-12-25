@@ -370,10 +370,11 @@ const (
 // Format: {"error": {"code": "...", "message": "...", "details": {...}}}
 // The `details` parameter is optional; pass nil or omit to skip it.
 func apiError(c *gin.Context, status int, code, message string, details ...map[string]interface{}) {
+	noAnswer := brokenCall.MatchString(message)
 	message = plainMessage(message)
-	if status == http.StatusInternalServerError && technicalText.MatchString(message) {
+	if noAnswer || (status == http.StatusInternalServerError && technicalText.MatchString(message)) {
 		slog.ErrorContext(c.Request.Context(), "internal error", "path", c.FullPath(), "error", message)
-		message = "something went wrong, please try again later"
+		message = tryLater
 	}
 	body := gin.H{"code": code, "message": message}
 	if len(details) > 0 && details[0] != nil {
@@ -382,7 +383,11 @@ func apiError(c *gin.Context, status int, code, message string, details ...map[s
 	c.JSON(status, gin.H{"error": body})
 }
 
+const tryLater = "something went wrong, please try again later"
+
 var (
+	// brokenCall finds the error of a service that could not reach another one.
+	brokenCall    = regexp.MustCompile(`code = (?:Unavailable|DeadlineExceeded|Canceled)\b`)
 	fieldRule     = regexp.MustCompile(`Key: '[^']*' Error:Field validation for '(\w+)' failed on the '(\w+)' tag`)
 	wrongType     = regexp.MustCompile(`json: cannot unmarshal \w+ into Go (?:struct field \w*\.([\w.]+)|value) of type [\w.\[\]*]+`)
 	brokenJSON    = regexp.MustCompile(`invalid character .*|unexpected end of JSON input|(?:unexpected )?EOF$`)
@@ -441,6 +446,8 @@ func grpcToHTTPError(err error) (int, string, string) {
 		return 409, ErrConflict, "somebody else has just changed this, please try again"
 	case codes.ResourceExhausted:
 		return 429, ErrRateLimited, s.Message()
+	case codes.Unavailable, codes.DeadlineExceeded, codes.Canceled: // the text is from the connection
+		return 500, ErrInternal, err.Error()
 	default:
 		return 500, ErrInternal, s.Message()
 	}

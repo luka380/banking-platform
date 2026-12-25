@@ -22,6 +22,7 @@ const (
 	OTCNegotiationStatusRejected  = "rejected"  // explicit reject; chain ends without contract
 	OTCNegotiationStatusCancelled = "cancelled" // cancelled by bidder OR cascade-cancelled by sibling accept
 	OTCNegotiationStatusExpired   = "expired"   // parent listing expired before resolution
+	OTCNegotiationStatusFailed    = "failed"    // accepted, but the contract could not be formed
 
 	// OTCNegotiationActionBid     — bidder opens the chain (revision #1 carries the initial bid)
 	// OTCNegotiationActionCounter — either side proposes new terms
@@ -209,7 +210,7 @@ func (n *OTCNegotiation) BeforeUpdate(tx *gorm.DB) error {
 func (n *OTCNegotiation) IsTerminal() bool {
 	switch n.Status {
 	case OTCNegotiationStatusAccepted, OTCNegotiationStatusRejected,
-		OTCNegotiationStatusCancelled, OTCNegotiationStatusExpired:
+		OTCNegotiationStatusCancelled, OTCNegotiationStatusExpired, OTCNegotiationStatusFailed:
 		return true
 	}
 	return false

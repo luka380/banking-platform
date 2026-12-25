@@ -342,6 +342,12 @@ func TestHandleGRPCError_PlainAnswers(t *testing.T) {
 		{status.Error(codes.Aborted, "optimistic lock conflict: record was modified by another transaction"), 409, `"somebody else has just changed this, please try again"`},
 		{status.Error(codes.Unavailable, `connection error: desc = "transport: dial tcp 10.0.0.1:50051"`), 500, `"something went wrong, please try again later"`},
 		{status.Error(codes.FailedPrecondition, "spending limit exceeded"), 409, `"spending limit exceeded"`},
+		{status.Error(codes.Unavailable, "hostname resolving error"), 500, `"something went wrong, please try again later"`},
+		{status.Error(codes.Unavailable, "error reading from server: EOF"), 500, `"something went wrong, please try again later"`},
+		{status.Error(codes.DeadlineExceeded, "the call has taken too long"), 500, `"something went wrong, please try again later"`},
+		{status.Error(codes.Internal, "load the account: rpc error: code = Unavailable desc = error reading from server: EOF"), 500, `"something went wrong, please try again later"`},
+		{status.Error(codes.FailedPrecondition, "cross-bank accept dispatch failed: rpc error: code = Unavailable desc = the connection is draining"), 409, `"something went wrong, please try again later"`},
+		{status.Error(codes.Internal, "2 of 5 dividends could not be paid yet; they are paid later"), 500, `"2 of 5 dividends could not be paid yet; they are paid later"`},
 	} {
 		c, rec := newTestGinCtx()
 		c.Request = httptest.NewRequest("POST", "/", nil)

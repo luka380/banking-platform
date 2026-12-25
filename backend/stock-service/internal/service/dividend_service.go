@@ -261,7 +261,7 @@ func (s *DividendService) Payout(ctx context.Context, dividendPaymentID uint64) 
 	}
 
 	if failed > 0 {
-		return summary, status.Errorf(codes.Unavailable, "%d of %d dividends could not be paid yet; they are paid later", failed, len(payouts))
+		return summary, status.Errorf(codes.Internal, "%d of %d dividends could not be paid yet; they are paid later", failed, len(payouts))
 	}
 	if err := s.paymentRepo.MarkPaidOut(payment.ID, time.Now().UTC()); err != nil {
 		return summary, fmt.Errorf("mark dividend payment %d as paid out: %w", payment.ID, err)

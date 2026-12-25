@@ -113,6 +113,42 @@ func TestAcceptNegotiation_Former_MintFails_RestoresListing(t *testing.T) {
 	}
 }
 
+// A chain whose contract could not be formed is over for both parties. The bidder may bid again.
+func TestFailedChain_IsOver(t *testing.T) {
+	ctx := context.Background()
+	env, _ := newNegTestEnvWithNotifier(t)
+	former := &fakeContractFormer{err: errors.New("the account of the seller is closed")}
+	env.svc = env.svc.WithContractFormer(former)
+	listing := seedListing(t, env, 1, model.OTCDirectionSellInitiated, model.OTCOfferStatusOpen)
+	bid := sampleOpenInput(listing.ID, 7)
+	chain, err := env.svc.OpenNegotiation(ctx, bid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	accept := func(client uint64) error {
+		_, err := env.svc.AcceptNegotiation(ctx, AcceptNegotiationInput{NegotiationID: chain.ID, CallerOwnerType: model.OwnerClient, CallerOwnerID: &client,
+			ActingPrincipalType: "client", ActingPrincipalID: client, AcceptorAccountID: 100})
+		return err
+	}
+	if err := accept(1); err == nil {
+		t.Fatal("the accept has not failed")
+	}
+	former.contract, former.err = &model.OptionContract{ID: 500}, nil
+	for _, client := range []uint64{7, 1} {
+		if err := accept(client); !errors.Is(err, ErrOTCNegotiationTerminal) {
+			t.Errorf("client %d accepts again: %v", client, err)
+		}
+		_, err := env.svc.CounterNegotiation(ctx, CounterNegotiationInput{NegotiationID: chain.ID, CallerOwnerType: model.OwnerClient, CallerOwnerID: &client,
+			ActingPrincipalType: "client", ActingPrincipalID: client, Quantity: bid.Quantity, StrikePrice: bid.StrikePrice, Premium: bid.Premium, SettlementDate: bid.SettlementDate})
+		if !errors.Is(err, ErrOTCNegotiationTerminal) {
+			t.Errorf("client %d changes the terms: %v", client, err)
+		}
+	}
+	if _, err := env.svc.OpenNegotiation(ctx, bid); err != nil {
+		t.Errorf("a new bid: %v", err)
+	}
+}
+
 func TestAcceptNegotiation_Former_NoAcceptorAccount(t *testing.T) {
 	env, _ := newNegTestEnvWithNotifier(t)
 	former := &fakeContractFormer{contract: &model.OptionContract{ID: 1}}
