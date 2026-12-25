@@ -5620,17 +5620,15 @@ type UnifiedOptionOffer struct {
 	// negotiation fetch. Semantics match the per-chain flags on
 	// OTCNegotiationResponse, applied to the caller's OWN bidder chain on this
 	// listing:
-	//
-	//	viewer_role      — "bidder" (caller has a chain here) | "poster" (me_owner)
-	//	                   | "" (read-only / non-party)
-	//	last_action_mine — caller authored their chain's latest offer
-	//	awaiting_viewer  — caller's turn (the other side moved last); chain live
-	//	can_bid          — caller has NO live chain on this OPEN listing → may open one
-	//	can_accept       — may accept the latest offer (== awaiting_viewer)
-	//	can_counter      — may counter (chain live; NOT turn-based)
-	//	can_reject       — may reject the latest offer (== awaiting_viewer)
-	//	can_withdraw     — bidder may withdraw their own live chain
-	//
+	//   viewer_role      — "bidder" (caller has a chain here) | "poster" (me_owner)
+	//                      | "" (read-only / non-party)
+	//   last_action_mine — caller authored their chain's latest offer
+	//   awaiting_viewer  — caller's turn (the other side moved last); chain live
+	//   can_bid          — caller has NO live chain on this OPEN listing → may open one
+	//   can_accept       — may accept the latest offer (== awaiting_viewer)
+	//   can_counter      — may counter (chain live; NOT turn-based)
+	//   can_reject       — may reject the latest offer (== awaiting_viewer)
+	//   can_withdraw     — bidder may withdraw their own live chain
 	// For the listing's OWN poster (me_owner) only viewer_role="poster" is set —
 	// the poster acts per-bid via GET /otc/options/:id/negotiations, not on the row.
 	// (4.7.0)
@@ -8632,32 +8630,30 @@ type OTCNegotiationResponse struct {
 	// LOCAL (intra-bank) and REMOTE (cross-bank peer) negotiation chains
 	// into one list; each item carries where it lives and whether the
 	// caller is the parent listing's poster/seller.
-	//
-	//	kind            — "local" | "remote"
-	//	routing_number  — owning bank's routing (own for local; the
-	//	                  counterparty/peer bank's for remote)
-	//	bank_code       — owning bank's 3-digit code (own for local;
-	//	                  the peer bank's for remote)
-	//	me_owner        — true ONLY when the caller is the parent offer's
-	//	                  poster/seller (someone is bidding on MY listing);
-	//	                  a chain the caller opened AS the bidder is false.
-	//	                  For remote: true iff WE host the seller side.
+	//   kind            — "local" | "remote"
+	//   routing_number  — owning bank's routing (own for local; the
+	//                     counterparty/peer bank's for remote)
+	//   bank_code       — owning bank's 3-digit code (own for local;
+	//                     the peer bank's for remote)
+	//   me_owner        — true ONLY when the caller is the parent offer's
+	//                     poster/seller (someone is bidding on MY listing);
+	//                     a chain the caller opened AS the bidder is false.
+	//                     For remote: true iff WE host the seller side.
 	Kind          string `protobuf:"bytes,18,opt,name=kind,proto3" json:"kind,omitempty"`
 	RoutingNumber int64  `protobuf:"varint,19,opt,name=routing_number,json=routingNumber,proto3" json:"routing_number,omitempty"`
 	BankCode      string `protobuf:"bytes,20,opt,name=bank_code,json=bankCode,proto3" json:"bank_code,omitempty"`
 	MeOwner       bool   `protobuf:"varint,21,opt,name=me_owner,json=meOwner,proto3" json:"me_owner,omitempty"`
 	// Viewer-relative action hints (computed per caller, like me_owner). They let
 	// the FE render the right buttons without re-deriving turn rules:
-	//
-	//	viewer_role      — the caller's side on this chain: "bidder" | "poster"
-	//	                   ("" if the caller is neither, e.g. a read-only employee)
-	//	last_action_mine — the caller authored the chain's latest revision
-	//	awaiting_viewer  — it is the caller's turn (chain live AND the OTHER side
-	//	                   made the last move) → Accept/Counter are available
-	//	can_accept       — caller may accept the current terms (== awaiting_viewer)
-	//	can_counter      — caller may post a counter (== awaiting_viewer; turn-based)
-	//	can_reject       — caller (the poster) may reject a bid on their listing
-	//	can_withdraw     — caller (the bidder) may withdraw their own chain
+	//   viewer_role      — the caller's side on this chain: "bidder" | "poster"
+	//                      ("" if the caller is neither, e.g. a read-only employee)
+	//   last_action_mine — the caller authored the chain's latest revision
+	//   awaiting_viewer  — it is the caller's turn (chain live AND the OTHER side
+	//                      made the last move) → Accept/Counter are available
+	//   can_accept       — caller may accept the current terms (== awaiting_viewer)
+	//   can_counter      — caller may post a counter (== awaiting_viewer; turn-based)
+	//   can_reject       — caller (the poster) may reject a bid on their listing
+	//   can_withdraw     — caller (the bidder) may withdraw their own chain
 	ViewerRole     string `protobuf:"bytes,22,opt,name=viewer_role,json=viewerRole,proto3" json:"viewer_role,omitempty"`
 	LastActionMine bool   `protobuf:"varint,23,opt,name=last_action_mine,json=lastActionMine,proto3" json:"last_action_mine,omitempty"`
 	AwaitingViewer bool   `protobuf:"varint,24,opt,name=awaiting_viewer,json=awaitingViewer,proto3" json:"awaiting_viewer,omitempty"`

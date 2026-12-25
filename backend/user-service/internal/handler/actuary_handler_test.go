@@ -128,18 +128,18 @@ func TestGetActuaryInfo_Success(t *testing.T) {
 	h := newActuaryHandlerForTest(&mockActuarySvc{
 		getActuaryInfoFn: func(employeeID int64) (*model.ActuaryLimit, *model.Employee, error) {
 			return &model.ActuaryLimit{
-					ID:           5,
-					EmployeeID:   employeeID,
-					Limit:        decimal.NewFromInt(5_000_000),
-					UsedLimit:    decimal.NewFromInt(100_000),
-					NeedApproval: true,
-				}, &model.Employee{
-					ID:        employeeID,
-					FirstName: "Ana",
-					LastName:  "Jovic",
-					Email:     "ana@bank.rs",
-					Roles:     []model.Role{{ID: 1, Name: "EmployeeAgent"}},
-				}, nil
+				ID:           5,
+				EmployeeID:   employeeID,
+				Limit:        decimal.NewFromInt(5_000_000),
+				UsedLimit:    decimal.NewFromInt(100_000),
+				NeedApproval: true,
+			}, &model.Employee{
+				ID:        employeeID,
+				FirstName: "Ana",
+				LastName:  "Jovic",
+				Email:     "ana@bank.rs",
+				Roles:     []model.Role{{ID: 1, Name: "EmployeeAgent"}},
+			}, nil
 		},
 	})
 

@@ -2455,12 +2455,10 @@ type ReserveFundsRequest struct {
 	// to so two callers (e.g. stock placement and OTC accept) can each
 	// use their own auto-increment id space without colliding inside
 	// account_reservations. Values currently in use:
-	//
-	//	"stock_order"     — stock placement / forex fill / portfolio fill
-	//	"otc_premium"     — OTC option accept saga (premium reservation)
-	//	"otc_strike"      — OTC option exercise saga (strike reservation)
-	//	"otc_stock_buy"   — OTC stock buy-offer cash reservation
-	//
+	//   "stock_order"     — stock placement / forex fill / portfolio fill
+	//   "otc_premium"     — OTC option accept saga (premium reservation)
+	//   "otc_strike"      — OTC option exercise saga (strike reservation)
+	//   "otc_stock_buy"   — OTC stock buy-offer cash reservation
 	// Empty defaults to "stock_order" for backward compatibility with
 	// one-version-behind clients.
 	OrderKind     string `protobuf:"bytes,6,opt,name=order_kind,json=orderKind,proto3" json:"order_kind,omitempty"`

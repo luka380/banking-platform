@@ -8,6 +8,9 @@ CI_SERVICES := api-gateway auth-service user-service notification-service client
 # Same version as in .github/workflows/backend.yml.
 GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 
+# The formatter of the Go version in go.work, as in CI. The one in PATH may be older and formats differently.
+GOFMT = $(shell go env GOROOT)/bin/gofmt
+
 permissions:
 	go run ./tools/perm-codegen
 
@@ -138,11 +141,11 @@ seed-otc-scenarios:
 
 # Auto-format every Go file in the repo.
 fmt:
-	gofmt -w .
+	$(GOFMT) -w .
 
 # CI job "Format Check": gofmt -l . must print nothing (repo-wide).
 fmt-check:
-	@unformatted=$$(gofmt -l .); \
+	@unformatted=$$($(GOFMT) -l .); \
 	if [ -n "$$unformatted" ]; then \
 		echo "Not gofmt-clean (run 'make fmt'):"; echo "$$unformatted"; exit 1; \
 	fi; \
