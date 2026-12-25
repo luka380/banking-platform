@@ -2,10 +2,15 @@ package handler
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strconv"
 
 	accountpb "github.com/exbanka/contract/accountpb"
 	"github.com/exbanka/stock-service/internal/model"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"gorm.io/gorm"
 )
 
 // OfferReaderByID is the subset of *repository.OTCOfferRepository the seller-
@@ -22,7 +27,8 @@ type OfferReaderByID interface {
 // because a bid from another bank does not name it.
 //
 // The answer is "" when there is none, or when it is inactive or in another currency. The
-// caller then uses the seller's first active account.
+// caller then uses the seller's first active account. It is an error when nobody knows it at
+// the moment: the money must then wait, because another account would get it.
 type DefaultSellerAccountResolver struct {
 	offers     OfferReaderByID
 	accounts   OTCAccountClient
@@ -35,61 +41,69 @@ func NewSellerAccountResolver(offers OfferReaderByID, accounts OTCAccountClient,
 }
 
 // ResolveSellerAccountNumber implements SellerAccountResolver.
-func (r *DefaultSellerAccountResolver) ResolveSellerAccountNumber(ctx context.Context, neg *model.OTCNegotiation, premiumCurrency string) string {
+func (r *DefaultSellerAccountResolver) ResolveSellerAccountNumber(ctx context.Context, neg *model.OTCNegotiation, premiumCurrency string) (string, error) {
 	if r == nil || r.offers == nil || r.accounts == nil || neg == nil {
-		return ""
+		return "", nil
 	}
 	accountID := neg.SellerAccountID
 	if accountID == 0 {
-		offer := r.offerOf(neg)
+		offer, err := r.offerOf(neg)
+		if err != nil {
+			return "", err
+		}
 		// The initiator of a buy offer is the buyer.
 		if offer == nil || offer.Direction != model.OTCDirectionSellInitiated {
-			return ""
+			return "", nil
 		}
 		accountID = offer.InitiatorAccountID
 	}
 	if accountID == 0 {
-		return ""
+		return "", nil
 	}
 	acct, aerr := r.accounts.GetAccount(ctx, &accountpb.GetAccountRequest{Id: accountID})
+	if aerr != nil && status.Code(aerr) != codes.NotFound {
+		return "", fmt.Errorf("the account that the seller has chosen: %w", aerr)
+	}
 	if aerr != nil || acct == nil {
-		return ""
+		return "", nil
 	}
 	if acct.GetStatus() != "active" {
-		return ""
+		return "", nil
 	}
 	if premiumCurrency != "" && acct.GetCurrencyCode() != premiumCurrency {
-		return ""
+		return "", nil
 	}
 	if acct.GetAccountNumber() == "" {
-		return ""
+		return "", nil
 	}
-	return acct.GetAccountNumber()
+	return acct.GetAccountNumber(), nil
 }
 
-// offerOf returns our offer that the negotiation is about, or nil.
-func (r *DefaultSellerAccountResolver) offerOf(neg *model.OTCNegotiation) *model.OTCOffer {
+// offerOf returns our offer that the negotiation is about, or nil when there is none.
+func (r *DefaultSellerAccountResolver) offerOf(neg *model.OTCNegotiation) (*model.OTCOffer, error) {
 	if neg.RemoteParentRouting != nil && neg.RemoteParentNativeID != nil {
 		if *neg.RemoteParentRouting != r.ownRouting {
-			return nil
+			return nil, nil
 		}
 		// Offers in the public list have no number but "ps:<bank>:<seller>:<ticker>".
 		if id, err := strconv.ParseUint(*neg.RemoteParentNativeID, 10, 64); err == nil {
-			offer, err := r.offers.GetByID(id)
-			if err != nil {
-				return nil
-			}
-			return offer
+			return found(r.offers.GetByID(id))
 		}
 	}
 	sellerRouting, sellerID := remoteSeller(neg)
 	ownerType, ownerID, err := parseSellerOwner(sellerID)
 	if ticker := remoteNegTicker(neg); sellerRouting != r.ownRouting || err != nil || ticker == "" {
-		return nil
+		return nil, nil
 	}
-	offer, err := r.offers.NewestSellOffer(ownerType, ownerID, remoteNegTicker(neg))
-	if err != nil {
-		return nil
+	return found(r.offers.NewestSellOffer(ownerType, ownerID, remoteNegTicker(neg)))
+}
+
+func found(offer *model.OTCOffer, err error) (*model.OTCOffer, error) {
+	switch {
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		return nil, nil
+	case err != nil:
+		return nil, fmt.Errorf("the offer of the seller: %w", err)
 	}
-	return offer
+	return offer, nil
 }

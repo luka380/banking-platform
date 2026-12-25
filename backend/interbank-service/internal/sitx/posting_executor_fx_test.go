@@ -137,3 +137,35 @@ func TestReserveIncomingCredit_SameCurrency_NoFX(t *testing.T) {
 		t.Fatalf("expected no FX call for same-currency credit, got %d", conv.calls)
 	}
 }
+
+// The list of the accounts does not come at the first try. The client has an account in the
+// currency, so the money may not be exchanged to another one: the vote is NO.
+func TestReserve_FailedLookupIsNoMissingAccount(t *testing.T) {
+	for _, direction := range []string{contractsitx.DirectionCredit, contractsitx.DirectionDebit} {
+		calls, reserved := 0, ""
+		c := &stubAccountClientList{
+			listFn: func(context.Context, *accountpb.ListAccountsByClientRequest, ...grpc.CallOption) (*accountpb.ListAccountsResponse, error) {
+				if calls++; calls == 1 {
+					return nil, errors.New("no answer")
+				}
+				return &accountpb.ListAccountsResponse{Accounts: []*accountpb.AccountResponse{
+					{AccountNumber: "222-RSD", CurrencyCode: "RSD", Status: "active"}, {AccountNumber: "222-USD", CurrencyCode: "USD", Status: "active"}}}, nil
+			},
+		}
+		c.reserveFn = func(_ context.Context, in *accountpb.ReserveIncomingRequest, _ ...grpc.CallOption) (*accountpb.ReserveIncomingResponse, error) {
+			reserved = in.AccountNumber
+			return &accountpb.ReserveIncomingResponse{ReservationKey: in.ReservationKey}, nil
+		}
+		c.reserveOutFn = func(_ context.Context, in *accountpb.ReserveOutgoingRequest, _ ...grpc.CallOption) (*accountpb.ReserveOutgoingResponse, error) {
+			reserved = in.AccountNumber
+			return &accountpb.ReserveOutgoingResponse{}, nil
+		}
+		exec := sitx.NewPostingExecutor(c, 222)
+		exec.SetConverter(&stubConverter{out: "37"})
+		res := exec.Reserve(context.Background(), []contractsitx.InternalPosting{{RoutingNumber: 222, AccountID: "client-3", AccountType: contractsitx.AccountTypePerson,
+			AssetType: contractsitx.AssetTypeMonas, AssetID: "USD", Amount: "5", Direction: direction}}, "111", "k")
+		if res.Vote.Type != contractsitx.VoteNo || reserved != "" {
+			t.Errorf("%s: vote %+v, money on %q", direction, res.Vote, reserved)
+		}
+	}
+}

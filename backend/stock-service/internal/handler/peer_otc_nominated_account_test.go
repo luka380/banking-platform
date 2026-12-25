@@ -3,6 +3,7 @@ package handler_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	contractsitx "github.com/exbanka/contract/sitx"
@@ -11,13 +12,15 @@ import (
 	"github.com/exbanka/stock-service/internal/model"
 	"github.com/exbanka/stock-service/internal/repository"
 	"github.com/shopspring/decimal"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // constResolver always returns the same seller account number.
 type constResolver struct{ number string }
 
-func (c constResolver) ResolveSellerAccountNumber(_ context.Context, _ *model.OTCNegotiation, _ string) string {
-	return c.number
+func (c constResolver) ResolveSellerAccountNumber(_ context.Context, _ *model.OTCNegotiation, _ string) (string, error) {
+	return c.number, nil
 }
 
 // fakeSellerAccountResolver returns a fixed account number for the seller's
@@ -28,13 +31,14 @@ type fakeSellerAccountResolver struct {
 	gotNeg    *model.OTCNegotiation
 	gotCcy    string
 	callCount int
+	err       error
 }
 
-func (f *fakeSellerAccountResolver) ResolveSellerAccountNumber(_ context.Context, neg *model.OTCNegotiation, premiumCurrency string) string {
+func (f *fakeSellerAccountResolver) ResolveSellerAccountNumber(_ context.Context, neg *model.OTCNegotiation, premiumCurrency string) (string, error) {
 	f.callCount++
 	f.gotNeg = neg
 	f.gotCcy = premiumCurrency
-	return f.number
+	return f.number, f.err
 }
 
 // TestAcceptNegotiation_SellerCreditPinsNominatedAccount verifies sub-case 1:
@@ -257,5 +261,55 @@ func TestRecordOptionContract_CreditDirection_NoSellerAccountStored(t *testing.T
 	}
 	if row.RemoteSellerAccountNumber != nil && *row.RemoteSellerAccountNumber != "" {
 		t.Errorf("CREDIT-side row must not store a seller account number, got %q", *row.RemoteSellerAccountNumber)
+	}
+}
+
+// Nobody knows for a moment which account the seller has chosen. The money does not go to
+// another one: the accept is taken back, the vote is not given, and the contract is written later.
+func TestSellerAccount_FailedLookupStopsTheMoney(t *testing.T) {
+	ctx := context.Background()
+	h, db, peerTx, _ := newPeerOtcHandler(t)
+	resolver := &fakeSellerAccountResolver{err: errors.New("no answer")}
+	h = h.WithSellerAccountResolver(resolver)
+	neg := seedChain(t, db, 10, 111)
+	id := &stockpb.PeerForeignBankId{RoutingNumber: 111, Id: "neg"}
+
+	if _, err := h.AcceptNegotiation(ctx, &stockpb.AcceptNegotiationRequest{PeerBankCode: "222", NegotiationId: id}); status.Code(err) != codes.Unavailable {
+		t.Errorf("accept: %v, want Unavailable", err)
+	}
+	if peerTx.gotReq != nil {
+		t.Errorf("the transaction was sent: %v", peerTx.gotReq)
+	}
+	if got := chainStatus(t, db); got != "ongoing" {
+		t.Errorf("the chain is %s, want ongoing", got)
+	}
+
+	var offer contractsitx.OtcOffer
+	if err := json.Unmarshal([]byte(*neg.RemoteOfferJSON), &offer); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := h.ValidatePeerOptionMoneyLeg(ctx, &stockpb.ValidatePeerOptionMoneyLegRequest{NegotiationRouting: 111, NegotiationId: "neg",
+		Direction: "DEBIT", Ticker: offer.Ticker, Quantity: offer.Amount, MoneyAmount: offer.Premium.String(), Currency: offer.PremiumCurrency}); err == nil {
+		t.Errorf("vote: %v, want an error", out)
+	}
+
+	option, err := json.Marshal(contractsitx.OptionDescription{NegotiationID: contractsitx.ForeignBankId{RoutingNumber: 111, ID: "neg"},
+		Stock: contractsitx.StockDescription{Ticker: offer.Ticker}, SettlementDate: futureSettlementDate(), Amount: offer.Amount,
+		PricePerUnit: contractsitx.MonetaryValue{Amount: contractsitx.DecimalNumber{Decimal: offer.PricePerStock}, Currency: offer.Currency}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := &stockpb.RecordOptionContractRequest{CrossbankTxId: "222:k", PostingIndex: 2, Direction: "DEBIT", OptionDescriptionJson: string(option),
+		BuyerId: &stockpb.PeerForeignBankId{RoutingNumber: 222, Id: "client-7"}, SellerId: &stockpb.PeerForeignBankId{RoutingNumber: 111, Id: "client-9"}}
+	if _, err := h.RecordOptionContract(ctx, record); err == nil {
+		t.Error("the contract was written without the account of the seller")
+	}
+	resolver.number, resolver.err = "111000000000000777", nil
+	out, err := h.RecordOptionContract(ctx, record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, err := repository.NewOptionContractRepository(db).GetRemoteContractByID(out.GetContractId()); err != nil || c.RemoteSellerAccountNumber == nil || *c.RemoteSellerAccountNumber != resolver.number {
+		t.Errorf("the contract has the account %v (%v)", c.RemoteSellerAccountNumber, err)
 	}
 }

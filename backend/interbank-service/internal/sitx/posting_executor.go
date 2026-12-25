@@ -3,6 +3,7 @@ package sitx
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -378,7 +379,7 @@ func (e *PostingExecutor) reserveIncomingCredit(ctx context.Context, accountID, 
 		// The recipient holds no account in the leg currency. Pre-FX: NO_SUCH_ACCOUNT.
 		// With a converter wired, land the credit FX-converted in the recipient's
 		// first active account ("hit the exchange first") instead of failing.
-		if e.exchange == nil {
+		if e.exchange == nil || !errors.Is(resolveErr, errNoAccountInCurrency) {
 			return "", contractsitx.NoVoteReasonNoSuchAccount, false
 		}
 		target, terr := e.resolveCreditFallback(ctx, accountID)
@@ -476,7 +477,7 @@ func (e *PostingExecutor) reserveOutgoingDebit(ctx context.Context, accountID, c
 		// The payer holds no account in the leg currency. Pre-FX: NO_SUCH_ACCOUNT.
 		// With a converter wired, debit the FX-equivalent from the payer's first
 		// active account instead of failing.
-		if e.exchange == nil {
+		if e.exchange == nil || !errors.Is(resolveErr, errNoAccountInCurrency) {
 			return DebitedItem{}, contractsitx.NoVoteReasonNoSuchAccount, false
 		}
 		target, terr := e.resolveCreditFallback(ctx, accountID)
@@ -1043,8 +1044,12 @@ func (e *PostingExecutor) resolveAccountForPosting(ctx context.Context, accountI
 // resolves to this owner's account in the requested currency.
 const bankOwnerSentinelID uint64 = 1_000_000_000
 
-// resolveOwnerAccount returns ownerID's first active account in currency, or a
-// NO_SUCH_ACCOUNT-shaped error when none exists. accountID is the original
+// errNoAccountInCurrency means that the owner has no such account. Only then may the money go
+// to, or come from, another account; not when the lookup has failed.
+var errNoAccountInCurrency = errors.New("no active account in the currency")
+
+// resolveOwnerAccount returns ownerID's first active account in currency, or
+// errNoAccountInCurrency when none exists. accountID is the original
 // participant id, used only for error messages.
 func (e *PostingExecutor) resolveOwnerAccount(ctx context.Context, ownerID uint64, currency, accountID string) (string, error) {
 	resp, listErr := e.client.ListAccountsByClient(ctx, &accountpb.ListAccountsByClientRequest{ClientId: ownerID, Page: 1, PageSize: 100})
@@ -1057,7 +1062,7 @@ func (e *PostingExecutor) resolveOwnerAccount(ctx context.Context, ownerID uint6
 			return a.GetAccountNumber(), nil
 		}
 	}
-	return "", fmt.Errorf("owner %d (%s) has no active %s account", ownerID, accountID, currency)
+	return "", fmt.Errorf("owner %d (%s), %s: %w", ownerID, accountID, currency, errNoAccountInCurrency)
 }
 
 // pairedMoney totals the money this bank moves for an option leg of the given

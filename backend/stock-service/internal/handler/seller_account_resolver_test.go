@@ -1,6 +1,7 @@
 package handler_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"strconv"
@@ -10,18 +11,22 @@ import (
 	"github.com/exbanka/stock-service/internal/handler"
 	"github.com/exbanka/stock-service/internal/model"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"gorm.io/gorm"
 )
 
 // fakeOfferReader stubs handler.OfferReaderByID for the resolver tests.
 type fakeOfferReader struct {
 	offers map[uint64]*model.OTCOffer
+	err    error
 }
 
 func (f *fakeOfferReader) GetByID(id uint64) (*model.OTCOffer, error) {
 	if o, ok := f.offers[id]; ok {
 		return o, nil
 	}
-	return nil, errors.New("not found")
+	return nil, cmp.Or(f.err, gorm.ErrRecordNotFound)
 }
 
 func (f *fakeOfferReader) NewestSellOffer(ownerType model.OwnerType, ownerID *uint64, ticker string) (*model.OTCOffer, error) {
@@ -30,19 +35,20 @@ func (f *fakeOfferReader) NewestSellOffer(ownerType model.OwnerType, ownerID *ui
 			return o, nil
 		}
 	}
-	return nil, errors.New("not found")
+	return nil, cmp.Or(f.err, gorm.ErrRecordNotFound)
 }
 
 // fakeAcctClient stubs handler.OTCAccountClient for the resolver tests.
 type fakeAcctClient struct {
 	byID map[uint64]*accountpb.AccountResponse
+	err  error
 }
 
 func (f *fakeAcctClient) GetAccount(_ context.Context, in *accountpb.GetAccountRequest, _ ...grpc.CallOption) (*accountpb.AccountResponse, error) {
 	if a, ok := f.byID[in.GetId()]; ok {
 		return a, nil
 	}
-	return nil, errors.New("not found")
+	return nil, cmp.Or(f.err, status.Error(codes.NotFound, "account not found"))
 }
 
 func (f *fakeAcctClient) GetAccountByNumber(_ context.Context, _ *accountpb.GetAccountByNumberRequest, _ ...grpc.CallOption) (*accountpb.AccountResponse, error) {
@@ -75,8 +81,8 @@ func TestSellerAccountResolver_ReturnsNominatedNumber(t *testing.T) {
 	}}
 	r := handler.NewSellerAccountResolver(offers, accts, 111)
 
-	got := r.ResolveSellerAccountNumber(context.Background(), negWithParent(111, "5", "client-9"), "USD")
-	if got != accountNum {
+	got, err := r.ResolveSellerAccountNumber(context.Background(), negWithParent(111, "5", "client-9"), "USD")
+	if err != nil || got != accountNum {
 		t.Errorf("ResolveSellerAccountNumber = %q, want %q", got, accountNum)
 	}
 }
@@ -88,7 +94,7 @@ func TestSellerAccountResolver_EmptyWhenNoParent(t *testing.T) {
 	r := handler.NewSellerAccountResolver(&fakeOfferReader{}, &fakeAcctClient{}, 111)
 
 	neg := &model.OTCNegotiation{} // no parent fields
-	if got := r.ResolveSellerAccountNumber(context.Background(), neg, "USD"); got != "" {
+	if got, err := r.ResolveSellerAccountNumber(context.Background(), neg, "USD"); err != nil || got != "" {
 		t.Errorf("expected empty (no parent), got %q", got)
 	}
 }
@@ -100,7 +106,7 @@ func TestSellerAccountResolver_EmptyWhenParentOnPeer(t *testing.T) {
 	model.SetOwnRouting("111")
 	r := handler.NewSellerAccountResolver(&fakeOfferReader{}, &fakeAcctClient{}, 111)
 
-	if got := r.ResolveSellerAccountNumber(context.Background(), negWithParent(222, "5", "client-9"), "USD"); got != "" {
+	if got, err := r.ResolveSellerAccountNumber(context.Background(), negWithParent(222, "5", "client-9"), "USD"); err != nil || got != "" {
 		t.Errorf("expected empty (parent on peer), got %q", got)
 	}
 }
@@ -119,7 +125,7 @@ func TestSellerAccountResolver_EmptyWhenCurrencyMismatch(t *testing.T) {
 	}}
 	r := handler.NewSellerAccountResolver(offers, accts, 111)
 
-	if got := r.ResolveSellerAccountNumber(context.Background(), negWithParent(111, "5", "client-9"), "USD"); got != "" {
+	if got, err := r.ResolveSellerAccountNumber(context.Background(), negWithParent(111, "5", "client-9"), "USD"); err != nil || got != "" {
 		t.Errorf("expected empty (currency mismatch), got %q", got)
 	}
 }
@@ -133,7 +139,7 @@ func TestSellerAccountResolver_EmptyWhenUnbound(t *testing.T) {
 	}}
 	r := handler.NewSellerAccountResolver(offers, &fakeAcctClient{}, 111)
 
-	if got := r.ResolveSellerAccountNumber(context.Background(), negWithParent(111, strconv.Itoa(5), "client-9"), "USD"); got != "" {
+	if got, err := r.ResolveSellerAccountNumber(context.Background(), negWithParent(111, strconv.Itoa(5), "client-9"), "USD"); err != nil || got != "" {
 		t.Errorf("expected empty (unbound account), got %q", got)
 	}
 }
@@ -156,11 +162,40 @@ func TestSellerAccountResolver_BidWithoutOffer(t *testing.T) {
 	shell := "ps:111:client-9:AAPL"
 	neg := &model.OTCNegotiation{RemoteSellerRouting: &own, RemoteSellerID: &sellerID, RemoteOfferJSON: &terms, RemoteParentRouting: &own, RemoteParentNativeID: &shell}
 
-	if got := r.ResolveSellerAccountNumber(context.Background(), neg, "RSD"); got != "111000000000000777" {
+	if got, err := r.ResolveSellerAccountNumber(context.Background(), neg, "RSD"); err != nil || got != "111000000000000777" {
 		t.Errorf("account of the offer: got %q", got)
 	}
 	neg.SellerAccountID = 43
-	if got := r.ResolveSellerAccountNumber(context.Background(), neg, "RSD"); got != "111000000000000888" {
+	if got, err := r.ResolveSellerAccountNumber(context.Background(), neg, "RSD"); err != nil || got != "111000000000000888" {
 		t.Errorf("account given when accepting: got %q", got)
+	}
+}
+
+// "Not found" means that the seller has chosen no account. Any other error means that nobody
+// knows it, and the money must wait.
+func TestSellerAccountResolver_FailedLookup(t *testing.T) {
+	seller, lost := uint64(9), errors.New("no answer")
+	chosen := &model.OTCNegotiation{SellerAccountID: 4}
+	offer := map[uint64]*model.OTCOffer{5: {ID: 5, Direction: model.OTCDirectionSellInitiated, InitiatorOwnerType: model.OwnerClient, InitiatorOwnerID: &seller, InitiatorAccountID: 4, Ticker: "AAPL"}}
+	routing, wire, terms := int64(111), "client-9", `{"ticker":"AAPL"}`
+	unnamed := &model.OTCNegotiation{RemoteSellerRouting: &routing, RemoteSellerID: &wire, RemoteOfferJSON: &terms}
+	for name, tc := range map[string]struct {
+		neg      *model.OTCNegotiation
+		offers   *fakeOfferReader
+		accounts *fakeAcctClient
+		fails    bool
+	}{
+		"the chosen account, no answer":     {chosen, &fakeOfferReader{}, &fakeAcctClient{err: lost}, true},
+		"the chosen account does not exist": {chosen, &fakeOfferReader{}, &fakeAcctClient{}, false},
+		"the account of the offer":          {negWithParent(111, "5", wire), &fakeOfferReader{offers: offer}, &fakeAcctClient{err: lost}, true},
+		"the offer":                         {negWithParent(111, "5", wire), &fakeOfferReader{err: lost}, &fakeAcctClient{}, true},
+		"there is no such offer":            {negWithParent(111, "5", wire), &fakeOfferReader{}, &fakeAcctClient{}, false},
+		"the last offer of the seller":      {unnamed, &fakeOfferReader{err: lost}, &fakeAcctClient{}, true},
+		"the seller has no offer":           {unnamed, &fakeOfferReader{}, &fakeAcctClient{}, false},
+	} {
+		got, err := handler.NewSellerAccountResolver(tc.offers, tc.accounts, 111).ResolveSellerAccountNumber(context.Background(), tc.neg, "USD")
+		if got != "" || (err != nil) != tc.fails {
+			t.Errorf("%s: %q, %v", name, got, err)
+		}
 	}
 }

@@ -101,10 +101,10 @@ type LocalParentChecker interface {
 // available (free-form negotiation with no local parent listing, an unbound
 // account, or an account that fails the active/owner/currency checks) — the
 // caller then falls back to the participant id (the documented first-active
-// path). Optional — nil disables the pin (legacy/test mode keeps the prior
-// participant-id behaviour).
+// path). A lookup that fails is an error, and no money may move. Optional — nil
+// disables the pin (legacy/test mode keeps the prior participant-id behaviour).
 type SellerAccountResolver interface {
-	ResolveSellerAccountNumber(ctx context.Context, neg *model.OTCNegotiation, premiumCurrency string) string
+	ResolveSellerAccountNumber(ctx context.Context, neg *model.OTCNegotiation, premiumCurrency string) (string, error)
 }
 
 // PeerOTCGRPCHandler implements stockpb.PeerOTCServiceServer.
@@ -962,6 +962,14 @@ func (h *PeerOTCGRPCHandler) AcceptNegotiation(ctx context.Context, req *stockpb
 		}
 	}
 
+	// Before the claim, so that there is nothing to undo when the lookup fails.
+	chosenAccount := ""
+	if h.sellerAccountResolver != nil {
+		if chosenAccount, err = h.sellerAccountResolver.ResolveSellerAccountNumber(ctx, row, offer.PremiumCurrency); err != nil {
+			return nil, status.Errorf(codes.Unavailable, "%v", err)
+		}
+	}
+
 	// Atomically claim the negotiation for acceptance (ongoing → accepted) BEFORE
 	// composing/dispatching the option-formation SI-TX. This serialises concurrent
 	// accepts of the same negotiation: only one wins the compare-and-set and
@@ -1030,10 +1038,8 @@ func (h *PeerOTCGRPCHandler) AcceptNegotiation(ctx context.Context, req *stockpb
 	// keep the seller PARTICIPANT id — it becomes the contract's seller_id used for
 	// the exercise share-consume + /me/otc/contracts listing.
 	sellerAccountID := sellerID
-	if h.sellerAccountResolver != nil {
-		if num := h.sellerAccountResolver.ResolveSellerAccountNumber(ctx, row, offer.PremiumCurrency); num != "" {
-			sellerAccountID = num
-		}
+	if chosenAccount != "" {
+		sellerAccountID = chosenAccount
 	}
 	// Money legs (premium) carry account numbers — the buyer's pinned account
 	// for the DEBIT and the seller's nominated account for the CREDIT (so the
@@ -1673,8 +1679,9 @@ func (h *PeerOTCGRPCHandler) RecordOptionContract(ctx context.Context, req *stoc
 	// listing's InitiatorAccountID) from the originating negotiation and persist it
 	// on the row, so the exercise strike credit (read back via
 	// LookupPeerOptionContract) lands in the bound account instead of the seller's
-	// first active <currency> account. Best-effort: an unresolved nomination leaves
-	// it NULL → the executor falls back to participant resolution. Buyer-side
+	// first active <currency> account. Without a nomination it stays NULL → the
+	// executor falls back to participant resolution; when the lookup fails, the
+	// COMMIT is repeated until the account is known. Buyer-side
 	// (CREDIT) rows never carry the seller's nomination.
 	// Resolve the originating negotiation once: it carries (a) the agreed premium
 	// + premium currency, and (b) on a seller-side (DEBIT) row the seller's
@@ -1684,9 +1691,13 @@ func (h *PeerOTCGRPCHandler) RecordOptionContract(ctx context.Context, req *stoc
 	// contract. The neg's RemoteOfferJSON is the serialised OtcOffer with the agreed
 	// Premium/PremiumCurrency. The neg is resolvable by opt.NegotiationID.ID on BOTH
 	// banks (the buyer-bank mirror's native_id == the seller-bank foreign id == the
-	// OptionDescription's neg id). Best-effort throughout: an unresolved neg /
-	// unparseable snapshot leaves the remote defaults and never fails the record.
-	if neg, nerr := h.negRepo.GetRemoteNegByNative(opt.NegotiationID.ID); nerr == nil && neg != nil {
+	// OptionDescription's neg id). A missing neg / unparseable snapshot leaves the
+	// remote defaults and does not fail the record.
+	neg, nerr := h.negRepo.GetRemoteNegByNative(opt.NegotiationID.ID)
+	if nerr != nil && !errors.Is(nerr, gorm.ErrRecordNotFound) {
+		return nil, status.Errorf(codes.Internal, "lookup negotiation: %v", nerr)
+	}
+	if nerr == nil && neg != nil {
 		if neg.RemoteOfferJSON != nil && *neg.RemoteOfferJSON != "" {
 			var snap contractsitx.OtcOffer
 			if jerr := json.Unmarshal([]byte(*neg.RemoteOfferJSON), &snap); jerr == nil {
@@ -1702,7 +1713,11 @@ func (h *PeerOTCGRPCHandler) RecordOptionContract(ctx context.Context, req *stoc
 			row.PremiumPaid = neg.Premium
 		}
 		if req.GetDirection() == contractsitx.DirectionDebit && h.sellerAccountResolver != nil {
-			if num := h.sellerAccountResolver.ResolveSellerAccountNumber(ctx, neg, opt.PricePerUnit.Currency); num != "" {
+			num, err := h.sellerAccountResolver.ResolveSellerAccountNumber(ctx, neg, opt.PricePerUnit.Currency)
+			if err != nil {
+				return nil, status.Errorf(codes.Unavailable, "%v", err)
+			}
+			if num != "" {
 				row.RemoteSellerAccountNumber = &num
 			}
 		}
@@ -1935,7 +1950,9 @@ func (h *PeerOTCGRPCHandler) ValidatePeerOptionMoneyLeg(ctx context.Context, req
 		}
 		answer := &stockpb.ValidatePeerOptionMoneyLegResponse{Ok: true}
 		if req.GetDirection() == contractsitx.DirectionDebit && h.sellerAccountResolver != nil {
-			answer.SellerAccountNumber = h.sellerAccountResolver.ResolveSellerAccountNumber(ctx, neg, req.GetCurrency())
+			if answer.SellerAccountNumber, err = h.sellerAccountResolver.ResolveSellerAccountNumber(ctx, neg, req.GetCurrency()); err != nil {
+				return nil, status.Errorf(codes.Unavailable, "%v", err)
+			}
 		}
 		return answer, nil
 	}
