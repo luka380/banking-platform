@@ -24,7 +24,7 @@ type switchSourceRequest struct {
 
 // SwitchSource godoc
 // @Summary      Switch active stock data source (DESTRUCTIVE)
-// @Description  Wipes all stock-service securities and trading state, then reseeds from the new source. Admin-only.
+// @Description  Wipes all stock-service securities and trading state, then reseeds from the new source. Admin-only. The answer comes at once with status "reseeding"; GET /api/v3/stock-sources/active tells when the switch has ended ("idle") or that it failed ("failed").
 // @Tags         Admin
 // @Security     BearerAuth
 // @Accept       json
@@ -61,7 +61,7 @@ func (h *StockSourceHandler) SwitchSource(c *gin.Context) {
 
 // GetSourceStatus godoc
 // @Summary      Get the current stock data source and status
-// @Description  Returns the currently active stock data source, seeding status, and any error details.
+// @Description  Returns the currently active stock data source, seeding status ("idle", "reseeding" or "failed"), and any error details. After a start of the service the status is "reseeding" until the securities are loaded.
 // @Tags         Admin
 // @Security     BearerAuth
 // @Produce      json

@@ -89,10 +89,11 @@ type ListingRepo interface {
 }
 
 // Wiper empties the stock-service tables. Both methods return repository.ErrTradesUnfinished
-// while money or shares are on their way; CanWipe does not look at the open orders.
+// while money or shares are on their way; CanWipe does not look at the open orders. WipeAll
+// stores the name of the new source together with the deletions.
 type Wiper interface {
 	CanWipe() error
-	WipeAll() error
+	WipeAll(newSource string) error
 }
 
 type DailyPriceRepo interface {

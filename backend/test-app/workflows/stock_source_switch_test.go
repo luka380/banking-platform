@@ -13,8 +13,8 @@ import (
 	"github.com/exbanka/test-app/internal/helpers"
 )
 
-// activeSource waits until no switch is running and returns the name of the source.
-func activeSource(t *testing.T, admin *client.APIClient) string {
+// sourceState waits until the securities are not being loaded and returns the state.
+func sourceState(t *testing.T, admin *client.APIClient) map[string]interface{} {
 	t.Helper()
 	for deadline := time.Now().Add(3 * time.Minute); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
 		resp, err := admin.GET("/api/v3/stock-sources/active")
@@ -22,35 +22,50 @@ func activeSource(t *testing.T, admin *client.APIClient) string {
 			t.Fatal(err)
 		}
 		helpers.RequireStatus(t, resp, 200)
-		if resp.Body["status"] == "failed" {
-			t.Fatalf("the switch failed: %s", resp.RawBody)
-		}
-		if resp.Body["status"] == "idle" {
-			return resp.Body["source"].(string)
+		if resp.Body["status"] != "reseeding" {
+			return resp.Body
 		}
 	}
 	t.Fatal("the switch did not end")
-	return ""
+	return nil
 }
 
-func switchSource(t *testing.T, admin *client.APIClient, name string) {
+// activeSource waits until no switch is running and returns the name of the source.
+func activeSource(t *testing.T, admin *client.APIClient) string {
 	t.Helper()
-	activeSource(t, admin)
+	state := sourceState(t, admin)
+	if state["status"] != "idle" {
+		t.Fatalf("the switch failed: %v", state)
+	}
+	return state["source"].(string)
+}
+
+// beginSwitch asks for a source. The answer comes at once, activeSource waits for the end.
+func beginSwitch(t *testing.T, admin *client.APIClient, name string) {
+	t.Helper()
+	sourceState(t, admin)
 	resp, err := admin.POST("/api/v3/stock-sources", map[string]string{"source": name})
 	if err != nil {
 		t.Fatal(err)
 	}
 	helpers.RequireStatus(t, resp, 202)
+	helpers.RequireFieldEquals(t, resp, "status", "reseeding")
+}
+
+func switchSource(t *testing.T, admin *client.APIClient, name string) {
+	t.Helper()
+	beginSwitch(t, admin, name)
+	if now := activeSource(t, admin); now != name {
+		t.Fatalf("the source is %s after a switch to %s", now, name)
+	}
 }
 
 // switchToGenerated loads the generated securities and brings the old source back at the end.
 func switchToGenerated(t *testing.T, admin *client.APIClient) {
 	t.Helper()
-	before := activeSource(t, admin)
-	t.Cleanup(func() {
-		switchSource(t, admin, before)
-		activeSource(t, admin)
-	})
+	if before := activeSource(t, admin); before != "generated" {
+		t.Cleanup(func() { switchSource(t, admin, before) })
+	}
 	switchSource(t, admin, "generated")
 }
 
@@ -93,7 +108,7 @@ func TestStockSource_ParallelSwitches(t *testing.T) {
 
 // TestStockSource_SwitchToGenerated exercises the admin stock-source switch flow:
 //
-//	POST /api/v3/stock-sources {"source":"generated"} →
+//	POST /api/v3/stock-sources {"source":"generated"}, answered at once →
 //	poll GET /api/v3/stock-sources/active until status=idle →
 //	verify 20 generated stocks including AAPL →
 //	verify options exist for the first stock.
@@ -185,7 +200,6 @@ func TestStockSource_SwitchReleasesOrdersAndFunds(t *testing.T) {
 	waitForOrderFill(t, b.admin, jsonInt(order["id"]), 3*time.Minute)
 
 	switchToGenerated(t, b.admin)
-	activeSource(t, b.admin)
 	waitForMoney(t, before, []float64{0}, tr)
 	worth := func() float64 {
 		return parseAmountAny(objects(investor.call(t, "GET", "/api/v3/me/investment-funds", nil, 200)["positions"])[0]["current_value_rsd"])
@@ -209,7 +223,6 @@ func TestStockSource_SwitchEndsContractsWithTheOtherBank(t *testing.T) {
 	before := moneyNow(t, buyer, seller)
 
 	switchToGenerated(t, here.admin)
-	activeSource(t, here.admin)
 	if s := seller.call(t, "GET", fmt.Sprintf("/api/v3/otc/contracts/%d", d.atSeller), nil, 200)["status"]; s != "expired" {
 		t.Errorf("the contract of the seller is %v, want expired", s)
 	}
@@ -223,5 +236,70 @@ func TestStockSource_SwitchEndsContractsWithTheOtherBank(t *testing.T) {
 			return fmt.Sprintf("the open bid is %v at the bidder's bank", s)
 		}
 		return ""
+	})
+}
+
+// stock-service is restarted in the middle of a switch. Before the old securities are deleted
+// they stay, and the administrator learns that the switch did not take place. After that the
+// new securities are loaded to the end, and until then nobody is told that they are complete.
+func TestStockSource_RestartDuringASwitch(t *testing.T) {
+	needsContainers(t)
+	b := ownBank(t)
+	switchToGenerated(t, b.admin)
+	stocks := func() string {
+		return dbQuery(t, "stock-db", "stockdb", "SELECT string_agg(id::text, ',' ORDER BY id) FROM stocks")
+	}
+	restart := func() {
+		killService(t, "stock-service")
+		startService(t, "stock-service")
+		b.waitUntilUp(t)
+	}
+
+	t.Run("while an order is closed", func(t *testing.T) {
+		tr := b.clientIn(t, "USD")
+		_, listing, _ := dollarStock(t)
+		money := moneyNow(t, tr)
+		tr.call(t, "POST", "/api/v3/me/orders", map[string]interface{}{
+			"listing_id": listing, "direction": "buy", "order_type": "limit", "limit_value": "0.5", "quantity": 10, "account_id": tr.accountID}, 201)
+		old := stocks()
+		release := lockAccount(t, tr.account)
+		beginSwitch(t, b.admin, "generated")
+		waitForBlocked(t, "account-db", "accountdb")
+		killService(t, "stock-service")
+		release()
+		startService(t, "stock-service")
+		b.waitUntilUp(t)
+		if state := sourceState(t, b.admin); state["status"] != "failed" || state["source"] != "generated" || !strings.Contains(fmt.Sprint(state["last_error"]), "restarted") {
+			t.Errorf("after the restart: %v", state)
+		}
+		if now := stocks(); now != old {
+			t.Errorf("the stocks were %s and are %s", old, now)
+		}
+		// The order is still open, or it is cancelled and the money is back.
+		switchSource(t, b.admin, "generated")
+		waitForMoney(t, money, []float64{0}, tr)
+	})
+
+	t.Run("while the tables are filled", func(t *testing.T) {
+		beginSwitch(t, b.admin, "generated")
+		half := func() string {
+			return dbQuery(t, "stock-db", "stockdb", "SELECT count(*) FROM stocks s WHERE NOT EXISTS (SELECT 1 FROM options o WHERE o.stock_id = s.id AND o.listing_id IS NOT NULL)")
+		}
+		eventually(t, time.Minute, func() string {
+			if n := half(); n == "0" || n == "20" {
+				return n + " stocks have no options"
+			}
+			return ""
+		})
+		restart()
+		if state := sourceState(t, b.admin); state["status"] != "idle" || state["source"] != "generated" {
+			t.Errorf("after the restart: %v", state)
+		}
+		if n := half(); n != "0" {
+			t.Errorf("%s stocks have no options", n)
+		}
+		if n := dbQuery(t, "stock-db", "stockdb", "SELECT count(*) FROM listings l WHERE security_type <> 'option' AND (SELECT count(*) FROM listing_daily_price_infos p WHERE p.listing_id = l.id) < 1800"); n != "0" {
+			t.Errorf("%s listings have no history", n)
+		}
 	})
 }

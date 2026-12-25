@@ -43,7 +43,9 @@ func TestSecuritySyncService_StartSimulatorRefreshLoopIfActive_NotSimulator(t *t
 // path: the static source returns no exchanges and the function logs OK.
 func TestSecuritySyncService_SyncExchanges_StaticEmpty(t *testing.T) {
 	svc := newSyncServiceForRefreshTest(t, &stubSource{name: "stub"})
-	svc.syncExchanges() // no-op
+	if err := svc.syncExchanges(); err != nil {
+		t.Error(err)
+	}
 }
 
 // TestSecuritySyncService_RefreshSimulatorPrices smokes the helper that drives
@@ -79,14 +81,20 @@ func TestSecuritySyncService_SyncStockPrices_NoAVClient(t *testing.T) {
 // stub source that returns one stock.
 func TestSecuritySyncService_SyncStocks(t *testing.T) {
 	svc := newSyncServiceForRefreshTest(t, &stubSource{name: "stub"})
-	svc.syncStocks(context.Background())
+	if err := svc.syncStocks(context.Background()); err != nil {
+		t.Error(err)
+	}
 }
 
 // TestSecuritySyncService_SeedFuturesAndForex covers the futures/forex seed loops.
 func TestSecuritySyncService_SeedFuturesAndForex(t *testing.T) {
 	svc := newSyncServiceForRefreshTest(t, &stubSource{name: "stub"})
-	svc.seedFutures("/dev/null")
-	svc.seedForexPairs()
+	if err := svc.seedFutures("/dev/null"); err != nil {
+		t.Error(err)
+	}
+	if err := svc.seedForexPairs(); err != nil {
+		t.Error(err)
+	}
 }
 
 // TestSecuritySyncService_RefreshForexRates_NoFinnhub covers the no-client branch.

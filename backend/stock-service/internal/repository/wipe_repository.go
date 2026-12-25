@@ -86,7 +86,10 @@ func (r *WipeRepository) CanWipe() error { return checkFinished(r.db, unfinished
 // WipeAll deletes the securities and everything that people hold of them, in one transaction.
 // The open orders must be closed before: they hold money in account-service. Nothing is
 // deleted when it returns ErrTradesUnfinished.
-func (r *WipeRepository) WipeAll() error {
+//
+// The source that has to fill the tables is stored with the deletions. After a restart,
+// emptied tables are filled from the new source and full ones belong to the old source.
+func (r *WipeRepository) WipeAll(newSource string) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
 		// Prices and orders are written all the time. A row that appeared between two of the
 		// deletions would keep its parent from being deleted.
@@ -128,6 +131,10 @@ func (r *WipeRepository) WipeAll() error {
 				return err
 			}
 		}
-		return nil
+		settings := NewSystemSettingRepository(tx)
+		if err := settings.Set(SettingActiveSource, newSource); err != nil {
+			return err
+		}
+		return settings.Set(SettingSourceSwitch, "")
 	})
 }

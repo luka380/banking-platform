@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,7 +27,7 @@ type erroringWiper struct{}
 
 func (erroringWiper) CanWipe() error { return nil }
 
-func (erroringWiper) WipeAll() error { return errors.New("wipe failed") }
+func (erroringWiper) WipeAll(string) error { return errors.New("wipe failed") }
 
 func buildSwitchSvc(t *testing.T, settings SettingRepo, wipe Wiper, initial source.Source) *SecuritySyncService {
 	t.Helper()
@@ -55,13 +56,12 @@ func TestSwitchSource_SetActiveSourceFails(t *testing.T) {
 
 func TestSwitchSource_WipeFails(t *testing.T) {
 	svc := buildSwitchSvc(t, &syncMockSettingRepo{}, erroringWiper{}, &stubSource{name: "external"})
-	err := svc.SwitchSource(context.Background(), &stubSource{name: "generated"})
-	if err == nil {
-		t.Fatal("expected error when WipeAll fails")
+	if err := svc.SwitchSource(context.Background(), &stubSource{name: "generated"}); err != nil {
+		t.Fatal(err)
 	}
-	status, lastErr, _, _ := svc.GetStatus()
-	if status != "failed" {
-		t.Errorf("status=%s, want failed", status)
+	status, lastErr, name := endOfSwitch(t, svc)
+	if status != "failed" || name != "external" {
+		t.Errorf("status=%s source=%s, want failed with the old source", status, name)
 	}
 	if lastErr == "" {
 		t.Error("expected lastErr to be populated")
@@ -143,15 +143,10 @@ func TestSwitchSource_RefusedWhileTheTablesAreFilled(t *testing.T) {
 	}
 	close(slow.release)
 	waitIdle(t, svc)
-	for i := 0; ; i++ {
-		if err = svc.SwitchSource(context.Background(), &stubSource{name: "generated"}); err == nil {
-			break
-		}
-		if i == 100 {
-			t.Fatalf("switch after the first one: %v", err)
-		}
-		time.Sleep(10 * time.Millisecond)
+	if err = svc.SwitchSource(context.Background(), &stubSource{name: "generated"}); err != nil {
+		t.Fatalf("switch after the first one: %v", err)
 	}
+	waitIdle(t, svc)
 }
 
 // The money of the open orders is given back before the orders are deleted. What cannot be
@@ -165,8 +160,12 @@ func TestSwitchSource_ClosesOpenOrdersFirst(t *testing.T) {
 	settings := newMockSettingRepo()
 	svc := buildSwitchSvc(t, settings, wiper, &stubSource{name: "simulator"}).
 		WithOpenOrders(func(context.Context) error { closed++; return nil })
-	if err := svc.SwitchSource(context.Background(), &stubSource{name: "generated"}); err != nil || closed != 2 || wiper.called != 1 {
-		t.Fatalf("switch: %v, orders closed %d times, emptied %d times", err, closed, wiper.called)
+	settings.data[repository.SettingActiveSource] = "simulator"
+	if err := svc.SwitchSource(context.Background(), &stubSource{name: "generated"}); err != nil {
+		t.Fatal(err)
+	}
+	if now, lastErr, name := endOfSwitch(t, svc); now != "idle" || name != "generated" || closed != 2 || wiper.called != 1 {
+		t.Fatalf("switch: %s %q %s, orders closed %d times, emptied %d times", now, lastErr, name, closed, wiper.called)
 	}
 
 	wiper.busy = repository.ErrTradesUnfinished
@@ -175,11 +174,15 @@ func TestSwitchSource_ClosesOpenOrdersFirst(t *testing.T) {
 		t.Errorf("switch while a fund pays: %v, orders closed %d times", err, closed)
 	}
 	wiper.busy, wiper.unfinished, switchPatience = nil, 1000, 0
-	if err := svc.SwitchSource(context.Background(), &stubSource{name: "external"}); status.Code(err) != codes.FailedPrecondition {
-		t.Errorf("switch with an order that cannot be closed: %v", err)
+	if now, _, _, name := svc.GetStatus(); now != "idle" || name != "generated" {
+		t.Errorf("after a refused switch: %s %s", now, name)
 	}
-	if now, _, _, name := svc.GetStatus(); now != "idle" || name != "generated" || settings.data["active_stock_source"] != "generated" {
-		t.Errorf("after a refused switch: %s %s %s", now, name, settings.data["active_stock_source"])
+	if err := svc.SwitchSource(context.Background(), &stubSource{name: "external"}); err != nil {
+		t.Fatal(err)
+	}
+	if now, lastErr, name := endOfSwitch(t, svc); now != "failed" || !strings.Contains(lastErr, "Try again in a minute") || name != "generated" ||
+		settings.data[repository.SettingSourceSwitch] != "" || wiper.called != 1 {
+		t.Errorf("after a switch with an order that cannot be closed: %s %q %s %v", now, lastErr, name, settings.data)
 	}
 }
 
@@ -187,23 +190,23 @@ func TestSwitchSource_ClosesOpenOrdersFirst(t *testing.T) {
 func TestSwitchSource_WaitsForTheRefresh(t *testing.T) {
 	wiper := &fakeWiper{}
 	old := newBlockingSource("generated")
-	svc := buildSwitchSvc(t, &syncMockSettingRepo{}, wiper, old)
-	refreshed, switched := make(chan struct{}), make(chan error, 1)
+	refreshed, begun := make(chan struct{}), make(chan struct{})
+	svc := buildSwitchSvc(t, &syncMockSettingRepo{}, wiper, old).
+		WithOpenOrders(func(context.Context) error { close(begun); return nil })
 	go func() { svc.RefreshPrices(context.Background()); close(refreshed) }()
 	<-old.entered
-	go func() { switched <- svc.SwitchSource(context.Background(), &stubSource{name: "generated"}) }()
+	if err := svc.SwitchSource(context.Background(), &stubSource{name: "generated"}); err != nil {
+		t.Fatal(err)
+	}
 	select {
-	case err := <-switched:
-		t.Errorf("switched during a refresh: %v", err)
-		close(old.release)
-		<-refreshed
-		return
+	case <-begun:
+		t.Error("switched during a refresh")
 	case <-time.After(200 * time.Millisecond):
 	}
 	close(old.release)
 	<-refreshed
-	if err := <-switched; err != nil || wiper.called != 1 {
-		t.Errorf("switch after the refresh: %v, %d", err, wiper.called)
+	if now, _, _ := endOfSwitch(t, svc); now != "idle" || wiper.called != 1 {
+		t.Errorf("switch after the refresh: %s, %d", now, wiper.called)
 	}
 }
 
@@ -218,4 +221,114 @@ func TestSeedAll_CreatesOptionsAtOnce(t *testing.T) {
 	if len(options.options) == 0 {
 		t.Error("no options after the first seeding")
 	}
+}
+
+// endOfSwitch waits until the switch has ended and returns how.
+func endOfSwitch(t *testing.T, svc *SecuritySyncService) (status, lastErr, name string) {
+	t.Helper()
+	for i := 0; i < 500; i++ {
+		if status, lastErr, _, name = svc.GetStatus(); status != "reseeding" {
+			return status, lastErr, name
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("the switch never ended")
+	return "", "", ""
+}
+
+// The tables are filled for up to a minute, longer than a browser or a proxy waits. The
+// administrator gets an answer at once, and the switch goes on when the request is over.
+func TestSwitchSource_DoesNotDependOnTheRequest(t *testing.T) {
+	svc := buildSwitchSvc(t, newMockSettingRepo(), &fakeWiper{}, &stubSource{name: "external"})
+	slow := newBlockingSource("generated")
+	ctx, cancel := context.WithCancel(context.Background())
+	answered := make(chan error, 1)
+	go func() { answered <- svc.SwitchSource(ctx, slow) }()
+	select {
+	case err := <-answered:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Error("no answer until the tables are filled")
+	}
+	cancel()
+	<-slow.entered
+	if now, _, _, name := svc.GetStatus(); now != "reseeding" || name != "generated" {
+		t.Errorf("while the tables are filled: %s %s", now, name)
+	}
+	close(slow.release)
+	if now, lastErr, name := endOfSwitch(t, svc); now != "idle" || lastErr != "" || name != "generated" {
+		t.Errorf("at the end: %s %q %s", now, lastErr, name)
+	}
+}
+
+// A request that is given up while an order is being closed used to stop the switch after
+// some orders were cancelled.
+func TestSwitchSource_WaitsForOrdersWithoutTheRequest(t *testing.T) {
+	wiper := &fakeWiper{unfinished: 1}
+	ctx, cancel := context.WithCancel(context.Background())
+	svc := buildSwitchSvc(t, newMockSettingRepo(), wiper, &stubSource{name: "external"}).
+		WithOpenOrders(func(context.Context) error { cancel(); return nil })
+	_ = svc.SwitchSource(ctx, &stubSource{name: "generated"})
+	if now, lastErr, name := endOfSwitch(t, svc); now != "idle" || name != "generated" || wiper.called != 1 {
+		t.Errorf("at the end: %s %q %s, emptied %d times", now, lastErr, name, wiper.called)
+	}
+}
+
+// After a start the securities are loaded first, maybe because a switch was interrupted.
+// "idle" would say that they are complete.
+func TestSeedAll_ShowsThatTheTablesAreFilled(t *testing.T) {
+	slow := newBlockingSource("generated")
+	svc := buildSwitchSvc(t, newMockSettingRepo(), &fakeWiper{}, slow)
+	go svc.SeedAll(context.Background(), "")
+	<-slow.entered
+	if now, _, startedAt, _ := svc.GetStatus(); now != "reseeding" || startedAt.IsZero() {
+		t.Errorf("while the tables are filled: %s since %s", now, startedAt)
+	}
+	close(slow.release)
+	if now, _, _ := endOfSwitch(t, svc); now != "idle" {
+		t.Errorf("at the end: %s", now)
+	}
+}
+
+// The service was restarted before the tables were emptied. The old securities are still
+// there and belong to the old source, and the administrator learns that nothing was changed.
+func TestSeedAll_TellsAboutAnInterruptedSwitch(t *testing.T) {
+	settings := newMockSettingRepo()
+	settings.data[repository.SettingSourceSwitch] = "external"
+	svc := buildSwitchSvc(t, settings, &fakeWiper{}, &stubSource{name: "generated"})
+	svc.SeedAll(context.Background(), "")
+	now, lastErr, _, name := svc.GetStatus()
+	if now != "failed" || !strings.Contains(lastErr, `"external"`) || name != "generated" || settings.data[repository.SettingSourceSwitch] != "" {
+		t.Errorf("after the restart: %s %q %s %v", now, lastErr, name, settings.data)
+	}
+	if err := svc.SwitchSource(context.Background(), &stubSource{name: "external"}); err != nil {
+		t.Fatal(err)
+	}
+	if now, lastErr, name := endOfSwitch(t, svc); now != "idle" || lastErr != "" || name != "external" {
+		t.Errorf("after the next switch: %s %q %s", now, lastErr, name)
+	}
+}
+
+// A source that cannot deliver leaves the tables empty, which is not a finished switch.
+func TestSwitchSource_SourceFails(t *testing.T) {
+	svc := buildSwitchSvc(t, newMockSettingRepo(), &fakeWiper{}, &stubSource{name: "generated"})
+	if err := svc.SwitchSource(context.Background(), &brokenSource{stubSource{name: "external"}}); err != nil {
+		t.Fatal(err)
+	}
+	if now, lastErr, name := endOfSwitch(t, svc); now != "failed" || lastErr == "" || name != "external" {
+		t.Errorf("at the end: %s %q %s", now, lastErr, name)
+	}
+	stocks := svc.stockRepo.(*syncMockStockRepo).stocks
+	if len(stocks) != 1 {
+		t.Errorf("%d stocks, want the one that came before the failure", len(stocks))
+	}
+}
+
+// brokenSource stops after its first stock, as an external source does when its time is over.
+type brokenSource struct{ stubSource }
+
+func (b *brokenSource) FetchStocks(context.Context) ([]source.StockWithListing, error) {
+	return []source.StockWithListing{{Stock: model.Stock{Ticker: "AAPL", Price: decimal.NewFromInt(180)}}}, context.DeadlineExceeded
 }

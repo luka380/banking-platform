@@ -555,7 +555,7 @@ func main() {
 	// demo / test workflows.
 	var initialSource source.Source = newGeneratedSource()
 	if settingRepo != nil {
-		if active, err := settingRepo.Get("active_stock_source"); err == nil && active != "" {
+		if active, err := settingRepo.Get(repository.SettingActiveSource); err == nil && active != "" {
 			switch active {
 			case "external":
 				initialSource = extSource
@@ -575,7 +575,7 @@ func main() {
 		} else {
 			// No setting yet — persist the default so future restarts are
 			// unambiguous and the admin endpoint reports the real value.
-			if err := settingRepo.Set("active_stock_source", "generated"); err != nil {
+			if err := settingRepo.Set(repository.SettingActiveSource, "generated"); err != nil {
 				log.Printf("WARN: could not persist default active_stock_source: %v", err)
 			}
 			log.Println("initial stock source: generated (default)")

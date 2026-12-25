@@ -46,10 +46,9 @@ type SecuritySyncService struct {
 
 	// Switch orchestration state.
 	wipe        Wiper
-	switchMu    sync.Mutex    // held until the new source has filled the tables
 	writing     chan struct{} // holds one token while somebody writes securities
 	statusMu    sync.RWMutex
-	status      string // "idle" | "reseeding" | "failed"
+	status      string // "idle" | "reseeding" (nobody else may switch or load) | "failed"
 	lastErr     string
 	startedAt   time.Time
 	closeOrders func(context.Context) error // cancels every open order
@@ -118,25 +117,39 @@ func (s *SecuritySyncService) SetSource(newSrc source.Source) {
 	s.src = newSrc
 }
 
-// SeedAll runs the full initial data seed.
+// SeedAll loads the securities after a start. It also ends a switch that a restart has
+// interrupted: emptied tables are filled from the new source, which is the active one since then.
 func (s *SecuritySyncService) SeedAll(ctx context.Context, futuresSeedPath string) {
+	if !s.beginLoading() {
+		return // a switch fills the tables
+	}
+	interrupted, _ := s.settingRepo.Get(repository.SettingSourceSwitch)
 	s.writing <- struct{}{}
-	s.seedSecurities(ctx, futuresSeedPath)
-	<-s.writing
-	s.fillHistory()
+	err := s.load(ctx, futuresSeedPath)
+	if interrupted != "" { // before the tables were emptied, which deletes the note
+		s.forgetSwitch()
+		err = errors.Join(fmt.Errorf("the service was restarted before the switch to %q could begin; try again", interrupted), err)
+	}
+	s.endLoading(err)
 }
 
-// seedSecurities is called with s.writing held.
-func (s *SecuritySyncService) seedSecurities(ctx context.Context, futuresSeedPath string) {
-	s.syncExchanges()
-	s.syncStocks(ctx)
-	s.seedForexPairs()
-	s.seedFutures(futuresSeedPath)
+// load fills the tables and the history. It is called with s.writing held and releases it.
+func (s *SecuritySyncService) load(ctx context.Context, futuresSeedPath string) error {
+	err := s.seedSecurities(ctx, futuresSeedPath)
+	<-s.writing
+	s.fillHistory()
+	return err
+}
+
+// seedSecurities is called with s.writing held. It returns what the source could not deliver.
+func (s *SecuritySyncService) seedSecurities(ctx context.Context, futuresSeedPath string) error {
+	err := errors.Join(s.syncExchanges(), s.syncStocks(ctx), s.seedForexPairs(), s.seedFutures(futuresSeedPath))
 	// The options need the listings of their stocks.
 	if s.listingSvc != nil {
 		s.listingSvc.SyncListingsFromSecurities()
 	}
 	s.generateAllOptions()
+	return err
 }
 
 func (s *SecuritySyncService) fillHistory() {
@@ -221,9 +234,10 @@ func (s *SecuritySyncService) refreshSecurities(ctx context.Context) {
 		// Re-fetch securities from the source so the drifted prices are
 		// persisted. Without this step the in-memory drift of GeneratedSource
 		// would never reach the DB.
-		s.syncStocks(ctx)
-		s.seedFutures("")
-		s.seedForexPairs()
+		// What fails is logged and comes with the next refresh.
+		_ = s.syncStocks(ctx)
+		_ = s.seedFutures("")
+		_ = s.seedForexPairs()
 	default:
 		log.Printf("WARN: RefreshPrices: unknown source %q — skipping", sourceName)
 	}
@@ -270,12 +284,12 @@ func (s *SecuritySyncService) isTestingMode() bool {
 
 // syncExchanges delegates to the active Source to fetch exchanges, then upserts
 // each returned exchange into the DB via the exchange repository.
-func (s *SecuritySyncService) syncExchanges() {
+func (s *SecuritySyncService) syncExchanges() error {
 	src := s.Source()
 	exchanges, err := src.FetchExchanges(context.Background())
 	if err != nil {
 		log.Printf("WARN: failed to fetch exchanges from %s: %v", src.Name(), err)
-		return
+		return fmt.Errorf("exchanges: %w", err)
 	}
 	for i := range exchanges {
 		ex := exchanges[i]
@@ -284,6 +298,7 @@ func (s *SecuritySyncService) syncExchanges() {
 		}
 	}
 	log.Printf("synced %d exchanges from source %s", len(exchanges), src.Name())
+	return nil
 }
 
 // --- Stocks ---
@@ -291,12 +306,13 @@ func (s *SecuritySyncService) syncExchanges() {
 // syncStocks delegates to the active Source to fetch stocks, then upserts each
 // into the DB. Listing rows are created later by SeedAll via
 // listingSvc.SyncListingsFromSecurities() — matching the pre-refactor behaviour.
-func (s *SecuritySyncService) syncStocks(ctx context.Context) {
+// What a source delivered before it failed is kept.
+func (s *SecuritySyncService) syncStocks(ctx context.Context) error {
 	src := s.Source()
 	stocks, err := src.FetchStocks(ctx)
 	if err != nil {
 		log.Printf("WARN: failed to fetch stocks from %s: %v", src.Name(), err)
-		return
+		err = fmt.Errorf("stocks: %w", err)
 	}
 	for i := range stocks {
 		sw := stocks[i]
@@ -306,6 +322,7 @@ func (s *SecuritySyncService) syncStocks(ctx context.Context) {
 		}
 	}
 	log.Printf("synced %d stocks from source %s", len(stocks), src.Name())
+	return err
 }
 
 func (s *SecuritySyncService) syncStockPrices(ctx context.Context) {
@@ -365,12 +382,12 @@ func (s *SecuritySyncService) syncStockPrices(ctx context.Context) {
 // seedFutures delegates to the active Source to fetch futures contracts, then
 // upserts each into the DB. The futuresSeedPath is kept as parameter for
 // compatibility with SeedAll's call site; ExternalSource reads it internally.
-func (s *SecuritySyncService) seedFutures(_ string) {
+func (s *SecuritySyncService) seedFutures(_ string) error {
 	src := s.Source()
 	futures, err := src.FetchFutures(context.Background())
 	if err != nil {
 		log.Printf("WARN: failed to fetch futures from %s: %v", src.Name(), err)
-		return
+		return fmt.Errorf("futures: %w", err)
 	}
 	for i := range futures {
 		fw := futures[i]
@@ -380,18 +397,19 @@ func (s *SecuritySyncService) seedFutures(_ string) {
 		}
 	}
 	log.Printf("seeded %d futures contracts from source %s", len(futures), src.Name())
+	return nil
 }
 
 // --- Forex Pairs ---
 
 // seedForexPairs delegates to the active Source to fetch forex pairs, then
 // upserts each into the DB.
-func (s *SecuritySyncService) seedForexPairs() {
+func (s *SecuritySyncService) seedForexPairs() error {
 	src := s.Source()
 	pairs, err := src.FetchForex(context.Background())
 	if err != nil {
 		log.Printf("WARN: failed to fetch forex pairs from %s: %v", src.Name(), err)
-		return
+		return fmt.Errorf("forex pairs: %w", err)
 	}
 	for i := range pairs {
 		fp := pairs[i].Forex
@@ -400,6 +418,7 @@ func (s *SecuritySyncService) seedForexPairs() {
 		}
 	}
 	log.Printf("seeded %d forex pairs from source %s", len(pairs), src.Name())
+	return nil
 }
 
 func (s *SecuritySyncService) refreshForexRates() {
@@ -506,66 +525,91 @@ func (s *SecuritySyncService) GenerateAllOptionsForTest() {
 // switchPatience is how long a source switch waits for trades that are under way.
 var switchPatience = 20 * time.Second
 
+// loadingLimit ends the loading from a source that takes too long.
+const loadingLimit = 30 * time.Minute
+
 // ErrSourceSwitchRunning and ErrSecuritiesBusy ask the administrator to try again later.
 var (
-	ErrSourceSwitchRunning = svcerr.New(codes.FailedPrecondition, "another source switch is in progress")
+	ErrSourceSwitchRunning = svcerr.New(codes.FailedPrecondition, "another source switch is in progress, or the securities are being loaded after a start; try again later")
 	ErrSecuritiesBusy      = svcerr.New(codes.FailedPrecondition, "the securities are being loaded, try again later")
 )
 
 // SwitchSource empties all tables of stock-service and fills them from the new source.
 // Nothing else writes securities meanwhile, and a second switch is refused.
-func (s *SecuritySyncService) SwitchSource(ctx context.Context, newSource source.Source) error {
-	if !s.switchMu.TryLock() {
+//
+// It returns when the switch has begun. The rest takes up to a minute, or minutes for an
+// external source, and goes on without the request; GetStatus tells how it ends. A switch
+// that cannot be done after all leaves the old source and its securities.
+func (s *SecuritySyncService) SwitchSource(_ context.Context, newSource source.Source) error {
+	if s.wipe != nil {
+		if err := s.wipe.CanWipe(); err != nil {
+			return refusal(err)
+		}
+	}
+	if !s.beginLoading() {
 		return ErrSourceSwitchRunning
 	}
-	// A refresh takes seconds, but the first loading of an external source can take minutes.
-	select {
-	case s.writing <- struct{}{}:
-	case <-time.After(20 * time.Second):
-		s.switchMu.Unlock()
-		return ErrSecuritiesBusy
-	case <-ctx.Done():
-		s.switchMu.Unlock()
-		return ctx.Err()
-	}
-
-	if err := s.emptyFor(ctx, newSource); err != nil {
-		if errors.Is(err, repository.ErrTradesUnfinished) {
-			err = svcerr.New(codes.FailedPrecondition, "the source cannot be changed now: "+err.Error()+". Try again in a minute")
-			s.setStatus("idle", "")
-		} else {
-			s.setStatus("failed", err.Error())
-		}
-		<-s.writing
-		s.switchMu.Unlock()
+	if err := s.settingRepo.Set(repository.SettingSourceSwitch, newSource.Name()); err != nil {
+		s.endLoading(err)
 		return err
 	}
-
-	fill := func(ctx context.Context) {
-		defer s.switchMu.Unlock()
-		s.seedSecurities(ctx, "")
-		<-s.writing
-		s.fillHistory()
-		if newSource.Name() == "simulator" {
-			s.startSimulatorRefreshLoop()
-		}
-		s.setStatus("idle", "")
-	}
-	if newSource.Name() == "generated" { // local, takes seconds
-		fill(ctx)
-		return nil
-	}
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), loadingLimit)
 		defer cancel()
-		fill(ctx)
+		err := s.replaceSource(ctx, newSource)
+		if err != nil {
+			log.Printf("WARN: switch to the source %s: %v", newSource.Name(), err)
+		}
+		s.endLoading(err)
 	}()
 	return nil
 }
 
+func (s *SecuritySyncService) replaceSource(ctx context.Context, newSource source.Source) error {
+	// A refresh takes seconds, but with an external source it can take minutes.
+	select {
+	case s.writing <- struct{}{}:
+	case <-time.After(20 * time.Second):
+		s.forgetSwitch()
+		return ErrSecuritiesBusy
+	}
+	if s.wipe != nil {
+		if err := s.closeAndWipe(ctx, newSource.Name()); err != nil {
+			<-s.writing
+			s.forgetSwitch()
+			return refusal(err)
+		}
+	}
+	if s.refreshCtx != nil { // the refresh loop of the simulator
+		s.refreshCtx()
+		s.refreshCtx = nil
+	}
+	s.SetSource(newSource)
+	err := s.load(ctx, "")
+	if newSource.Name() == "simulator" {
+		s.startSimulatorRefreshLoop()
+	}
+	return err
+}
+
+func refusal(err error) error {
+	if errors.Is(err, repository.ErrTradesUnfinished) {
+		return svcerr.New(codes.FailedPrecondition, "the source cannot be changed now: "+err.Error()+". Try again in a minute")
+	}
+	return err
+}
+
+// forgetSwitch deletes the note about a switch that has not emptied the tables.
+func (s *SecuritySyncService) forgetSwitch() {
+	if err := s.settingRepo.Set(repository.SettingSourceSwitch, ""); err != nil {
+		log.Printf("WARN: the note about a source switch could not be deleted: %v", err)
+	}
+}
+
 // closeAndWipe cancels the open orders, which gives the reserved money and shares back, and
-// empties the tables. It waits a while for what is under way; new orders may appear meanwhile.
-func (s *SecuritySyncService) closeAndWipe(ctx context.Context) error {
+// empties the tables for the new source. It waits a while for what is under way; new orders
+// may appear meanwhile.
+func (s *SecuritySyncService) closeAndWipe(ctx context.Context, newSource string) error {
 	if err := s.wipe.CanWipe(); err != nil {
 		return err // before any order is cancelled
 	}
@@ -575,7 +619,7 @@ func (s *SecuritySyncService) closeAndWipe(ctx context.Context) error {
 				return fmt.Errorf("close the open orders: %w", err)
 			}
 		}
-		err := s.wipe.WipeAll()
+		err := s.wipe.WipeAll(newSource)
 		if !errors.Is(err, repository.ErrTradesUnfinished) || time.Now().After(deadline) {
 			return err
 		}
@@ -585,38 +629,24 @@ func (s *SecuritySyncService) closeAndWipe(ctx context.Context) error {
 	}
 }
 
-// emptyFor empties the tables and stores the choice, so that a restart keeps it.
-func (s *SecuritySyncService) emptyFor(ctx context.Context, newSource source.Source) error {
-	s.setStatus("reseeding", "")
-	s.statusMu.Lock()
-	s.startedAt = time.Now()
-	s.statusMu.Unlock()
-
-	// The choice comes first: after a crash the new source fills the empty tables.
-	if err := s.settingRepo.Set("active_stock_source", newSource.Name()); err != nil {
-		return err
-	}
-	if s.wipe != nil {
-		if err := s.closeAndWipe(ctx); err != nil {
-			if setErr := s.settingRepo.Set("active_stock_source", s.Source().Name()); setErr != nil {
-				log.Printf("WARN: source switch: the old source could not be stored again: %v", setErr)
-			}
-			return err
-		}
-	}
-	if s.refreshCtx != nil { // the refresh loop of the simulator
-		s.refreshCtx()
-		s.refreshCtx = nil
-	}
-	s.SetSource(newSource)
-	return nil
-}
-
-func (s *SecuritySyncService) setStatus(status, errMsg string) {
+// beginLoading reserves the tables for one switch or loading at a time.
+func (s *SecuritySyncService) beginLoading() bool {
 	s.statusMu.Lock()
 	defer s.statusMu.Unlock()
-	s.status = status
-	s.lastErr = errMsg
+	if s.status == "reseeding" {
+		return false
+	}
+	s.status, s.lastErr, s.startedAt = "reseeding", "", time.Now()
+	return true
+}
+
+func (s *SecuritySyncService) endLoading(err error) {
+	s.statusMu.Lock()
+	defer s.statusMu.Unlock()
+	s.status = "idle"
+	if err != nil {
+		s.status, s.lastErr = "failed", err.Error()
+	}
 }
 
 // GetStatus returns the current switch status, last error (if any),

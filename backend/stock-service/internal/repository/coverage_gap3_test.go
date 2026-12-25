@@ -33,7 +33,7 @@ func TestWipeRepository_WipeAll_MissingTable(t *testing.T) {
 	// fails with "no such table" → covers `return err` inside the loop.
 	db := newTestDB(t)
 	r := NewWipeRepository(db)
-	err := r.WipeAll()
+	err := r.WipeAll("generated")
 	if err == nil {
 		t.Error("expected error when tables don't exist")
 	}

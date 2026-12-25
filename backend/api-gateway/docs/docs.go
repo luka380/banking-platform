@@ -15160,7 +15160,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Wipes all stock-service securities and trading state, then reseeds from the new source. Admin-only.",
+                "description": "Wipes all stock-service securities and trading state, then reseeds from the new source. Admin-only. The answer comes at once with status \"reseeding\"; GET /api/v3/stock-sources/active tells when the switch has ended (\"idle\") or that it failed (\"failed\").",
                 "consumes": [
                     "application/json"
                 ],
@@ -15228,7 +15228,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the currently active stock data source, seeding status, and any error details.",
+                "description": "Returns the currently active stock data source, seeding status (\"idle\", \"reseeding\" or \"failed\"), and any error details. After a start of the service the status is \"reseeding\" until the securities are loaded.",
                 "produces": [
                     "application/json"
                 ],

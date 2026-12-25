@@ -48,6 +48,7 @@ func setupWipeTestDB(t *testing.T) *gorm.DB {
 		&model.OptionContract{},
 		&model.FundContribution{},
 		&model.OptionExercise{},
+		&model.SystemSetting{},
 	))
 	return db
 }
@@ -234,20 +235,37 @@ func TestWipeAll_DeletesAllStockAndTradingState(t *testing.T) {
 
 	// An open order holds money in account-service, so nothing is deleted.
 	wipe := repository.NewWipeRepository(db)
-	require.ErrorIs(t, wipe.WipeAll(), repository.ErrTradesUnfinished)
+	require.ErrorIs(t, wipe.WipeAll("generated"), repository.ErrTradesUnfinished)
 	require.NoError(t, wipe.CanWipe())
 	require.NoError(t, db.First(&model.Holding{}, holding.ID).Error)
 	require.NoError(t, db.Exec("UPDATE orders SET status = 'cancelled', is_done = true, release_pending = true").Error)
-	require.ErrorIs(t, wipe.WipeAll(), repository.ErrTradesUnfinished)
+	require.ErrorIs(t, wipe.WipeAll("generated"), repository.ErrTradesUnfinished)
 	require.NoError(t, db.Exec("UPDATE orders SET release_pending = false").Error)
 
 	contribution := model.FundContribution{FundID: 3, OwnerType: model.OwnerBank, Direction: "redeem", Status: model.FundContributionStatusPending}
 	require.NoError(t, db.Create(&contribution).Error)
 	require.ErrorIs(t, wipe.CanWipe(), repository.ErrTradesUnfinished)
-	require.ErrorIs(t, wipe.WipeAll(), repository.ErrTradesUnfinished)
+	require.ErrorIs(t, wipe.WipeAll("generated"), repository.ErrTradesUnfinished)
 	require.NoError(t, db.Model(&contribution).Update("status", model.FundContributionStatusCompleted).Error)
 
-	require.NoError(t, wipe.WipeAll())
+	// The new source is stored together with the deletions, not before and not after them.
+	settings := repository.NewSystemSettingRepository(db)
+	source := func() string {
+		active, err := settings.Get(repository.SettingActiveSource)
+		require.NoError(t, err)
+		planned, err := settings.Get(repository.SettingSourceSwitch)
+		require.NoError(t, err)
+		return active + "/" + planned
+	}
+	require.NoError(t, settings.Set(repository.SettingActiveSource, "external"))
+	require.NoError(t, settings.Set(repository.SettingSourceSwitch, "generated"))
+	require.NoError(t, db.Model(&contribution).Update("status", model.FundContributionStatusPending).Error)
+	require.ErrorIs(t, wipe.WipeAll("generated"), repository.ErrTradesUnfinished)
+	require.Equal(t, "external/generated", source())
+	require.NoError(t, db.Model(&contribution).Update("status", model.FundContributionStatusCompleted).Error)
+
+	require.NoError(t, wipe.WipeAll("generated"))
+	require.Equal(t, "generated/", source())
 	require.NoError(t, db.First(&contract, contract.ID).Error)
 	require.Equal(t, model.OptionContractStatusExpired, contract.Status)
 	require.NoError(t, db.First(&recurring, recurring.ID).Error)
@@ -301,7 +319,7 @@ func TestWipeAll_ContractsWithAnotherBank(t *testing.T) {
 	t.Run("an active one ends with the shares, one with shares of the other bank stays", func(t *testing.T) {
 		db := setupWipeTestDB(t)
 		sold, bought := contract(t, db, "active", &debit, true), contract(t, db, "active", &credit, false)
-		require.NoError(t, repository.NewWipeRepository(db).WipeAll())
+		require.NoError(t, repository.NewWipeRepository(db).WipeAll("generated"))
 		require.Equal(t, "expired", status(t, db, &model.OptionContract{}, sold.ID))
 		require.Equal(t, "active", status(t, db, &model.OptionContract{}, bought.ID))
 	})
@@ -311,7 +329,7 @@ func TestWipeAll_ContractsWithAnotherBank(t *testing.T) {
 			c := contract(t, db, "exercising", direction, direction == &debit)
 			wipe := repository.NewWipeRepository(db)
 			require.ErrorIs(t, wipe.CanWipe(), repository.ErrTradesUnfinished)
-			require.ErrorIs(t, wipe.WipeAll(), repository.ErrTradesUnfinished)
+			require.ErrorIs(t, wipe.WipeAll("generated"), repository.ErrTradesUnfinished)
 			require.Equal(t, "exercising", status(t, db, &model.OptionContract{}, c.ID))
 		})
 	}
@@ -326,7 +344,7 @@ func TestWipeAll_ContractsWithAnotherBank(t *testing.T) {
 	t.Run("a bid on our shares ends", func(t *testing.T) {
 		db := setupWipeTestDB(t)
 		ours, theirs := chain(t, db, "ongoing", 111, false), chain(t, db, "ongoing", 222, false)
-		require.NoError(t, repository.NewWipeRepository(db).WipeAll())
+		require.NoError(t, repository.NewWipeRepository(db).WipeAll("generated"))
 		require.Equal(t, "cancelled", status(t, db, &model.OTCNegotiation{}, ours.ID))
 		require.Equal(t, "ongoing", status(t, db, &model.OTCNegotiation{}, theirs.ID))
 	})

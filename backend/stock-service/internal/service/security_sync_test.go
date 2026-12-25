@@ -155,18 +155,20 @@ func (m *syncMockSettingRepo) Set(key, value string) error {
 // fakeWiper is a stub Wiper that records calls and always succeeds.
 type fakeWiper struct {
 	called     int
-	unfinished int   // how often WipeAll is refused
-	busy       error // answer of CanWipe
+	source     string // of the last WipeAll
+	unfinished int    // how often WipeAll is refused
+	busy       error  // answer of CanWipe
 }
 
 func (w *fakeWiper) CanWipe() error { return w.busy }
 
-func (w *fakeWiper) WipeAll() error {
+func (w *fakeWiper) WipeAll(source string) error {
 	if w.unfinished > 0 {
 		w.unfinished--
 		return repository.ErrTradesUnfinished
 	}
 	w.called++
+	w.source = source
 	return nil
 }
 
@@ -470,8 +472,7 @@ func TestGenerateAllOptions_AttachesListingToEveryOption(t *testing.T) {
 
 // ---------------------------------------------------------------------------
 // TestSwitchSource_GeneratedSucceeds verifies the switch lifecycle for the
-// "generated" source: synchronous reseed, status transitions, wipe called,
-// and settingRepo.Set invoked with the new source name.
+// "generated" source: status transitions, wipe called with the new source name.
 // ---------------------------------------------------------------------------
 
 func TestSwitchSource_GeneratedSucceeds(t *testing.T) {
@@ -508,13 +509,13 @@ func TestSwitchSource_GeneratedSucceeds(t *testing.T) {
 	require.Empty(t, lastErr)
 	require.Equal(t, "external", sourceName)
 
-	// Execute switch to "generated" (synchronous).
+	// Execute switch to "generated".
 	err := svc.SwitchSource(context.Background(), newSrc)
 	require.NoError(t, err)
 
-	// After switch: status should be "idle" again (synchronous reseed completed).
-	status, lastErr, startedAt, sourceName := svc.GetStatus()
-	require.Equal(t, "idle", status, "expected idle after synchronous switch")
+	// After switch: status should be "idle" again.
+	waitIdle(t, svc)
+	_, lastErr, startedAt, sourceName := svc.GetStatus()
 	require.Empty(t, lastErr)
 	require.Equal(t, "generated", sourceName)
 	require.False(t, startedAt.IsZero(), "startedAt should be set")
@@ -522,15 +523,14 @@ func TestSwitchSource_GeneratedSucceeds(t *testing.T) {
 	// WipeAll must have been called exactly once.
 	require.Equal(t, 1, wiper.called, "WipeAll should be called once")
 
-	// settingRepo.Set must have recorded the new source name.
-	require.Equal(t, "generated", settingRepo.setCalls["active_stock_source"],
-		"settingRepo.Set must record the new source name")
+	// The new source name must have been stored with the deletions.
+	require.Equal(t, "generated", wiper.source, "WipeAll must record the new source name")
 
 	// Concurrent switch attempt should fail fast.
-	// We simulate this by taking the switch lock manually and verifying TryLock fails.
-	svc.switchMu.Lock()
+	// We simulate this by reserving the tables manually.
+	require.True(t, svc.beginLoading())
 	err2 := svc.SwitchSource(context.Background(), newSrc)
-	svc.switchMu.Unlock()
+	svc.endLoading(nil)
 	require.Error(t, err2, "concurrent switch should fail")
 	require.Contains(t, err2.Error(), "another source switch is in progress")
 }

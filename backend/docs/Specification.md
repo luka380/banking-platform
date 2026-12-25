@@ -918,7 +918,7 @@ Four new RPCs on `AccountService` back the securities-order reservation system. 
 `OTCOptionsService.ListMyNegotiations` — service-layer local↔remote convergence for negotiation chains (SP-1 Task 7; remote source updated SP-2a 2026-06-05). `OTCNegotiationResponse` gained `kind` (field 18, `local`|`remote`), `routing_number` (19), `bank_code` (20), and `me_owner` (21). The stock-service handler merges the caller's LOCAL bidder chains (from `OTCNegotiationRepository.ListByBidder`) with the caller's REMOTE peer chains (from `OTCNegotiationRepository.ListRemoteNegByClient` — remote rows in the unified `OTCNegotiation` table, SP-2a; the retired `PeerOtcNegotiationRepository.ListByClient` no longer exists). LOCAL items are stamped `kind="local"`, this bank's routing/bank-code, and `me_owner=false` (the list returns only bidder chains, and a bidder is never the listing owner). REMOTE items are stamped `kind="remote"`, with `id` = the autoincrement `OTCNegotiation.id` of the remote row (the stable local surrogate), terms projected from the parsed `sitx.OtcOffer` in `RemoteOfferJSON` (amount→quantity, pricePerStock→strike_price, premium→premium, settlementDate→settlement_date), `status` = the remote row's `Status`, `routing_number`/`bank_code` = the COUNTERPARTY peer bank (the side we do not host), and `me_owner` = (`RemoteSellerRouting == own_routing`) — true iff we host the seller/poster side. The `?statuses=` filter applies to both sets. Paging applies to the LOCAL set; REMOTE chains are appended in full and never truncated; `total` reflects the local total only. Remote merge is only performed for client principals (cross-bank party ids are `client-<N>`); a bank/employee caller gets local chains only. The api-gateway is a uniform pass-through; the new fields flow through automatically.
 
 `SourceAdminService` — destructive data-source management:
-- `SwitchSource(SwitchSourceRequest) returns (SwitchSourceResponse)` — switches the active stock data source. Request field: `source string` (one of `external`, `generated`, `simulator`). Response wraps a `SourceStatus` message.
+- `SwitchSource(SwitchSourceRequest) returns (SwitchSourceResponse)` — switches the active stock data source. It returns when the switch has begun (`status` = `reseeding`); the deletion and the reseed run in the background, and `GetSourceStatus` tells how they end. Request field: `source string` (one of `external`, `generated`, `simulator`). Response wraps a `SourceStatus` message.
 - `GetSourceStatus(GetSourceStatusRequest) returns (SourceStatus)` — returns the current source name and switch status. `SourceStatus` fields: `source string`, `status string` (`idle` | `reseeding` | `failed`), `started_at string` (RFC3339), `last_error string`.
 
 `OTCGRPCService` — OTC offer discovery and acceptance, including the unified local + cross-bank market view:
@@ -2144,7 +2144,11 @@ Placement saga steps: `validate_listing` → ... → `reserve_funds` → `persis
 Key(string, PK, size:64), Value(string)
 ```
 `system_settings.active_stock_source` — persists the currently active stock data source
-(`external`, `generated`, or `simulator`) across service restarts.
+(`external`, `generated`, or `simulator`) across service restarts. It changes in the transaction
+that deletes the old securities.
+
+`system_settings.stock_source_switch` — the source of a switch that has begun and has not deleted
+the old securities yet, otherwise empty.
 
 **PeerOtcNegotiation** — **RETIRED (SP-2a, 2026-06-05): folded into the unified `OTCNegotiation` table as REMOTE rows.** A remote negotiation is an `OTCNegotiation` with `routing_number=<peer routing>` (the peer bank that owns the canonical side of the chain) and `native_id=<peer-assigned negotiation id>` (the `ForeignBankId.id` returned by the peer's inbound POST handler); the `(routing_number, native_id)` UNIQUE index is the natural key. Local rows have `routing_number=OwnRouting()`, `native_id=NULL`. The autoincrement `OTCNegotiation.id` is the stable local surrogate id surfaced to the frontend. Remote-only nullable columns added to `OTCNegotiation`:
 
@@ -2597,7 +2601,8 @@ Keep these synchronized across API Gateway validation, protobuf definitions, and
 **Stock Data Sources:**
 - Three sources supported: `external` (live API), `generated` (deterministic synthetic data), `simulator` (simulated market prices backed by the Market Simulator Service).
 - A source switch is **destructive**: it wipes all stock-service tables AND all associated trading state (orders, holdings of clients, of the bank and of funds, capital gains, tax collections, order transactions, price alerts, watchlist entries). Open orders are cancelled first, which releases their money in account-service; OTC offers and contracts on shares of this bank and recurring orders are ended. The switch is refused (409) while an exercise, an OTC contract, a payment of a fund or a tax collection is under way. User history is lost across switches. Intended for demo/dev environments, not production.
-- On startup, stock-service reads `system_settings.active_stock_source` and restores that source automatically. Default source when no setting exists is `external`.
+- On startup, stock-service reads `system_settings.active_stock_source` and restores that source automatically. Default source when no setting exists is `generated`.
+- A switch runs in the background, independent of the request. If the service is restarted after the old securities were deleted, it fills the tables from the new source when it starts; if it is restarted before, the old source stays and the status is `failed`. While tables are filled the status is `reseeding`.
 - When the active source is `simulator`, a background goroutine refreshes prices every 3 seconds. Switching away from `simulator` cancels this goroutine via `context.Context` cancellation.
 - The `SourceAdminService.SwitchSource` RPC rejects unknown source names with `codes.InvalidArgument`.
 

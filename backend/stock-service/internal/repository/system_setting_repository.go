@@ -6,6 +6,11 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+const (
+	SettingActiveSource = "active_stock_source" // the source that the securities come from
+	SettingSourceSwitch = "stock_source_switch" // the source of a switch that has not emptied the tables yet
+)
+
 type SystemSettingRepository struct {
 	db *gorm.DB
 }

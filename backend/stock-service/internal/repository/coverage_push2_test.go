@@ -740,7 +740,7 @@ func TestWipeRepository_WipeAll_ClosedDB(t *testing.T) {
 	}
 	r := NewWipeRepository(db)
 	closeDB(t, db)
-	err := r.WipeAll()
+	err := r.WipeAll("generated")
 	if err == nil {
 		t.Error("expected error from closed DB")
 	}

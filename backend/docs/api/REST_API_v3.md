@@ -7209,7 +7209,7 @@ Routes were moved from `/api/v3/admin/stock-source` to `/api/v3/stock-sources` i
 
 ### POST /api/v3/stock-sources
 
-Switch the active stock data source and reseed the database. For `generated`, the reseed runs synchronously (response returns after the DB is ready). For `external` and `simulator`, the reseed runs in a background goroutine and the response returns immediately with `status: "reseeding"`; poll `GET /api/v3/stock-sources/active` to watch for `status: "idle"`.
+Switch the active stock data source and reseed the database. The response returns at once with `status: "reseeding"`, and the switch goes on in the background, also when the client disconnects. It takes up to a minute for `generated` and can take minutes for `external` and `simulator`. Poll `GET /api/v3/stock-sources/active` until the status is no longer `reseeding`: `idle` means that the new source has filled the tables, `failed` that it has not (see there).
 
 **Request Body:**
 
@@ -7221,12 +7221,14 @@ Switch the active stock data source and reseed the database. For `generated`, th
 
 ```json
 {
-  "source": "generated",
-  "status": "idle",
+  "source": "external",
+  "status": "reseeding",
   "started_at": "2026-04-13T12:34:56Z",
   "last_error": ""
 }
 ```
+
+`source` is the source in use. It changes when the old securities have been deleted.
 
 **Possible statuses:** `idle` | `reseeding` | `failed`.
 
@@ -7234,8 +7236,8 @@ Switch the active stock data source and reseed the database. For `generated`, th
 
 - `400 validation_error` — unknown `source` value
 - `403 forbidden` — missing `securities.manage.catalog` permission
-- `409 business_rule_violation` — another switch is in progress until the new source has filled the tables, the first loading of securities is still running, trades are not finished (an exercise, an OTC contract, a payment of a fund, a tax collection; try again in a minute), or the simulator cannot be reached
-- `500 internal_error` — wipe or reseed failed; check `last_error` via GET
+- `409 business_rule_violation` — another switch is in progress until the new source has filled the tables, the securities are still being loaded after a start of the service, trades are not finished (an exercise, an OTC contract, a payment of a fund, a tax collection; try again in a minute), or the simulator cannot be reached
+- `500 internal_error` — the switch could not begin; nothing was changed
 
 ---
 
@@ -7256,7 +7258,14 @@ Return the current active source and the most recent switch status.
 }
 ```
 
-When `status=failed`, `last_error` contains the failure reason. The admin can retry by issuing a new POST.
+The status is also `reseeding` after a start of the service until the securities are loaded.
+
+When `status=failed`, `last_error` contains the failure reason, and `source` shows what has happened:
+
+- The old source: nothing was deleted. Trades or a price refresh did not finish within 20 seconds, the deletion failed, or the service was restarted before it. Open orders may have been cancelled.
+- The new source: the old securities were deleted, but the new source could not deliver everything.
+
+The admin can retry by issuing a new POST. A restart after the deletion does not end the switch: the service fills the tables from the new source when it starts.
 
 ---
 
