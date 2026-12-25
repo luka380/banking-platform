@@ -15,6 +15,7 @@ import {
   submitPayment,
 } from '@/store/slices/paymentSlice'
 import { createChallenge, submitVerificationCode } from '@/lib/api/verification'
+import { parseApiError } from '@/lib/errors'
 import { VerificationStep } from '@/views/auth/verification/VerificationStep'
 import { createInternalTransferSchema } from '@/lib/utils/validation'
 import type { z } from 'zod'
@@ -76,9 +77,9 @@ export function InternalTransferView() {
           setVerifying(false)
           dispatch(setPaymentStep('success'))
         },
-        onError: () => {
+        onError: (err) => {
           setVerifying(false)
-          dispatch(setVerificationError('Transfer execution failed. Please try again.'))
+          dispatch(setVerificationError(`Transfer execution failed. ${parseApiError(err).message}`))
         },
       }
     )
@@ -110,7 +111,10 @@ export function InternalTransferView() {
           codeRequested={codeRequested && challengeId !== null}
           loading={verifying || executeTransfer.isPending}
           error={verificationError}
-          onStatusVerified={handleExecute}
+          onStatusVerified={() => {
+            // The approval stays, but what the bank has refused is not sent again.
+            if (executeTransfer.variables?.challengeId !== challengeId) handleExecute()
+          }}
           onVerified={async (code) => {
             if (challengeId === null) return
             setVerifying(true)

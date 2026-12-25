@@ -16,6 +16,7 @@ import {
   submitTransfer,
 } from '@/store/slices/transferSlice'
 import { createChallenge, submitVerificationCode } from '@/lib/api/verification'
+import { parseApiError } from '@/lib/errors'
 import { VerificationStep } from '@/views/auth/verification/VerificationStep'
 import { CreateTransferForm } from '@/views/transfers/components/CreateTransferForm'
 import { TransferPreview } from '@/views/transfers/components/TransferPreview'
@@ -79,9 +80,9 @@ export function CreateTransferView() {
           setVerifying(false)
           dispatch(setTransferStep('success'))
         },
-        onError: () => {
+        onError: (err) => {
           setVerifying(false)
-          dispatch(setVerificationError('Transfer execution failed. Please try again.'))
+          dispatch(setVerificationError(`Transfer execution failed. ${parseApiError(err).message}`))
         },
       }
     )
@@ -141,7 +142,10 @@ export function CreateTransferView() {
           codeRequested={codeRequested && challengeId !== null}
           loading={verifying || executeTransfer.isPending}
           error={verificationError}
-          onStatusVerified={handleExecute}
+          onStatusVerified={() => {
+            // The approval stays, but what the bank has refused is not sent again.
+            if (executeTransfer.variables?.challengeId !== challengeId) handleExecute()
+          }}
           onVerified={async (code) => {
             if (challengeId === null) return
             setVerifying(true)

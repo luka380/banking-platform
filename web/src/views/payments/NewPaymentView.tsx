@@ -171,7 +171,10 @@ export function NewPaymentView() {
           codeRequested={codeRequested && challengeId !== null}
           loading={verifying || executePayment.isPending}
           error={verificationError}
-          onStatusVerified={handleExecute}
+          onStatusVerified={() => {
+            // The approval stays, but what the bank has refused is not sent again.
+            if (executePayment.variables?.challengeId !== challengeId) handleExecute()
+          }}
           onVerified={async (code) => {
             if (challengeId === null) return
             setVerifying(true)

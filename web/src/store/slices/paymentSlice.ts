@@ -98,6 +98,8 @@ const paymentSlice = createSlice({
         state.submitting = false
         state.result = action.payload
         state.transactionId = action.payload.id
+        state.challengeId = null
+        state.verificationError = null
         state.step = 'verification'
         state.codeRequested = true
       })

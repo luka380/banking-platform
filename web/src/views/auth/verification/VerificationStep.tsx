@@ -38,6 +38,10 @@ export function VerificationStep({
   useEffect(() => {
     onStatusVerifiedRef.current = onStatusVerified
   }, [onStatusVerified])
+  const loadingRef = useRef(loading)
+  useEffect(() => {
+    loadingRef.current = loading
+  }, [loading])
 
   const stopPolling = useCallback(() => {
     if (intervalRef.current) {
@@ -53,6 +57,8 @@ export function VerificationStep({
       try {
         const status = await getChallengeStatus(challengeId)
         if (status.status === 'verified') {
+          // A code typed here is on its way, and the page goes on by itself.
+          if (loadingRef.current) return
           stopPolling()
           onStatusVerifiedRef.current()
         } else if (status.status === 'expired') {
