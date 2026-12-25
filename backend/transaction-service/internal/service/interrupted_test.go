@@ -17,6 +17,7 @@ import (
 
 	accountpb "github.com/exbanka/contract/accountpb"
 	shared "github.com/exbanka/contract/shared"
+	sharedsaga "github.com/exbanka/contract/shared/saga"
 	"github.com/exbanka/transaction-service/internal/model"
 	"github.com/exbanka/transaction-service/internal/repository"
 )
@@ -27,19 +28,27 @@ import (
 type ledgerAccounts struct {
 	mockAccountClientForTransfer
 	balance map[string]decimal.Decimal
-	keys    map[string]bool
+	spent   map[string]decimal.Decimal // what counts for the limits of an account
+	keys    map[string]*accountpb.UpdateBalanceRequest
 	n       int
 	fault   func(n int, done bool, key string) error
 }
 
-func (l *ledgerAccounts) UpdateBalance(_ context.Context, req *accountpb.UpdateBalanceRequest, _ ...grpc.CallOption) (*accountpb.AccountResponse, error) {
+func (l *ledgerAccounts) UpdateBalance(ctx context.Context, req *accountpb.UpdateBalanceRequest, _ ...grpc.CallOption) (*accountpb.AccountResponse, error) {
 	l.n++
 	if err := l.fault(l.n, false, req.IdempotencyKey); err != nil {
 		return nil, err
 	}
-	if !l.keys[req.IdempotencyKey] {
-		l.keys[req.IdempotencyKey] = true
-		l.balance[req.AccountNumber] = l.balance[req.AccountNumber].Add(decimal.RequireFromString(req.Amount))
+	if l.keys[req.IdempotencyKey] == nil {
+		l.keys[req.IdempotencyKey] = req
+		amount := decimal.RequireFromString(req.Amount)
+		l.balance[req.AccountNumber] = l.balance[req.AccountNumber].Add(amount)
+		if amount.IsNegative() && !sharedsaga.MoneyUnderWay(ctx) {
+			l.spent[req.AccountNumber] = l.spent[req.AccountNumber].Sub(amount)
+		}
+		if debit := l.keys[sharedsaga.UndoneKey(ctx)]; debit != nil && debit.AccountNumber == req.AccountNumber && amount.IsPositive() {
+			l.spent[req.AccountNumber] = l.spent[req.AccountNumber].Sub(amount)
+		}
 	}
 	return &accountpb.AccountResponse{}, l.fault(l.n, true, req.IdempotencyKey)
 }
@@ -65,7 +74,7 @@ func newInterruptedFixture(t *testing.T, kind string) *interruptedFixture {
 	require.NoError(t, db.AutoMigrate(&model.SagaLog{}, &model.Payment{}, &model.Transfer{}))
 
 	f := &interruptedFixture{db: db, accounts: &ledgerAccounts{
-		balance: map[string]decimal.Decimal{}, keys: map[string]bool{},
+		balance: map[string]decimal.Decimal{}, spent: map[string]decimal.Decimal{}, keys: map[string]*accountpb.UpdateBalanceRequest{},
 		fault: func(int, bool, string) error { return nil },
 	}}
 	banks := &mockBankAccountClient{accounts: []*accountpb.AccountResponse{
@@ -153,6 +162,7 @@ func (f *interruptedFixture) requireMoney(t *testing.T, kind string, paid bool) 
 		}
 		require.Equal(t, amount, f.accounts.balance[account].String(), account)
 	}
+	require.Equal(t, f.accounts.balance["FROM"].Neg().String(), f.accounts.spent["FROM"].String(), "spending of the sender")
 }
 
 var interruptedKinds = map[string]int{"payment": 3, "payment-fx": 4, "transfer": 2, "transfer-fx": 4}

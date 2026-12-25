@@ -5,6 +5,7 @@ package workflows
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/exbanka/test-app/internal/helpers"
 )
@@ -51,4 +52,56 @@ func TestTwoBanks_PaymentCommission(t *testing.T) {
 		t.Errorf("status %v, want failed", refused["status"])
 	}
 	waitForMoney(t, before, []float64{0, 0}, payer, bank)
+}
+
+// The recipient's account is closed before the money arrives. The sender gets the money back,
+// and it counts neither for the daily nor for the monthly limit.
+func TestTwoBanks_ReturnedMoneyIsNotSpending(t *testing.T) {
+	needsContainers(t)
+	here, there := twoBanks(t)
+	for name, target := range map[string]struct {
+		kind, currency string
+		bank           *bank
+	}{
+		"payment": {"payment", "RSD", here}, "payment with an exchange": {"payment", "EUR", here}, "payment to the other bank": {"payment", "RSD", there},
+		"transfer": {"transfer", "RSD", here}, "transfer with an exchange": {"transfer", "EUR", here},
+	} {
+		t.Run(name, func(t *testing.T) {
+			from := here.client(t)
+			owner := from
+			if target.kind == "payment" {
+				owner = target.bank.client(t)
+			}
+			var id uint64
+			var account string
+			target.bank.at(func() {
+				id, account = createClientAccount(t, target.bank.admin, owner.clientID(t), target.currency, 100)
+			})
+			spent := func() string {
+				return dbQuery(t, "account-db", "accountdb", "SELECT daily_spending, monthly_spending FROM accounts WHERE account_number = '"+from.account+"'")
+			}
+			before, money := spent(), moneyNow(t, from)
+			path := "/api/v3/me/" + target.kind + "s"
+			created := from.call(t, "POST", path, map[string]interface{}{
+				"from_account_number": from.account, "to_account_number": account, "amount": 5000, "payment_purpose": "test"}, 201)
+			path += fmt.Sprintf("/%d", jsonInt(created["id"]))
+			challenge := createAndVerifyChallenge(t, from.APIClient, target.kind, jsonInt(created["id"]))
+			resp, err := target.bank.admin.POST(fmt.Sprintf("/api/v3/accounts/%d/deactivate", id), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			helpers.RequireStatus(t, resp, 200)
+			_ = from.status(t, path+"/execute", map[string]interface{}{"challenge_id": challenge})
+			eventually(t, time.Minute, func() string {
+				if s := from.call(t, "GET", path, nil, 200)["status"]; s != "failed" && s != "rejected" {
+					return fmt.Sprintf("the %s is %v", target.kind, s)
+				}
+				return ""
+			})
+			waitForMoney(t, money, []float64{0}, from)
+			if after := spent(); after != before {
+				t.Errorf("spending was %s and is %s", before, after)
+			}
+		})
+	}
 }

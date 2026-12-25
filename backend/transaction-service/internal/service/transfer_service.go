@@ -563,7 +563,7 @@ func (s *TransferService) runRecoveryTick(ctx context.Context) {
 	}
 	for _, comp := range pending {
 		comp := comp
-		undo := sharedsaga.WithUndo(ctx, sharedsaga.IdempotencyKey(comp.SagaID, sharedsaga.StepKind(comp.StepName)))
+		undo := sharedsaga.WithUndo(ctx, debitKey(comp.TransactionType, comp.TransactionID, sharedsaga.StepKind(comp.StepName)))
 		retryErr := shared.Retry(ctx, s.retryConfig, func() error {
 			_, e := s.accountClient.UpdateBalance(undo, &accountpb.UpdateBalanceRequest{
 				AccountNumber:   comp.AccountNumber,

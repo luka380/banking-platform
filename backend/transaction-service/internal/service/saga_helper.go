@@ -33,6 +33,18 @@ func compensationKey(sagaID, step string) string {
 	return sharedsaga.IdempotencyKey(sagaID, sharedsaga.StepKind(step)) + ":compensate"
 }
 
+// debitKey is the idempotency key that a debit was sent with. Unlike the saga id in the log it
+// has no time in it, so that every attempt at a transaction uses the same one.
+func debitKey(txType string, id uint64, step sharedsaga.StepKind) string {
+	prefix := txType
+	if txType == "transfer" {
+		if prefix = "transfer-xc"; step == sharedsaga.StepDebitSender {
+			prefix = "transfer-sc"
+		}
+	}
+	return sharedsaga.IdempotencyKey(fmt.Sprintf("%s-%d", prefix, id), step)
+}
+
 // returned is the text on a statement for money that came back.
 func returned(txType string, id uint64) string { return fmt.Sprintf("Returned: %s #%d", txType, id) }
 
@@ -99,7 +111,7 @@ func executeWithSaga(
 				if accountClient == nil {
 					return nil
 				}
-				ctx = sharedsaga.WithUndo(ctx, sharedsaga.IdempotencyKey(sagaID, step.name))
+				ctx = sharedsaga.WithUndo(ctx, debitKey(txType, transactionID, step.name))
 				return shared.Retry(ctx, retryConfig, func() error {
 					_, e := accountClient.UpdateBalance(ctx, &accountpb.UpdateBalanceRequest{
 						AccountNumber:   step.accountNumber,
