@@ -2,7 +2,7 @@ import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
 import { renderWithProviders } from '@/__tests__/utils/test-utils'
-import { executePayment } from '@/lib/api/payments'
+import { createPayment, executePayment } from '@/lib/api/payments'
 import { createTransfer, executeTransfer } from '@/lib/api/transfers'
 import { createChallenge, getChallengeStatus, submitVerificationCode } from '@/lib/api/verification'
 import { rootReducer } from '@/store'
@@ -101,23 +101,29 @@ describe.each(views)('$name that the bank refuses', ({ View, execute }) => {
   })
 })
 
-it('a second try after a refused transfer gets its own approval', async () => {
+it.each(views)('$name can be tried again with a new approval', async ({ View, execute }) => {
   jest.mocked(getChallengeStatus).mockResolvedValue({ status: 'verified' } as never)
-  jest
-    .mocked(executeTransfer)
-    .mockRejectedValueOnce(refused)
-    .mockResolvedValue({} as never)
+  execute.mockRejectedValueOnce(refused).mockResolvedValue({} as never)
   jest.mocked(createTransfer).mockResolvedValue({ id: 8 } as never)
+  jest.mocked(createPayment).mockResolvedValue({ id: 8 } as never)
   const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
-  renderWithProviders(<CreateTransferView />, {
-    preloadedState: { transfer: { ...state.transfer, ...flow } },
+  renderWithProviders(<View />, {
+    preloadedState: {
+      transfer: { ...state.transfer, ...flow },
+      payment: { ...state.payment, ...flow },
+    },
   })
   await wait(0)
   await screen.findByText(/insufficient balance/i)
+  // The approval is used up, so no code can work here.
+  expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
+  expect(screen.queryByLabelText(/verification code/i)).not.toBeInTheDocument()
+  expect(screen.queryByText(/waiting for mobile app/i)).not.toBeInTheDocument()
+
   jest.mocked(createChallenge).mockResolvedValue({ challenge_id: 10 } as never)
   await user.click(screen.getByRole('button', { name: 'Back' }))
   await user.click(screen.getByRole('button', { name: 'Confirm' }))
   await wait(3000)
-  await waitFor(() => expect(executeTransfer).toHaveBeenLastCalledWith(8, 10))
-  expect(await screen.findByText('Transfer successful!')).toBeInTheDocument()
+  await waitFor(() => expect(execute).toHaveBeenLastCalledWith(8, 10))
+  expect(await screen.findByText(/successful!/)).toBeInTheDocument()
 })

@@ -15,6 +15,8 @@ interface VerificationStepProps {
   loading: boolean
   error: string | null
   codeRequested: boolean
+  // The bank has refused what was approved. The approval is used up, so only "Back" is left.
+  refused?: boolean
 }
 
 export function VerificationStep({
@@ -25,6 +27,7 @@ export function VerificationStep({
   loading,
   error,
   codeRequested,
+  refused = false,
 }: VerificationStepProps) {
   const [code, setCode] = useState('')
   const [pollError, setPollError] = useState<string | null>(null)
@@ -89,6 +92,25 @@ export function VerificationStep({
 
   const polling = !!challengeId && codeRequested && !pollError
   const displayError = error || pollError
+
+  if (refused) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Verification</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-destructive">{error}</p>
+          <p className="text-sm text-muted-foreground">
+            To try again, go back and confirm once more. The new attempt needs a new approval.
+          </p>
+          <Button variant="outline" onClick={onBack}>
+            Back
+          </Button>
+        </CardContent>
+      </Card>
+    )
+  }
 
   return (
     <Card>

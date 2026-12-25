@@ -111,6 +111,9 @@ export function InternalTransferView() {
           codeRequested={codeRequested && challengeId !== null}
           loading={verifying || executeTransfer.isPending}
           error={verificationError}
+          refused={
+            executeTransfer.isError && executeTransfer.variables?.challengeId === challengeId
+          }
           onStatusVerified={() => {
             // The approval stays, but what the bank has refused is not sent again.
             if (executeTransfer.variables?.challengeId !== challengeId) handleExecute()
