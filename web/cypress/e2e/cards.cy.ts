@@ -35,11 +35,11 @@ describe('Celina 6: Kartice — Upravljanje bankarskim karticama', () => {
 
       // Select account
       cy.get('[aria-label="Account"]').click()
-      cy.contains('[role="option"]', 'Moj tekući račun').realClick()
+      cy.chooseOption('Moj tekući račun')
 
       // Select card type (brand)
       cy.get('[aria-label="Card Type"]').click()
-      cy.contains('[role="option"]', 'Visa').realClick()
+      cy.chooseOption('Visa')
 
       // Click "Request"
       cy.contains('button', 'Request').click()
@@ -200,7 +200,7 @@ describe('Celina 6: Kartice — Upravljanje bankarskim karticama', () => {
 
       // Select card brand
       cy.get('[aria-label="Card Brand"]').click()
-      cy.contains('[role="option"]', 'Visa').realClick()
+      cy.chooseOption('Visa')
 
       // Submit account creation
       cy.contains('button', 'Create Account').click()

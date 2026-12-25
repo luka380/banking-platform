@@ -1,7 +1,9 @@
 describe('Celina 0.2: Upravljanje zaposlenima', () => {
   // Scenario 11: Admin vidi listu svih zaposlenih
   it('should display employee list with all columns (Scenario 11)', () => {
-    cy.intercept('GET', '**/api/v3/employees*', { fixture: 'employees-list.json' }).as('getEmployees')
+    cy.intercept('GET', '**/api/v3/employees*', { fixture: 'employees-list.json' }).as(
+      'getEmployees'
+    )
 
     cy.loginAsEmployee('/employees')
     cy.wait('@getEmployees')
@@ -26,7 +28,9 @@ describe('Celina 0.2: Upravljanje zaposlenima', () => {
 
   // Scenario 12: Admin pretražuje zaposlene
   it('should filter employee list by name (Scenario 12)', () => {
-    cy.intercept('GET', '**/api/v3/employees*', { fixture: 'employees-list.json' }).as('getEmployees')
+    cy.intercept('GET', '**/api/v3/employees*', { fixture: 'employees-list.json' }).as(
+      'getEmployees'
+    )
 
     cy.loginAsEmployee('/employees')
     cy.wait('@getEmployees')
@@ -74,8 +78,12 @@ describe('Celina 0.2: Upravljanje zaposlenima', () => {
   // Note: spec says "prikazuje potvrdu o uspešnoj izmeni" but EditEmployeePage has no
   // success message — it redirects to /employees on success (useMutationWithRedirect).
   it('should edit employee phone and department (Scenario 13)', () => {
-    cy.intercept('GET', '**/api/v3/employees*', { fixture: 'employees-list.json' }).as('getEmployeesList')
-    cy.intercept('GET', '**/api/v3/employees/7', { fixture: 'employee-detail.json' }).as('getEmployee')
+    cy.intercept('GET', '**/api/v3/employees*', { fixture: 'employees-list.json' }).as(
+      'getEmployeesList'
+    )
+    cy.intercept('GET', '**/api/v3/employees/7', { fixture: 'employee-detail.json' }).as(
+      'getEmployee'
+    )
     cy.intercept('PUT', '**/api/v3/employees/7', {
       statusCode: 200,
       body: {
@@ -136,8 +144,12 @@ describe('Celina 0.2: Upravljanje zaposlenima', () => {
   // Note: spec says "klikne na opciju 'Deaktiviraj'" but there is no Deactivate button.
   // Deactivation is done by changing the Status Select from Active to Inactive and clicking Save.
   it('should deactivate employee by changing Status to Inactive (Scenario 14)', () => {
-    cy.intercept('GET', '**/api/v3/employees*', { fixture: 'employees-list.json' }).as('getEmployeesList')
-    cy.intercept('GET', '**/api/v3/employees/7', { fixture: 'employee-detail.json' }).as('getEmployee')
+    cy.intercept('GET', '**/api/v3/employees*', { fixture: 'employees-list.json' }).as(
+      'getEmployeesList'
+    )
+    cy.intercept('GET', '**/api/v3/employees/7', { fixture: 'employee-detail.json' }).as(
+      'getEmployee'
+    )
     cy.intercept('PUT', '**/api/v3/employees/7', {
       statusCode: 200,
       body: {
@@ -169,7 +181,7 @@ describe('Celina 0.2: Upravljanje zaposlenima', () => {
     // Use realClick() (cypress-real-events) so that Radix UI receives real pointer events
     // and correctly fires onValueChange.
     cy.get('#status').scrollIntoView().realClick()
-    cy.contains('[role="option"]', 'Inactive').realClick()
+    cy.chooseOption('Inactive')
 
     // Wait for Select to reflect the new value before submitting
     cy.get('#status').should('contain.text', 'Inactive')
@@ -178,9 +190,7 @@ describe('Celina 0.2: Upravljanje zaposlenima', () => {
     cy.wait('@deactivateEmployee')
 
     // Verify active: false in request body
-    cy.get('@deactivateEmployee')
-      .its('request.body')
-      .should('have.property', 'active', false)
+    cy.get('@deactivateEmployee').its('request.body').should('have.property', 'active', false)
 
     // Redirect to employee list
     cy.url().should('include', '/employees')

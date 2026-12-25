@@ -61,17 +61,13 @@ describe('Celina 3: Transferi — Prenos sredstava između sopstvenih računa', 
 
       // Step 1: Fill transfer form
       cy.get('[aria-label="Source Account"]').click()
-      cy.get('[data-slot="select-content"]:visible').contains('[role="option"]', 'Tekući RSD')
-        .realHover()
-        .realClick()
+      cy.chooseOption('Tekući RSD')
       cy.get('[aria-label="Source Account"]').should('have.attr', 'aria-expanded', 'false')
       // Wait for Source portal exit animation to complete so it doesn't overlap Destination
       cy.get('[data-slot="select-content"]:visible').should('not.exist')
 
       cy.get('[aria-label="Destination Account"]').click()
-      cy.get('[data-slot="select-content"]:visible').contains('[role="option"]', 'Štedni RSD')
-        .realHover()
-        .realClick()
+      cy.chooseOption('Štedni RSD')
       cy.get('[aria-label="Destination Account"]').should('have.attr', 'aria-expanded', 'false')
       cy.get('[data-slot="select-content"]:visible').should('not.exist')
 
@@ -106,9 +102,7 @@ describe('Celina 3: Transferi — Prenos sredstava između sopstvenih računa', 
       cy.contains('button', 'Confirm').click()
       cy.wait('@executeTransfer')
 
-      cy.get('@executeTransfer')
-        .its('request.body')
-        .should('have.property', 'challenge_id', 1)
+      cy.get('@executeTransfer').its('request.body').should('have.property', 'challenge_id', 1)
 
       // Step 4: Success
       cy.contains('Transfer successful!').should('be.visible')
@@ -165,18 +159,13 @@ describe('Celina 3: Transferi — Prenos sredstava između sopstvenih računa', 
 
       // Select RSD source account
       cy.get('[aria-label="Source Account"]').click()
-      cy.get('[data-slot="select-content"]:visible').contains('[role="option"]', 'Tekući RSD')
-        .realHover()
-        .realClick()
+      cy.chooseOption('Tekući RSD')
       cy.get('[aria-label="Source Account"]').should('have.attr', 'aria-expanded', 'false')
       cy.get('[data-slot="select-content"]:visible').should('not.exist')
 
       // Select EUR destination account (different currency)
       cy.get('[aria-label="Destination Account"]').click()
-      cy.get('[data-slot="select-content"]:visible').contains('[role="option"]', 'Devizni EUR')
-        .scrollIntoView()
-        .realHover()
-        .realClick()
+      cy.chooseOption('Devizni EUR')
       cy.get('[aria-label="Destination Account"]').should('have.attr', 'aria-expanded', 'false')
       cy.get('[data-slot="select-content"]:visible').should('not.exist')
 
@@ -242,16 +231,12 @@ describe('Celina 3: Transferi — Prenos sredstava između sopstvenih računa', 
 
       // Select source and destination (same currency)
       cy.get('[aria-label="Source Account"]').click()
-      cy.get('[data-slot="select-content"]:visible').contains('[role="option"]', 'Tekući RSD')
-        .realHover()
-        .realClick()
+      cy.chooseOption('Tekući RSD')
       cy.get('[aria-label="Source Account"]').should('have.attr', 'aria-expanded', 'false')
       cy.get('[data-slot="select-content"]:visible').should('not.exist')
 
       cy.get('[aria-label="Destination Account"]').click()
-      cy.get('[data-slot="select-content"]:visible').contains('[role="option"]', 'Štedni RSD')
-        .realHover()
-        .realClick()
+      cy.chooseOption('Štedni RSD')
       cy.get('[aria-label="Destination Account"]').should('have.attr', 'aria-expanded', 'false')
       cy.get('[data-slot="select-content"]:visible').should('not.exist')
 

@@ -189,9 +189,7 @@ describe('Celina 4 — Investicioni fondovi: Ulaganje i povlačenje', () => {
 
     // Radix Select — open and pick the RSD source account (portalled options).
     cy.get('#invest-account').realClick()
-    cy.get('[data-slot="select-content"]:visible')
-      .contains('[role="option"]', 'Tekući račun')
-      .realClick()
+    cy.chooseOption('Tekući račun')
 
     cy.get('#invest-amount').type('5000')
     cy.get('[role="dialog"]').contains('button', 'Invest').click()
@@ -227,9 +225,7 @@ describe('Celina 4 — Investicioni fondovi: Ulaganje i povlačenje', () => {
 
     cy.contains('button', 'Invest').click()
     cy.get('#invest-account').realClick()
-    cy.get('[data-slot="select-content"]:visible')
-      .contains('[role="option"]', 'Tekući račun')
-      .realClick()
+    cy.chooseOption('Tekući račun')
 
     cy.get('#invest-amount').type('500') // below the 1000 RSD minimum
     cy.get('[role="dialog"]').within(() => {
@@ -272,9 +268,7 @@ describe('Celina 4 — Investicioni fondovi: Ulaganje i povlačenje', () => {
     cy.get('[role="dialog"]').contains('Redeem from Alpha Growth').should('be.visible')
     cy.get('#redeem-amount').type('2000')
     cy.get('#redeem-account').realClick()
-    cy.get('[data-slot="select-content"]:visible')
-      .contains('[role="option"]', 'Tekući račun')
-      .realClick()
+    cy.chooseOption('Tekući račun')
     cy.get('[role="dialog"]').contains('button', 'Redeem').click()
 
     cy.wait('@redeem')

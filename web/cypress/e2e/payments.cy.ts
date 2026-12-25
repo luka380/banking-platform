@@ -39,7 +39,7 @@ describe('Celina 2: Plaćanja — Izvršavanje plaćanja između klijenata', () 
 
       // Step 1: Fill the payment form
       cy.contains('Select account').click()
-      cy.contains('[role="option"]', 'Moj tekući račun').realClick()
+      cy.chooseOption('Moj tekući račun')
 
       cy.get('#to_account_number').type('265000000000000099')
       cy.get('#recipient_name').type('Ana Petrović')
@@ -73,9 +73,7 @@ describe('Celina 2: Plaćanja — Izvršavanje plaćanja između klijenata', () 
       cy.wait('@executePayment')
 
       // Verify execute request sends challenge_id
-      cy.get('@executePayment')
-        .its('request.body')
-        .should('have.property', 'challenge_id', 1)
+      cy.get('@executePayment').its('request.body').should('have.property', 'challenge_id', 1)
 
       // Step 4: Success screen
       cy.contains('Payment successful!').should('be.visible')
@@ -96,7 +94,7 @@ describe('Celina 2: Plaćanja — Izvršavanje plaćanja između klijenata', () 
 
       // Fill form with amount exceeding available balance (145,000)
       cy.contains('Select account').click()
-      cy.contains('[role="option"]', 'Moj tekući račun').realClick()
+      cy.chooseOption('Moj tekući račun')
       cy.get('#to_account_number').type('265000000000000099')
       cy.get('#recipient_name').type('Ana Petrović')
       cy.get('#amount').type('200000')
@@ -127,7 +125,7 @@ describe('Celina 2: Plaćanja — Izvršavanje plaćanja između klijenata', () 
 
       // Fill form with nonexistent account
       cy.contains('Select account').click()
-      cy.contains('[role="option"]', 'Moj tekući račun').realClick()
+      cy.chooseOption('Moj tekući račun')
       cy.get('#to_account_number').type('999999999999999999')
       cy.get('#recipient_name').type('Nepoznati Korisnik')
       cy.get('#amount').type('1000')
@@ -182,7 +180,7 @@ describe('Celina 2: Plaćanja — Izvršavanje plaćanja između klijenata', () 
 
       // Select EUR foreign account as source
       cy.contains('Select account').click()
-      cy.contains('[role="option"]', 'Devizni EUR').realClick()
+      cy.chooseOption('Devizni EUR')
 
       cy.get('#to_account_number').type('265000000000000099')
       cy.get('#recipient_name').type('Ana Petrović')
@@ -240,7 +238,7 @@ describe('Celina 2: Plaćanja — Izvršavanje plaćanja između klijenata', () 
 
       // Fill form quickly
       cy.contains('Select account').click()
-      cy.contains('[role="option"]', 'Moj tekući račun').realClick()
+      cy.chooseOption('Moj tekući račun')
       cy.get('#to_account_number').type('265000000000000099')
       cy.get('#recipient_name').type('Ana Petrović')
       cy.get('#amount').type('5000')
@@ -266,9 +264,7 @@ describe('Celina 2: Plaćanja — Izvršavanje plaćanja između klijenata', () 
       cy.contains('button', 'Confirm').click()
       cy.wait('@executePayment')
 
-      cy.get('@executePayment')
-        .its('request.body')
-        .should('have.property', 'challenge_id', 1)
+      cy.get('@executePayment').its('request.body').should('have.property', 'challenge_id', 1)
 
       cy.contains('Payment successful!').should('be.visible')
     })
@@ -300,7 +296,7 @@ describe('Celina 2: Plaćanja — Izvršavanje plaćanja između klijenata', () 
 
       // Fill form and get to verification step
       cy.contains('Select account').click()
-      cy.contains('[role="option"]', 'Moj tekući račun').realClick()
+      cy.chooseOption('Moj tekući račun')
       cy.get('#to_account_number').type('265000000000000099')
       cy.get('#recipient_name').type('Ana Petrović')
       cy.get('#amount').type('5000')
@@ -363,7 +359,7 @@ describe('Celina 2: Plaćanja — Izvršavanje plaćanja između klijenata', () 
 
       // Complete payment flow
       cy.contains('Select account').click()
-      cy.contains('[role="option"]', 'Moj tekući račun').realClick()
+      cy.chooseOption('Moj tekući račun')
       cy.get('#to_account_number').type('265000000000000099')
       cy.get('#recipient_name').type('Ana Petrović')
       cy.get('#amount').type('5000')
@@ -483,9 +479,7 @@ describe('Celina 2: Plaćanja — Izvršavanje plaćanja između klijenata', () 
       cy.wait('@getDateFiltered')
 
       // Verify the request includes date_from param
-      cy.get('@getDateFiltered')
-        .its('request.url')
-        .should('include', 'date_from=2026-03-24')
+      cy.get('@getDateFiltered').its('request.url').should('include', 'date_from=2026-03-24')
     })
 
     it('should filter payments by amount range (Scenario 16 — amount filter)', () => {
@@ -502,9 +496,7 @@ describe('Celina 2: Plaćanja — Izvršavanje plaćanja između klijenata', () 
       cy.get('input[placeholder="Min Amount"]').type('1000')
       cy.wait('@getAmountFiltered')
 
-      cy.get('@getAmountFiltered')
-        .its('request.url')
-        .should('include', 'amount_min=1000')
+      cy.get('@getAmountFiltered').its('request.url').should('include', 'amount_min=1000')
     })
   })
 })

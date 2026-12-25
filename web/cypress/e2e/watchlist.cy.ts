@@ -174,7 +174,7 @@ describe('Celina 3 — Watchlist', () => {
     // nova lista postaje izabrana i nudi se u list picker-u
     cy.get('#watchlist-picker').should('contain.text', 'Tech akcije')
     cy.get('#watchlist-picker').realClick()
-    cy.contains('[role="option"]', 'Tech akcije').should('be.visible').realClick()
+    cy.chooseOption('Tech akcije')
 
     // i hartije mogu da se dodaju na nju: AddToWatchlistDialog je nudi
     stubSecuritiesPage()
@@ -271,7 +271,7 @@ describe('Celina 3 — Watchlist', () => {
     // Radix select opcije se renderuju u portalu — realClick kao i u ostalim
     // specovima (cypress-real-events)
     cy.get('[aria-label="Filter by type"]').realClick()
-    cy.contains('[role="option"]', 'Stocks').realClick()
+    cy.chooseOption('Stocks')
 
     cy.wait('@getItems').its('request.url').should('include', 'listing_type=stock')
 

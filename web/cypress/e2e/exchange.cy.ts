@@ -114,11 +114,11 @@ describe('Celina 5: Menjačnica — Provera kursa i konverzija valuta', () => {
 
       // Change From Currency to EUR
       cy.get('[aria-label="From Currency"]').click()
-      cy.get('[data-slot="select-content"]:visible').contains('[role="option"]', 'EUR').realClick()
+      cy.chooseOption('EUR')
 
       // Change To Currency to USD
       cy.get('[aria-label="To Currency"]').click()
-      cy.get('[data-slot="select-content"]:visible').contains('[role="option"]', 'USD').realClick()
+      cy.chooseOption('USD')
 
       cy.get('#amount').type('100')
       cy.contains('button', 'Calculate').click()
@@ -130,10 +130,10 @@ describe('Celina 5: Menjačnica — Provera kursa i konverzija valuta', () => {
     it('should disable Calculate button when same currency selected', () => {
       // Select EUR for both From and To
       cy.get('[aria-label="From Currency"]').click()
-      cy.get('[data-slot="select-content"]:visible').contains('[role="option"]', 'EUR').realClick()
+      cy.chooseOption('EUR')
 
       cy.get('[aria-label="To Currency"]').click()
-      cy.get('[data-slot="select-content"]:visible').contains('[role="option"]', 'EUR').realClick()
+      cy.chooseOption('EUR')
 
       cy.get('#amount').type('100')
 
@@ -222,11 +222,11 @@ describe('Celina 5: Menjačnica — Provera kursa i konverzija valuta', () => {
 
       // Select RSD source account
       cy.contains('Select account').click()
-      cy.get('[data-slot="select-content"]:visible').contains('[role="option"]', 'Tekući RSD').realClick()
+      cy.chooseOption('Tekući RSD')
 
       // Select EUR destination account (different currency)
       cy.contains('Select account').click()
-      cy.get('[data-slot="select-content"]:visible').contains('[role="option"]', 'Devizni EUR').realClick()
+      cy.chooseOption('Devizni EUR')
 
       cy.get('#amount').clear().type('11650')
       cy.contains('button', 'Make Transfer').click()

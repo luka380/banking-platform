@@ -28,22 +28,22 @@ describe('Celina 7: Krediti — Upravljanje kreditima', () => {
 
       // Select Loan Type
       cy.get('[aria-label="Loan Type"]').click()
-      cy.contains('[role="option"]', 'Cash').realClick()
+      cy.chooseOption('Cash')
 
       // Select Interest Type
       cy.contains('Select interest type').click()
-      cy.contains('[role="option"]', 'Fixed').realClick()
+      cy.chooseOption('Fixed')
 
       // Select Disbursement Account
       cy.contains('Select account').click()
-      cy.contains('[role="option"]', 'Moj tekući račun').realClick()
+      cy.chooseOption('Moj tekući račun')
 
       // Enter amount
       cy.get('#amount').type('300000')
 
       // Select repayment period (options available after selecting loan type)
       cy.get('[aria-label="Repayment Period"]').click()
-      cy.contains('[role="option"]', '36 months').realClick()
+      cy.chooseOption('36 months')
 
       // Fill optional fields
       cy.get('#purpose').type('Home renovation')
@@ -51,7 +51,7 @@ describe('Celina 7: Krediti — Upravljanje kreditima', () => {
 
       // Select employment status
       cy.contains('Select status').click()
-      cy.contains('[role="option"]', 'Permanent Employment').realClick()
+      cy.chooseOption('Permanent Employment')
 
       cy.get('#employment_period').type('5')
       cy.get('#phone').type('+381641234567')

@@ -43,11 +43,11 @@ describe('Celina 1: Računi — Kreiranje i upravljanje računima', () => {
 
       // Select foreign account type
       cy.get('[aria-label="Account Type"]').click()
-      cy.contains('[role="option"]', 'Foreign').realClick()
+      cy.chooseOption('Foreign')
 
       // Currency selector appears — wait for it then select EUR
       cy.get('[aria-label="Currency"]').should('be.visible').click()
-      cy.contains('[role="option"]', 'EUR').realClick()
+      cy.chooseOption('EUR')
 
       cy.contains('button', 'Create Account').click()
       cy.wait('@createAccount')
@@ -73,7 +73,7 @@ describe('Celina 1: Računi — Kreiranje i upravljanje računima', () => {
 
       // Select card brand
       cy.get('[aria-label="Card Brand"]').click()
-      cy.contains('[role="option"]', 'Visa').realClick()
+      cy.chooseOption('Visa')
       cy.get('[aria-label="Card Brand"]').should('contain.text', 'Visa')
 
       cy.contains('button', 'Create Account').click()
@@ -95,7 +95,7 @@ describe('Celina 1: Računi — Kreiranje i upravljanje računima', () => {
 
       // Select business category
       cy.get('[aria-label="Account Category"]').click()
-      cy.contains('[role="option"]', 'Company').realClick()
+      cy.chooseOption('Company')
 
       cy.intercept('GET', '**/api/v3/companies?*', { statusCode: 404, body: {} })
       cy.intercept('POST', '**/api/v3/companies', { statusCode: 201, body: { id: 77 } }).as(

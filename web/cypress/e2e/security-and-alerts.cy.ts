@@ -27,7 +27,7 @@ describe('Validacija podataka (kreiranje zaposlenog)', () => {
     cy.get('#jmbg').type('1234567890123')
     // Role is a Radix Select (portalled options)
     cy.get('#role').realClick()
-    cy.get('[role="option"]').first().realClick()
+    cy.chooseOption('Employee Basic')
   }
 
   // ── Scenario 1: Uspešna registracija sa validnim podacima ─────────────────
@@ -115,7 +115,7 @@ describe('Validacija podataka (kreiranje zaposlenog)', () => {
     cy.get('#username').type('ppetrovic')
     cy.get('#jmbg').type('1234567890123')
     cy.get('#role').realClick()
-    cy.get('[role="option"]').first().realClick()
+    cy.chooseOption('Employee Basic')
 
     cy.get('#date_of_birth').type('2030-01-01')
     cy.contains('button', 'Save').click()
@@ -253,7 +253,7 @@ describe('Verifikacioni kod (TOTP)', () => {
   const reachVerificationStep = () => {
     cy.loginAsClient('/payments/new')
     cy.contains('Select account').click()
-    cy.contains('[role="option"]', 'Moj tekući račun').realClick()
+    cy.chooseOption('Moj tekući račun')
     cy.get('#to_account_number').type('265000000000000099')
     cy.get('#recipient_name').type('Ana Petrović')
     cy.get('#amount').type('5000')

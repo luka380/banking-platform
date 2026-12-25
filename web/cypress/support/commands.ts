@@ -3,6 +3,8 @@ declare global {
     interface Chainable {
       loginAsEmployee(path?: string): Chainable<void>
       loginAsClient(path?: string): Chainable<void>
+      /** Picks an entry of the select that was just opened. */
+      chooseOption(label: string): Chainable<void>
     }
   }
 }
@@ -27,6 +29,14 @@ Cypress.Commands.add('loginAsClient', (path = '/') => {
       },
     })
   })
+})
+
+// A select creates its entries, hidden, before it opens. realClick() does not check that and
+// would click the corner of the page, so the entry must be on the screen first.
+Cypress.Commands.add('chooseOption', (label) => {
+  cy.contains('[data-slot="select-content"][data-open] [role="option"]', label)
+    .should('be.visible')
+    .realClick()
 })
 
 export {}
