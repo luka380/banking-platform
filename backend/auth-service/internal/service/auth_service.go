@@ -2,12 +2,14 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"strconv"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
 
 	"github.com/exbanka/auth-service/internal/cache"
 	kafkaprod "github.com/exbanka/auth-service/internal/kafka"
@@ -200,7 +202,7 @@ func (s *AuthService) Login(ctx context.Context, email, password, ipAddress, use
 	lock, err := s.loginAttemptRepo.GetActiveLock(email)
 	if err != nil {
 		log.Printf("Login check active lock failed: %v", err)
-		return "", "", fmt.Errorf("Login check active lock: %w", ErrAccountLocked)
+		return "", "", fmt.Errorf("Login check active lock: %w", ErrUnavailable)
 	}
 	if lock != nil {
 		return "", "", fmt.Errorf("Login account already locked until %s: %w", lock.ExpiresAt.Format(time.RFC3339), ErrAccountLocked)
@@ -208,6 +210,9 @@ func (s *AuthService) Login(ctx context.Context, email, password, ipAddress, use
 
 	// Look up account by email
 	account, err := s.accountRepo.GetByEmail(email)
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", "", fmt.Errorf("Login: %v: %w", err, ErrUnavailable)
+	}
 	if err != nil {
 		AuthLoginTotal.WithLabelValues("failure", "unknown").Inc()
 		locked, _, _, _ := s.loginAttemptRepo.RecordFailureAndCheckLock(email, ipAddress, userAgent, deviceType, maxFailedAttempts, lockoutWindow, lockoutDuration)

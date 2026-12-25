@@ -1150,3 +1150,23 @@ func TestTx_ExecutePayment_EmployeeNeedsSkipPermission(t *testing.T) {
 		})
 	}
 }
+
+// An account that cannot be looked up is not an account that does not exist.
+func TestTx_CreateTransfer_OutageIsNotAMissingAccount(t *testing.T) {
+	for _, away := range []string{"1", "2"} {
+		acct := &accountFullStub{
+			getByNumFn: func(req *accountpb.GetAccountByNumberRequest) (*accountpb.AccountResponse, error) {
+				if req.AccountNumber == away {
+					return nil, status.Error(codes.Unavailable, "connection refused")
+				}
+				return &accountpb.AccountResponse{AccountNumber: req.AccountNumber, OwnerId: 7, CurrencyCode: "RSD"}, nil
+			},
+		}
+		r := transactionRouter(newTxHandler(&stubTransactionClient{}, &stubFeeClient{}, acct, &stubExchangeClient{}), "client", 7)
+		req := httptest.NewRequest("POST", "/api/v2/me/transfers", strings.NewReader(`{"from_account_number":"1","to_account_number":"2","amount":1}`))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusInternalServerError, rec.Code, "account %s: %s", away, rec.Body)
+	}
+}

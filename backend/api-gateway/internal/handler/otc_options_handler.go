@@ -79,7 +79,7 @@ func (h *OTCOptionsHandler) CreateOffer(c *gin.Context) {
 	}
 	stock, err := h.security.GetStockByTicker(c.Request.Context(), &stockpb.GetStockByTickerRequest{Ticker: req.Ticker})
 	if err != nil {
-		apiError(c, http.StatusBadRequest, ErrValidation, "unknown ticker: "+req.Ticker)
+		lookupError(c, err, "unknown ticker: "+req.Ticker)
 		return
 	}
 	// Terms (strike_price/premium/settlement_date) are intentionally not set:

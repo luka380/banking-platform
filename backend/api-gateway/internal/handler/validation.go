@@ -465,6 +465,16 @@ func handleGRPCError(c *gin.Context, err error) {
 	apiError(c, httpStatus, code, message)
 }
 
+// lookupError answers 400 with notFound when the thing does not exist. An outage is told as
+// an outage.
+func lookupError(c *gin.Context, err error, notFound string) {
+	if isNotFound(err) {
+		apiError(c, http.StatusBadRequest, ErrValidation, notFound)
+		return
+	}
+	handleGRPCError(c, err)
+}
+
 // isNotFound reports whether err is a gRPC NotFound status.
 func isNotFound(err error) bool {
 	if err == nil {

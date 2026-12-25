@@ -51,9 +51,13 @@ func TestExecuteTransfer_VerificationGRPCError(t *testing.T) {
 // TestExecutePayment_GetPaymentFailsAfterExecute_Internal verifies the
 // post-execute fetch failure path returns Internal.
 func TestExecutePayment_GetPaymentFailsAfterExecute_Internal(t *testing.T) {
+	executed := false
 	pm := &mockPaymentFacade{
-		executePaymentFn: func(_ context.Context, _ uint64) error { return nil },
-		getPaymentFn: func(_ uint64) (*model.Payment, error) {
+		executePaymentFn: func(_ context.Context, _ uint64) error { executed = true; return nil },
+		getPaymentFn: func(id uint64) (*model.Payment, error) {
+			if !executed {
+				return &model.Payment{ID: id}, nil
+			}
 			return nil, errors.New("not found")
 		},
 	}
@@ -66,9 +70,13 @@ func TestExecutePayment_GetPaymentFailsAfterExecute_Internal(t *testing.T) {
 
 // TestExecuteTransfer_GetTransferFailsAfterExecute_Internal verifies same.
 func TestExecuteTransfer_GetTransferFailsAfterExecute_Internal(t *testing.T) {
+	executed := false
 	tm := &mockTransferFacade{
-		executeTransferFn: func(_ context.Context, _ uint64) error { return nil },
-		getTransferFn: func(_ uint64) (*model.Transfer, error) {
+		executeTransferFn: func(_ context.Context, _ uint64) error { executed = true; return nil },
+		getTransferFn: func(id uint64) (*model.Transfer, error) {
+			if !executed {
+				return &model.Transfer{ID: id}, nil
+			}
 			return nil, errors.New("missing")
 		},
 	}

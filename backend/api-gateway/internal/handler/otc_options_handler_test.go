@@ -997,3 +997,15 @@ func TestOTCOpt_CreateOffer_ForAClient(t *testing.T) {
 	require.Equal(t, "client", sent.ActorSystemType)
 	require.Equal(t, uint64(17), sent.ActingEmployeeId)
 }
+
+func TestOTCOpt_CreateOffer_OutageIsNotAnUnknownTicker(t *testing.T) {
+	sec := &otcStubSecurityClient{byTickerFn: func(*stockpb.GetStockByTickerRequest) (*stockpb.StockDetail, error) {
+		return nil, status.Error(codes.Internal, "connection refused")
+	}}
+	r := otcOptionsRouter(handler.NewOTCOptionsHandler(&stubOTCOptionsClient{}, sec, &otcStubAccountClient{}))
+	body := `{"direction":"sell_initiated","ticker":"AAPL","quantity":"1","account_id":50}`
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest("POST", "/otc/offers", strings.NewReader(body)))
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+	require.NotContains(t, rec.Body.String(), "unknown ticker")
+}

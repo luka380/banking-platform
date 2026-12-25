@@ -11,7 +11,11 @@
 package service
 
 import (
+	"errors"
+	"fmt"
+
 	"google.golang.org/grpc/codes"
+	"gorm.io/gorm"
 
 	"github.com/exbanka/contract/shared/svcerr"
 )
@@ -31,6 +35,10 @@ var (
 
 	// ErrAccountDisabled indicates an administrator has disabled the account.
 	ErrAccountDisabled = svcerr.New(codes.FailedPrecondition, "account disabled")
+
+	// ErrUnavailable means that the database could not be asked. That says nothing about the
+	// password, the account or the token.
+	ErrUnavailable = svcerr.New(codes.Unavailable, "authentication is not available at the moment")
 
 	// ErrEmployeeRPCFailed indicates user-service was unreachable when
 	// fetching employee profile during a Login.
@@ -113,3 +121,12 @@ var (
 	// ErrAccountCreationFailed covers internal failures while creating an Account row.
 	ErrAccountCreationFailed = svcerr.New(codes.Internal, "failed to create account")
 )
+
+// lookupError returns notFound only when the database says so, and ErrUnavailable when it
+// could not be asked.
+func lookupError(err, notFound error) error {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return notFound
+	}
+	return fmt.Errorf("%v: %w", err, ErrUnavailable)
+}

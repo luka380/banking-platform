@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"gorm.io/gorm"
 
 	"github.com/exbanka/contract/identity"
 	pb "github.com/exbanka/contract/transactionpb"
@@ -161,11 +162,11 @@ func TestGetTransferStatus_Success_AllStatuses(t *testing.T) {
 	}
 }
 
-// TestGetTransferStatus_NotFound verifies the lookup-error path returns NotFound.
+// TestGetTransferStatus_NotFound verifies that a missing transfer is told as NotFound.
 func TestGetTransferStatus_NotFound(t *testing.T) {
 	h := newTestHandler(nil, func(tm *mockTransferFacade) {
 		tm.getTransferFn = func(uint64) (*model.Transfer, error) {
-			return nil, errors.New("missing")
+			return nil, gorm.ErrRecordNotFound
 		}
 	}, nil)
 	_, err := h.GetTransferStatus(context.Background(), &pb.GetTransferRequest{Id: 9})

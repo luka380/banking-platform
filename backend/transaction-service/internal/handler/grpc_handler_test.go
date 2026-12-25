@@ -14,6 +14,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"gorm.io/gorm"
 
 	kafkamsg "github.com/exbanka/contract/kafka"
 	pb "github.com/exbanka/contract/transactionpb"
@@ -52,7 +53,7 @@ func (m *mockPaymentFacade) GetPayment(id uint64) (*model.Payment, error) {
 	if m.getPaymentFn != nil {
 		return m.getPaymentFn(id)
 	}
-	return nil, nil
+	return &model.Payment{ID: id}, nil
 }
 
 func (m *mockPaymentFacade) ListPaymentsByAccount(accountNumber, dateFrom, dateTo, statusFilter string, amountMin, amountMax float64, page, pageSize int) ([]model.Payment, int64, error) {
@@ -96,7 +97,7 @@ func (m *mockTransferFacade) GetTransfer(id uint64) (*model.Transfer, error) {
 	if m.getTransferFn != nil {
 		return m.getTransferFn(id)
 	}
-	return nil, nil
+	return &model.Transfer{ID: id}, nil
 }
 
 func (m *mockTransferFacade) ListTransfersByAccountNumbers(accountNumbers []string, page, pageSize int) ([]model.Transfer, int64, error) {
@@ -317,7 +318,7 @@ func TestGetPayment_Success(t *testing.T) {
 func TestGetPayment_NotFound(t *testing.T) {
 	h := newTestHandler(func(pm *mockPaymentFacade) {
 		pm.getPaymentFn = func(id uint64) (*model.Payment, error) {
-			return nil, errors.New("payment not found")
+			return nil, gorm.ErrRecordNotFound
 		}
 	}, nil, nil)
 
@@ -789,6 +790,39 @@ func TestExecute_ClientNeedsOwnVerificationForThisTransaction(t *testing.T) {
 				assert.Equal(t, tc.want, status.Code(err))
 				assert.Equal(t, tc.want == codes.OK, executed, "money may only move after a valid approval")
 			})
+		}
+	}
+}
+
+// Whoever asks what has become of a payment must not hear that there is none only because
+// the database is away.
+func TestLookup_OutageIsNotNotFound(t *testing.T) {
+	ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("x-principal-type", "client", "x-principal-id", "5"))
+	for _, tc := range []struct {
+		err  error
+		want codes.Code
+	}{{gorm.ErrRecordNotFound, codes.NotFound}, {errors.New("connection refused"), codes.Internal}} {
+		h := newTransactionGRPCHandlerForTest(
+			&mockPaymentFacade{getPaymentFn: func(uint64) (*model.Payment, error) { return nil, tc.err }},
+			&mockTransferFacade{getTransferFn: func(uint64) (*model.Transfer, error) { return nil, tc.err }},
+			&mockRecipientFacade{}, &mockVerificationClient{}, &mockTxProducer{})
+		for name, call := range map[string]func() error{
+			"GetPayment":  func() error { _, err := h.GetPayment(ctx, &pb.GetPaymentRequest{Id: 1}); return err },
+			"GetTransfer": func() error { _, err := h.GetTransfer(ctx, &pb.GetTransferRequest{Id: 1}); return err },
+			"GetTransferStatus": func() error {
+				_, err := h.GetTransferStatus(ctx, &pb.GetTransferRequest{Id: 1})
+				return err
+			},
+			"ExecutePayment": func() error {
+				_, err := h.ExecutePayment(ctx, &pb.ExecutePaymentRequest{PaymentId: 1, ChallengeId: 9})
+				return err
+			},
+			"ExecuteTransfer": func() error {
+				_, err := h.ExecuteTransfer(ctx, &pb.ExecuteTransferRequest{TransferId: 1, ChallengeId: 9})
+				return err
+			},
+		} {
+			assert.Equal(t, tc.want, status.Code(call()), "%s: %v", name, tc.err)
 		}
 	}
 }

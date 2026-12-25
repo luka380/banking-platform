@@ -239,15 +239,32 @@ func TestAuthLogin_EmployeeRoleFallback_FromLegacyRoleField(t *testing.T) {
 
 // TestAuthLogin_ActiveLockLookupError_FailsClosed covers the fail-closed branch:
 // when the lock lookup itself errors (here, by dropping the lock table), Login
-// must reject with ErrAccountLocked rather than letting the request through.
+// must reject rather than letting the request through. It does not say that the account is
+// locked, because nobody knows that.
 func TestAuthLogin_ActiveLockLookupError_FailsClosed(t *testing.T) {
 	f := newAuthFlowFixture(t)
 	f.seedActiveAccountWithPassword(t, "emp@test.com", "Abcdef12", model.PrincipalTypeEmployee, 1)
 	require.NoError(t, f.db.Migrator().DropTable(&model.AccountLock{}))
 
 	_, _, err := f.svc.Login(context.Background(), "emp@test.com", "Abcdef12", "1.2.3.4", "Mozilla/5.0")
-	require.Error(t, err)
-	assert.ErrorIs(t, err, ErrAccountLocked)
+	assert.ErrorIs(t, err, ErrUnavailable)
+}
+
+// A database that is away does not make a password wrong or a session invalid, and nothing
+// is counted as a failed attempt.
+func TestAuth_OutageIsNotARefusal(t *testing.T) {
+	f := newAuthFlowFixture(t)
+	f.seedActiveAccountWithPassword(t, "emp@test.com", "Abcdef12", model.PrincipalTypeEmployee, 1)
+	require.NoError(t, f.db.Migrator().DropTable(&model.Account{}))
+	_, _, err := f.svc.Login(context.Background(), "emp@test.com", "Abcdef12", "1.2.3.4", "Mozilla/5.0")
+	assert.ErrorIs(t, err, ErrUnavailable)
+	var attempts int64
+	require.NoError(t, f.db.Model(&model.LoginAttempt{}).Count(&attempts).Error)
+	assert.Zero(t, attempts)
+
+	require.NoError(t, f.db.Migrator().DropTable(&model.RefreshToken{}))
+	_, _, err = f.svc.RefreshToken(context.Background(), "some-token", "1.2.3.4", "Mozilla/5.0")
+	assert.ErrorIs(t, err, ErrUnavailable)
 }
 
 // ----------------------------------------------------------------------------

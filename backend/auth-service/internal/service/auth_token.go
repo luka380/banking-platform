@@ -169,7 +169,7 @@ func checkRevokedByEpoch(c *cache.RedisCache, claims *Claims) (bool, error) {
 func (s *TokenService) RefreshToken(ctx context.Context, refreshTokenStr, ipAddress, userAgent string) (string, string, error) {
 	rt, err := s.tokenRepo.GetRefreshToken(refreshTokenStr)
 	if err != nil {
-		return "", "", fmt.Errorf("refresh token lookup: %w", ErrInvalidToken)
+		return "", "", fmt.Errorf("refresh token lookup: %w", lookupError(err, ErrInvalidToken))
 	}
 	if time.Now().After(rt.ExpiresAt) {
 		return "", "", fmt.Errorf("refresh token expired: %w", ErrTokenExpired)
@@ -287,7 +287,7 @@ type MobileDeviceLookup interface {
 func (s *TokenService) RefreshTokenForMobile(ctx context.Context, oldRefreshToken, deviceID string, mobileSvc MobileDeviceLookup) (string, string, error) {
 	rt, err := s.tokenRepo.GetRefreshToken(oldRefreshToken)
 	if err != nil {
-		return "", "", fmt.Errorf("RefreshTokenForMobile: lookup token: %v: %w", err, ErrInvalidToken)
+		return "", "", fmt.Errorf("RefreshTokenForMobile: lookup token: %w", lookupError(err, ErrInvalidToken))
 	}
 	if rt.Revoked {
 		return "", "", fmt.Errorf("RefreshTokenForMobile: refresh token revoked: %w", ErrTokenRevoked)

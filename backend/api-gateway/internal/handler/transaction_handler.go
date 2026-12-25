@@ -322,7 +322,7 @@ func (h *TransactionHandler) CreateTransfer(c *gin.Context) {
 	var fromCurrency, toCurrency string
 	fromAcc, err := h.accountClient.GetAccountByNumber(c.Request.Context(), &accountpb.GetAccountByNumberRequest{AccountNumber: req.FromAccountNumber})
 	if err != nil {
-		apiError(c, 400, ErrValidation, "source account not found")
+		lookupError(c, err, "source account not found")
 		return
 	}
 	if err := enforceAccount(c, fromAcc); err != nil {
@@ -331,7 +331,7 @@ func (h *TransactionHandler) CreateTransfer(c *gin.Context) {
 	fromCurrency = fromAcc.CurrencyCode
 	toAcc, err := h.accountClient.GetAccountByNumber(c.Request.Context(), &accountpb.GetAccountByNumberRequest{AccountNumber: req.ToAccountNumber})
 	if err != nil {
-		apiError(c, 400, ErrValidation, "destination account not found")
+		lookupError(c, err, "destination account not found")
 		return
 	}
 	toCurrency = toAcc.CurrencyCode

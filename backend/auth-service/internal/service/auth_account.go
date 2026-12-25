@@ -230,7 +230,7 @@ func (s *AccountService) ResetPassword(ctx context.Context, tokenStr, newPasswor
 
 	prt, err := s.tokenRepo.GetPasswordResetToken(tokenStr)
 	if err != nil {
-		return fmt.Errorf("ResetPassword: lookup token: %v: %w", err, ErrInvalidToken)
+		return fmt.Errorf("ResetPassword: lookup token: %w", lookupError(err, ErrInvalidToken))
 	}
 	if time.Now().After(prt.ExpiresAt) {
 		return fmt.Errorf("ResetPassword: token expired at %s: %w", prt.ExpiresAt.Format(time.RFC3339), ErrTokenExpired)
@@ -292,7 +292,7 @@ func (s *AccountService) ActivateAccount(ctx context.Context, tokenStr, password
 
 	at, err := s.tokenRepo.GetActivationToken(tokenStr)
 	if err != nil {
-		return fmt.Errorf("ActivateAccount: lookup token: %v: %w", err, ErrInvalidToken)
+		return fmt.Errorf("ActivateAccount: lookup token: %w", lookupError(err, ErrInvalidToken))
 	}
 	if time.Now().After(at.ExpiresAt) {
 		return fmt.Errorf("ActivateAccount: token expired at %s: %w", at.ExpiresAt.Format(time.RFC3339), ErrTokenExpired)

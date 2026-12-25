@@ -2,6 +2,11 @@ package handler
 
 import (
 	"context"
+	"errors"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"gorm.io/gorm"
 
 	"github.com/exbanka/contract/identity"
 )
@@ -13,4 +18,13 @@ import (
 // sentinel (don't leak existence across tenants).
 func ownsTxn(ctx context.Context, clientID uint64) bool {
 	return identity.FromIncoming(ctx).OwnsResource(int64(clientID))
+}
+
+// lookupError returns notFound only when the database says so. When it could not be asked,
+// "not found" would tell the caller that no money can have moved.
+func lookupError(err, notFound error) error {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return notFound
+	}
+	return status.Errorf(codes.Internal, "lookup failed: %v", err)
 }
