@@ -15,6 +15,11 @@ updates:
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
+    # typescript-eslint works with TypeScript below 6.1 and ts-jest below 7. Remove this when
+    # both support a newer one.
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directories: ["/backend/*", "/web"]
@@ -23,6 +28,10 @@ updates:
     groups:
       docker-minor-and-patch:
         update-types: [minor, patch]
+    # The stable releases of nginx have even numbers. The odd ones are the development branch.
+    ignore:
+      - dependency-name: "nginx"
+        versions: ["~> 1.31.0", "~> 1.33.0", "~> 1.35.0"]
 
   # bank1 and bank2 are generated from the backend file, so they are updated together.
   - package-ecosystem: docker-compose
@@ -33,9 +42,16 @@ updates:
       compose-minor-and-patch:
         update-types: [minor, patch]
     # A new PostgreSQL major version cannot read the existing data volumes.
+    # Redis 8.2 is supported until September 2030, the minor versions after it for some months.
+    # Prometheus 3.13 is the long-term release until July 2027, others get fixes for six weeks.
+    # Both still get their patches. The next long-term release is chosen by hand.
     ignore:
       - dependency-name: "*postgres*"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "redis"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "prom/prometheus"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: helm
     directories: ["/deploy/project-exbanka/*"]
@@ -45,9 +61,16 @@ updates:
       helm-minor-and-patch:
         update-types: [minor, patch]
     # A new PostgreSQL major version cannot read the existing data volumes.
+    # Redis 8.2 is supported until September 2030, the minor versions after it for some months.
+    # Prometheus 3.13 is the long-term release until July 2027, others get fixes for six weeks.
+    # Both still get their patches. The next long-term release is chosen by hand.
     ignore:
       - dependency-name: "*postgres*"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "redis"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "prom/prometheus"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: github-actions
     directory: "/"
