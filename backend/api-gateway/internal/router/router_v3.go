@@ -76,6 +76,8 @@ func SetupV3(r *gin.Engine, h *Handlers) {
 			middleware.ClientIPKey))
 	}
 
+	v3.Use(middleware.FinishWithoutCaller())
+
 	// Forward X-Saga-* fault-injection headers to downstream saga executors.
 	// No-op in production builds (saga.FaultsEnabled == false); active only in
 	// the fault-enabled test image used by the SG-* saga integration suite.

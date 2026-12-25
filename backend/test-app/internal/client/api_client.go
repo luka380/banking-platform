@@ -44,6 +44,12 @@ func (c *APIClient) SetToken(token string) {
 	c.token = token
 }
 
+// GivingUpAfter returns the same client with less patience: it closes the connection when the
+// answer has not come by then.
+func (c *APIClient) GivingUpAfter(d time.Duration) *APIClient {
+	return &APIClient{baseURL: c.baseURL, token: c.token, httpClient: &http.Client{Timeout: d}}
+}
+
 // ClearToken removes the bearer token.
 func (c *APIClient) ClearToken() {
 	c.token = ""

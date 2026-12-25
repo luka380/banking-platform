@@ -48,6 +48,12 @@ Use the refresh token (`POST /api/v3/auth/refresh`) to obtain a new pair.
 
 ---
 
+## Abandoned Requests
+
+A request that changes something (every method except `GET`) runs to its end when the client closes the connection. After a timeout, read the state before you repeat the request.
+
+---
+
 ## Rate Limiting
 
 The gateway applies Redis-backed fixed-window rate limits (per client IP):
