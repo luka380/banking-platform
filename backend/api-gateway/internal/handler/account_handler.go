@@ -123,7 +123,8 @@ func (h *AccountHandler) CreateAccount(c *gin.Context) {
 		})
 		if cardErr != nil {
 			log.Printf("warn: account created but card creation failed: %v", cardErr)
-			result["card_error"] = cardErr.Error()
+			status, _, text := grpcToHTTPError(cardErr)
+			result["card_error"] = textForClient(c, status, text)
 		} else {
 			result["card"] = cardToJSON(cardResp)
 		}

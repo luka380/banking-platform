@@ -9691,8 +9691,7 @@ Triggers the fan-out payout for a declared dividend, to everybody who holds the 
 - `400 validation_error` — invalid id.
 - `403 forbidden` — insufficient permission.
 - `404 not_found` — no such dividend.
-- `409` — already paid out or cancelled.
-- `500` — some dividends could not be paid. The dividend stays `declared`; the rest is paid by a job every minute, or by the next call.
+- `409` — already paid out or cancelled, or some dividends could not be paid yet. In the second case the dividend stays `declared`; the rest is paid by a job every minute, or by the next call.
 
 ---
 

@@ -3,6 +3,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -347,7 +348,13 @@ func TestHandleGRPCError_PlainAnswers(t *testing.T) {
 		{status.Error(codes.DeadlineExceeded, "the call has taken too long"), 500, `"something went wrong, please try again later"`},
 		{status.Error(codes.Internal, "load the account: rpc error: code = Unavailable desc = error reading from server: EOF"), 500, `"something went wrong, please try again later"`},
 		{status.Error(codes.FailedPrecondition, "cross-bank accept dispatch failed: rpc error: code = Unavailable desc = the connection is draining"), 409, `"something went wrong, please try again later"`},
-		{status.Error(codes.Internal, "2 of 5 dividends could not be paid yet; they are paid later"), 500, `"2 of 5 dividends could not be paid yet; they are paid later"`},
+		{status.Error(codes.Internal, "failed to connect to `user=x database=stockdb`: hostname resolving error: lookup stock-db: no such host"), 500, `"something went wrong, please try again later"`},
+		{errors.New("a text that nobody has thought of"), 500, `"something went wrong, please try again later"`},
+		{status.Error(codes.Internal, "a text that nobody has thought of"), 500, `"something went wrong, please try again later"`},
+		{status.Error(codes.NotFound, "payment not found: failed to connect to `user=x database=transactiondb`: hostname resolving error: lookup transaction-db: no such host"), 404, `"something went wrong, please try again later"`},
+		{status.Error(codes.FailedPrecondition, "account lookup failed: write failed: write tcp 10.0.0.1:1->10.0.0.2:5432: broken pipe"), 409, `"something went wrong, please try again later"`},
+		{status.Error(codes.FailedPrecondition, "2 of 5 dividends could not be paid yet; they are paid later"), 409, `"2 of 5 dividends could not be paid yet; they are paid later"`},
+		{status.Error(codes.InvalidArgument, "connection_id is not valid"), 400, `"connection_id is not valid"`},
 	} {
 		c, rec := newTestGinCtx()
 		c.Request = httptest.NewRequest("POST", "/", nil)

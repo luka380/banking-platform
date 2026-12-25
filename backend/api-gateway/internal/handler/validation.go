@@ -370,13 +370,7 @@ const (
 // Format: {"error": {"code": "...", "message": "...", "details": {...}}}
 // The `details` parameter is optional; pass nil or omit to skip it.
 func apiError(c *gin.Context, status int, code, message string, details ...map[string]interface{}) {
-	noAnswer := brokenCall.MatchString(message)
-	message = plainMessage(message)
-	if noAnswer || (status == http.StatusInternalServerError && technicalText.MatchString(message)) {
-		slog.ErrorContext(c.Request.Context(), "internal error", "path", c.FullPath(), "error", message)
-		message = tryLater
-	}
-	body := gin.H{"code": code, "message": message}
+	body := gin.H{"code": code, "message": textForClient(c, status, message)}
 	if len(details) > 0 && details[0] != nil {
 		body["details"] = details[0]
 	}
@@ -385,13 +379,25 @@ func apiError(c *gin.Context, status int, code, message string, details ...map[s
 
 const tryLater = "something went wrong, please try again later"
 
+// textForClient returns what a client may read of an error. The text of a fault of the bank is
+// for the log, whatever it says. The other answers have a text for people, but some services add
+// the error behind it.
+func textForClient(c *gin.Context, status int, message string) string {
+	plain := plainMessage(message)
+	if status < http.StatusInternalServerError && !brokenCall.MatchString(message) && !technicalText.MatchString(plain) {
+		return plain
+	}
+	slog.ErrorContext(c.Request.Context(), "internal error", "path", c.FullPath(), "error", message)
+	return tryLater
+}
+
 var (
-	// brokenCall finds the error of a service that could not reach another one.
-	brokenCall    = regexp.MustCompile(`code = (?:Unavailable|DeadlineExceeded|Canceled)\b`)
+	// brokenCall finds the error of a service that could not reach another one or its database.
+	brokenCall    = regexp.MustCompile(`code = (?:Unavailable|DeadlineExceeded|Canceled)\b|failed to connect to `)
 	fieldRule     = regexp.MustCompile(`Key: '[^']*' Error:Field validation for '(\w+)' failed on the '(\w+)' tag`)
 	wrongType     = regexp.MustCompile(`json: cannot unmarshal \w+ into Go (?:struct field \w*\.([\w.]+)|value) of type [\w.\[\]*]+`)
 	brokenJSON    = regexp.MustCompile(`invalid character .*|unexpected end of JSON input|(?:unexpected )?EOF$`)
-	technicalText = regexp.MustCompile(`SQLSTATE|dial tcp|connection (?:refused|reset|error)|context (?:deadline|canceled)|sql:|gorm|panic|nil pointer|unmarshal|name resolver|zero addresses`)
+	technicalText = regexp.MustCompile(`SQLSTATE|dial tcp|connection (?:refused|reset|error)|context (?:deadline|canceled)|sql:|gorm|panic|nil pointer|unmarshal|name resolver|zero addresses|no such host|broken pipe|i/o timeout|(?:read|write) tcp|conn closed|bad connection`)
 	wordStart     = regexp.MustCompile(`([a-z0-9])([A-Z])`)
 )
 
