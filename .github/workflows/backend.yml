@@ -3,14 +3,19 @@ name: Backend
 on:
   push:
     branches: [main]
-    paths: &paths
+    paths:
       - backend/**
       - docker-compose.yml
       - .env.example
       - scripts/**
       - .github/workflows/backend.yml
   pull_request:
-    paths: *paths
+    paths:
+      - backend/**
+      - docker-compose.yml
+      - .env.example
+      - scripts/**
+      - .github/workflows/backend.yml
   workflow_dispatch:
 
 defaults:

@@ -3,11 +3,13 @@ name: Web
 on:
   push:
     branches: [main]
-    paths: &paths
+    paths:
       - web/**
       - .github/workflows/web.yml
   pull_request:
-    paths: *paths
+    paths:
+      - web/**
+      - .github/workflows/web.yml
   workflow_dispatch:
 
 defaults:
