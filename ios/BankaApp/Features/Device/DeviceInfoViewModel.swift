@@ -6,7 +6,6 @@ final class DeviceInfoViewModel: ObservableObject {
     @Published var device: DeviceInfo?
     @Published var isLoading: Bool = false
     @Published var errorMessage: String?
-    @Published var transferEmail: String = ""
     @Published var showTransferConfirm: Bool = false
     @Published var showDeactivateConfirm: Bool = false
     @Published var actionMessage: String?
@@ -56,9 +55,9 @@ final class DeviceInfoViewModel: ObservableObject {
     }
 
     func transferDevice() async {
-        let email = transferEmail.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !email.isEmpty else {
-            errorMessage = "Please enter an email address."
+        // The bank sends the code only to the address of the account.
+        guard let email = appState.currentUser?.email else {
+            errorMessage = "Your profile is not loaded yet. Open Home and try again."
             return
         }
         guard let token = appState.accessToken,

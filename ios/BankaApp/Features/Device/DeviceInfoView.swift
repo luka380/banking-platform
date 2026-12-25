@@ -82,7 +82,12 @@ struct DeviceInfoView: View {
                 .foregroundColor(.appForeground)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            BankaTextField(title: "Email for new device", text: $viewModel.transferEmail)
+            if let email = appState.currentUser?.email {
+                Text("The code for the new device is sent to \(email).")
+                    .font(.system(size: 14))
+                    .foregroundColor(.appForeground)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
 
             Button(action: {
                 viewModel.showTransferConfirm = true

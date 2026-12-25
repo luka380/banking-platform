@@ -58,8 +58,10 @@ scripts/init-env.sh
 docker compose up -d --build
 ```
 
-The web app is at `http://localhost:5173` and the API at `http://localhost:8080`. These users exist
-from the start, all with the password `ADMIN_PASSWORD` from `.env`:
+The web app is at `http://localhost:5173` and the API at `http://localhost:8080`. These users are
+created during the first start, all with the password `ADMIN_PASSWORD` from `.env`. That takes about
+two minutes, and until then every login fails. Wait before you try again: five failed logins within
+15 minutes lock an address for 30 minutes.
 
 | Email | Role |
 |---|---|
