@@ -71,8 +71,12 @@ You don't need `onError`. The global fallback fires.
 Only a 4xx is a refusal. After a lost connection or a 5xx the bank may have moved the money or bought the shares, so the page must not invite the user to try again. Wrap the request in `tracked` from `src/lib/unconfirmed.ts`:
 
 ```ts
-const { data } = await tracked('order', () => apiClient.post<Order>('/me/orders', payload))
+const { data } = await tracked('order', (config) =>
+  apiClient.post<Order>('/me/orders', payload, config)
+)
 ```
+
+The config has an `Idempotency-Key` of this click. A browser repeats a `POST` by itself when the connection breaks, and the gateway recognizes the repeat by the key. The route needs `middleware.Once` in the gateway.
 
 It remembers the request in `localStorage` until the bank answers. If the answer is lost, also by a reload, `<UnconfirmedDialog>` says that the result is not known and leads to the list where the user can look. A new kind needs a text in that component. Payments and transfers go through `src/lib/api/execute.ts`, which asks the bank for the result: executing one of them again moves the money only once.
 

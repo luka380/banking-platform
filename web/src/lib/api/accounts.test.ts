@@ -41,14 +41,22 @@ describe('createAccount', () => {
 
   it('sends an initial balance with decimals as a JSON number', async () => {
     await createAccount({ ...account, initial_balance: '1000.50' })
-    expect(apiClient.post).toHaveBeenCalledWith('/accounts', {
-      ...account,
-      initial_balance: 1000.5,
-    })
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/accounts',
+      {
+        ...account,
+        initial_balance: 1000.5,
+      },
+      {
+        headers: { 'Idempotency-Key': expect.any(String) },
+      }
+    )
   })
 
   it('leaves an empty initial balance out', async () => {
     await createAccount(account)
-    expect(apiClient.post).toHaveBeenCalledWith('/accounts', account)
+    expect(apiClient.post).toHaveBeenCalledWith('/accounts', account, {
+      headers: { 'Idempotency-Key': expect.any(String) },
+    })
   })
 })

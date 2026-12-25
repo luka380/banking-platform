@@ -54,12 +54,16 @@ export async function getLoan(id: number): Promise<Loan> {
 }
 
 export async function createLoanRequest(payload: CreateLoanRequest): Promise<LoanRequest> {
-  const response = await tracked('loanRequest', () =>
-    apiClient.post<LoanRequest>('/me/loan-requests', {
-      ...payload,
-      amount: toJsonNumber(payload.amount),
-      monthly_salary: payload.monthly_salary && toJsonNumber(payload.monthly_salary),
-    })
+  const response = await tracked('loanRequest', (config) =>
+    apiClient.post<LoanRequest>(
+      '/me/loan-requests',
+      {
+        ...payload,
+        amount: toJsonNumber(payload.amount),
+        monthly_salary: payload.monthly_salary && toJsonNumber(payload.monthly_salary),
+      },
+      config
+    )
   )
   return response.data
 }

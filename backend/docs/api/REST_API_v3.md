@@ -55,7 +55,16 @@ A request that changes something (every method except `GET`) runs to its end whe
 Only a `4xx` is a refusal. After a lost connection or a `5xx` the request may have been carried out:
 
 - `POST /api/v3/me/payments/:id/execute` and `POST /api/v3/me/transfers/:id/execute` can be repeated for the same `id`: the money moves once. `GET /api/v3/me/payments/:id` and `GET /api/v3/me/transfers/:id` tell the state. A `409` can also mean that the payment is still being executed.
-- Every new order, recurring order, fund investment or payout, loan request, card request, virtual card or account is a new one, also with the same body. Look at the list before you send it again.
+- Every new order, recurring order, fund investment or payout, loan request, card request, card or account is a new one, also with the same body. Look at the list before you send it again, or use an `Idempotency-Key`.
+
+### Idempotency-Key
+
+A browser can repeat a `POST` by itself when a connection breaks. The header `Idempotency-Key` (at most 128 characters, new and random for every click or form) keeps that from happening twice. It is optional, and these requests take it: `POST` to `/me/orders`, `/orders`, `/options/:option_id/orders`, `/me/recurring-orders`, `/investment-funds/:id/invest`, `/investment-funds/:id/redeem`, `/me/loan-requests`, `/me/cards/requests`, `/me/cards/virtual`, `/cards` and `/accounts`.
+
+- A repeat with the same key is not carried out. It waits for the first request and gets the same answer, also an error.
+- `503 result_unknown`: nobody knows how the first request ended (for example, the gateway was restarted meanwhile), or the key could not be checked. This request was not carried out, but the first one may have been. The two requests that issue a card always answer a repeat like this, because the CVV is shown once and not kept.
+- `409 conflict`: the key was used for a request with another address or body.
+- A key belongs to the signed-in user and is kept for 24 hours in Redis.
 
 ---
 

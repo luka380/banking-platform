@@ -57,11 +57,15 @@ export async function createCompany(
 }
 
 export async function createAccount(payload: CreateAccountRequest): Promise<Account> {
-  const response = await tracked('account', () =>
-    apiClient.post<Account>('/accounts', {
-      ...payload,
-      initial_balance: payload.initial_balance && toJsonNumber(payload.initial_balance),
-    })
+  const response = await tracked('account', (config) =>
+    apiClient.post<Account>(
+      '/accounts',
+      {
+        ...payload,
+        initial_balance: payload.initial_balance && toJsonNumber(payload.initial_balance),
+      },
+      config
+    )
   )
   return response.data
 }

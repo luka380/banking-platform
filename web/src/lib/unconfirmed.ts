@@ -1,4 +1,4 @@
-import { isAxiosError } from 'axios'
+import { isAxiosError, type AxiosRequestConfig } from 'axios'
 import { decodeAuthToken } from '@/lib/utils/jwt'
 
 /**
@@ -118,10 +118,14 @@ export function unconfirmedActions(): UnconfirmedAction[] {
   return read().filter((action) => action.user === user && isUnconfirmed(action, tab))
 }
 
-/** Sends something that must not be repeated blindly, and remembers it until the bank answers. */
+/**
+ * Sends something that must not be repeated blindly, and remembers it until the bank answers.
+ * A browser repeats a request by itself when the connection breaks. The key in the config
+ * tells the bank that it is the same one.
+ */
 export async function tracked<T>(
   kind: ActionKind,
-  send: () => Promise<T>,
+  send: (config: AxiosRequestConfig) => Promise<T>,
   transaction?: UnconfirmedAction['transaction']
 ): Promise<T> {
   const key = newId()
@@ -133,7 +137,7 @@ export async function tracked<T>(
     { key, kind, user: currentUser(), tab: currentTab(), at: Date.now(), transaction },
   ])
   try {
-    const result = await send()
+    const result = await send({ headers: { 'Idempotency-Key': key } })
     forget(key)
     return result
   } catch (error) {

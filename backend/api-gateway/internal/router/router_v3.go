@@ -33,7 +33,7 @@ func NewRouter() *gin.Engine {
 	r.Use(cors.New(cors.Config{
 		AllowAllOrigins:  true,
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "X-Request-Id", "X-Device-Id", "X-Device-Signature"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "X-Request-Id", "X-Device-Id", "X-Device-Signature", middleware.IdempotencyKeyHeader},
 		ExposeHeaders:    []string{"Content-Length", "X-Request-Id"},
 		AllowCredentials: false,
 	}))
@@ -77,6 +77,11 @@ func SetupV3(r *gin.Engine, h *Handlers) {
 	}
 
 	v3.Use(middleware.FinishWithoutCaller())
+
+	// What a repeated request would buy, take out or ask for twice. All of these come after
+	// the authentication, because a key belongs to its user.
+	once := middleware.Once(h.RateLimit.Redis, false)
+	onceSecret := middleware.Once(h.RateLimit.Redis, true) // the answer has a CVV
 
 	// Forward X-Saga-* fault-injection headers to downstream saga executors.
 	// No-op in production builds (saga.FaultsEnabled == false); active only in
@@ -132,8 +137,8 @@ func SetupV3(r *gin.Engine, h *Handlers) {
 		me.POST("/cards/:id/pin", clientOnly, h.Card.SetCardPin)
 		me.POST("/cards/:id/verify-pin", clientOnly, h.Card.VerifyCardPin)
 		me.POST("/cards/:id/temporary-block", clientOnly, h.Card.TemporaryBlockCard)
-		me.POST("/cards/virtual", clientOnly, h.Card.CreateVirtualCard)
-		me.POST("/cards/requests", clientOnly, h.Card.CreateCardRequest)
+		me.POST("/cards/virtual", clientOnly, onceSecret, h.Card.CreateVirtualCard)
+		me.POST("/cards/requests", clientOnly, once, h.Card.CreateCardRequest)
 		me.GET("/cards/requests", clientOnly, h.Card.ListMyCardRequests)
 		me.GET("/cards/requests/:id", clientOnly, h.Card.GetMyCardRequest)
 
@@ -165,7 +170,7 @@ func SetupV3(r *gin.Engine, h *Handlers) {
 		me.DELETE("/payment-recipients/:id", bankMoney, h.Tx.DeletePaymentRecipient)
 
 		// Loans
-		me.POST("/loan-requests", clientOnly, h.Credit.CreateLoanRequest)
+		me.POST("/loan-requests", clientOnly, once, h.Credit.CreateLoanRequest)
 		me.GET("/loan-requests", clientOnly, h.Credit.ListMyLoanRequests)
 		me.GET("/loan-requests/:id", clientOnly, h.Credit.GetMyLoanRequest)
 		me.GET("/loans", clientOnly, h.Credit.ListMyLoans)
@@ -178,7 +183,7 @@ func SetupV3(r *gin.Engine, h *Handlers) {
 		// (OwnerType="bank", OwnerID=nil) but their JWT id is carried
 		// as ActingEmployeeID for per-actuary limits. (Spec C.)
 		bankIfEmp := middleware.ResolveIdentity(middleware.OwnerIsBankIfEmployee)
-		me.POST("/orders", bankIfEmp, h.StockOrder.CreateOrder)
+		me.POST("/orders", bankIfEmp, once, h.StockOrder.CreateOrder)
 		me.GET("/orders", bankIfEmp, h.StockOrder.ListMyOrders)
 		me.GET("/orders/:id", bankIfEmp, h.StockOrder.GetMyOrder)
 		me.POST("/orders/:id/cancel", bankIfEmp, h.StockOrder.CancelOrder)
@@ -223,7 +228,7 @@ func SetupV3(r *gin.Engine, h *Handlers) {
 		// CRUD + lifecycle (pause/resume/cancel). Cron tick fires per template;
 		// production wiring of the order-placer is deferred — see plan B6.
 		me.GET("/recurring-orders", bankIfEmp, h.RecurringOrder.ListMy)
-		me.POST("/recurring-orders", bankIfEmp, h.RecurringOrder.Create)
+		me.POST("/recurring-orders", bankIfEmp, once, h.RecurringOrder.Create)
 		me.GET("/recurring-orders/:id", bankIfEmp, h.RecurringOrder.Get)
 		me.POST("/recurring-orders/:id/pause", bankIfEmp, h.RecurringOrder.Pause)
 		me.POST("/recurring-orders/:id/resume", bankIfEmp, h.RecurringOrder.Resume)
@@ -623,7 +628,7 @@ func SetupV3(r *gin.Engine, h *Handlers) {
 		accountsCreate := protected.Group("/accounts")
 		accountsCreate.Use(middleware.RequireAnyPermission(perms.Accounts.Create.Current, perms.Accounts.Create.Foreign))
 		{
-			accountsCreate.POST("", h.Account.CreateAccount)
+			accountsCreate.POST("", once, h.Account.CreateAccount)
 		}
 		accountsName := protected.Group("/accounts")
 		accountsName.Use(middleware.RequirePermission(perms.Accounts.Update.Name))
@@ -703,7 +708,7 @@ func SetupV3(r *gin.Engine, h *Handlers) {
 		cardsCreate := protected.Group("/cards")
 		cardsCreate.Use(middleware.RequireAnyPermission(perms.Cards.Create.Physical, perms.Cards.Create.Virtual))
 		{
-			cardsCreate.POST("", h.Card.CreateCard)
+			cardsCreate.POST("", onceSecret, h.Card.CreateCard)
 			cardsCreate.POST("/authorized-persons", h.Card.CreateAuthorizedPerson)
 		}
 		cardsBlock := protected.Group("/cards")
@@ -865,7 +870,7 @@ func SetupV3(r *gin.Engine, h *Handlers) {
 			perms.Orders.Place.OnBehalfClient, perms.Orders.Place.OnBehalfBank))
 		ordersOnBehalf.Use(middleware.ResolveIdentity(middleware.OwnerIsBankIfEmployee))
 		{
-			ordersOnBehalf.POST("", h.StockOrder.CreateOrderOnBehalf)
+			ordersOnBehalf.POST("", once, h.StockOrder.CreateOrderOnBehalf)
 		}
 
 		// Order management (supervisor) — read split from approve/reject.
@@ -1003,7 +1008,7 @@ func SetupV3(r *gin.Engine, h *Handlers) {
 		opts.Use(middleware.RequireAnyPermission(perms.Otc.Trade.Accept, perms.Otc.Trade.Exercise, perms.Securities.Trade.Any))
 		opts.Use(middleware.ResolveIdentity(middleware.OwnerIsBankIfEmployee))
 		{
-			opts.POST("/:option_id/orders", h.OptionsV2.CreateOrder)
+			opts.POST("/:option_id/orders", once, h.OptionsV2.CreateOrder)
 			opts.POST("/:option_id/exercise", h.OptionsV2.Exercise)
 		}
 
@@ -1057,10 +1062,10 @@ func SetupV3(r *gin.Engine, h *Handlers) {
 		fundsAny.GET("/:id", h.Fund.GetFund)
 		fundsAny.POST("/:id/invest",
 			middleware.ResolveIdentity(middleware.OwnerIsBankIfEmployee),
-			h.Fund.Invest)
+			once, h.Fund.Invest)
 		fundsAny.POST("/:id/redeem",
 			middleware.ResolveIdentity(middleware.OwnerIsBankIfEmployee),
-			h.Fund.Redeem)
+			once, h.Fund.Redeem)
 		// E4: fund dividend history (AnyAuth — fund manager + portfolio.view_fund)
 		fundsAny.GET("/:id/dividends", h.Dividend.ListFundDividends)
 	}

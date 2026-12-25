@@ -49,7 +49,9 @@ describe('createRecurringOrder', () => {
 
     const result = await createRecurringOrder(samplePayload)
 
-    expect(mockPost).toHaveBeenCalledWith('/me/recurring-orders', samplePayload)
+    expect(mockPost).toHaveBeenCalledWith('/me/recurring-orders', samplePayload, {
+      headers: { 'Idempotency-Key': expect.any(String) },
+    })
     expect(result).toEqual(sampleOrder)
   })
 })

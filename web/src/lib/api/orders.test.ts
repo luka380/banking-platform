@@ -30,7 +30,9 @@ describe('createOrder', () => {
       quantity: 10,
     }
     const result = await createOrder(payload)
-    expect(mockPost).toHaveBeenCalledWith('/me/orders', payload)
+    expect(mockPost).toHaveBeenCalledWith('/me/orders', payload, {
+      headers: { 'Idempotency-Key': expect.any(String) },
+    })
     expect(result).toEqual(order)
   })
 })
@@ -48,7 +50,9 @@ describe('createOrderOnBehalf', () => {
       account_id: 55,
     }
     const result = await createOrderOnBehalf(payload)
-    expect(mockPost).toHaveBeenCalledWith('/orders', payload)
+    expect(mockPost).toHaveBeenCalledWith('/orders', payload, {
+      headers: { 'Idempotency-Key': expect.any(String) },
+    })
     expect(result).toEqual(order)
   })
 })
@@ -66,7 +70,9 @@ describe('createOrderOnBehalfFund', () => {
       account_id: 200,
     }
     const result = await createOrderOnBehalfFund(payload)
-    expect(mockPost).toHaveBeenCalledWith('/me/orders', payload)
+    expect(mockPost).toHaveBeenCalledWith('/me/orders', payload, {
+      headers: { 'Idempotency-Key': expect.any(String) },
+    })
     expect(result).toEqual(order)
   })
 })

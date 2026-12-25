@@ -36,8 +36,12 @@ export async function investInFund(
   id: number,
   payload: InvestPayload
 ): Promise<{ contribution: FundContribution }> {
-  const { data } = await tracked('fundInvestment', () =>
-    apiClient.post<{ contribution: FundContribution }>(`/investment-funds/${id}/invest`, payload)
+  const { data } = await tracked('fundInvestment', (config) =>
+    apiClient.post<{ contribution: FundContribution }>(
+      `/investment-funds/${id}/invest`,
+      payload,
+      config
+    )
   )
   return data
 }
@@ -46,8 +50,12 @@ export async function redeemFromFund(
   id: number,
   payload: RedeemPayload
 ): Promise<{ contribution: FundContribution }> {
-  const { data } = await tracked('fundPayout', () =>
-    apiClient.post<{ contribution: FundContribution }>(`/investment-funds/${id}/redeem`, payload)
+  const { data } = await tracked('fundPayout', (config) =>
+    apiClient.post<{ contribution: FundContribution }>(
+      `/investment-funds/${id}/redeem`,
+      payload,
+      config
+    )
   )
   return data
 }

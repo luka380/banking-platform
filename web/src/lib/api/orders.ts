@@ -21,19 +21,25 @@ function normalizeOrder(raw: unknown): Order {
 }
 
 export async function createOrder(payload: CreateOrderPayload): Promise<Order> {
-  const { data } = await tracked('order', () => apiClient.post<Order>('/me/orders', payload))
+  const { data } = await tracked('order', (config) =>
+    apiClient.post<Order>('/me/orders', payload, config)
+  )
   return data
 }
 
 export async function createOrderOnBehalf(payload: CreateOrderOnBehalfPayload): Promise<Order> {
-  const { data } = await tracked('order', () => apiClient.post<Order>('/orders', payload))
+  const { data } = await tracked('order', (config) =>
+    apiClient.post<Order>('/orders', payload, config)
+  )
   return data
 }
 
 export async function createOrderOnBehalfFund(
   payload: CreateOrderOnBehalfFundPayload
 ): Promise<Order> {
-  const { data } = await tracked('order', () => apiClient.post<Order>('/me/orders', payload))
+  const { data } = await tracked('order', (config) =>
+    apiClient.post<Order>('/me/orders', payload, config)
+  )
   return data
 }
 

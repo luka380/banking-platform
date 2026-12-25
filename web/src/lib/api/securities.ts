@@ -128,8 +128,8 @@ export async function createOptionOrder(
   optionId: number,
   payload: CreateOptionOrderPayload
 ): Promise<Order> {
-  const { data } = await tracked('order', () =>
-    apiClient.post<Order>(`/options/${optionId}/orders`, payload)
+  const { data } = await tracked('order', (config) =>
+    apiClient.post<Order>(`/options/${optionId}/orders`, payload, config)
   )
   return data
 }

@@ -55,13 +55,18 @@ it.each([
   ['card', () => createCard(any)],
   ['account', () => createAccount(any)],
 ])('remembers a %s without an answer, and sends it once', async (kind, send) => {
+  const keys = new Set<unknown>()
   for (const error of [lost, answer(500), answer(504)]) {
     localStorage.clear()
     post.mockReset().mockRejectedValue(error)
     await expect(send()).rejects.toThrow('It may have been done')
     expect(post).toHaveBeenCalledTimes(1)
     expect(reloaded()).toEqual([kind])
+    keys.add(post.mock.calls[0][2]?.headers?.['Idempotency-Key'])
   }
+  // The bank recognizes a request that the browser repeats, and takes a new click for a new one.
+  expect(keys.size).toBe(3)
+  expect(keys).not.toContain(undefined)
 })
 
 it('forgets what was done or refused', async () => {

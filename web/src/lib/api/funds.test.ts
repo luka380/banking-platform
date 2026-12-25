@@ -82,11 +82,17 @@ describe('investInFund', () => {
       amount: '10000.00',
       currency: 'RSD',
     })
-    expect(mockPost).toHaveBeenCalledWith('/investment-funds/101/invest', {
-      source_account_id: 5,
-      amount: '10000.00',
-      currency: 'RSD',
-    })
+    expect(mockPost).toHaveBeenCalledWith(
+      '/investment-funds/101/invest',
+      {
+        source_account_id: 5,
+        amount: '10000.00',
+        currency: 'RSD',
+      },
+      {
+        headers: { 'Idempotency-Key': expect.any(String) },
+      }
+    )
   })
 })
 
@@ -94,10 +100,16 @@ describe('redeemFromFund', () => {
   it('POST /investment-funds/:id/redeem', async () => {
     mockPost.mockResolvedValue({ data: { contribution: createMockFundContribution() } })
     await redeemFromFund(101, { amount_rsd: '5000.00', target_account_id: 5 })
-    expect(mockPost).toHaveBeenCalledWith('/investment-funds/101/redeem', {
-      amount_rsd: '5000.00',
-      target_account_id: 5,
-    })
+    expect(mockPost).toHaveBeenCalledWith(
+      '/investment-funds/101/redeem',
+      {
+        amount_rsd: '5000.00',
+        target_account_id: 5,
+      },
+      {
+        headers: { 'Idempotency-Key': expect.any(String) },
+      }
+    )
   })
 })
 

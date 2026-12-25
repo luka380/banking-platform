@@ -84,7 +84,9 @@ describe('createCard', () => {
 
     const result = await createCard(payload)
 
-    expect(apiClient.post).toHaveBeenCalledWith('/cards', payload)
+    expect(apiClient.post).toHaveBeenCalledWith('/cards', payload, {
+      headers: { 'Idempotency-Key': expect.any(String) },
+    })
     expect(result).toEqual(mockCard)
   })
 })

@@ -193,7 +193,9 @@ describe('options', () => {
       account_id: 1,
     }
     await createOptionOrder(42, payload)
-    expect(mockPost).toHaveBeenCalledWith('/options/42/orders', payload)
+    expect(mockPost).toHaveBeenCalledWith('/options/42/orders', payload, {
+      headers: { 'Idempotency-Key': expect.any(String) },
+    })
   })
 
   it('exerciseOption posts to option exercise endpoint', async () => {

@@ -10,8 +10,8 @@ import type {
 export async function createRecurringOrder(
   payload: CreateRecurringOrderPayload
 ): Promise<RecurringOrder> {
-  const { data } = await tracked('recurringOrder', () =>
-    apiClient.post<CreateRecurringOrderResponse>('/me/recurring-orders', payload)
+  const { data } = await tracked('recurringOrder', (config) =>
+    apiClient.post<CreateRecurringOrderResponse>('/me/recurring-orders', payload, config)
   )
   return data.recurring_order
 }
