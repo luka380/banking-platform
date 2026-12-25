@@ -27,9 +27,13 @@ func futureSettlementDate() string {
 // API and returns both its numeric ID and its account number.
 func createClientAccount(t *testing.T, adminC *client.APIClient, clientID int, currency string, balance float64) (accountID uint64, accountNumber string) {
 	t.Helper()
+	kind := "current"
+	if currency != "RSD" {
+		kind = "foreign"
+	}
 	resp, err := adminC.POST("/api/v3/accounts", map[string]interface{}{
 		"owner_id":        clientID,
-		"account_kind":    "current",
+		"account_kind":    kind,
 		"account_type":    "personal",
 		"currency_code":   currency,
 		"initial_balance": balance,
