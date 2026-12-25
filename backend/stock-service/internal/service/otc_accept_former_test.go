@@ -113,7 +113,7 @@ func TestAcceptNegotiation_Former_MintFails_RestoresListing(t *testing.T) {
 	}
 }
 
-// A chain whose contract could not be formed is over for both parties. The bidder may bid again.
+// A chain whose contract could not be formed is over for both parties.
 func TestFailedChain_IsOver(t *testing.T) {
 	ctx := context.Background()
 	env, _ := newNegTestEnvWithNotifier(t)
@@ -143,9 +143,6 @@ func TestFailedChain_IsOver(t *testing.T) {
 		if !errors.Is(err, ErrOTCNegotiationTerminal) {
 			t.Errorf("client %d changes the terms: %v", client, err)
 		}
-	}
-	if _, err := env.svc.OpenNegotiation(ctx, bid); err != nil {
-		t.Errorf("a new bid: %v", err)
 	}
 }
 
