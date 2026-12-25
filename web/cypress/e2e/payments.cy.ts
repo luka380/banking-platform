@@ -485,18 +485,14 @@ describe('Celina 2: Plaćanja — Izvršavanje plaćanja između klijenata', () 
     it('should filter payments by amount range (Scenario 16 — amount filter)', () => {
       cy.wait('@getPayments')
 
-      cy.intercept('GET', '**/api/v3/me/payments*', (req) => {
-        const url = new URL(req.url, 'http://localhost')
-        if (url.searchParams.get('amount_min')) {
-          req.reply({ fixture: 'payment-history.json' })
-        }
-      }).as('getAmountFiltered')
+      // The page asks after every digit; this is the request for the whole amount.
+      cy.intercept(
+        { method: 'GET', pathname: '**/api/v3/me/payments', query: { amount_min: '1000' } },
+        { fixture: 'payment-history.json' }
+      ).as('getAmountFiltered')
 
-      // Set Min Amount filter
       cy.get('input[placeholder="Min Amount"]').type('1000')
       cy.wait('@getAmountFiltered')
-
-      cy.get('@getAmountFiltered').its('request.url').should('include', 'amount_min=1000')
     })
   })
 })

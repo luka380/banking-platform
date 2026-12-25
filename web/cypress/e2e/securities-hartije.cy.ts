@@ -90,7 +90,7 @@ describe('Hartije od vrednosti — Securities', () => {
       cy.loginAsEmployee('/securities')
       cy.wait('@getStocks')
 
-      cy.intercept('GET', '**/api/v3/securities/stocks*', {
+      cy.intercept({ method: 'GET', pathname: '**/api/v3/securities/stocks', query: { exchange_acronym: 'NYSE' } }, {
         body: {
           stocks: [{
             id: 3, listing_id: 3, ticker: 'GS', name: 'Goldman Sachs',
@@ -106,7 +106,6 @@ describe('Hartije od vrednosti — Securities', () => {
       cy.get('input[placeholder="Exchange"]').type('NYSE')
       cy.wait('@getNYSEStocks')
 
-      cy.get('@getNYSEStocks').its('request.url').should('include', 'exchange_acronym=NYSE')
       cy.contains('GS').should('be.visible')
       cy.contains('Goldman Sachs').should('be.visible')
     })
@@ -118,19 +117,14 @@ describe('Hartije od vrednosti — Securities', () => {
       cy.loginAsEmployee('/securities')
       cy.wait('@getStocks')
 
-      cy.intercept('GET', '**/api/v3/securities/stocks*', {
+      cy.intercept({ method: 'GET', pathname: '**/api/v3/securities/stocks', query: { min_price: '5000', max_price: '100' } }, {
         body: { stocks: [], total_count: 0 },
       }).as('getInvalidRangeStocks')
 
       cy.get('input[placeholder="Min Price"]').type('5000')
       cy.get('input[placeholder="Max Price"]').type('100')
-      cy.wait('@getInvalidRangeStocks')
-
       // No validation error message shown — filter values are passed as-is to the API
-      cy.get('@getInvalidRangeStocks')
-        .its('request.url')
-        .should('include', 'min_price=5000')
-        .and('include', 'max_price=100')
+      cy.wait('@getInvalidRangeStocks')
     })
 
     // Scenarios 16-17: Manual/auto data refresh
@@ -345,7 +339,7 @@ describe('Hartije od vrednosti — Securities', () => {
       cy.contains('button', 'Futures').click()
 
       // Register filtered intercept AFTER switching tab (LIFO)
-      cy.intercept('GET', '**/api/v3/securities/futures*', {
+      cy.intercept({ method: 'GET', pathname: '**/api/v3/securities/futures', query: { settlement_date_from: '2026-06-01', settlement_date_to: '2026-06-30' } }, {
         body: { futures: [], total_count: 0 },
       }).as('getFilteredFutures')
 
@@ -353,10 +347,6 @@ describe('Hartije od vrednosti — Securities', () => {
       cy.get('input[placeholder="Settle To"]').type('2026-06-30')
 
       cy.wait('@getFilteredFutures')
-      cy.get('@getFilteredFutures')
-        .its('request.url')
-        .should('include', 'settlement_date_from=2026-06-01')
-        .and('include', 'settlement_date_to=2026-06-30')
     })
   })
 
