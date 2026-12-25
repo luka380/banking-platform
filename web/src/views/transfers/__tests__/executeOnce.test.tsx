@@ -4,6 +4,7 @@ import { AxiosError } from 'axios'
 import { renderWithProviders } from '@/__tests__/utils/test-utils'
 import { createPayment, executePayment } from '@/lib/api/payments'
 import { createTransfer, executeTransfer } from '@/lib/api/transfers'
+import { UnknownResultError } from '@/lib/unconfirmed'
 import { createChallenge, getChallengeStatus, submitVerificationCode } from '@/lib/api/verification'
 import { rootReducer } from '@/store'
 import { InternalTransferView } from '@/views/payments/InternalTransferView'
@@ -126,4 +127,20 @@ it.each(views)('$name can be tried again with a new approval', async ({ View, ex
   await wait(3000)
   await waitFor(() => expect(execute).toHaveBeenLastCalledWith(8, 10))
   expect(await screen.findByText(/successful!/)).toBeInTheDocument()
+})
+
+it.each(views)('$name with an unknown result offers no second try', async ({ View, execute }) => {
+  jest.mocked(getChallengeStatus).mockResolvedValue({ status: 'verified' } as never)
+  execute.mockRejectedValue(new UnknownResultError())
+  renderWithProviders(<View />, {
+    preloadedState: {
+      transfer: { ...state.transfer, ...flow },
+      payment: { ...state.payment, ...flow },
+    },
+  })
+  await wait(10_000)
+  expect(screen.getByText(/do not repeat it yet/i)).toBeInTheDocument()
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  expect(screen.queryByText(/confirm once more/i)).not.toBeInTheDocument()
+  expect(execute).toHaveBeenCalledTimes(1)
 })

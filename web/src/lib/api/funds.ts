@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api/axios'
+import { tracked } from '@/lib/unconfirmed'
 import type {
   Fund,
   FundFilters,
@@ -35,9 +36,8 @@ export async function investInFund(
   id: number,
   payload: InvestPayload
 ): Promise<{ contribution: FundContribution }> {
-  const { data } = await apiClient.post<{ contribution: FundContribution }>(
-    `/investment-funds/${id}/invest`,
-    payload
+  const { data } = await tracked('fundInvestment', () =>
+    apiClient.post<{ contribution: FundContribution }>(`/investment-funds/${id}/invest`, payload)
   )
   return data
 }
@@ -46,9 +46,8 @@ export async function redeemFromFund(
   id: number,
   payload: RedeemPayload
 ): Promise<{ contribution: FundContribution }> {
-  const { data } = await apiClient.post<{ contribution: FundContribution }>(
-    `/investment-funds/${id}/redeem`,
-    payload
+  const { data } = await tracked('fundPayout', () =>
+    apiClient.post<{ contribution: FundContribution }>(`/investment-funds/${id}/redeem`, payload)
   )
   return data
 }

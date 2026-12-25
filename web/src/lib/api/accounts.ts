@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api/axios'
+import { tracked } from '@/lib/unconfirmed'
 import { toJsonNumber } from '@/lib/api/amount'
 import type {
   Account,
@@ -56,10 +57,12 @@ export async function createCompany(
 }
 
 export async function createAccount(payload: CreateAccountRequest): Promise<Account> {
-  const response = await apiClient.post<Account>('/accounts', {
-    ...payload,
-    initial_balance: payload.initial_balance && toJsonNumber(payload.initial_balance),
-  })
+  const response = await tracked('account', () =>
+    apiClient.post<Account>('/accounts', {
+      ...payload,
+      initial_balance: payload.initial_balance && toJsonNumber(payload.initial_balance),
+    })
+  )
   return response.data
 }
 

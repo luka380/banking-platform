@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api/axios'
+import { tracked } from '@/lib/unconfirmed'
 import type {
   CreateRecurringOrderPayload,
   CreateRecurringOrderResponse,
@@ -9,9 +10,8 @@ import type {
 export async function createRecurringOrder(
   payload: CreateRecurringOrderPayload
 ): Promise<RecurringOrder> {
-  const { data } = await apiClient.post<CreateRecurringOrderResponse>(
-    '/me/recurring-orders',
-    payload
+  const { data } = await tracked('recurringOrder', () =>
+    apiClient.post<CreateRecurringOrderResponse>('/me/recurring-orders', payload)
   )
   return data.recurring_order
 }

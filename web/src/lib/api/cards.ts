@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api/axios'
+import { tracked } from '@/lib/unconfirmed'
 import type {
   Card,
   CreateCardPayload,
@@ -46,11 +47,13 @@ export async function requestCard(
   card_brand?: string,
   card_name?: string
 ): Promise<CardRequest> {
-  const response = await apiClient.post<CardRequest>('/me/cards/requests', {
-    account_number,
-    ...(card_brand ? { card_brand } : {}),
-    ...(card_name ? { card_name } : {}),
-  })
+  const response = await tracked('cardRequest', () =>
+    apiClient.post<CardRequest>('/me/cards/requests', {
+      account_number,
+      ...(card_brand ? { card_brand } : {}),
+      ...(card_name ? { card_name } : {}),
+    })
+  )
   return response.data
 }
 
@@ -115,14 +118,16 @@ export async function createAuthorizedPerson(
 }
 
 export async function createCard(payload: CreateCardPayload): Promise<Card> {
-  const response = await apiClient.post<RawCard>('/cards', payload)
+  const response = await tracked('card', () => apiClient.post<RawCard>('/cards', payload))
   return toCard(response.data)
 }
 
 export async function createVirtualCard(
   payload: CreateVirtualCardPayload
 ): Promise<VirtualCardResponse> {
-  const response = await apiClient.post<VirtualCardResponse>('/me/cards/virtual', payload)
+  const response = await tracked('virtualCard', () =>
+    apiClient.post<VirtualCardResponse>('/me/cards/virtual', payload)
+  )
   return response.data
 }
 

@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api/axios'
+import { tracked } from '@/lib/unconfirmed'
 import type {
   ForexFilters,
   ForexListResponse,
@@ -127,7 +128,9 @@ export async function createOptionOrder(
   optionId: number,
   payload: CreateOptionOrderPayload
 ): Promise<Order> {
-  const { data } = await apiClient.post<Order>(`/options/${optionId}/orders`, payload)
+  const { data } = await tracked('order', () =>
+    apiClient.post<Order>(`/options/${optionId}/orders`, payload)
+  )
   return data
 }
 

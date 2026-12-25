@@ -21,6 +21,7 @@ import {
 } from '@/store/slices/paymentSlice'
 import { createChallenge, submitVerificationCode } from '@/lib/api/verification'
 import { parseApiError } from '@/lib/errors'
+import { isUnknownResult } from '@/lib/unconfirmed'
 import { VerificationStep } from '@/views/auth/verification/VerificationStep'
 import { NewPaymentForm } from '@/views/payments/components/NewPaymentForm'
 import { PaymentConfirmation } from '@/views/payments/components/PaymentConfirmation'
@@ -123,7 +124,13 @@ export function NewPaymentView() {
         },
         onError: (err) => {
           setVerifying(false)
-          dispatch(setVerificationError(`Payment execution failed. ${parseApiError(err).message}`))
+          dispatch(
+            setVerificationError(
+              isUnknownResult(err)
+                ? parseApiError(err).message
+                : `Payment execution failed. ${parseApiError(err).message}`
+            )
+          )
         },
       }
     )
@@ -140,9 +147,7 @@ export function NewPaymentView() {
         <Card>
           <CardContent className="pt-6 space-y-4 text-center">
             <p>Transaction ID: {result.id}</p>
-            {awaitingBank && (
-              <p>The other bank has not confirmed the payment yet. Do not send it again.</p>
-            )}
+            {awaitingBank && <p>The payment is not confirmed yet. Do not send it again.</p>}
 
             {!recipientExists && paymentFormData && (
               <AddRecipientPrompt
@@ -171,7 +176,12 @@ export function NewPaymentView() {
           codeRequested={codeRequested && challengeId !== null}
           loading={verifying || executePayment.isPending}
           error={verificationError}
-          refused={executePayment.isError && executePayment.variables?.challengeId === challengeId}
+          refused={
+            executePayment.isError &&
+            !isUnknownResult(executePayment.error) &&
+            executePayment.variables?.challengeId === challengeId
+          }
+          unknown={isUnknownResult(executePayment.error)}
           onStatusVerified={() => {
             // The approval stays, but what the bank has refused is not sent again.
             if (executePayment.variables?.challengeId !== challengeId) handleExecute()

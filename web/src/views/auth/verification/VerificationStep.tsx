@@ -17,6 +17,8 @@ interface VerificationStepProps {
   codeRequested: boolean
   // The bank has refused what was approved. The approval is used up, so only "Back" is left.
   refused?: boolean
+  // Nobody knows whether it was done, so nothing here may lead to a second try.
+  unknown?: boolean
 }
 
 export function VerificationStep({
@@ -28,6 +30,7 @@ export function VerificationStep({
   error,
   codeRequested,
   refused = false,
+  unknown = false,
 }: VerificationStepProps) {
   const [code, setCode] = useState('')
   const [pollError, setPollError] = useState<string | null>(null)
@@ -93,6 +96,19 @@ export function VerificationStep({
   const polling = !!challengeId && codeRequested && !pollError
   const displayError = error || pollError
 
+  if (unknown) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Verification</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-destructive">{error}</p>
+        </CardContent>
+      </Card>
+    )
+  }
+
   if (refused) {
     return (
       <Card>
@@ -150,7 +166,7 @@ export function VerificationStep({
             </div>
             {displayError && <p className="text-sm text-destructive">{displayError}</p>}
             <div className="flex gap-3">
-              <Button variant="outline" onClick={onBack}>
+              <Button variant="outline" onClick={onBack} disabled={loading}>
                 Back
               </Button>
               <Button onClick={handleSubmit} disabled={loading || code.length === 0}>

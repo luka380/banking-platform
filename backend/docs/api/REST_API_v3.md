@@ -52,6 +52,11 @@ Use the refresh token (`POST /api/v3/auth/refresh`) to obtain a new pair.
 
 A request that changes something (every method except `GET`) runs to its end when the client closes the connection. After a timeout, read the state before you repeat the request.
 
+Only a `4xx` is a refusal. After a lost connection or a `5xx` the request may have been carried out:
+
+- `POST /api/v3/me/payments/:id/execute` and `POST /api/v3/me/transfers/:id/execute` can be repeated for the same `id`: the money moves once. `GET /api/v3/me/payments/:id` and `GET /api/v3/me/transfers/:id` tell the state. A `409` can also mean that the payment is still being executed.
+- Every new order, recurring order, fund investment or payout, loan request, card request, virtual card or account is a new one, also with the same body. Look at the list before you send it again.
+
 ---
 
 ## Rate Limiting

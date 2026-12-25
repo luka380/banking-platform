@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api/axios'
+import { tracked } from '@/lib/unconfirmed'
 import type {
   Order,
   OrderListResponse,
@@ -20,19 +21,19 @@ function normalizeOrder(raw: unknown): Order {
 }
 
 export async function createOrder(payload: CreateOrderPayload): Promise<Order> {
-  const { data } = await apiClient.post<Order>('/me/orders', payload)
+  const { data } = await tracked('order', () => apiClient.post<Order>('/me/orders', payload))
   return data
 }
 
 export async function createOrderOnBehalf(payload: CreateOrderOnBehalfPayload): Promise<Order> {
-  const { data } = await apiClient.post<Order>('/orders', payload)
+  const { data } = await tracked('order', () => apiClient.post<Order>('/orders', payload))
   return data
 }
 
 export async function createOrderOnBehalfFund(
   payload: CreateOrderOnBehalfFundPayload
 ): Promise<Order> {
-  const { data } = await apiClient.post<Order>('/me/orders', payload)
+  const { data } = await tracked('order', () => apiClient.post<Order>('/me/orders', payload))
   return data
 }
 

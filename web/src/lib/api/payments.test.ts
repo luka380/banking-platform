@@ -41,7 +41,11 @@ describe('executePayment', () => {
   it('returns a finished payment at once', async () => {
     jest.mocked(apiClient.post).mockResolvedValue({ data: { id: 5, status: 'completed' } })
     expect(await run(0)).toEqual({ id: 5, status: 'completed' })
-    expect(apiClient.post).toHaveBeenCalledWith('/me/payments/5/execute', { challenge_id: 9 })
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/me/payments/5/execute',
+      { challenge_id: 9 },
+      { timeout: 60_000 }
+    )
     expect(mockGet).not.toHaveBeenCalled()
   })
 
@@ -50,7 +54,7 @@ describe('executePayment', () => {
       .mockResolvedValueOnce({ data: processing })
       .mockResolvedValueOnce({ data: { id: 5, status: 'completed' } })
     expect(await run(2000)).toEqual({ id: 5, status: 'completed' })
-    expect(mockGet).toHaveBeenCalledWith('/me/payments/5')
+    expect(mockGet).toHaveBeenCalledWith('/me/payments/5', { timeout: 10_000 })
   })
 
   it('reports why another bank refused', async () => {

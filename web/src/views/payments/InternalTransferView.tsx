@@ -16,6 +16,7 @@ import {
 } from '@/store/slices/paymentSlice'
 import { createChallenge, submitVerificationCode } from '@/lib/api/verification'
 import { parseApiError } from '@/lib/errors'
+import { isUnknownResult } from '@/lib/unconfirmed'
 import { VerificationStep } from '@/views/auth/verification/VerificationStep'
 import { createInternalTransferSchema } from '@/lib/utils/validation'
 import type { z } from 'zod'
@@ -43,6 +44,7 @@ export function InternalTransferView() {
   const accounts = accountsData?.accounts ?? []
   const executeTransfer = useExecuteTransfer()
   const [verifying, setVerifying] = useState(false)
+  const [awaitingBank, setAwaitingBank] = useState(false)
 
   useEffect(() => {
     return () => {
@@ -73,13 +75,20 @@ export function InternalTransferView() {
     executeTransfer.mutate(
       { id: transactionId, challengeId },
       {
-        onSuccess: () => {
+        onSuccess: (transfer) => {
           setVerifying(false)
+          setAwaitingBank(transfer.status === 'processing')
           dispatch(setPaymentStep('success'))
         },
         onError: (err) => {
           setVerifying(false)
-          dispatch(setVerificationError(`Transfer execution failed. ${parseApiError(err).message}`))
+          dispatch(
+            setVerificationError(
+              isUnknownResult(err)
+                ? parseApiError(err).message
+                : `Transfer execution failed. ${parseApiError(err).message}`
+            )
+          )
         },
       }
     )
@@ -87,10 +96,11 @@ export function InternalTransferView() {
 
   if (step === 'success' && result) {
     return (
-      <ViewShell title="Transfer successful!">
+      <ViewShell title={awaitingBank ? 'Transfer sent' : 'Transfer successful!'}>
         <Card>
           <CardContent className="pt-6 space-y-4 text-center">
             <p>Transaction ID: {result.id}</p>
+            {awaitingBank && <p>The transfer is not finished yet. Do not make it again.</p>}
             <div className="flex justify-center gap-3">
               <Button onClick={() => navigate('/transfers/history')}>History</Button>
               <Button variant="outline" onClick={() => dispatch(resetPaymentFlow())}>
@@ -112,8 +122,11 @@ export function InternalTransferView() {
           loading={verifying || executeTransfer.isPending}
           error={verificationError}
           refused={
-            executeTransfer.isError && executeTransfer.variables?.challengeId === challengeId
+            executeTransfer.isError &&
+            !isUnknownResult(executeTransfer.error) &&
+            executeTransfer.variables?.challengeId === challengeId
           }
+          unknown={isUnknownResult(executeTransfer.error)}
           onStatusVerified={() => {
             // The approval stays, but what the bank has refused is not sent again.
             if (executeTransfer.variables?.challengeId !== challengeId) handleExecute()

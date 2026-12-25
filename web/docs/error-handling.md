@@ -66,7 +66,17 @@ mutate(cardId, { onSuccess: () => notifySuccess('Card deleted') })
 
 You don't need `onError`. The global fallback fires.
 
-### 3. New mutation with feature-specific error UX
+### 3. New request that must not happen twice — use `tracked`
+
+Only a 4xx is a refusal. After a lost connection or a 5xx the bank may have moved the money or bought the shares, so the page must not invite the user to try again. Wrap the request in `tracked` from `src/lib/unconfirmed.ts`:
+
+```ts
+const { data } = await tracked('order', () => apiClient.post<Order>('/me/orders', payload))
+```
+
+It remembers the request in `localStorage` until the bank answers. If the answer is lost, also by a reload, `<UnconfirmedDialog>` says that the result is not known and leads to the list where the user can look. A new kind needs a text in that component. Payments and transfers go through `src/lib/api/execute.ts`, which asks the bank for the result: executing one of them again moves the money only once.
+
+### 4. New mutation with feature-specific error UX
 
 Setting **any** `onError` suppresses the global toast — you own the error display:
 
@@ -82,7 +92,7 @@ const { mutate } = useMutation({
 
 Calling `notifyError(err)` inside your custom `onError` is recommended unless your inline UX *fully replaces* the toast (e.g. a blocking modal).
 
-### 4. A query that is *expected* to fail (polling, etc.) — opt out
+### 5. A query that is *expected* to fail (polling, etc.) — opt out
 
 ```ts
 useQuery({
@@ -94,7 +104,7 @@ useQuery({
 
 `meta.suppressGlobalError` is the only documented opt-out for queries.
 
-### 5. A non-React-Query call (Redux thunk, raw axios, file upload xhr)
+### 6. A non-React-Query call (Redux thunk, raw axios, file upload xhr)
 
 ```ts
 import { notifyError } from '@/lib/errors'
@@ -110,7 +120,7 @@ try {
 
 Don't write your own `parseApiError` / `toast.error` plumbing. Use `notifyError`.
 
-### 6. Showing a success toast
+### 7. Showing a success toast
 
 ```ts
 import { notifySuccess } from '@/lib/errors'

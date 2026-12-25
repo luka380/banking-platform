@@ -82,4 +82,41 @@ func TestCallerGone_NothingIsLeftHalfDone(t *testing.T) {
 			return ""
 		})
 	})
+	// The website asks for the state, and executes once more if nothing has begun.
+	for _, kind := range []string{"payment", "transfer"} {
+		t.Run("a "+kind+" can be looked up and repeated", func(t *testing.T) {
+			from := b.client(t)
+			to := b.client(t).account
+			if kind == "transfer" {
+				_, to = createClientAccount(t, b.admin, from.clientID(t), "RSD", 0)
+			}
+			before := moneyNow(t, from)[0]
+			id := jsonInt(from.call(t, "POST", "/api/v3/me/"+kind+"s", map[string]interface{}{"from_account_number": from.account, "to_account_number": to, "amount": 1000}, 201)["id"])
+			path := fmt.Sprintf("/api/v3/me/%ss/%d", kind, id)
+			body := map[string]interface{}{"challenge_id": createAndVerifyChallenge(t, from.APIClient, kind, id)}
+			state := func() interface{} { return from.call(t, "GET", path, nil, 200)["status"] }
+			if got := state(); got != "pending_verification" {
+				t.Fatalf("before: %v", got)
+			}
+			release := lockAccount(t, from.account)
+			giveUp(t, from.APIClient, path+"/execute", body, func() {
+				if got := state(); got != "processing" {
+					t.Errorf("while the bank works on it: %v", got)
+				}
+				release()
+			})
+			eventually(t, time.Minute, func() string {
+				if got := state(); got != "completed" {
+					return fmt.Sprint(got)
+				}
+				return ""
+			})
+			for range 3 {
+				from.call(t, "POST", path+"/execute", body, 200)
+			}
+			if paid := before - moneyNow(t, from)[0]; paid < 1000 || paid >= 2000 {
+				t.Errorf("paid %.2f, want 1000 and the fee once", paid)
+			}
+		})
+	}
 }

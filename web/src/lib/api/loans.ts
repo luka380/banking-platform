@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api/axios'
+import { tracked } from '@/lib/unconfirmed'
 import { toJsonNumber } from '@/lib/api/amount'
 import type {
   Loan,
@@ -53,11 +54,13 @@ export async function getLoan(id: number): Promise<Loan> {
 }
 
 export async function createLoanRequest(payload: CreateLoanRequest): Promise<LoanRequest> {
-  const response = await apiClient.post<LoanRequest>('/me/loan-requests', {
-    ...payload,
-    amount: toJsonNumber(payload.amount),
-    monthly_salary: payload.monthly_salary && toJsonNumber(payload.monthly_salary),
-  })
+  const response = await tracked('loanRequest', () =>
+    apiClient.post<LoanRequest>('/me/loan-requests', {
+      ...payload,
+      amount: toJsonNumber(payload.amount),
+      monthly_salary: payload.monthly_salary && toJsonNumber(payload.monthly_salary),
+    })
+  )
   return response.data
 }
 

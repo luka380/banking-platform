@@ -1,5 +1,6 @@
 import { apiClient } from '@/lib/api/axios'
 import { toJsonNumber } from '@/lib/api/amount'
+import { execute } from '@/lib/api/execute'
 import type {
   Payment,
   PaymentListResponse,
@@ -27,30 +28,8 @@ export async function getPaymentPreview(payload: CreatePaymentRequest): Promise<
   return response.data
 }
 
-const RESULT_POLL_MS = 1000
-const RESULT_POLLS = 20
-
-/**
- * Executes an approved payment. Another bank may need a while to answer: after 20 seconds
- * the payment is returned with the status 'processing'.
- */
-export async function executePayment(id: number, challengeId: number): Promise<Payment> {
-  const { data } = await apiClient.post<Payment>(`/me/payments/${id}/execute`, {
-    challenge_id: challengeId,
-  })
-  let payment = data
-  for (let i = 0; i < RESULT_POLLS && payment.status === 'processing'; i++) {
-    await new Promise((resolve) => setTimeout(resolve, RESULT_POLL_MS))
-    // The money may already be on its way, so a failed status check is not a failed payment.
-    payment = await apiClient
-      .get<Payment>(`/me/payments/${id}`)
-      .then((response) => response.data)
-      .catch(() => payment)
-  }
-  if (payment.status === 'failed') {
-    throw new Error(payment.failure_reason ?? 'The payment failed.')
-  }
-  return payment
+export function executePayment(id: number, challengeId: number): Promise<Payment> {
+  return execute<Payment>('payment', id, challengeId)
 }
 
 export async function getPayments(filters?: PaymentFilters): Promise<PaymentListResponse> {

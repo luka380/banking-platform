@@ -8,6 +8,7 @@ export interface Transfer {
   to_currency?: string
   exchange_rate: string
   commission: string
+  status?: string
   timestamp: string
 }
 
