@@ -438,8 +438,8 @@ func TestReserve_ExerciseClaimsTheContract(t *testing.T) {
 		vote    string
 		claims  int
 	}{
-		"the shares are there":        {"active", false, nil, contractsitx.VoteYes, 1},
-		"the shares are gone":         {"active", true, nil, contractsitx.VoteNo, 1},
+		"the contract is there":       {"active", false, nil, contractsitx.VoteYes, 1},
+		"the contract has ended":      {"active", true, nil, contractsitx.VoteNo, 1},
 		"nobody knows":                {"active", false, errors.New("no answer"), contractsitx.VoteNo, 1},
 		"the seller's account is not": {"inactive", false, nil, contractsitx.VoteNo, 0},
 	} {
@@ -456,7 +456,8 @@ func TestReserve_ExerciseClaimsTheContract(t *testing.T) {
 			if tc.claims == 1 && hc.claims[0] != "111 neg-1 111:ex-1" {
 				t.Errorf("claimed %q", hc.claims[0])
 			}
-			if tc.claims == 1 && tc.vote == contractsitx.VoteNo && res.Vote.NoVotes[0].Reason != contractsitx.NoVoteReasonOptionUsedOrExpired {
+			// The buyer's bank ends the contract when it hears that it has ended here.
+			if tc.vote == contractsitx.VoteNo && (res.Vote.NoVotes[0].Reason == contractsitx.NoVoteReasonOptionUsedOrExpired) != tc.deny {
 				t.Errorf("reason %q", res.Vote.NoVotes[0].Reason)
 			}
 		})

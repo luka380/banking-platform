@@ -2,6 +2,7 @@ package handler_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -97,5 +98,47 @@ func TestInitiateOptionExercise_SettlementRolledBack_RevertsClaim(t *testing.T) 
 	}
 	if got.Status != "active" {
 		t.Errorf("status after rolled-back exercise: got %q, want active (claim reverted, not stuck exercising)", got.Status)
+	}
+}
+
+// The seller's bank refuses because the contract has ended there, for example after a switch of
+// its stock source. The buyer hears that and the contract ends here too. For any other reason it
+// stays active, now and when the refusal is only heard later.
+func TestExercise_TheContractHasEndedAtTheSeller(t *testing.T) {
+	for reason, want := range map[string]string{
+		"peer voted NO: OPTION_USED_OR_EXPIRED":    "expired",
+		"peer voted NO: UNACCEPTABLE_ASSET":        "active",
+		"local reserve failed: INSUFFICIENT_ASSET": "active",
+		"": "active",
+	} {
+		for _, later := range []bool{false, true} {
+			h, db, peerTx, _ := newPeerOtcHandler(t)
+			row := seedRemoteContractRow(222, "tx", 3, contractsitx.DirectionCredit, 111, "neg", 111, "client-7", 222, "client-9",
+				"AAPL", 1, decimal.NewFromInt(100), "USD", futureSettlementDate(), "active")
+			if err := db.Create(row).Error; err != nil {
+				t.Fatal(err)
+			}
+			answer := "rolled_back"
+			if later {
+				answer = "pending"
+			}
+			peerTx.state, peerTx.lastError, peerTx.resp = "rolled_back", reason, &transactionpb.SiTxInitiateResponse{TransactionId: "tx", Status: answer}
+			_, err := h.InitiateOptionExercise(context.Background(), &stockpb.InitiateOptionExerciseRequest{PeerOptionContractId: row.ID, BuyerAccountNumber: "111000000000000001"})
+			if later {
+				if err != nil {
+					t.Fatal(err)
+				}
+				age(t, db)
+				if err := newFinisher(h, db, &answeringBank{}).FinishExercises(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+			} else if status.Code(err) != codes.FailedPrecondition || strings.Contains(err.Error(), "has ended") != (want == "expired") {
+				t.Errorf("%q: %v", reason, err)
+			}
+			var got model.OptionContract
+			if err := db.First(&got, row.ID).Error; err != nil || got.Status != want || (got.ExpiredAt != nil) != (want == "expired") {
+				t.Errorf("%q, heard later %v: the contract is %s (%v), want %s", reason, later, got.Status, err, want)
+			}
+		}
 	}
 }

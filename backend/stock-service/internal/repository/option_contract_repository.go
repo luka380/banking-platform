@@ -361,8 +361,12 @@ func (r *OptionContractRepository) ClaimRemoteExercise(id uint64, txID string) (
 	return res.RowsAffected == 1, res.Error
 }
 
+// ErrNotExercisableNow means that the contract has not ended, but cannot be exercised at the
+// moment: another exercise is under way, or its shares are not reserved (yet).
+var ErrNotExercisableNow = errors.New("the contract cannot be exercised at the moment")
+
 // ClaimSellerExercise binds the contract of our seller to the exercise with this transaction, and
-// reports whether its shares are still there. Until the exercise ends nothing else ends the contract.
+// reports false when the contract has ended. Until the exercise ends nothing else ends the contract.
 func (r *OptionContractRepository) ClaimSellerExercise(negRouting int64, negNative, txID string) (bool, error) {
 	claimed := false
 	err := r.db.Transaction(func(tx *gorm.DB) error {
@@ -376,20 +380,26 @@ func (r *OptionContractRepository) ClaimSellerExercise(negRouting int64, negNati
 			claimed = true // the other bank repeats itself
 			return nil
 		}
+		if c.Status == "exercising" {
+			return ErrNotExercisableNow
+		}
+		if c.Status != "active" {
+			return nil
+		}
 		var reserved int64
 		if err := tx.Model(&model.HoldingReservation{}).
 			Where("peer_option_contract_id = ? AND status = ? AND quantity >= ?", c.ID, model.HoldingReservationStatusActive, c.Quantity).
-			Count(&reserved).Error; err != nil || reserved == 0 {
+			Count(&reserved).Error; err != nil {
 			return err
+		}
+		if reserved == 0 {
+			return ErrNotExercisableNow
 		}
 		res := tx.Session(&gorm.Session{SkipHooks: true}).Model(&model.OptionContract{}).Where("id = ? AND status = ?", c.ID, "active").
 			Updates(map[string]any{"status": "exercising", "crossbank_exercise_tx_id": txID, "updated_at": time.Now().UTC()})
 		claimed = res.RowsAffected == 1
 		return res.Error
 	})
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return false, nil
-	}
 	return claimed, err
 }
 
@@ -408,6 +418,17 @@ func (r *OptionContractRepository) GiveBackRemoteExercise(id uint64, txID string
 		Model(&model.OptionContract{}).
 		Where("id = ? AND status = ? AND crossbank_exercise_tx_id = ? AND local = ?", id, "exercising", txID, false).
 		Updates(map[string]any{"status": "active", "crossbank_exercise_tx_id": nil, "updated_at": time.Now().UTC()})
+	return res.RowsAffected == 1, res.Error
+}
+
+// EndRemoteExercise ends the contract because the bank of the seller has refused the exercise
+// with this transaction for that reason. It reports false as GiveBackRemoteExercise does.
+func (r *OptionContractRepository) EndRemoteExercise(id uint64, txID string) (bool, error) {
+	now := time.Now().UTC()
+	res := r.db.Session(&gorm.Session{SkipHooks: true}).
+		Model(&model.OptionContract{}).
+		Where("id = ? AND status = ? AND crossbank_exercise_tx_id = ? AND local = ?", id, "exercising", txID, false).
+		Updates(map[string]any{"status": "expired", "crossbank_exercise_tx_id": nil, "expired_at": now, "updated_at": now})
 	return res.RowsAffected == 1, res.Error
 }
 

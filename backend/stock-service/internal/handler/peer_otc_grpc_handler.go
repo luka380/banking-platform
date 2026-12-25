@@ -2049,6 +2049,9 @@ func (h *PeerOTCGRPCHandler) ClaimPeerOptionExercise(_ context.Context, req *sto
 		return nil, status.Error(codes.InvalidArgument, "negotiation_id and crossbank_tx_id are required")
 	}
 	ok, err := h.peerOptionRepo.ClaimSellerExercise(req.GetNegotiationRoutingNumber(), req.GetNegotiationId(), req.GetCrossbankTxId())
+	if errors.Is(err, repository.ErrNotExercisableNow) {
+		return nil, status.Error(codes.Aborted, err.Error())
+	}
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "claim contract: %v", err)
 	}
@@ -2392,15 +2395,33 @@ func (h *PeerOTCGRPCHandler) InitiateOptionExercise(ctx context.Context, req *st
 	// exercisable", the user's bug). On rolled_back/failed, revert exercising → active
 	// so the buyer can retry, and surface a clear 409.
 	if txStatus := resp.GetStatus(); txStatus == "rolled_back" || txStatus == "failed" {
-		if _, rerr := h.peerOptionRepo.GiveBackRemoteExercise(contract.ID, txID); rerr != nil {
+		_, hasEnded, rerr := h.endRefusedExercise(ctx, contract.ID, txID)
+		if rerr != nil {
 			log.Printf("WARN: peer-option contract %d: failed to revert exercise claim after %s settlement: %v", contract.ID, txStatus, rerr)
 		}
-		return nil, status.Errorf(codes.FailedPrecondition,
-			"cross-bank exercise settlement did not commit (%s): contract not exercised", txStatus)
+		if hasEnded {
+			return nil, status.Error(codes.FailedPrecondition, "the contract "+endedAtTheSeller)
+		}
+		return nil, status.Error(codes.FailedPrecondition, "the bank of the seller has refused the exercise; the contract is still active")
 	}
 
 	return &stockpb.InitiateOptionExerciseResponse{
 		TransactionId: resp.GetTransactionId(),
 		Status:        resp.GetStatus(),
 	}, nil
+}
+
+const endedAtTheSeller = "has ended at the bank of the seller and cannot be exercised any more"
+
+// endRefusedExercise frees a contract whose exercise was rolled back. When the bank of the
+// seller has refused it because the contract has ended there, it ends here too: that answer is
+// the only way to learn it. changed is false when somebody else has ended the exercise.
+func (h *PeerOTCGRPCHandler) endRefusedExercise(ctx context.Context, contractID uint64, txID string) (changed, hasEnded bool, err error) {
+	state, err := h.peerTx.GetTxStatus(ctx, &transactionpb.GetTxStatusRequest{TransactionId: txID})
+	if err == nil && state.GetState() == "rolled_back" && strings.Contains(state.GetLastError(), "peer voted NO: "+contractsitx.NoVoteReasonOptionUsedOrExpired) {
+		changed, err = h.peerOptionRepo.EndRemoteExercise(contractID, txID)
+		return changed, err == nil, err
+	}
+	changed, err = h.peerOptionRepo.GiveBackRemoteExercise(contractID, txID)
+	return changed, false, err
 }

@@ -856,7 +856,10 @@ func (e *PostingExecutor) Reserve(ctx context.Context, postings []contractsitx.I
 		claim, err := e.holdingChecker.ClaimPeerOptionExercise(ctx, &stockpb.ClaimPeerOptionExerciseRequest{
 			NegotiationRoutingNumber: negID.RoutingNumber, NegotiationId: negID.ID, CrossbankTxId: peerBankCode + ":" + locallyGeneratedKey,
 		})
-		if err != nil || !claim.GetOk() {
+		if err != nil { // nobody knows, so the contract may still be there
+			return noVote(contractsitx.NoVoteReasonUnacceptableAsset, item.PostingIndex)
+		}
+		if !claim.GetOk() {
 			return noVote(contractsitx.NoVoteReasonOptionUsedOrExpired, item.PostingIndex)
 		}
 	}

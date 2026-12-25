@@ -59,7 +59,8 @@ func (f *PeerOTCFinisher) ended(ctx context.Context, txID, peerCode string) (end
 	return false, false, true, nil
 }
 
-// FinishExercises makes contracts active again whose exercise has failed later. A successful
+// FinishExercises makes contracts active again whose exercise has failed later, or ends them
+// when they have ended at the seller. A successful
 // one is marked by its transaction.
 func (f *PeerOTCFinisher) FinishExercises(ctx context.Context) error {
 	contracts, err := f.peerOptionRepo.ListRemoteExercising(peerUnfinishedAfter)
@@ -87,13 +88,22 @@ func (f *PeerOTCFinisher) finishExercise(ctx context.Context, c *model.OptionCon
 		return err
 	}
 	// Unknown: the transaction never reached interbank-service, so nothing was paid.
-	gaveBack, err := f.peerOptionRepo.GiveBackRemoteExercise(c.ID, *c.CrossbankExerciseTxID)
-	if err != nil || !gaveBack {
+	changed, hasEnded := false, false
+	if peerCode == "" { // we are the buyer
+		changed, hasEnded, err = f.endRefusedExercise(ctx, c.ID, *c.CrossbankExerciseTxID)
+	} else {
+		changed, err = f.peerOptionRepo.GiveBackRemoteExercise(c.ID, *c.CrossbankExerciseTxID)
+	}
+	if err != nil || !changed {
 		return err
+	}
+	reason := "the exercise of " + c.Ticker + " was not possible; the contract is active again"
+	if hasEnded {
+		reason = "the contract for " + c.Ticker + " " + endedAtTheSeller
 	}
 	if uid, kind, ok := f.localRecipient(remoteContractBuyerRouting(c), remoteContractBuyerID(c)); ok {
 		f.publishPeerNotif(ctx, uid, kind, "OTC_CONTRACT_FAILED",
-			map[string]string{"failure_reason": "the exercise of " + c.Ticker + " was not possible; the contract is active again"}, "otc_contract", c.ID)
+			map[string]string{"failure_reason": reason}, "otc_contract", c.ID)
 	}
 	return nil
 }

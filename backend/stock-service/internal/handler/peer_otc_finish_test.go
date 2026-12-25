@@ -112,7 +112,14 @@ func TestFinishExercises_AtTheSeller(t *testing.T) {
 			t.Fatalf("the contract is %s (%v), want %s", c.Status, err, want)
 		}
 	}
-	claim("222:a", false) // the shares are gone
+	// Neither missing shares nor another exercise is the end of the contract, so the answer is no "no".
+	notNow := func(tx string) {
+		t.Helper()
+		if out, err := h.ClaimPeerOptionExercise(ctx, &stockpb.ClaimPeerOptionExerciseRequest{NegotiationRoutingNumber: 111, NegotiationId: "neg-1", CrossbankTxId: tx}); status.Code(err) != codes.Aborted {
+			t.Fatalf("claim for %s: %v, %v; want Aborted", tx, out, err)
+		}
+	}
+	notNow("222:a") // the shares are not there
 	is("active")
 	hold := &model.HoldingReservation{HoldingID: 1, PeerOptionContractID: &row.ID, Quantity: 10, Status: model.HoldingReservationStatusActive}
 	if err := db.Create(hold).Error; err != nil {
@@ -120,7 +127,7 @@ func TestFinishExercises_AtTheSeller(t *testing.T) {
 	}
 	claim("222:a", true)
 	claim("222:a", true)
-	claim("222:b", false)
+	notNow("222:b")
 	is("exercising")
 
 	release := func(tx string) {
@@ -147,6 +154,11 @@ func TestFinishExercises_AtTheSeller(t *testing.T) {
 		is(want)
 		release("222:" + state)
 	}
+
+	if err := db.Model(&model.OptionContract{}).Where("id = ?", row.ID).UpdateColumn("status", "expired").Error; err != nil {
+		t.Fatal(err)
+	}
+	claim("222:late", false)
 }
 
 func seedListingOf30(t *testing.T, db *gorm.DB) {

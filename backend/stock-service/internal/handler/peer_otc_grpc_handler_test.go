@@ -53,6 +53,7 @@ type fakePeerTxClient struct {
 	resp      *transactionpb.SiTxInitiateResponse
 	err       error
 	state     string // of every transaction
+	lastError string
 }
 
 func (f *fakePeerTxClient) HandleNewTx(ctx context.Context, in *transactionpb.SiTxNewTxRequest, opts ...grpc.CallOption) (*transactionpb.SiTxVoteResponse, error) {
@@ -70,7 +71,7 @@ func (f *fakePeerTxClient) InitiateOutboundTx(ctx context.Context, in *transacti
 func (f *fakePeerTxClient) GetTxStatus(ctx context.Context, in *transactionpb.GetTxStatusRequest, opts ...grpc.CallOption) (*transactionpb.GetTxStatusResponse, error) {
 	f.gotStatus = in
 	if f.state != "" {
-		return &transactionpb.GetTxStatusResponse{State: f.state}, nil
+		return &transactionpb.GetTxStatusResponse{State: f.state, LastError: f.lastError}, nil
 	}
 	return nil, status.Error(codes.Unimplemented, "not used")
 }
